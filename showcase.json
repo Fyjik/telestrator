@@ -6,55 +6,197 @@
   {
    "say": "I can show you how a thing works. Inside a light switch, a spring snaps the lever across.",
    "sfx": "snap",
-   "sfx_at": 2.6,
+   "sfx_at": 2.4,
+   "pause": 0.6,
    "items": [
     {
      "type": "script",
      "at": [
       0.5,
-      0.2
+      0.17
      ],
      "text": "how it works",
      "size": 1.3
     },
     {
-     "type": "sketch",
+     "type": "model",
      "at": [
       0.5,
-      0.56
+      0.58
      ],
-     "w": 0.42,
-     "surface": "air",
-     "svg": "<svg viewBox='0 0 300 220'><part name='box' x='70' y='40' w='160' h='160'/><part name='lever' id='arm' from='150,120' to='118,44'/><part name='pivot' at='150,120'/><part name='spring' from='160,152' to='160,196'/><text x='178' y='180' fill='second'>spring</text></svg>",
-     "animate": [
+     "t": 0.2,
+     "scale": 2.6,
+     "swing": 32,
+     "parts": [
       {
-       "id": "arm",
-       "rotate": [
+       "kind": "box",
+       "size": [
+        0.16,
+        0.21,
+        0.08
+       ],
+       "color": "#fff3d6",
+       "thick": 0.0016
+      },
+      {
+       "name": "lever",
+       "kind": "capsule",
+       "size": [
+        0.008,
+        0.12
+       ],
+       "pos": [
         0,
-        44
+        0.06,
+        0
        ],
        "about": [
-        150,
-        120
+        0,
+        -0.005,
+        0
        ],
-       "snap": true,
-       "dur": 1.6
+       "rot": [
+        0,
+        0,
+        22
+       ],
+       "color": "#ffc21a"
+      },
+      {
+       "kind": "cylinder",
+       "size": [
+        0.004,
+        0.1
+       ],
+       "pos": [
+        0,
+        -0.005,
+        0
+       ],
+       "rot": [
+        90,
+        0,
+        0
+       ],
+       "color": "#ffffff"
+      },
+      {
+       "name": "spring",
+       "kind": "spring",
+       "size": [
+        0.02,
+        0.062
+       ],
+       "coils": 5,
+       "thick": 0.003,
+       "pos": [
+        0,
+        -0.052,
+        0
+       ],
+       "color": "#39b0ff"
+      },
+      {
+       "kind": "sphere",
+       "size": 0.008,
+       "pos": [
+        -0.055,
+        -0.09,
+        0
+       ],
+       "color": "#ff6a3d"
+      },
+      {
+       "kind": "sphere",
+       "size": 0.008,
+       "pos": [
+        0.055,
+        -0.09,
+        0
+       ],
+       "color": "#ff6a3d"
+      },
+      {
+       "name": "bridge",
+       "kind": "capsule",
+       "size": [
+        0.004,
+        0.1
+       ],
+       "pos": [
+        0,
+        -0.09,
+        0
+       ],
+       "about": [
+        0,
+        -0.005,
+        0
+       ],
+       "rot": [
+        0,
+        0,
+        98
+       ],
+       "color": "#ff6a3d"
       }
      ],
-     "t": 0.25
+     "animate": [
+      {
+       "part": "lever",
+       "rot": [
+        0,
+        0,
+        -44
+       ],
+       "snap": true,
+       "dur": 1.5
+      },
+      {
+       "part": "bridge",
+       "rot": [
+        0,
+        0,
+        -16
+       ],
+       "snap": true,
+       "dur": 1.5
+      },
+      {
+       "part": "spring",
+       "scale": [
+        1,
+        0.6,
+        1
+       ],
+       "dur": 0.75
+      }
+     ],
+     "light": true
+    },
+    {
+     "type": "script",
+     "at": [
+      0.72,
+      0.7
+     ],
+     "text": "spring",
+     "size": 0.8,
+     "color": "#39b0ff",
+     "t": 1.2
     }
-   ],
-   "pause": 0.5
+   ]
   },
   {
    "say": "Or where it came from, and who thought of it.",
    "erase": "all",
+   "pause": 0.5,
    "items": [
     {
      "type": "script",
      "at": [
       0.5,
-      0.2
+      0.17
      ],
      "text": "its history",
      "size": 1.3,
@@ -64,10 +206,12 @@
      "type": "timeline",
      "at": [
       0.5,
-      0.56
+      0.55
      ],
-     "w": 0.46,
+     "w": 0.62,
+     "t": 0.2,
      "surface": "air",
+     "turn": 28,
      "points": [
       [
        "1884",
@@ -82,52 +226,177 @@
        "the one on your wall"
       ]
      ],
-     "now": 2,
-     "t": 0.25
+     "now": 2
     }
-   ],
-   "pause": 0.5
+   ]
   },
   {
    "say": "Or what this room could be, drawn full size where you stand.",
    "erase": "all",
+   "pause": 0.6,
    "items": [
     {
      "type": "script",
      "at": [
       0.5,
-      0.2
+      0.17
      ],
      "text": "what it could be",
      "size": 1.3
     },
     {
-     "type": "sketch",
+     "type": "model",
      "at": [
-      0.5,
-      0.58
+      0.38,
+      0.62
      ],
-     "w": 0.36,
-     "surface": "air",
-     "svg": "<svg viewBox='0 0 360 240'><path d='M40,210 L40,140 Q40,120 60,120 L60,170 L150,170 L150,120 Q170,120 170,140 L170,210 Z'/><path d='M60,170 L60,105 Q105,85 150,105 L150,170' stroke='second'/><line x1='250' y1='210' x2='250' y2='70'/><path d='M222,70 L278,70 L266,28 L234,28 Z' stroke='accent'/><line x1='232' y1='210' x2='268' y2='210'/><g id='glow'><line x1='250' y1='84' x2='250' y2='104' stroke='accent'/><line x1='228' y1='84' x2='214' y2='100' stroke='accent'/><line x1='272' y1='84' x2='286' y2='100' stroke='accent'/></g><text x='70' y='232'>a chair here</text><text x='222' y='232' fill='second'>a lamp</text></svg>",
-     "animate": [
+     "t": 0.2,
+     "scale": 1.5,
+     "swing": 24,
+     "parts": [
       {
-       "id": "glow",
-       "scale": [
-        1,
-        1.25
+       "kind": "box",
+       "size": [
+        0.2,
+        0.05,
+        0.2
        ],
-       "about": [
-        250,
-        78
+       "pos": [
+        0,
+        -0.07,
+        0
        ],
-       "dur": 1.2
+       "color": "#ff8f7a"
+      },
+      {
+       "kind": "box",
+       "size": [
+        0.2,
+        0.19,
+        0.04
+       ],
+       "pos": [
+        0,
+        0.03,
+        -0.08
+       ],
+       "color": "#ff8f7a"
+      },
+      {
+       "kind": "box",
+       "size": [
+        0.04,
+        0.1,
+        0.2
+       ],
+       "pos": [
+        -0.1,
+        -0.02,
+        0
+       ],
+       "color": "#ffc2a8"
+      },
+      {
+       "kind": "box",
+       "size": [
+        0.04,
+        0.1,
+        0.2
+       ],
+       "pos": [
+        0.1,
+        -0.02,
+        0
+       ],
+       "color": "#ffc2a8"
       }
      ],
-     "t": 0.25
+     "light": true
+    },
+    {
+     "type": "model",
+     "at": [
+      0.66,
+      0.56
+     ],
+     "t": 0.7,
+     "scale": 1.5,
+     "swing": 16,
+     "parts": [
+      {
+       "kind": "cylinder",
+       "size": [
+        0.005,
+        0.34
+       ],
+       "color": "#fff3d6"
+      },
+      {
+       "kind": "cylinder",
+       "size": [
+        0.05,
+        0.008
+       ],
+       "pos": [
+        0,
+        -0.17,
+        0
+       ],
+       "color": "#fff3d6"
+      },
+      {
+       "name": "shade",
+       "kind": "cone",
+       "size": [
+        0.06,
+        0.08
+       ],
+       "pos": [
+        0,
+        0.19,
+        0
+       ],
+       "color": "#ffd166"
+      },
+      {
+       "name": "glow",
+       "kind": "sphere",
+       "size": 0.02,
+       "pos": [
+        0,
+        0.13,
+        0
+       ],
+       "color": "#ffb24d"
+      }
+     ],
+     "animate": [
+      {
+       "part": "glow",
+       "scale": [
+        1.7,
+        1.7,
+        1.7
+       ],
+       "dur": 1.1
+      }
+     ],
+     "light": true
+    },
+    {
+     "type": "radiate",
+     "at": [
+      0.66,
+      0.5
+     ],
+     "t": 1.2,
+     "r": 0.03,
+     "reach": 0.5,
+     "to": "down",
+     "color": "#ffb24d",
+     "n": 3
     }
-   ],
-   "pause": 0.5
+   ]
   },
   {
    "say": "Whatever you're looking at, just ask.",
@@ -141,6 +410,15 @@
      ],
      "text": "just ask",
      "size": 1.6
+    },
+    {
+     "type": "stamp",
+     "at": [
+      0.66,
+      0.36
+     ],
+     "kind": "star",
+     "t": 0.8
     }
    ]
   }
