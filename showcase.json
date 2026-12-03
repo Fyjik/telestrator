@@ -4,19 +4,20 @@
  "style": "tele",
  "steps": [
   {
-   "say": "I can show you how a thing works. Inside a light switch, a spring snaps the lever across.",
+   "say": "Inside a light switch, a spring snaps the lever across. That's why it never rests halfway.",
    "sfx": "snap",
-   "sfx_at": 2.4,
-   "pause": 0.6,
+   "sfx_at": 3.4,
+   "pause": 0.3,
    "items": [
     {
      "type": "script",
      "at": [
       0.5,
-      0.17
+      0.15
      ],
-     "text": "how it works",
-     "size": 1.3
+     "text": "how does a light switch work?",
+     "size": 0.95,
+     "speed": 70
     },
     {
      "type": "model",
@@ -24,7 +25,7 @@
       0.5,
       0.58
      ],
-     "t": 0.2,
+     "t": 1.3,
      "scale": 2.6,
      "swing": 32,
      "parts": [
@@ -183,47 +184,146 @@
      "text": "spring",
      "size": 0.8,
      "color": "#39b0ff",
-     "t": 1.2
+     "t": 2.3
     }
    ]
   },
   {
-   "say": "Or where it came from, and who thought of it.",
+   "say": "The first bulbs glowed with a carbon thread, in 1879. Then tungsten. Today, no filament at all.",
    "erase": "all",
-   "pause": 0.5,
+   "pause": 0.3,
    "items": [
     {
      "type": "script",
      "at": [
       0.5,
-      0.17
+      0.15
      ],
-     "text": "its history",
-     "size": 1.3,
-     "color": "accent"
+     "text": "where did the light bulb come from?",
+     "size": 0.9,
+     "color": "accent",
+     "speed": 70
+    },
+    {
+     "type": "model",
+     "light": true,
+     "at": [
+      0.5,
+      0.42
+     ],
+     "t": 1.3,
+     "scale": 2.3,
+     "swing": 22,
+     "parts": [
+      {
+       "kind": "sphere",
+       "size": 0.05,
+       "pos": [
+        0,
+        0.03,
+        0
+       ],
+       "color": "#fff3d6",
+       "thick": 0.0016
+      },
+      {
+       "kind": "cylinder",
+       "size": [
+        0.022,
+        0.035
+       ],
+       "pos": [
+        0,
+        -0.04,
+        0
+       ],
+       "color": "#fff3d6",
+       "thick": 0.0016
+      },
+      {
+       "name": "filament",
+       "kind": "spring",
+       "size": [
+        0.011,
+        0.05
+       ],
+       "coils": 5,
+       "thick": 0.0032,
+       "pos": [
+        0,
+        0.03,
+        0
+       ],
+       "rot": [
+        0,
+        0,
+        90
+       ],
+       "color": "#ff9a2e"
+      },
+      {
+       "kind": "capsule",
+       "size": [
+        0.001,
+        0.05
+       ],
+       "pos": [
+        -0.018,
+        0.0,
+        0
+       ],
+       "color": "#fff3d6",
+       "thick": 0.0012
+      },
+      {
+       "kind": "capsule",
+       "size": [
+        0.001,
+        0.05
+       ],
+       "pos": [
+        0.018,
+        0.0,
+        0
+       ],
+       "color": "#fff3d6",
+       "thick": 0.0012
+      }
+     ],
+     "animate": [
+      {
+       "part": "filament",
+       "scale": [
+        1,
+        1.25,
+        1.25
+       ],
+       "dur": 0.9
+      }
+     ]
     },
     {
      "type": "timeline",
      "at": [
       0.5,
-      0.55
+      0.72
      ],
      "w": 0.46,
-     "t": 0.2,
+     "t": 2.5,
      "surface": "air",
      "turn": 18,
      "points": [
       [
-       "1884",
-       "quick-break switch"
+       "1879",
+       "carbon thread"
       ],
       [
-       "1916",
-       "the toggle"
+       "1906",
+       "tungsten"
       ],
       [
        "now",
-       "on your wall"
+       "no filament"
       ]
      ],
      "now": 2
@@ -231,18 +331,19 @@
    ]
   },
   {
-   "say": "Or what this room could be, drawn full size where you stand.",
+   "say": "A reading corner, here: a chair, and a lamp over your shoulder, drawn full size.",
    "erase": "all",
-   "pause": 0.6,
+   "pause": 0.3,
    "items": [
     {
      "type": "script",
      "at": [
       0.5,
-      0.17
+      0.15
      ],
-     "text": "what it could be",
-     "size": 1.3
+     "text": "how would a reading corner look here?",
+     "size": 0.9,
+     "speed": 70
     },
     {
      "type": "model",
@@ -250,7 +351,7 @@
       0.38,
       0.62
      ],
-     "t": 0.2,
+     "t": 1.3,
      "scale": 1.5,
      "swing": 24,
      "parts": [
@@ -319,7 +420,7 @@
       0.66,
       0.56
      ],
-     "t": 0.7,
+     "t": 1.8,
      "scale": 1.5,
      "swing": 16,
      "parts": [
@@ -389,7 +490,7 @@
       0.66,
       0.5
      ],
-     "t": 1.2,
+     "t": 2.3,
      "r": 0.03,
      "reach": 0.5,
      "to": "down",

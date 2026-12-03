@@ -6,7 +6,7 @@ A telestrator for everyday life. You wear AR glasses, pinch at something, and Cl
 
 After the first pinch you can simply keep talking: follow-up questions need no gesture. Now and then, when you rest your eyes on something, a question appears beside it in handwriting ("why doesn't a paper cup go soggy?"); pinch if you want the answer, or let it drift away.
 
-A one-minute tutorial opens with three pre-made examples of what an answer can be, drawn and spoken exactly as a live one is:
+A one-minute tutorial opens with three pre-made questions and their answers, drawn and spoken exactly as a live one is: how does a light switch work, where did the light bulb come from, how would a reading corner look here.
 
 ![The tutorial's examples](docs/tutorial-examples.png)
 
