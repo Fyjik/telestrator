@@ -41,7 +41,7 @@ def untag(text):
     return re.sub(r'\s{2,}', ' ', re.sub(r'\[[^\]]{1,40}\]', '', text)).strip()
 
 
-VOICES = {'lowell': 'XxGp0QgHUscY6yYqUxAi', 'alice': 'Xb7hH8MSUJpSbSDYk0k2', 'cedric': 'VvVVKaa2nHZpbZdtSRSX', 'jessica': 'cgSgspJ2msm6clMCkdW9', 'hale': 'wWWn96OtTHu1sn8SRGEr'}   # the voices offered on the start page
+VOICES = {'mark': 'UgBBYS2sOqTuMpoF3BR0', 'lowell': 'XxGp0QgHUscY6yYqUxAi', 'alice': 'Xb7hH8MSUJpSbSDYk0k2', 'cedric': 'VvVVKaa2nHZpbZdtSRSX', 'jessica': 'cgSgspJ2msm6clMCkdW9', 'hale': 'wWWn96OtTHu1sn8SRGEr'}   # the voices offered on the start page
 
 
 def eleven(text, name):
@@ -51,7 +51,7 @@ def eleven(text, name):
         return None
     try:
         key = open(kf).read().strip()
-        cfg = {'voice': 'XxGp0QgHUscY6yYqUxAi', 'model': 'eleven_v4_turbo', 'chars_per_day': 60000}
+        cfg = {'voice': VOICES['mark'], 'model': 'eleven_v4_turbo', 'chars_per_day': 60000}
         cf = os.path.join(ROOT, 'elevenlabs.json')
         if os.path.exists(cf):
             cfg.update(json.load(open(cf)))
@@ -171,6 +171,21 @@ def hear_around(segs, patient):
     return during, before, gap, ok
 
 
+CUE = re.compile(r"^(?:(?:and|so|but|ok|okay|wait|hey|oh|well|right|hmm|um|then)[, ]+)*(?:what|what's|why|how|when|where|who|whose|which|can|could|would|will|is|are|was|were|do|does|did|should|tell|show|explain|draw|zoom|say|give|point|compare|again|more|go on|keep going|claude)\b", re.I)
+
+
+def for_claude(text, recent):
+    """A first, generous guess at whether something said aloud was meant for Claude; the watcher makes the real judgement and may still let it go by."""
+    w = text.split()
+    if not w:
+        return False
+    if '?' in text:
+        return len(w) >= 2 or recent
+    return len(w) >= 2 and (bool(CUE.match(text)) or 'claude' in text.lower() or (recent and len(w) >= 3))
+
+
+taken_at = {}        # look -> when a watcher was shown it
+takers = {}          # look -> the watcher that took it, so that a spoken follow-up can go back to the one who knows the thread
 SPOKEN = []      # (when, words) of the lines the voice has said lately: the microphone hears the speaker, and those are not his words
 
 
@@ -379,6 +394,7 @@ def ring(why):
 
 SEAM_GAP = 11.0      # about how long the rest of an answer takes to arrive after its first part (measured: 4 to 12.5 s)
 SEAM_HOLD = 5.0      # the longest a first part is kept back
+fulls = {}           # look -> (file, width, height): the picture at the camera's own size, while it is of use (swept at the next start)
 kept_back = {}       # look -> a first part being kept back: {'d', 'gate', 't'}
 
 
@@ -427,9 +443,9 @@ def speak_later(text, name, for_seq, test=False, gate=None):
 
 
 # ---------- checking an answer before it goes out, and drawings the watcher has saved for reuse
-BASIC = {'script', 'glow', 'radiate', 'callout', 'point', 'trace', 'corners', 'underline', 'circle', 'spot', 'x', 'arrow', 'stroke', 'label', 'text', 'card', 'measure', 'area', 'mover', 'model', 'hoop', 'bubble', 'beam',
+BASIC = {'script', 'glow', 'radiate', 'callout', 'point', 'trace', 'corners', 'underline', 'circle', 'spot', 'x', 'arrow', 'stroke', 'label', 'text', 'card', 'measure', 'area', 'mover', 'model', 'hoop', 'bubble', 'beam', 'tip',
          'sketch', 'svg', 'flow', 'rays', 'currents', 'drops', 'wave', 'count', 'timeline', 'graph', 'figure', 'brace', 'sweep', 'orbit', 'arc', 'ruler', 'loupe'}
-TOPKEYS = {'sfx', 'say', 'style', 'depth', 'items', 'hold', 'keep', 'moving', 'look_style', 'steps', 'skip', 'more', 'subject', 'clear', 'look', 'now', 'erase'}
+TOPKEYS = {'sfx', 'say', 'style', 'depth', 'items', 'hold', 'keep', 'moving', 'look_style', 'steps', 'skip', 'more', 'subject', 'clear', 'look', 'now', 'erase', 'note', 'quick'}
 SLOP = ['fascinating', 'essentially', 'basically', 'testament', 'interestingly', 'in a sense', 'the key is', 'beautifully', 'remarkabl', 'incredibl', 'it turns out', 'delve', 'tapestry', 'not just', 'more than just']
 
 
@@ -533,12 +549,14 @@ def prepare(d, vmax=1.0):
         if not (-0.05 <= v[0] <= 1.05 and -0.05 <= v[1] <= vmax + 0.04):
             W('%s %s is outside the picture: u runs 0 to 1 and v runs 0 to %.2f (both are fractions of the WIDTH)' % (name, v[:2], vmax) if vmax < 0.99 else '%s %s is outside the picture' % (name, v[:2]))
 
+    talky = bool(d.get('quick')) or not (d.get('items') or any(isinstance(x, dict) and x.get('items') for x in (d.get('steps') if isinstance(d.get('steps'), list) else [])))   # a reply in conversation: voice first, or voice alone
+
     def spoken(text, where):
         if not isinstance(text, str):
             return
         plain = re.sub(r'\[[^\]]{1,40}\]', '', text)
         n = len(plain.split())
-        if n > 24:
+        if n > (45 if talky else 24):
             W('%s is %d words; keep a spoken line under 18, one fact in each' % (where, n))
         if len(re.findall(r'\[[^\]]{1,40}\]', text)) > 1:
             W('%s has more than one delivery tag; use one at most' % where)
@@ -613,7 +631,7 @@ def prepare(d, vmax=1.0):
         for i, stp in enumerate(d['steps']):
             if isinstance(stp, dict):
                 spoken(stp.get('say'), 'step %d' % (i + 1))
-                if stp.get('say') and not stp.get('items'):
+                if stp.get('say') and not stp.get('items') and not talky and i < len(d['steps']) - 1:      # a closing word (a check to try, a word of advice) needs no drawing
                     W('step %d says something but draws nothing: show the thing it claims' % (i + 1))
                 if 'items' in stp:
                     stp['items'] = items(stp.get('items'), 'step %d' % (i + 1))
@@ -678,10 +696,20 @@ class H(SimpleHTTPRequestHandler):
             with cv:
                 state['waiting'] += 1
                 state['watcher'] = time.time()
+                ww = state.setdefault('ww', {})
+                ww[who] = ww.get(who, 0) + 1
                 cv.notify_all()
                 try:
-                    while not looks and not state['stop'] and time.time() < end:
-                        cv.wait(min(5, max(.05, end - time.time())))
+                    def mine():                              # is there a look for this watcher to take now? A spoken follow-up waits a moment for the watcher who gave the last answer
+                        if not looks:
+                            return False
+                        c = next((i for i in looks if meta[i].get('why') != 'glance'), looks[-1])
+                        pf = meta[c].get('prefer')
+                        return not pf or pf == who or time.time() - meta[c].get('t', 0) > 1.5 or ww.get(pf, 0) <= 0
+                    while not mine() and not state['stop'] and time.time() < end:
+                        cv.wait(min(.5 if looks else 5, max(.05, end - time.time())))
+                    if not mine() and looks and not state['stop']:
+                        return self.js({'none': True, 'next_picture': handed(ks.get(who, 0) + 1, who)})
                     if state['stop']:
                         state['stop'] = False
                         return self.js({'stop': True})
@@ -696,12 +724,18 @@ class H(SimpleHTTPRequestHandler):
                     m = dict(meta[take])
                     ks[who] = ks.get(who, 0) + 1
                     state['last_taken'] = take
+                    takers[take] = who
+                    taken_at[take] = time.time()
+                    for k in list(taken_at)[:-40]:
+                        taken_at.pop(k, None)
+                    for k in list(takers)[:-40]:
+                        takers.pop(k, None)
                     shutil.copyfile(m['picture'], handed(ks[who], who))
                     m['picture'] = handed(ks[who], who)
                     m['next_picture'] = handed(ks[who] + 1, who)
                     m['waiting_s'] = round(time.time() - m.pop('t', time.time()), 1)
                     m = for_watcher(m)
-                    for k in ('size', 'mode', 'since_last_s', 'during_answer', 'test'):      # the server's own business, not the watcher's
+                    for k in ('size', 'mode', 'since_last_s', 'during_answer', 'test', 'prefer'):      # the server's own business, not the watcher's
                         m.pop(k, None)
                     prev = [h for h in history if h['look'] != take][-2:]
                     if m.get('why') != 'glance' and not m.get('intro'):
@@ -727,6 +761,7 @@ class H(SimpleHTTPRequestHandler):
                     return self.js(m)
                 finally:
                     state['waiting'] -= 1
+                    ww[who] = ww.get(who, 1) - 1
                     state['watcher'] = time.time()
         if u.path == '/recall':          # watcher: what have we said before about ...? (searches the permanent journal)
             if not self.local():
@@ -763,6 +798,38 @@ class H(SimpleHTTPRequestHandler):
                 return self.js({'said': text, 'covers_s': round(-min(sg.get('t0', 0) for sg in segs)), 'ok': ok, 'already_written_down': talk_between(time.time() - float(q.get('secs', 20)), time.time())[-900:] or None})
             except Exception as e:
                 return self.js({'none': True, 'why': 'could not be written down: ' + str(e)[:80]})
+        if u.path == '/zoom':            # watcher: the same picture again, closer, round one spot
+            if not self.local():
+                return self.send_error(403)
+            look = q.get('look') or ''
+            if look not in meta or not re.fullmatch(r'[0-9]{4}-[0-9]{4}', look):
+                return self.js({'none': True, 'why': 'no such look'})
+            try:
+                u0, v0 = float(q.get('u', .5)), float(q.get('v', .28))
+                wf = min(.6, max(.08, float(q.get('w') or .3)))
+            except ValueError:
+                return self.js({'error': 'zoom.sh LOOK_ID u v [width]: three numbers, in the picture\'s own unit'}, 400)
+            size = meta[look].get('size') or [1000, 563]
+            fl = fulls.get(look)
+            src, W, Hh = (fl[0], fl[1], fl[2]) if fl and os.path.exists(fl[0]) else (meta[look]['picture'], size[0], size[1])
+            cw = int(round(wf * W)) // 2 * 2
+            ch = min(Hh, int(round(cw * .62))) // 2 * 2
+            x = int(min(max(0, u0 * W - cw / 2), W - cw))
+            y = int(min(max(0, v0 * W - ch / 2), Hh - ch))
+            state['zoom_n'] = state.get('zoom_n', 0) + 1
+            dest = os.path.join(ROOT, 'looks', 'w-%s-Z%d.jpg' % (RUN, state['zoom_n']))
+            ff = shutil.which('ffmpeg') or '/opt/homebrew/bin/ffmpeg'
+            try:
+                if os.path.exists(ff):
+                    subprocess.run([ff, '-loglevel', 'error', '-y', '-i', src, '-vf', 'crop=%d:%d:%d:%d,scale=1000:-2:flags=lanczos' % (cw, ch, x, y), '-q:v', '3', dest], check=True, timeout=10)
+                else:
+                    subprocess.run(['sips', '-c', str(ch), str(cw), '--cropOffset', str(y), str(x), src, '--out', dest], check=True, timeout=10, stdout=subprocess.DEVNULL)
+                    subprocess.run(['sips', '--resampleWidth', '1000', dest], check=True, timeout=10, stdout=subprocess.DEVNULL)
+            except Exception as e:
+                log('zoom-failed', look=look, why=str(e)[:160])
+                return self.js({'none': True, 'why': 'the closer view could not be made'})
+            log('zoom', look=look, at=[u0, v0], w=wf, finer=bool(fl))
+            return self.js({'picture': dest, 'shows': {'u': [round(x / W, 3), round((x + cw) / W, 3)], 'v': [round(y / W, 3), round((y + ch) / W, 3)]}, 'finer': bool(fl), 'positions': 'still read them off the look\'s own picture, or work them out from `shows` (left to right is u, top to bottom is v)'})
         if u.path == '/peek':            # watcher: show me what he is looking at now
             if not self.local():
                 return self.send_error(403)
@@ -854,6 +921,25 @@ class H(SimpleHTTPRequestHandler):
                 except Exception as e:
                     heard = 'failed'
                     log('stt-failed', why=str(e)[:200])
+            if d.get('why') == 'heard':                # no pinch: he said something within two minutes of a pinch or an answer. Is it for Claude?
+                text = re.sub(r'\([^)]{0,30}\)', '', d.get('said') or '').strip()
+                with cv:
+                    last = history[-1] if history else None
+                    recent = bool(last) and time.time() - last['t'] < 75
+                    if text and not d.get('test'):
+                        TALK.append({'t0': time.time() - float(d.get('held_s') or 3), 't1': time.time(), 'text': text})
+                if text and not d.get('test'):
+                    try:
+                        with open(HEARD, 'a') as f:
+                            f.write(json.dumps({'t': round(time.time()), 'day': time.strftime('%d %b %Y'), 'text': text}) + '\n')
+                    except OSError:
+                        pass
+                if not for_claude(text, recent):
+                    log('ignored', why='talk in the room, not a question for Claude', said=text[:160])
+                    return self.js({'ignored': True, 'stt': heard})
+                d['said'] = text
+                d.pop('held_s', None)
+                d['prefer'] = takers.get(last['look']) if last else None
             if d.get('maybe') and not (d.get('said') or '').strip():      # he held a pinch while an answer was on its way or playing, and said nothing: not a new question
                 log('ignored', why='held pinch during an answer, no words', before=(d.get('said_before') or '')[:120], held_s=d.get('held_s'))
                 return self.js({'ignored': True, 'stt': heard})
@@ -868,7 +954,7 @@ class H(SimpleHTTPRequestHandler):
                 m = {'look': i, 'picture': p, 'why': d.get('why', 'ask'), 't': time.time()}
                 if isinstance(d.get('hand'), dict) and d['hand'].get('tip_m'):
                     m['hand_m'] = d['hand']['tip_m']
-                for k in ('said', 'pointing', 'size', 'zoom', 'mode', 'depth_m', 'depths', 'since_last_s', 'voice', 'held_s', 'drawn', 'your_drawing_is_showing', 'hand_in_the_way', 'beginner', 'said_before', 'said_before_gap_s', 'motion', 'test', 'during_answer', 'intro', 'seconds_ago'):
+                for k in ('said', 'pointing', 'size', 'zoom', 'mode', 'depth_m', 'depths', 'since_last_s', 'voice', 'held_s', 'speech', 'drawn', 'your_drawing_is_showing', 'hand_in_the_way', 'beginner', 'prefer', 'said_before', 'said_before_gap_s', 'motion', 'test', 'during_answer', 'intro', 'seconds_ago'):
                     if d.get(k) is not None:
                         m[k] = d[k]
                 meta[i] = m
@@ -909,6 +995,16 @@ class H(SimpleHTTPRequestHandler):
                 return self.js({'error': 'not valid JSON: ' + str(e)[:200]}, 400)
             look = q.get('look') or d.get('look') or ''
             d['look'] = look
+            if 'note' in d:                                   # a waiting note in the watcher's own words: only what the pen can write
+                nt = re.sub(r'\s+', ' ', re.sub(r"[^a-z ….,'?!-]", '', str(d.get('note') or '').lower().replace('...', '…'))).strip()[:30]
+                if nt:
+                    d['note'] = nt
+                    if not (d.get('say') or d.get('items') or d.get('steps') or d.get('skip')):
+                        d['more'] = True
+                else:
+                    d.pop('note')
+            if look in meta and meta[look].get('why') == 'heard' and 'keep' not in d and not d.get('erase') and not d.get('items') and not any(isinstance(x, dict) and (x.get('items') or x.get('erase')) for x in (d.get('steps') or [])):
+                d['keep'] = True                              # a spoken reply in conversation leaves up whatever is being talked about
             release(look)                                     # a first part of this answer still being kept back goes out ahead of this one
             raw = bool(q.get('raw')) or look not in meta      # tests write straight in the page's own unit
             size = (meta.get(look) or {}).get('size') or [1000, 563]
@@ -961,7 +1057,7 @@ class H(SimpleHTTPRequestHandler):
             steps = d.get('steps') if isinstance(d.get('steps'), list) else []
             lines = [(i, x['say']) for i, x in enumerate(steps[:10]) if isinstance(x, dict) and isinstance(x.get('say'), str) and x['say'].strip()]
             hold = 0     # "a little bit of latency between the first line and the second ... they think it's over": a first part too short to last until the rest arrives waits a few seconds, even at the cost of a later first line
-            if d.get('more') is True and spoke and not raw and not meta[look].get('intro') and not meta[look].get('parts_spoken'):
+            if d.get('more') is True and spoke and not raw and not d.get('quick') and not meta[look].get('intro') and not meta[look].get('parts_spoken'):
                 runs = sum(len(t.split()) for t in spoke) * 0.4 + len(spoke) * 1.3
                 hold = min(SEAM_HOLD, SEAM_GAP - runs)
                 if hold < 1:
@@ -970,6 +1066,11 @@ class H(SimpleHTTPRequestHandler):
                     warnings = list(warnings or []) + ['this first part plays for about %d s and the rest of an answer takes about %d s to reach him, so it was kept back %.0f s to avoid a silence in the middle. A first part of two or three steps goes out at once; so does a whole answer sent in one reply.' % (round(runs), SEAM_GAP, hold)]
             if look in meta and spoke:
                 meta[look]['parts_spoken'] = meta[look].get('parts_spoken', 0) + 1
+                late = time.time() - taken_at.get(look, time.time())
+                if meta[look]['parts_spoken'] == 1 and not raw and meta[look].get('why') == 'ask' and not meta[look].get('intro') and late > (30 if meta[look].get('sent_before') else 19):
+                    warnings = list(warnings or []) + ['his first words came %d s after you were shown this (the aim is about thirteen): next time send a glow or a note at once, or the opening two steps, before composing the rest' % late]
+            elif look in meta:
+                meta[look]['sent_before'] = True
             gate = {'ev': threading.Event(), 'seq': None} if hold else None
             if lines and vok:
                 threading.Thread(target=speak_steps, args=(lines, 'f%d-%d' % (int(time.time()), seq), seq, bool(meta.get(look, {}).get('test')) or look not in meta, gate), daemon=True).start()
@@ -1014,6 +1115,28 @@ class H(SimpleHTTPRequestHandler):
                 added = state.setdefault('added', {}).pop(look, None)
                 clearer = state.setdefault('clearer', {}).pop(look, None)
             return self.js(dict({'ok': True, 'answered_after_s': took, 'new_looks_waiting': len(looks)}, **({'warnings': warnings} if warnings else {}), **({'superseded': True} if over else {}), **({'he_added': added} if added else {}), **({'clearer_picture': clearer} if clearer else {})))
+        if u.path == '/full':            # glasses: the picture of a look at the camera's own size, for a watcher who wants to look closer
+            look = q.get('look') or ''
+            ok = bool(re.fullmatch(r'[0-9]{4}-[0-9]{4}', look)) and look in meta and look not in fulls and body[:2] == b'\xff\xd8' and time.time() - meta[look].get('t', 0) < 60
+            if ok:
+                try:
+                    i, wh = 2, None                           # the size is in the JPEG's own header
+                    while i + 9 < len(body) and body[i] == 0xFF:
+                        mk, ln = body[i + 1], int.from_bytes(body[i + 2:i + 4], 'big')
+                        if 0xC0 <= mk <= 0xCF and mk not in (0xC4, 0xC8, 0xCC):
+                            wh = (int.from_bytes(body[i + 7:i + 9], 'big'), int.from_bytes(body[i + 5:i + 7], 'big'))
+                            break
+                        i += 2 + ln
+                    assert wh and 600 <= wh[0] <= 4096 and 300 <= wh[1] <= 4096
+                    dest = os.path.join(ROOT, 'looks', look + '.full.jpg')
+                    open(dest, 'wb').write(body)
+                    fulls[look] = (dest, wh[0], wh[1])
+                    for k in list(fulls)[:-8]:
+                        fulls.pop(k, None)
+                except Exception as e:
+                    ok = False
+                    log('full-failed', look=look, why=str(e)[:120])
+            return self.js({'ok': ok})
         if u.path == '/repic':           # glasses: the same view again, a moment later, with his hand out of the way (same frame, so positions mean the same)
             try:
                 d = json.loads(body)
@@ -1156,7 +1279,7 @@ class H(SimpleHTTPRequestHandler):
 if __name__ == '__main__':
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8822
     for f in os.listdir(os.path.join(ROOT, 'looks')):      # pictures are copied for each watcher as it takes them; yesterday's copies are of no use to anyone
-        if f.startswith('w-') and time.time() - os.path.getmtime(os.path.join(ROOT, 'looks', f)) > 3600:
+        if (f.startswith('w-') or f.endswith('.full.jpg')) and time.time() - os.path.getmtime(os.path.join(ROOT, 'looks', f)) > 3600:
             try:
                 os.remove(os.path.join(ROOT, 'looks', f))
             except OSError:

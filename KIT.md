@@ -45,6 +45,7 @@ Things behind a real object stay visible through it, like an X-ray. Use this fre
 | `{"type":"area","pts":[[u,v],[u,v],[u,v],[u,v]],"color":"cream"}` | a soft filled patch over a real region (three or more corners, in order): light up a plate, a panel, a stretch of floor |
 | `{"type":"circle","at":[u,v],"r":0.06,"ry":0.05}` | the plain ring round a thing (never drawn narrower than 0.03). `spot` is the same as a soft filled disc; `{"type":"x","at":[u,v]}` a cross: not this one |
 | `{"type":"measure","from":[u,v],"to":[u,v],"text":"80 cm"}` | a dimension line between two points, with its figure |
+| `{"type":"tip","show":"hand down"}` | a small moving picture of a gesture, played by the tutorial's own hand of light, for a word of advice about using the glasses: `pinch` (one quick pinch and the hand falls away), `hand down` (the hand dropping out of the view), `speak` (pinch held while a speech bubble fills), `circle` (pinch held and drawn round in a ring). It finds a place beside the subject, about arm's length away, and leaves by itself after a few seconds (`at`, `size`, `life` if you want otherwise). Only for that purpose |
 | `{"type":"hoop","at":[u,v],"r":0.06}` | a ring of light with real thickness standing round the thing in the room (`spin`, `tilt`, `width`); `bubble` is a sphere of light round it, `beam` a shaft of light on it. None of the three has been used yet |
 
 ## Motion in the room
