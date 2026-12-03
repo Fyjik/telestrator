@@ -121,7 +121,7 @@ def stt_raw(data, mime):
         key = open(kf).read().strip()
         bd = '----tele%d%d' % (int(time.time() * 1000), threading.get_ident() % 100000)
         ext = 'mp4' if 'mp4' in mime else ('mp3' if 'mpeg' in mime else 'webm')
-        parts = [b'--' + bd.encode() + b'\r\nContent-Disposition: form-data; name="model_id"\r\n\r\nscribe_v1\r\n',
+        parts = [b'--' + bd.encode() + b'\r\nContent-Disposition: form-data; name="model_id"\r\n\r\nscribe_v2\r\n',
                  b'--' + bd.encode() + b'\r\nContent-Disposition: form-data; name="language_code"\r\n\r\nen\r\n',
                  b'--' + bd.encode() + b'\r\nContent-Disposition: form-data; name="tag_audio_events"\r\n\r\nfalse\r\n',
                  b'--' + bd.encode() + ('\r\nContent-Disposition: form-data; name="file"; filename="q.%s"\r\nContent-Type: %s\r\n\r\n' % (ext, mime.split(';')[0])).encode() + data + b'\r\n',
@@ -172,6 +172,21 @@ def hear_around(segs, patient):
 
 
 CUE = re.compile(r"^(?:(?:and|so|but|ok|okay|wait|hey|oh|well|right|hmm|um|then)[, ]+)*(?:what|what's|why|how|when|where|who|whose|which|can|could|would|will|is|are|was|were|do|does|did|should|tell|show|explain|draw|zoom|say|give|point|compare|again|more|go on|keep going|claude)\b", re.I)
+
+
+def jpeg_size(path):
+    """Width and height of a JPEG file, from its own header."""
+    try:
+        b = open(path, 'rb').read(200000)
+        i = 2
+        while i + 9 < len(b) and b[i] == 0xFF:
+            mk, ln = b[i + 1], int.from_bytes(b[i + 2:i + 4], 'big')
+            if 0xC0 <= mk <= 0xCF and mk not in (0xC4, 0xC8, 0xCC):
+                return int.from_bytes(b[i + 7:i + 9], 'big'), int.from_bytes(b[i + 5:i + 7], 'big')
+            i += 2 + ln
+    except OSError:
+        pass
+    return None
 
 
 def for_claude(text, recent):
@@ -393,8 +408,7 @@ def ring(why):
 
 
 SEAM_GAP = 11.0      # about how long the rest of an answer takes to arrive after its first part (measured: 4 to 12.5 s)
-SEAM_HOLD = 5.0      # the longest a first part is kept back
-fulls = {}           # look -> (file, width, height): the picture at the camera's own size, while it is of use (swept at the next start)
+SEAM_HOLD = 1.5      # the longest a thin first part is kept back: "the slightest, like very slight" (he wants answers in pieces and the first words soon; a pause that still opens is covered by the page's "there's more…")
 kept_back = {}       # look -> a first part being kept back: {'d', 'gate', 't'}
 
 
@@ -445,7 +459,7 @@ def speak_later(text, name, for_seq, test=False, gate=None):
 # ---------- checking an answer before it goes out, and drawings the watcher has saved for reuse
 BASIC = {'script', 'glow', 'radiate', 'callout', 'point', 'trace', 'corners', 'underline', 'circle', 'spot', 'x', 'arrow', 'stroke', 'label', 'text', 'card', 'measure', 'area', 'mover', 'model', 'hoop', 'bubble', 'beam', 'tip',
          'sketch', 'svg', 'flow', 'rays', 'currents', 'drops', 'wave', 'count', 'timeline', 'graph', 'figure', 'brace', 'sweep', 'orbit', 'arc', 'ruler', 'loupe'}
-TOPKEYS = {'sfx', 'say', 'style', 'depth', 'items', 'hold', 'keep', 'moving', 'look_style', 'steps', 'skip', 'more', 'subject', 'clear', 'look', 'now', 'erase', 'note', 'quick'}
+TOPKEYS = {'sfx', 'say', 'style', 'depth', 'items', 'hold', 'keep', 'moving', 'look_style', 'steps', 'skip', 'more', 'subject', 'clear', 'look', 'now', 'erase', 'note', 'quick', 'light'}
 SLOP = ['fascinating', 'essentially', 'basically', 'testament', 'interestingly', 'in a sense', 'the key is', 'beautifully', 'remarkabl', 'incredibl', 'it turns out', 'delve', 'tapestry', 'not just', 'more than just']
 
 
@@ -735,7 +749,7 @@ class H(SimpleHTTPRequestHandler):
                     m['next_picture'] = handed(ks[who] + 1, who)
                     m['waiting_s'] = round(time.time() - m.pop('t', time.time()), 1)
                     m = for_watcher(m)
-                    for k in ('size', 'mode', 'since_last_s', 'during_answer', 'test', 'prefer'):      # the server's own business, not the watcher's
+                    for k in ('size', 'mode', 'since_last_s', 'during_answer', 'test', 'prefer', 'heard_from'):      # the server's own business, not the watcher's
                         m.pop(k, None)
                     prev = [h for h in history if h['look'] != take][-2:]
                     if m.get('why') != 'glance' and not m.get('intro'):
@@ -746,7 +760,8 @@ class H(SimpleHTTPRequestHandler):
                         log('roll', look=take, **m['try'])
                     if not m.get('test'):
                         t_look = meta[take].get('t', time.time())
-                        earlier = talk_between(t_look - 150, t_look - 32)     # what was said before the half minute that already comes with the look
+                        hf = meta[take].get('heard_from')            # how far back the look's own sound reaches; talk before that was written down as it was said
+                        earlier = talk_between(t_look - 150, t_look - 32 if hf is None else t_look - float(meta[take].get('held_s') or 0) - 1.5 - float(hf))
                         if earlier:
                             m['said_earlier'] = earlier[-700:]
                     if not m.get('test'):                     # memory, for asked and unasked looks alike
@@ -810,8 +825,9 @@ class H(SimpleHTTPRequestHandler):
             except ValueError:
                 return self.js({'error': 'zoom.sh LOOK_ID u v [width]: three numbers, in the picture\'s own unit'}, 400)
             size = meta[look].get('size') or [1000, 563]
-            fl = fulls.get(look)
-            src, W, Hh = (fl[0], fl[1], fl[2]) if fl and os.path.exists(fl[0]) else (meta[look]['picture'], size[0], size[1])
+            src = meta[look]['picture']
+            W, _ = jpeg_size(src) or (size[0], size[1])      # asked looks arrive at the camera's own size; the scene is the top of the picture (a closer view of a mark may sit under it)
+            Hh = int(round(W * size[1] / float(size[0])))
             cw = int(round(wf * W)) // 2 * 2
             ch = min(Hh, int(round(cw * .62))) // 2 * 2
             x = int(min(max(0, u0 * W - cw / 2), W - cw))
@@ -828,8 +844,8 @@ class H(SimpleHTTPRequestHandler):
             except Exception as e:
                 log('zoom-failed', look=look, why=str(e)[:160])
                 return self.js({'none': True, 'why': 'the closer view could not be made'})
-            log('zoom', look=look, at=[u0, v0], w=wf, finer=bool(fl))
-            return self.js({'picture': dest, 'shows': {'u': [round(x / W, 3), round((x + cw) / W, 3)], 'v': [round(y / W, 3), round((y + ch) / W, 3)]}, 'finer': bool(fl), 'positions': 'still read them off the look\'s own picture, or work them out from `shows` (left to right is u, top to bottom is v)'})
+            log('zoom', look=look, at=[u0, v0], w=wf, px=W)
+            return self.js({'picture': dest, 'shows': {'u': [round(x / W, 3), round((x + cw) / W, 3)], 'v': [round(y / W, 3), round((y + ch) / W, 3)]}, 'enlarged': round(1000.0 / cw, 1), 'from_px': W, 'positions': 'still read them off the look\'s own picture, or work them out from `shows` (left to right is u, top to bottom is v)'})
         if u.path == '/peek':            # watcher: show me what he is looking at now
             if not self.local():
                 return self.send_error(403)
@@ -954,7 +970,7 @@ class H(SimpleHTTPRequestHandler):
                 m = {'look': i, 'picture': p, 'why': d.get('why', 'ask'), 't': time.time()}
                 if isinstance(d.get('hand'), dict) and d['hand'].get('tip_m'):
                     m['hand_m'] = d['hand']['tip_m']
-                for k in ('said', 'pointing', 'size', 'zoom', 'mode', 'depth_m', 'depths', 'since_last_s', 'voice', 'held_s', 'speech', 'drawn', 'your_drawing_is_showing', 'hand_in_the_way', 'beginner', 'prefer', 'said_before', 'said_before_gap_s', 'motion', 'test', 'during_answer', 'intro', 'seconds_ago'):
+                for k in ('said', 'pointing', 'size', 'zoom', 'mode', 'depth_m', 'depths', 'since_last_s', 'voice', 'held_s', 'heard_from', 'speech', 'drawn', 'your_drawing_is_showing', 'hand_in_the_way', 'beginner', 'prefer', 'said_before', 'said_before_gap_s', 'motion', 'test', 'during_answer', 'intro', 'seconds_ago'):
                     if d.get(k) is not None:
                         m[k] = d[k]
                 meta[i] = m
@@ -1062,8 +1078,6 @@ class H(SimpleHTTPRequestHandler):
                 hold = min(SEAM_HOLD, SEAM_GAP - runs)
                 if hold < 1:
                     hold = 0
-                else:
-                    warnings = list(warnings or []) + ['this first part plays for about %d s and the rest of an answer takes about %d s to reach him, so it was kept back %.0f s to avoid a silence in the middle. A first part of two or three steps goes out at once; so does a whole answer sent in one reply.' % (round(runs), SEAM_GAP, hold)]
             if look in meta and spoke:
                 meta[look]['parts_spoken'] = meta[look].get('parts_spoken', 0) + 1
                 late = time.time() - taken_at.get(look, time.time())
@@ -1086,6 +1100,10 @@ class H(SimpleHTTPRequestHandler):
             if hold:
                 with cv:
                     kept_back[look] = {'d': d, 'gate': gate, 't': time.time()}
+                    if d.get('light') is not False and (isinstance(d.get('subject'), list) or steps):      # meanwhile the thing itself lights up: found, and more is on its way
+                        state['seq'] += 1
+                        feed.append({'seq': state['seq'], 'type': 'found', 'look': look, 'subject': d.get('subject'), 'depth': d.get('depth'), 'style': d.get('style'), 'steps': [{'items': (steps[0].get('items') or [])[:1]}] if steps and isinstance(steps[0], dict) else None})
+                        cv.notify_all()
                 threading.Timer(hold, release, args=(look, 'its time was up')).start()
             else:
                 with cv:
@@ -1115,28 +1133,6 @@ class H(SimpleHTTPRequestHandler):
                 added = state.setdefault('added', {}).pop(look, None)
                 clearer = state.setdefault('clearer', {}).pop(look, None)
             return self.js(dict({'ok': True, 'answered_after_s': took, 'new_looks_waiting': len(looks)}, **({'warnings': warnings} if warnings else {}), **({'superseded': True} if over else {}), **({'he_added': added} if added else {}), **({'clearer_picture': clearer} if clearer else {})))
-        if u.path == '/full':            # glasses: the picture of a look at the camera's own size, for a watcher who wants to look closer
-            look = q.get('look') or ''
-            ok = bool(re.fullmatch(r'[0-9]{4}-[0-9]{4}', look)) and look in meta and look not in fulls and body[:2] == b'\xff\xd8' and time.time() - meta[look].get('t', 0) < 60
-            if ok:
-                try:
-                    i, wh = 2, None                           # the size is in the JPEG's own header
-                    while i + 9 < len(body) and body[i] == 0xFF:
-                        mk, ln = body[i + 1], int.from_bytes(body[i + 2:i + 4], 'big')
-                        if 0xC0 <= mk <= 0xCF and mk not in (0xC4, 0xC8, 0xCC):
-                            wh = (int.from_bytes(body[i + 7:i + 9], 'big'), int.from_bytes(body[i + 5:i + 7], 'big'))
-                            break
-                        i += 2 + ln
-                    assert wh and 600 <= wh[0] <= 4096 and 300 <= wh[1] <= 4096
-                    dest = os.path.join(ROOT, 'looks', look + '.full.jpg')
-                    open(dest, 'wb').write(body)
-                    fulls[look] = (dest, wh[0], wh[1])
-                    for k in list(fulls)[:-8]:
-                        fulls.pop(k, None)
-                except Exception as e:
-                    ok = False
-                    log('full-failed', look=look, why=str(e)[:120])
-            return self.js({'ok': ok})
         if u.path == '/repic':           # glasses: the same view again, a moment later, with his hand out of the way (same frame, so positions mean the same)
             try:
                 d = json.loads(body)
