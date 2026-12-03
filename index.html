@@ -29,13 +29,13 @@
   #goWin { display: block; margin-top: 10px; margin-bottom: auto; color: #77758a; font-size: 15px; text-decoration: none; border-bottom: 1px dotted rgba(255, 255, 255, .2); padding-bottom: 1px; }
   #goWin:hover { color: var(--soft); }
   #start button:disabled { background: rgba(255, 255, 255, .04); border-color: rgba(255, 255, 255, .1); color: #6f6d7c; text-shadow: none; animation: none; box-shadow: none; cursor: default; } #start button.alt:disabled { background: none; border: 0; }
-  .opts { display: flex; gap: 8px 10px; flex-wrap: wrap; justify-content: center; margin-top: 30px; max-width: 800px; }
-  label.opt { display: flex; gap: 9px; align-items: center; padding: 6px 13px 6px 8px; border-radius: 999px; color: var(--soft); font-size: 15px; background: rgba(255, 255, 255, .03); box-shadow: 0 0 0 1px rgba(255, 255, 255, .09) inset; cursor: pointer; transition: color .2s, box-shadow .2s; }
-  label.opt.sel { padding: 6px 8px 6px 13px; } label.opt select { font: inherit; color: var(--ink); background: transparent; border: 0; outline: 0; max-width: 210px; cursor: pointer; } label.opt select option { color: #111; }
+  .opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 30px auto 0; width: min(660px, 92vw); } @media (max-width: 620px) { .opts { grid-template-columns: 1fr; } }
+  label.opt { display: flex; gap: 11px; align-items: center; padding: 11px 14px; border-radius: 14px; color: var(--soft); font-size: 15.5px; line-height: 1.2; text-align: left; background: rgba(255, 255, 255, .035); box-shadow: 0 0 0 1px rgba(255, 255, 255, .08) inset; cursor: pointer; transition: color .2s, box-shadow .2s, background .2s; }
+  label.opt.sel { grid-column: 1 / -1; justify-content: space-between; padding: 9px 12px 9px 16px; } label.opt select { font: inherit; color: var(--ink); background: rgba(255, 255, 255, .06); border: 0; outline: 0; border-radius: 10px; padding: 7px 10px; flex: 1; max-width: 420px; margin-left: 14px; cursor: pointer; } label.opt select option { color: #111; }
   label.opt input { appearance: none; -webkit-appearance: none; width: 34px; height: 20px; border-radius: 999px; background: rgba(255, 255, 255, .12); position: relative; margin: 0; flex: none; transition: background .2s; cursor: pointer; }
   label.opt input::after { content: ""; position: absolute; left: 2px; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: #cfcbd9; transition: transform .2s, background .2s; }
   label.opt input:checked { background: linear-gradient(100deg, var(--a), var(--b), var(--c)); } label.opt input:checked::after { transform: translateX(14px); background: #fff; }
-  label.opt:has(input:checked) { color: var(--ink); box-shadow: 0 0 0 1px rgba(255, 200, 210, .32) inset; }
+  label.opt:has(input:checked) { color: var(--ink); background: rgba(255, 190, 210, .06); box-shadow: 0 0 0 1px rgba(255, 200, 210, .34) inset; }
   #msg { min-height: 1.5em; color: #ffb199; margin-top: 14px; }
   #again { position: fixed; inset: 0; z-index: 7; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; padding: 24px; cursor: pointer; background: radial-gradient(60% 46% at 30% 20%, rgba(255, 190, 150, .14), transparent 70%), radial-gradient(56% 46% at 76% 70%, rgba(190, 150, 255, .15), transparent 70%), #07080c; }
   #again.on { display: flex; }
@@ -62,8 +62,8 @@
   <button id="goSkip" class="alt" disabled>Skip the tutorial</button>
   <div class="opts">
     <label class="opt"><input type="checkbox" id="optVoice" checked> Speaks aloud</label>
-    <label class="opt"><input type="checkbox" id="optGlance" checked> Offers things to ask about</label>
-    <label class="opt"><input type="checkbox" id="optCal"> Line the drawings up first</label>
+    <label class="opt"><input type="checkbox" id="optGlance" checked> Offers things to ask</label>
+    <label class="opt"><input type="checkbox" id="optCal"> Line up drawings first</label>
     <label class="opt sel">Voice <select id="optVoiceId"><option value="mark">Mark: natural, easy, like a friend</option><option value="lowell">Lowell: warm, easy, American</option><option value="alice">Alice: clear British teacher</option><option value="cedric">Cedric: deep British narrator</option><option value="jessica">Jessica: bright and playful</option><option value="hale">Hale: lively, expressive</option></select></label>
   </div>
   <input type="checkbox" id="optTut" hidden>
@@ -104,7 +104,7 @@ const str = (x, n) => (x === undefined || x === null) ? '' : String(x).slice(0, 
 let seed = 7; const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 
 // ---------- settings he can change while it runs
-const PREF = { voice: true, glance: true, voiceId: 'mark' }; try { Object.assign(PREF, JSON.parse(localStorage.getItem('tele_pref3') || '{}')); } catch (e) {} if (!PREF.v4) { PREF.v4 = 1; PREF.voiceId = 'mark'; }   /* a new default voice (Dec 2026): everyone starts on it once, and may choose another */
+const PREF = { voice: true, glance: true, voiceId: 'mark' }; try { Object.assign(PREF, JSON.parse(localStorage.getItem('tele_pref3') || '{}')); } catch (e) {} if (!PREF.v4) { PREF.v4 = 1; PREF.voiceId = 'mark'; } if (!PREF.v5) { PREF.v5 = 1; PREF.glance = true; }   /* offers are on for everyone once (they replaced the unasked remarks some had switched off); after that the switch is his */   /* a new default voice (Dec 2026): everyone starts on it once, and may choose another */
 const savePref = () => { try { localStorage.setItem('tele_pref3', JSON.stringify(PREF)); } catch (e) {} };
 // ---------- state
 const S = { mode: null, since: 0, now: 0, pending: new Map(), cancelled: new Set(), queued: new Map(), groups: [], watching: false,
