@@ -1,0 +1,1177 @@
+#!/usr/bin/env python3
+# Telestrator server. The glasses page posts a picture ("look"); a watcher (Claude) takes it with /next and answers with /draw;
+# the page collects the drawing from /feed. /next, /draw and /state answer only on this Mac, never through the tunnel.
+# python3 server.py [port]   (default 8822)
+import base64, json, os, random, re, shutil, subprocess, sys, threading, time, urllib.request
+from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+from urllib.parse import urlparse, parse_qs
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+MAXB = 8 * 1024 * 1024
+STATIC = re.compile(r'^/(index\.html|three\.min\.js|kit\.js|scribe\.js|fonts/[A-Za-z0-9.-]+\.(woff2|ttf)|audio/[a-z0-9-]+\.(m4a|mp3)|probe/(index\.html)?)?$')
+VOICE = os.environ.get('TELE_VOICE', 'Daniel')
+cv = threading.Condition()
+looks = []          # queue of look ids not yet handed to a watcher
+meta = {}           # id -> metadata
+feed = []           # commands for the glasses, each with a seq
+history = []        # the last few looks: what he asked and what was said back, so any watcher can pick up the thread
+state = {'seq': 0, 'n': 0, 'k': 0, 'watcher': 0.0, 'waiting': 0, 'stop': False, 'page': 0.0}
+live = []           # questions still wanted: the one being answered, and any he pinched for while it was (those wait their turn)
+dead = set()        # questions he has moved on from: a watcher still on one is told so
+RUN = time.strftime('%H%M%S')
+
+
+def handed(k, who=''):
+    """Where the k-th picture handed to this watcher is put. Known in advance, so the watcher can ask for its next one before it exists. Each watcher has its own sequence."""
+    return os.path.join(ROOT, 'looks', 'w-%s-%s%d.jpg' % (RUN, re.sub(r'[^A-Za-z0-9]', '', who)[:8], k))
+
+
+def log(kind, **k):
+    with open(os.path.join(ROOT, 'events.log'), 'a') as f:
+        f.write(json.dumps(dict(t=round(time.time(), 2), kind=kind, **k)) + '\n')
+
+
+def untag(text):
+    """Delivery directions like [warmly] are for the v4 voices; every other voice would read them aloud."""
+    return re.sub(r'\s{2,}', ' ', re.sub(r'\[[^\]]{1,40}\]', '', text)).strip()
+
+
+VOICES = {'lowell': 'XxGp0QgHUscY6yYqUxAi', 'alice': 'Xb7hH8MSUJpSbSDYk0k2', 'cedric': 'VvVVKaa2nHZpbZdtSRSX', 'jessica': 'cgSgspJ2msm6clMCkdW9', 'hale': 'wWWn96OtTHu1sn8SRGEr'}   # the voices offered on the start page
+
+
+def eleven(text, name):
+    """ElevenLabs, if Hemanth has put an API key in elevenlabs.key (optional elevenlabs.json: {"voice": id, "model": id}). Returns the file path or None."""
+    kf = os.path.join(ROOT, 'elevenlabs.key')
+    if not os.path.exists(kf):
+        return None
+    try:
+        key = open(kf).read().strip()
+        cfg = {'voice': 'XxGp0QgHUscY6yYqUxAi', 'model': 'eleven_v4_turbo', 'chars_per_day': 60000}
+        cf = os.path.join(ROOT, 'elevenlabs.json')
+        if os.path.exists(cf):
+            cfg.update(json.load(open(cf)))
+        if state.get('voice') in VOICES.values():      # the voice chosen on the start page
+            cfg['voice'] = state['voice']
+        uf = os.path.join(ROOT, 'audio', 'usage.json')            # a daily ceiling, so a long day cannot drain his credits
+        use = json.load(open(uf)) if os.path.exists(uf) else {}
+        day = time.strftime('%Y-%m-%d')
+        if use.get(day, 0) + len(text) > cfg['chars_per_day']:
+            log('eleven-skipped', why='daily ceiling reached')
+            tell_voice('Voice budget for today is used up')
+            return None
+        use = {day: use.get(day, 0) + len(text)}
+        json.dump(use, open(uf, 'w'))
+        req = urllib.request.Request('https://api.elevenlabs.io/v1/text-to-speech/%s/stream?output_format=mp3_44100_64' % cfg['voice'],
+                                     data=json.dumps({'text': (text if '_v4' in cfg['model'] or '_v3' in cfg['model'] else untag(text))[:1200], 'model_id': cfg['model']}).encode(),
+                                     headers={'xi-api-key': key, 'Content-Type': 'application/json', 'Accept': 'audio/mpeg'})
+        data = urllib.request.urlopen(req, timeout=12).read()
+        if len(data) < 500:
+            raise ValueError('short reply')
+        open(os.path.join(ROOT, 'audio', name + '.mp3'), 'wb').write(data)
+        return 'audio/' + name + '.mp3'
+    except Exception as e:
+        log('eleven-failed', why=str(e)[:200])
+        return None
+
+
+voice_state = {'told': 0.0}
+
+
+def tell_voice(text):
+    """One short notice on the glasses, at most every ten minutes, when the usual voice cannot be used."""
+    if time.time() - voice_state['told'] < 600:
+        return
+    voice_state['told'] = time.time()
+    with cv:
+        state['seq'] += 1
+        feed.append({'seq': state['seq'], 'type': 'notice', 'text': text})
+        cv.notify_all()
+
+
+def speak(text, name, test=False):
+    """Render a line to audio/<name>.*: ElevenLabs when a key is there, else the Mac's own voice. Returns the path to serve, or None."""
+    t0 = time.time()
+    got = None if test else eleven(text, name)
+    if not got and not test and os.path.exists(os.path.join(ROOT, 'elevenlabs.key')):
+        got = eleven(text, name + 'r')          # one more try: most failures are a passing network fault
+        if not got:
+            tell_voice('Using the plain voice for now')
+    if not got:
+        out = os.path.join(ROOT, 'audio', name + '.m4a')
+        try:
+            subprocess.run(['say', '-v', VOICE, '-r', '168', '-o', out, '--file-format=m4af', '--data-format=aac', untag(text)[:1200]], timeout=25, check=True)
+            got = 'audio/' + name + '.m4a' if os.path.getsize(out) > 500 else None
+        except Exception as e:
+            log('say-failed', why=str(e)[:200])
+    log('voice', file=got, took_s=round(time.time() - t0, 2))
+    return got
+
+
+def stt_raw(data, mime):
+    """One piece of sound to ElevenLabs speech to text (same key). Returns the reply, with its timed words, or None."""
+    kf = os.path.join(ROOT, 'elevenlabs.key')
+    if not os.path.exists(kf):
+        return None
+    try:
+        key = open(kf).read().strip()
+        bd = '----tele%d%d' % (int(time.time() * 1000), threading.get_ident() % 100000)
+        ext = 'mp4' if 'mp4' in mime else ('mp3' if 'mpeg' in mime else 'webm')
+        parts = [b'--' + bd.encode() + b'\r\nContent-Disposition: form-data; name="model_id"\r\n\r\nscribe_v1\r\n',
+                 b'--' + bd.encode() + b'\r\nContent-Disposition: form-data; name="language_code"\r\n\r\nen\r\n',
+                 b'--' + bd.encode() + b'\r\nContent-Disposition: form-data; name="tag_audio_events"\r\n\r\nfalse\r\n',
+                 b'--' + bd.encode() + ('\r\nContent-Disposition: form-data; name="file"; filename="q.%s"\r\nContent-Type: %s\r\n\r\n' % (ext, mime.split(';')[0])).encode() + data + b'\r\n',
+                 b'--' + bd.encode() + b'--\r\n']
+        req = urllib.request.Request('https://api.elevenlabs.io/v1/speech-to-text', data=b''.join(parts), headers={'xi-api-key': key, 'Content-Type': 'multipart/form-data; boundary=' + bd})
+        return json.loads(urllib.request.urlopen(req, timeout=10).read())
+    except Exception as e:
+        log('stt-failed', why=str(e)[:200])
+        return None
+
+
+def stt(data, mime):
+    """His spoken question, as words. Returns (text, ok)."""
+    t0 = time.time()
+    out = stt_raw(data, mime)
+    if out is None:
+        return '', False
+    text = re.sub(r'\([^)]{0,30}\)', '', (out.get('text') or '')).strip()      # drops notes like (silence)
+    log('heard', text=text[:200], took_s=round(time.time() - t0, 2), bytes=len(data))
+    return text, True
+
+
+def hear_around(segs, patient):
+    """Several short pieces of sound from round a pinch, each {data, t0, t1} with times in seconds from the start of the pinch.
+    All are transcribed at once. Returns (said during the pinch, said before it, seconds between the two, ok)."""
+    t0 = time.time()
+    res = [None] * len(segs)
+    done = [False] * len(segs)
+
+    def work(i, sg):
+        try:
+            head, b64 = sg['data'].split(',', 1)
+            res[i] = stt_raw(base64.b64decode(b64), head[5:].split(';base64')[0] or 'audio/webm')
+        except Exception as e:
+            log('stt-failed', why=str(e)[:200])
+        done[i] = True
+    ths = [threading.Thread(target=work, args=(i, sg), daemon=True) for i, sg in enumerate(segs)]
+    for t in ths:
+        t.start()
+    for i, t in enumerate(ths):                      # the piece that holds the pinch is worth waiting for; talk from before it is not worth much delay
+        holds_pinch = float(segs[i].get('t1') or 0) > -0.3
+        limit = (9.0 if patient else 2.5) if holds_pinch else 1.8
+        t.join(max(0.05, limit - (time.time() - t0)))
+    words = []
+    for sg, out in zip(segs, res):
+        for w in (out or {}).get('words') or []:
+            if w.get('type') == 'word' and w.get('text'):
+                words.append((float(sg.get('t0') or 0) + float(w.get('start') or 0), float(sg.get('t0') or 0) + float(w.get('end') or 0), w['text'].strip()))
+    words.sort()
+    during = ' '.join(w[2] for w in words if w[1] > -0.35)
+    before = [w for w in words if w[1] <= -0.35]
+    gap = round(max(0.0, -before[-1][1]), 1) if before else None
+    before = ' '.join(w[2] for w in before)
+    if len(before) > 420:
+        before = '... ' + before[-400:].split(' ', 1)[-1]
+    ok = any(r is not None for r in res) or not all(done)
+    log('heard', text=during[:200], before=before[:300], gap_s=gap, took_s=round(time.time() - t0, 2), pieces=len(segs), back=sum(1 for r in res if r is not None))
+    return during, before, gap, ok
+
+
+SPOKEN = []      # (when, words) of the lines the voice has said lately: the microphone hears the speaker, and those are not his words
+
+
+def _wl(t):
+    return re.findall(r"[a-z0-9']+", (t or '').lower())
+
+
+TOLD = os.path.join(ROOT, 'told.json')     # how the answers of the last days began, so that he is never given the same lesson twice
+
+
+def told_list():
+    try:
+        return json.load(open(TOLD))
+    except Exception:
+        return []
+
+
+def told_add(line, style=None, drew=None):
+    try:
+        t = told_list()
+        t.append({'day': time.strftime('%d %b'), 'line': line[:110], 'style': style or 'tele', 'drew': (drew or [])[:6]})
+        json.dump(t[-80:], open(TOLD, 'w'))
+    except Exception:
+        pass
+
+
+JOURNAL = os.path.join(ROOT, 'journal.jsonl')   # everything asked and answered, kept for good: one line per reply. Never trimmed; searched on demand (tools/recall.sh)
+
+
+def journal_add(look, why, he_said, lines, style, drew):
+    try:
+        with open(JOURNAL, 'a') as f:
+            f.write(json.dumps({'t': round(time.time()), 'day': time.strftime('%d %b %Y'), 'look': look, 'why': why, 'he_said': he_said or '', 'lines': lines, 'style': style, 'drew': drew}) + '\n')
+    except Exception:
+        pass
+
+
+def recall(q, n=8):
+    """The journal entries that best match some words (or the latest ones, for no words), gathered per look."""
+    words = [w for w in re.findall(r"[a-z']{3,}", (q or '').lower()) if w not in ('the', 'and', 'that', 'this', 'what', 'how', 'why', 'does', 'did', 'with', 'for', 'was', 'are', 'you', 'have', 'has', 'about', 'before', 'talked')]
+    by = {}
+    try:
+        for l in open(JOURNAL):
+            try:
+                r = json.loads(l)
+            except Exception:
+                continue
+            e = by.setdefault(r.get('look') or str(r.get('t')), {'t': r.get('t', 0), 'day': r.get('day'), 'he_asked': '', 'you_said': [], 'drew': []})
+            if r.get('he_said') and not e['he_asked']:
+                e['he_asked'] = r['he_said'][:200]
+            e['you_said'] += r.get('lines') or []
+            e['drew'] += [d for d in (r.get('drew') or []) if d not in e['drew']]
+    except Exception:
+        return []
+    out = []
+    for e in by.values():
+        text = (e['he_asked'] + ' ' + ' '.join(e['you_said'])).lower()
+        score = sum(text.count(w) for w in words) if words else 1
+        if score:
+            out.append((score, e['t'], e))
+    out.sort(key=lambda x: (-x[0], -x[1]) if words else (-x[1],))
+    return [{'day': e['day'], 'he_asked': e['he_asked'] or None, 'you_said': ' '.join(e['you_said'])[:420], 'drew': e['drew'][:8]} for _, _, e in out[:n]]
+
+
+TALK = []            # what has been said near the glasses while they were in use, as it was written down: [{t0, t1, text}], the last forty minutes
+HEARD = os.path.join(ROOT, 'heard.jsonl')     # the same, kept for good
+
+
+def talk_between(a, b):
+    with cv:
+        return ' '.join(q['text'] for q in TALK if q['t1'] > a and q['t0'] < b).strip()
+
+
+def talk_take(data, t0, t1):
+    """One piece of sound from the glasses, sent because it held talk while they were in use: written down, kept, and passed to any watcher already at work."""
+    try:
+        day = time.strftime('%Y%m%d')
+        with cv:
+            u = state.setdefault('talk_use', {})
+            if u.get('day') != day:
+                u.clear()
+                u.update(day=day, s=0.0, told=False)
+            if u['s'] > 3600:                       # an hour of talk a day is plenty; beyond it only pinches are transcribed
+                if not u['told']:
+                    u['told'] = True
+                    log('talk-ceiling', seconds=round(u['s']))
+                return
+            u['s'] += max(0.0, t1 - t0)
+        head, b64 = data.split(',', 1)
+        out = stt_raw(base64.b64decode(b64), head[5:].split(';base64')[0] or 'audio/webm')
+        text = strip_echo(re.sub(r'\([^)]{0,30}\)', '', ((out or {}).get('text') or '')).strip())
+        if not text:
+            return
+        with cv:
+            TALK.append({'t0': t0, 't1': t1, 'text': text})
+            TALK.sort(key=lambda q: q['t0'])
+            while TALK and TALK[0]['t1'] < time.time() - 2400:
+                TALK.pop(0)
+            for lk in live:                         # a watcher is already on a question asked before this was said: it hears it with its next reply
+                if lk not in looks and lk in meta and meta[lk]['t'] < t1 - 1:
+                    ad = state.setdefault('added', {})
+                    ad[lk] = (ad.get(lk, '') + ' ' + text).strip()
+        with open(HEARD, 'a') as f:
+            f.write(json.dumps({'t': round(t0), 'day': time.strftime('%d %b %Y'), 'text': text}) + '\n')
+        log('talk', text=text[:200], secs=round(t1 - t0, 1))
+    except Exception as e:
+        log('talk-failed', why=str(e)[:200])
+
+
+def habits():
+    """How the last twenty answers were drawn: which pens and which tools, most used first. So a watcher can see its own ruts."""
+    t = [q for q in told_list()[-20:] if q.get('style')]
+    if len(t) < 5:
+        return None
+    def top(vals, n):
+        c = {}
+        for v in vals:
+            c[v] = c.get(v, 0) + 1
+        return ', '.join('%s %d' % kv for kv in sorted(c.items(), key=lambda kv: -kv[1])[:n])
+    return {'answers': len(t), 'pens': top([q['style'] for q in t], 6), 'tools': top([d for q in t for d in q.get('drew', [])], 8)}
+
+
+def note_spoken(lines):
+    for l in lines:
+        SPOKEN.append((time.time(), _wl(re.sub(r'\[[^\]]{1,40}\]', ' ', l))))
+    del SPOKEN[:-40]
+
+
+def strip_echo(text, window=150):
+    """Takes out any run of three or more words that the voice itself said in the last couple of minutes."""
+    if not text:
+        return text
+    now, tri, bag = time.time(), set(), set()
+    for t, ws in SPOKEN:
+        if now - t < window:
+            bag.update(ws)
+            for i in range(len(ws) - 2):
+                tri.add(tuple(ws[i:i + 3]))
+    if not tri:
+        return text
+    toks = text.split()
+    norm = [''.join(_wl(w)) for w in toks]
+    idx = [i for i, w in enumerate(norm) if w]
+    drop = set()
+    for a in range(len(idx) - 2):
+        if (norm[idx[a]], norm[idx[a + 1]], norm[idx[a + 2]]) in tri:
+            drop.update(idx[a:a + 3])
+    left = [i for i in idx if i not in drop]
+    if drop and len(left) <= 2 and all(norm[i] in bag for i in left):      # a word or two left over from the same echo
+        return ''
+    return ' '.join(w for i, w in enumerate(toks) if i not in drop and norm[i]).strip() if drop else text
+
+
+KINDS = ['how it works inside, built up and set moving',
+         'how to read it: the clues in view and what each one tells',
+         'what would go wrong without it, shown happening',
+         'a test he can do right now with his hand or his eyes',
+         'a comparison between two real things in view',
+         'one quantity worked out in front of him',
+         'a guess first, then the reveal',
+         'its story in two or three moments, each tied to a part he can see',
+         'follow the path: where the load, heat, water, light, sound, money or people go',
+         'how it was made, in the order the maker did it',
+         'one sharp observation, one mark, and stop',
+         'the same thing at another scale: far smaller than he can see, or its place in something far bigger']
+LEANS = ['the pen on the real thing, hardly anything beside it', 'motion in the room, on the thing where it really happens', 'one drawing that grows step by step',
+         'hand-lettered words, well laid out, with one small drawing', 'something solid standing in the space that he can walk round', 'small figures and what passes between them',
+         'a number made visible', 'what is behind or inside the real thing, drawn through it', 'the floor or a table as the drawing surface']
+STYLES = ['tele', 'chalk', 'neon', 'museum', 'blueprint', 'field']
+LENGTHS = ['one mark and one line, and stop there', 'two beats', 'three beats', 'three beats', 'four or five short beats, each adding one stroke to the same drawing', 'one line to open, then a drawing that plays out with hardly a word']
+TOOLS = ['script', 'glow', 'radiate', 'trace', 'corners', 'underline', 'brace', 'loupe', 'ruler', 'stamp', 'label', 'area', 'hoop', 'beam', 'measure', 'mover', 'flow', 'currents', 'wave', 'sweep', 'orbit', 'arc', 'drops',
+         'chain', 'cycle', 'layers', 'bars', 'gauge', 'seesaw', 'share', 'versus', 'tree', 'timeline', 'graph', 'formula', 'note', 'figure', 'model', 'a sketch with a moving part', 'a drawing placed behind the thing', 'data-z layers in a sketch']
+
+
+def roll():
+    """A nudge drawn at random for the next answer, steered away from the last few, so that answers do not all come out alike."""
+    rec = state.setdefault('rolls', [])
+
+    def pick(name, opts):
+        used = [r.get(name) for r in rec[-3:]]
+        return random.choice([o for o in opts if o not in used] or opts)
+    used = set(t for h in history[-6:] for t in (h.get('drew') or []))
+    fresh = [t for t in TOOLS if t not in used and not any(t in (r.get('tools_nobody_has_used_lately') or []) for r in rec[-2:])] or TOOLS
+    rest = [t for t in TOOLS if t not in fresh]
+    last = rec[-1].get('length') if rec else None
+    r = {'kind_of_answer': pick('kind_of_answer', KINDS), 'lean_on': pick('lean_on', LEANS), 'length': random.choice([o for o in LENGTHS if o != last]), 'style': pick('style', STYLES),
+         'tools_nobody_has_used_lately': (random.sample(fresh, min(3, len(fresh))) + random.sample(rest, min(3, len(rest))))[:3]}
+    rec.append(r)
+    del rec[:-6]
+    return r
+
+
+def ring(why):
+    """Leaves a note that the glasses want a watcher and none is there. tools/doorbell.sh, run by a Claude session, waits for it."""
+    if len(sys.argv) > 1 and sys.argv[1] != '8822':     # a test server on another port must never ring the real bell
+        return
+    try:
+        f = os.path.join(ROOT, 'wake.flag')
+        if not os.path.exists(f):
+            open(f, 'w').write('%s %s\n' % (time.strftime('%H:%M:%S'), why))
+            log('bell', why=why)
+    except Exception:
+        pass
+
+
+def speak_steps(lines, base, for_seq, test=False):
+    """A lesson's lines, rendered in order; each goes out as soon as it is ready, always ahead of where the page has got to."""
+    for i, text in lines:
+        got = speak(text, '%s-%d' % (base, i), test)
+        if got:
+            with cv:
+                state['seq'] += 1
+                feed.append({'seq': state['seq'], 'type': 'audio', 'for': for_seq, 'step': i, 'audio': got})
+                del feed[:-60]
+                cv.notify_all()
+
+
+def speak_later(text, name, for_seq, test=False):
+    """The drawing has already gone out; send the voice after it as soon as it is ready."""
+    got = speak(text, name, test)
+    if got:
+        with cv:
+            state['seq'] += 1
+            feed.append({'seq': state['seq'], 'type': 'audio', 'for': for_seq, 'audio': got})
+            del feed[:-40]
+            cv.notify_all()
+
+
+# ---------- checking an answer before it goes out, and drawings the watcher has saved for reuse
+BASIC = {'script', 'glow', 'radiate', 'callout', 'point', 'trace', 'corners', 'underline', 'circle', 'spot', 'x', 'arrow', 'stroke', 'label', 'text', 'card', 'measure', 'area', 'mover', 'model', 'hoop', 'bubble', 'beam',
+         'sketch', 'svg', 'flow', 'rays', 'currents', 'drops', 'wave', 'count', 'timeline', 'graph', 'figure', 'brace', 'sweep', 'orbit', 'arc', 'ruler', 'loupe', 'use'}
+TOPKEYS = {'sfx', 'say', 'style', 'depth', 'items', 'hold', 'keep', 'moving', 'look_style', 'steps', 'skip', 'more', 'subject', 'clear', 'look', 'now', 'erase'}
+SLOP = ['fascinating', 'essentially', 'basically', 'testament', 'interestingly', 'in a sense', 'the key is', 'beautifully', 'remarkabl', 'incredibl', 'it turns out', 'delve', 'tapestry', 'not just', 'more than just']
+SAVED = os.path.join(ROOT, 'kit', 'saved')
+
+
+def kit_names():
+    try:
+        src = open(os.path.join(ROOT, 'kit.js')).read()
+        return set(re.findall(r'^    (\w+)\(it\)', src, re.M)), set(re.findall(r'^    (\w+)\(a\)', src, re.M))
+    except Exception:
+        return set(), set()
+
+
+def subst(x, w):
+    if isinstance(x, str):
+        for k, v in w.items():
+            x = x.replace('{' + str(k) + '}', str(v))
+        return x
+    if isinstance(x, list):
+        return [subst(i, w) for i in x]
+    if isinstance(x, dict):
+        return {k: subst(v, w) for k, v in x.items()}
+    return x
+
+
+def saved_list():
+    try:
+        return sorted(f[:-5] for f in os.listdir(SAVED) if f.endswith('.json'))
+    except Exception:
+        return []
+
+
+PT_KEYS = ('at', 'to', 'from', 'pivot', 'tip', 'beside', 'subject', 'target')
+
+
+def _num(q):
+    return isinstance(q, (int, float)) and not isinstance(q, bool)
+
+
+def to_page(d, asp, zoom=None):
+    """The watcher measures across and down the picture in one unit, fractions of its WIDTH (so v stops at about 0.56).
+    The page wants v as a fraction of the height. A point placed on the closer view under the picture is mapped back to the scene."""
+    def one(p):
+        if isinstance(p, list) and len(p) >= 2 and _num(p[0]) and _num(p[1]):
+            u, v = p[0], p[1]
+            if zoom and v > 1 / asp + 0.004:
+                x, y, w, h = zoom['rect']
+                b = zoom['box']
+                W = zoom['w']
+                fx = min(1, max(0, (u * W - x) / w))
+                fy = min(1, max(0, (v * W - y) / h))
+                u, v = b[0] + fx * (b[2] - b[0]), b[1] + fy * (b[3] - b[1])
+            else:
+                v = v * asp
+            return [round(u, 4), round(v, 4)] + p[2:]
+        return p
+
+    def pts(v):
+        if isinstance(v, list) and v and isinstance(v[0], list):
+            return [pts(q) for q in v]
+        return one(v)
+
+    def walk(o):
+        if isinstance(o, list):
+            return [walk(q) for q in o]
+        if not isinstance(o, dict):
+            return o
+        t = o.get('type')
+        out = {}
+        for k, v in o.items():
+            if k in PT_KEYS:
+                out[k] = pts(v)
+            elif k in ('pts', 'paths') and t != 'graph':
+                out[k] = pts(v)
+            elif k == 'ry' and _num(v):
+                out[k] = round(v * asp, 4)
+            elif k in ('items', 'steps'):
+                out[k] = walk(v)
+            else:
+                out[k] = v
+        return out
+    return walk(d)
+
+
+def for_watcher(m):
+    """The look as the watcher is told it: positions in its own unit (fractions of the picture's width, both ways)."""
+    size = m.get('size') or [1000, 563]
+    asp = size[0] / float(size[1])
+    def one(p):
+        return [round(p[0], 3), round(p[1] / asp, 3)] + list(p[2:]) if isinstance(p, list) and len(p) >= 2 and _num(p[0]) and _num(p[1]) else p
+    if m.get('pointing'):
+        m['pointing'] = one(m['pointing'])
+    if isinstance(m.get('drawn'), dict):
+        dr = dict(m['drawn'])
+        for k in ('centre', 'from', 'to'):
+            if k in dr:
+                dr[k] = one(dr[k])
+        if isinstance(dr.get('box'), list) and len(dr['box']) == 4:
+            b = dr['box']
+            dr['box'] = [round(b[0], 3), round(b[1] / asp, 3), round(b[2], 3), round(b[3] / asp, 3)]
+        m['drawn'] = dr
+    m['v_max'] = round(1 / asp, 3)
+    if m.pop('zoom', None):
+        m['closer_view'] = True
+    return m
+
+
+def prepare(d, vmax=1.0):
+    """Swap in saved drawings ("use"), store new ones ("save_as"), and return a list of plain-language warnings about likely mistakes."""
+    tools, parts = kit_names()
+    warn = []
+
+    def W(m):
+        if m not in warn and len(warn) < 7:
+            warn.append(m)
+
+    def point(v, name):
+        if v is None:
+            return
+        if not (isinstance(v, list) and len(v) >= 2 and all(isinstance(q, (int, float)) for q in v[:2])):
+            return W('%s should be [u, v]' % name)
+        if not (-0.05 <= v[0] <= 1.05 and -0.05 <= v[1] <= vmax + 0.04):
+            W('%s %s is outside the picture: u runs 0 to 1 and v runs 0 to %.2f (both are fractions of the WIDTH)' % (name, v[:2], vmax) if vmax < 0.99 else '%s %s is outside the picture' % (name, v[:2]))
+
+    def spoken(text, where):
+        if not isinstance(text, str):
+            return
+        plain = re.sub(r'\[[^\]]{1,40}\]', '', text)
+        n = len(plain.split())
+        if n > 24:
+            W('%s is %d words; keep a spoken line under 18, one fact in each' % (where, n))
+        if len(re.findall(r'\[[^\]]{1,40}\]', text)) > 1:
+            W('%s has more than one delivery tag; use one at most' % where)
+        if plain.count('...') + plain.count('\u2026') > 1:
+            W('%s leans on ellipses; use full stops' % where)
+        low = plain.lower()
+        for w in SLOP:
+            if w in low:
+                W('%s uses "%s": say the plain thing instead' % (where, w))
+                break
+
+    def items(lst, where):
+        if not isinstance(lst, list):
+            return lst
+        if len(lst) > 7:
+            W('%s has %d items; a step reads best with one to four' % (where, len(lst)))
+        out = []
+        for it in lst:
+            if not isinstance(it, dict):
+                W('%s has an entry that is not an item' % where)
+                continue
+            if it.get('type') == 'use':
+                f = os.path.join(SAVED, re.sub(r'[^a-z0-9_-]', '', str(it.get('name', '')).lower()) + '.json')
+                if not os.path.exists(f):
+                    W('no saved drawing called "%s"; saved: %s' % (it.get('name'), ', '.join(saved_list()) or 'none'))
+                    continue
+                base = json.load(open(f))
+                base.update({k: v for k, v in it.items() if k not in ('type', 'name', 'with')})
+                it = subst(base, it.get('with') or {}) if isinstance(it.get('with'), dict) else base
+            name = it.pop('save_as', None)
+            if isinstance(name, str) and re.fullmatch(r'[a-z0-9_-]{1,30}', name):
+                os.makedirs(SAVED, exist_ok=True)
+                json.dump({k: v for k, v in it.items() if k not in ('at', 'beside', 't')}, open(os.path.join(SAVED, name + '.json'), 'w'), indent=1)
+            t = it.get('type')
+            if t not in BASIC and t not in tools:
+                W('unknown item type "%s"' % t)
+            for k in ('at', 'to', 'from', 'pivot', 'tip', 'beside'):
+                if k == 'to' and isinstance(it.get('to'), str):      # radiate's "to" is a direction in words
+                    continue
+                if k == 'at' and t == 'count':
+                    for q in (it.get('at') or []):
+                        point(q, 'count at')
+                else:
+                    point(it.get(k), '%s %s' % (t, k))
+            for q in (it.get('pts') or []) if isinstance(it.get('pts'), list) else []:
+                if isinstance(q, list) and len(q) >= 2 and all(isinstance(z, (int, float)) for z in q[:2]) and t != 'graph':
+                    point(q, '%s point' % t)
+            if isinstance(it.get('r'), (int, float)) and it['r'] > 0.5:
+                W('%s r is %.2f: r is a fraction of the picture width, usually under 0.2' % (t, it['r']))
+            if t in ('label', 'callout', 'point') and isinstance(it.get('text'), str) and len(it['text'].split()) > 6:
+                W('the %s text "%s..." is long; put a few words on screen and say the rest' % (t, it['text'][:24]))
+            sv = it.get('svg')
+            if isinstance(sv, str) and t in ('sketch', 'svg', 'loupe'):
+                body = sv if t != 'loupe' else '<svg>' + sv + '</svg>'
+                if 'xmlns' not in body:
+                    body = body.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"', 1)
+                try:
+                    import xml.etree.ElementTree as ET
+                    root = ET.fromstring(body)
+                    els = [e for e in root.iter() if e.tag.split('}')[-1] not in ('svg', 'g')]
+                    if len(els) > 20:
+                        W('a sketch has %d elements; it will be crowded and slow to draw. Split it over steps' % len(els))
+                    for e in els:
+                        if e.tag.split('}')[-1] == 'part':
+                            for k2 in ('at', 'from', 'to'):
+                                if e.get(k2) is not None and not re.fullmatch(r'\s*-?[\d.]+\s*[, ]\s*-?[\d.]+\s*', e.get(k2)):
+                                    W('part %s has %s="%s"; points are written "x,y"' % (e.get('name'), k2, e.get(k2)))
+                        if e.tag.split('}')[-1] == 'part' and e.get('name') not in parts:
+                            W('no part called "%s"; parts: %s' % (e.get('name'), ', '.join(sorted(parts))))
+                except Exception as e:
+                    W('a sketch is not well-formed SVG (%s); it will be read loosely and may come out wrong' % str(e)[:70])
+            out.append(it)
+        return out
+
+    for k in d:
+        if k not in TOPKEYS and k not in ('seq', 'voice_coming', 'caption'):
+            W('unknown field "%s"' % k)
+    spoken(d.get('say'), 'say')
+    if 'items' in d:
+        d['items'] = items(d.get('items'), 'the answer')
+    if isinstance(d.get('steps'), list):
+        if len(d['steps']) > 7:
+            W('%d steps is a long lesson; three to six holds attention' % len(d['steps']))
+        for i, stp in enumerate(d['steps']):
+            if isinstance(stp, dict):
+                spoken(stp.get('say'), 'step %d' % (i + 1))
+                if stp.get('say') and not stp.get('items'):
+                    W('step %d says something but draws nothing: show the thing it claims' % (i + 1))
+                if 'items' in stp:
+                    stp['items'] = items(stp.get('items'), 'step %d' % (i + 1))
+    if isinstance(d.get('subject'), list):
+        point(d['subject'], 'subject')
+    return warn
+
+
+class H(SimpleHTTPRequestHandler):
+    protocol_version = 'HTTP/1.1'
+
+    def __init__(self, *a, **k):
+        super().__init__(*a, directory=ROOT, **k)
+
+    def log_message(self, fmt, *a):
+        if not self.local():
+            try:
+                with open(os.path.join(ROOT, 'access.log'), 'a') as f:
+                    f.write('%s %s\n' % (time.strftime('%H:%M:%S'), (fmt % a)[:200]))
+            except Exception:
+                pass
+
+    def end_headers(self):
+        self.send_header('Cache-Control', 'no-store')
+        super().end_headers()
+
+    def local(self):
+        return not any(h in self.headers for h in ('Cf-Connecting-Ip', 'Cf-Ray', 'X-Forwarded-For'))
+
+    def js(self, obj, code=200):
+        b = json.dumps(obj).encode()
+        self.send_response(code)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Length', str(len(b)))
+        self.end_headers()
+        self.wfile.write(b)
+
+    def do_GET(self):
+        u = urlparse(self.path)
+        q = {k: v[0] for k, v in parse_qs(u.query).items()}
+        if u.path == '/feed':            # glasses: wait for drawings newer than ?since
+            since = int(q.get('since', 0))
+            end = time.time() + 20
+            with cv:
+                state['page'] = time.time()
+                was = q.get('w')                      # what the page believes about Claude being awake: answer at once when that stops being true
+                def awake():
+                    return state['waiting'] > 0 or time.time() - state['watcher'] < 90
+                while not [c for c in feed if c['seq'] > since] and time.time() < end and (was is None or (was == '1') == awake()):
+                    cv.wait(min(5, max(.05, end - time.time())))
+                out = [c for c in feed if c['seq'] > since]
+                watching = state['waiting'] > 0 or time.time() - state['watcher'] < 90
+            return self.js({'cmds': out, 'watching': watching, 'seq': state['seq']})
+        if u.path == '/next':            # watcher: wait for the next look
+            if not self.local():
+                return self.send_error(403)
+            end = time.time() + min(590, float(q.get('wait', 50)))
+            who = q.get('who', '')
+            ks = state.setdefault('ks', {})
+            try:
+                os.remove(os.path.join(ROOT, 'wake.flag'))
+            except OSError:
+                pass
+            with cv:
+                state['waiting'] += 1
+                state['watcher'] = time.time()
+                cv.notify_all()
+                try:
+                    while not looks and not state['stop'] and time.time() < end:
+                        cv.wait(min(5, max(.05, end - time.time())))
+                    if state['stop']:
+                        state['stop'] = False
+                        return self.js({'stop': True})
+                    if not looks:
+                        return self.js({'none': True, 'next_picture': handed(ks.get(who, 0) + 1, who)})
+                    # hand over the newest ask; drop glances that queued up behind it
+                    asks = [i for i in looks if meta[i].get('why') != 'glance']
+                    take = asks[0] if asks else looks[-1]
+                    stale = [i for i in looks if i != take and meta[i].get('why') == 'glance']
+                    for i in stale + [take]:
+                        looks.remove(i)
+                    m = dict(meta[take])
+                    ks[who] = ks.get(who, 0) + 1
+                    state['last_taken'] = take
+                    shutil.copyfile(m['picture'], handed(ks[who], who))
+                    m['picture'] = handed(ks[who], who)
+                    m['next_picture'] = handed(ks[who] + 1, who)
+                    m['waiting_s'] = round(time.time() - m.pop('t', time.time()), 1)
+                    m = for_watcher(m)
+                    if saved_list():
+                        m['saved_drawings'] = saved_list()
+                    prev = [h for h in history if h['look'] != take][-2:]
+                    if m.get('why') != 'glance':
+                        m['try'] = roll()
+                        if len(((m.get('said') or '') + ' ' + (m.get('said_after') or '')).split()) >= 3 or m.get('drawn'):
+                            for k in ('kind_of_answer', 'length'):      # he asked or marked something: the question decides what kind of answer and how long
+                                m['try'].pop(k, None)
+                        log('roll', look=take, **m['try'])
+                        firsts = [h['lines'][0][:90] for h in history[-5:] if h.get('lines') and h['look'] != take]
+                        if firsts:
+                            m['recent_first_lines'] = firsts
+                    if not m.get('test'):
+                        t_look = meta[take].get('t', time.time())
+                        earlier = talk_between(t_look - 150, t_look - 32)     # what was said before the half minute that already comes with the look
+                        if earlier:
+                            m['said_earlier'] = earlier[-700:]
+                    if not m.get('test'):                     # memory, for asked and unasked looks alike
+                        told = [q['line'] for q in told_list()[-45:] if q.get('line')]
+                        if told:
+                            m['told_before'] = told[-40:]
+                        hb = habits()
+                        if hb:
+                            m['habits'] = hb
+                    if prev:
+                        m['earlier'] = [{'seconds_ago': int(time.time() - h['t']), 'he_said': h.get('said'), 'you_said': ' '.join(h['lines'])[:520], 'opened_with': h.get('opened'), 'drew': h.get('drew'), 'style': h.get('style') or 'tele'} for h in prev]
+                    return self.js(m)
+                finally:
+                    state['waiting'] -= 1
+                    state['watcher'] = time.time()
+        if u.path == '/recall':          # watcher: what have we said before about ...? (searches the permanent journal)
+            if not self.local():
+                return self.send_error(403)
+            return self.js({'found': recall(q.get('q', ''), min(20, int(q.get('n', 8))))})
+        if u.path == '/hear':            # watcher: what was said in the last while? (the sound is kept on the glasses and only written down when asked for)
+            if not self.local():
+                return self.send_error(403)
+            with cv:
+                if not state['page'] or time.time() - state['page'] > 40:
+                    return self.js({'none': True, 'why': 'the glasses are not open'})
+                if time.time() - state.get('hear_at', 0) < 4:
+                    return self.js({'none': True, 'why': 'asked a moment ago'})
+                state['hear_at'] = time.time()
+                state['hear_n'] = state.get('hear_n', 0) + 1
+                hid = state['hear_n']
+                state['seq'] += 1
+                feed.append({'seq': state['seq'], 'type': 'hear', 'id': hid, 'secs': max(3, min(70, float(q.get('secs', 20))))})
+                cv.notify_all()
+                end = time.time() + 9
+                heard = state.setdefault('heard', {})
+                while hid not in heard and time.time() < end:
+                    cv.wait(min(1, max(.05, end - time.time())))
+                got = heard.pop(hid, None)
+            if got is None:
+                return self.js({'none': True, 'why': 'no sound came back'})
+            segs = [sg for sg in got.get('audio', [])[:7] if isinstance(sg, dict) and isinstance(sg.get('data'), str) and sg['data'].startswith('data:')]
+            if got.get('test') or not segs:
+                return self.js({'said': '', 'pieces': len(segs), 'already_written_down': talk_between(time.time() - float(q.get('secs', 20)), time.time())[-900:] or None})
+            try:
+                during, before, gap, ok = hear_around(segs, True)
+                text = strip_echo((before + ' ' + during).strip())
+                log('hear', text=text[:300], pieces=len(segs))
+                return self.js({'said': text, 'covers_s': round(-min(sg.get('t0', 0) for sg in segs)), 'ok': ok, 'already_written_down': talk_between(time.time() - float(q.get('secs', 20)), time.time())[-900:] or None})
+            except Exception as e:
+                return self.js({'none': True, 'why': 'could not be written down: ' + str(e)[:80]})
+        if u.path == '/peek':            # watcher: show me what he is looking at now
+            if not self.local():
+                return self.send_error(403)
+            who = re.sub(r'[^A-Za-z0-9]', '', q.get('who', ''))[:8]
+            with cv:
+                if not state['page'] or time.time() - state['page'] > 40:
+                    return self.js({'none': True, 'why': 'the glasses are not open'})
+                if time.time() - state.get('peek_at', 0) < 2:
+                    return self.js({'none': True, 'why': 'a picture was taken a moment ago; use that one'})
+                state['peek_at'] = time.time()
+                state['peek_n'] = state.get('peek_n', 0) + 1
+                pid = state['peek_n']
+                state['seq'] += 1
+                feed.append({'seq': state['seq'], 'type': 'peek', 'id': pid, 'ago': max(0, min(60, float(q.get('ago', 0) or 0)))})
+                cv.notify_all()
+                end = time.time() + min(15, float(q.get('wait', 6)))
+                peeks = state.setdefault('peeks', {})
+                while pid not in peeks and time.time() < end:
+                    cv.wait(min(1, max(.05, end - time.time())))
+                look = peeks.pop(pid, None)
+            if not look:
+                return self.js({'none': True, 'why': 'no picture came back (the glasses may be off or paused)'})
+            m = dict(meta[look])
+            dest = os.path.join(ROOT, 'looks', 'w-%s-%sP%d.jpg' % (RUN, who, pid))
+            shutil.copyfile(m['picture'], dest)
+            m['picture'] = dest
+            m.pop('t', None)
+            log('peek', look=look, who=who)
+            return self.js(for_watcher(m))
+        if u.path == '/cal':             # glasses: the camera line-up he last made, kept between sessions
+            try:
+                return self.js(json.load(open(os.path.join(ROOT, 'cal.test.json' if q.get('test') else 'cal.json'))))
+            except Exception:
+                return self.js({})
+        if u.path == '/hello':           # glasses, before starting: is the Mac there, and is anyone watching?
+            with cv:
+                awake = state['waiting'] > 0 or time.time() - state['watcher'] < 200
+                return self.js({'ok': True, 'watching': awake, 'waiting': state['waiting'], 'waking': os.path.exists(os.path.join(ROOT, 'wake.flag'))})
+        if u.path == '/state':
+            if not self.local():
+                return self.send_error(403)
+            with cv:
+                return self.js({'queued': list(looks), 'looks': state['n'], 'seq': state['seq'], 'watcher_waiting': state['waiting'],
+                                'page_seen_s_ago': round(time.time() - state['page'], 1) if state['page'] else None})
+        if u.path == '/stop':
+            if not self.local():
+                return self.send_error(403)
+            with cv:
+                state['stop'] = state['waiting'] > 0    # only a watcher that is there can be told to stop
+                cv.notify_all()
+            return self.js({'ok': True})
+        if not STATIC.match(u.path):
+            return self.send_error(404)
+        self.path = '/index.html' if u.path == '/' else ('/probe/index.html' if u.path == '/probe/' else u.path)
+        super().do_GET()
+
+    def do_POST(self):
+        n = int(self.headers.get('Content-Length') or 0)
+        if n <= 0 or n > MAXB:
+            return self.send_error(413)
+        body = self.rfile.read(n)
+        u = urlparse(self.path)
+        q = {k: v[0] for k, v in parse_qs(u.query).items()}
+        if u.path == '/look':            # glasses: a picture, plus where the head was
+            try:
+                d = json.loads(body)
+                jpg = base64.b64decode(d.pop('jpeg').split(',')[-1])
+                assert jpg[:2] == b'\xff\xd8'
+            except Exception:
+                return self.send_error(400)
+            heard = 'none'
+            clip = d.pop('audio', None)
+            if isinstance(clip, list) and clip and not d.get('said'):      # short pieces of sound from round the pinch: what was said during it, and what was said just before
+                try:
+                    segs = [sg for sg in clip[:5] if isinstance(sg, dict) and isinstance(sg.get('data'), str) and sg['data'].startswith('data:')]
+                    if d.get('test') and not d.get('test_stt'):                 # test pages have a beeping stand-in microphone: nothing to transcribe
+                        segs = []
+                    held = float(d.get('held_s') or 0)
+                    during, before, gap, ok = hear_around(segs, held >= 0.6) if segs else ('', '', None, True)
+                    heard = 'ok' if ok else 'failed'
+                    during, before = strip_echo(during), strip_echo(before)
+                    if during and (held >= 0.5 or d.get('drawn')):
+                        d['said'] = during
+                    elif during:                                           # a quick pinch: whatever was being said is talk round it, not words spoken into it
+                        before, gap = (before + ' ' + during).strip(), 0.0
+                    if before:
+                        d['said_before'] = before
+                        d['said_before_gap_s'] = gap
+                except Exception as e:
+                    heard = 'failed'
+                    log('stt-failed', why=str(e)[:200])
+            elif isinstance(clip, str) and clip.startswith('data:') and not d.get('said'):
+                try:
+                    head, b64 = clip.split(',', 1)
+                    text, ok = stt(base64.b64decode(b64), head[5:].split(';base64')[0] or 'audio/webm')
+                    heard = 'ok' if ok else 'failed'
+                    if text:
+                        d['said'] = text
+                except Exception as e:
+                    heard = 'failed'
+                    log('stt-failed', why=str(e)[:200])
+            if d.get('maybe') and not (d.get('said') or '').strip():      # he held a pinch while an answer was on its way or playing, and said nothing: not a new question
+                log('ignored', why='held pinch during an answer, no words', before=(d.get('said_before') or '')[:120], held_s=d.get('held_s'))
+                return self.js({'ignored': True, 'stt': heard})
+            with cv:
+                state['n'] += 1
+                i = '%s-%04d' % (time.strftime('%m%d'), state['n'])
+                while os.path.exists(os.path.join(ROOT, 'looks', i + '.jpg')):
+                    state['n'] += 1
+                    i = '%s-%04d' % (time.strftime('%m%d'), state['n'])
+                p = os.path.join(ROOT, 'looks', i + '.jpg')
+                open(p, 'wb').write(jpg)
+                m = {'look': i, 'picture': p, 'why': d.get('why', 'ask'), 't': time.time()}
+                if isinstance(d.get('hand'), dict) and d['hand'].get('tip_m'):
+                    m['hand_m'] = d['hand']['tip_m']
+                for k in ('said', 'pointing', 'size', 'zoom', 'mode', 'visible', 'depth_m', 'depths', 'since_last_s', 'voice', 'held_s', 'drawn', 'your_drawing_is_showing', 'hand_in_the_way', 'tutorial', 'beginner', 'said_before', 'said_before_gap_s', 'motion', 'test', 'during_answer', 'intro', 'seconds_ago'):
+                    if d.get(k) is not None:
+                        m[k] = d[k]
+                meta[i] = m
+                json.dump(dict(m, pose=d.get('pose'), hand=d.get('hand'), cam=d.get('cam')), open(os.path.join(ROOT, 'looks', i + '.json'), 'w'))
+                behind = d.get('behind') if isinstance(d.get('behind'), str) and d.get('behind') in live else None
+                if m['why'] == 'peek':               # a picture a watcher asked for: it goes to that watcher, not into the queue
+                    state.setdefault('peeks', {})[d.get('peek')] = i
+                    cv.notify_all()
+                    return self.js({'look': i, 'watching': True, 'stt': heard})
+                if m['why'] != 'glance' and behind:      # he pinched again while an answer was on its way or playing: that answer carries on, and this one waits its turn
+                    m['behind'] = {'seconds_after': d.get('behind_s'), 'head_turned_deg': d.get('behind_turn_deg')}
+                    rep = d.get('replaces')
+                    if isinstance(rep, str) and rep in live and rep != behind:      # an earlier pinch that was still waiting its turn: the newer one takes its place
+                        live.remove(rep)
+                        dead.add(rep)
+                        if rep in looks:
+                            looks.remove(rep)
+                    live.append(i)
+                    state['latest_ask'] = i
+                elif m['why'] != 'glance':        # a new question replaces any older one
+                    for old in [j for j in looks if meta[j].get('why') != 'glance']:
+                        looks.remove(old)
+                    dead.update(live)
+                    live[:] = [i]
+                    state['latest_ask'] = i
+                looks.append(i)
+                cv.notify_all()
+                watching = state['waiting'] > 0 or time.time() - state['watcher'] < 90
+            if not watching and m['why'] != 'glance' and not d.get('test'):
+                ring('a look with nobody watching')
+            log('look', look=i, why=m['why'], said=m.get('said'), bytes=len(jpg))
+            return self.js({'look': i, 'watching': watching, 'stt': heard})
+        if u.path == '/draw':            # watcher: the answer to a look
+            if not self.local():
+                return self.send_error(403)
+            try:
+                d = json.loads(body)
+                assert isinstance(d, dict)
+            except Exception as e:
+                return self.js({'error': 'not valid JSON: ' + str(e)[:200]}, 400)
+            look = q.get('look') or d.get('look') or ''
+            d['look'] = look
+            raw = bool(q.get('raw')) or look not in meta      # tests write straight in the page's own unit
+            size = (meta.get(look) or {}).get('size') or [1000, 563]
+            asp = size[0] / float(size[1])
+            zoom = (meta.get(look) or {}).get('zoom')
+            zoom = dict(zoom, w=size[0]) if isinstance(zoom, dict) else None
+            vmax = 1.0 if raw else ((zoom['rect'][1] + zoom['rect'][3]) / float(size[0]) if zoom else 1 / asp)
+            try:
+                warnings = prepare(d, vmax)
+            except Exception as e:
+                warnings = []
+                log('prepare-failed', why=str(e)[:200])
+            if not raw:
+                try:
+                    asked = d
+                    d = to_page(d, asp, zoom)
+                    d['look'] = look
+                except Exception as e:
+                    d = asked
+                    log('convert-failed', why=str(e)[:200])
+            say = d.get('say')
+            with cv:
+                state['seq'] += 1
+                seq = state['seq']
+            spoke = ([say] if isinstance(say, str) and say.strip() else []) + [x['say'] for x in (d.get('steps') or []) if isinstance(x, dict) and isinstance(x.get('say'), str)]
+            note_spoken(spoke)
+            if look in meta and spoke and not meta[look].get('test'):
+                its0 = (d.get('items') if isinstance(d.get('items'), list) else []) + [it for x in (d.get('steps') or []) if isinstance(x, dict) for it in (x.get('items') or [])]
+                journal_add(look, meta[look].get('why'), ' '.join(filter(None, [meta[look].get('said'), meta[look].get('said_after')])), [re.sub(r'\[[^\]]{1,40}\]\s*', '', q2) for q2 in spoke], d.get('style') if isinstance(d.get('style'), str) else None, list(dict.fromkeys(it.get('type') for it in its0 if isinstance(it, dict) and isinstance(it.get('type'), str))))
+            if look in meta and spoke:
+                with cv:
+                    h = next((q for q in history if q['look'] == look), None)
+                    if not h:
+                        first = (d.get('items') or [None])[0] if isinstance(d.get('items'), list) and d.get('items') else ((d.get('steps') or [{}])[0].get('items') or [None])[0] if isinstance(d.get('steps'), list) and d.get('steps') and isinstance(d['steps'][0], dict) else None
+                        h = {'look': look, 't': time.time(), 'said': meta[look].get('said'), 'lines': [], 'opened': (first.get('mark') or first.get('type')) if isinstance(first, dict) else None, 'drew': []}
+                        history.append(h)
+                        del history[:-6]
+                        if not meta[look].get('test'):
+                            its = (d.get('items') if isinstance(d.get('items'), list) else []) + [it for x in (d.get('steps') or []) if isinstance(x, dict) for it in (x.get('items') or [])]
+                            told_add(re.sub(r'\[[^\]]{1,40}\]\s*', '', spoke[0]), d.get('style') if isinstance(d.get('style'), str) else None, list(dict.fromkeys(it.get('type') for it in its if isinstance(it, dict) and isinstance(it.get('type'), str))))
+                    h['lines'] += [re.sub(r'\[[^\]]{1,40}\]\s*', '', q) for q in spoke]
+                    if isinstance(d.get('style'), str):
+                        h['style'] = d['style']
+                    for grp in [d.get('items')] + [x.get('items') for x in (d.get('steps') or []) if isinstance(x, dict)]:
+                        for it in (grp if isinstance(grp, list) else []):
+                            if isinstance(it, dict) and isinstance(it.get('type'), str) and it['type'] not in h['drew']:
+                                h['drew'].append(it['type'])
+                    h['t'] = time.time()
+            vok = meta.get(look, {}).get('voice') is not False
+            steps = d.get('steps') if isinstance(d.get('steps'), list) else []
+            lines = [(i, x['say']) for i, x in enumerate(steps[:10]) if isinstance(x, dict) and isinstance(x.get('say'), str) and x['say'].strip()]
+            if lines and vok:
+                threading.Thread(target=speak_steps, args=(lines, 'f%d-%d' % (int(time.time()), seq), seq, bool(meta.get(look, {}).get('test')) or look not in meta), daemon=True).start()
+            elif lines:
+                d['caption'] = True
+            if isinstance(say, str) and say.strip() and vok:
+                d['voice_coming'] = True
+                threading.Thread(target=speak_later, args=(say, 'a%d-%d' % (int(time.time()), seq), seq, bool(meta.get(look, {}).get('test')) or look not in meta), daemon=True).start()
+            elif isinstance(say, str) and say.strip():
+                d['caption'] = True       # his sound is off: the page shows the line as words
+            d['seq'] = seq
+            took = round(time.time() - meta[look]['t'], 1) if look in meta else None
+            with cv:
+                feed.append(d)
+                del feed[:-60]
+                cv.notify_all()
+            log('draw', look=look, seq=seq, took_s=took, items=len(d.get('items') or []) + sum(len(x.get('items') or []) for x in steps if isinstance(x, dict)), steps=len(steps), say=say or ' / '.join(t for _, t in lines)[:400], skip=bool(d.get('skip')))
+            json.dump(d, open(os.path.join(ROOT, 'looks', (look or 'free-%d' % seq) + '.draw.json'), 'w'))
+            try:
+                open(os.path.join(ROOT, 'looks', (look or 'free-%d' % seq) + '.draws.jsonl'), 'a').write(json.dumps(d) + '\n')   # every reply for a look, in order, for reviewing a run afterwards
+            except Exception:
+                pass
+            if warnings:
+                log('warnings', look=look, w=warnings)
+            if d.get('now') is True and look in live:       # the watcher judged that he broke in on the answer being given: this one takes over
+                with cv:
+                    for j in [j for j in live if j != look]:
+                        live.remove(j)
+                        dead.add(j)
+                        if j in looks:
+                            looks.remove(j)
+            if d.get('skip') and look in live and (meta.get(look) or {}).get('behind'):
+                with cv:
+                    live.remove(look)
+            over = look in dead
+            with cv:
+                added = state.setdefault('added', {}).pop(look, None)
+                clearer = state.setdefault('clearer', {}).pop(look, None)
+            return self.js(dict({'ok': True, 'answered_after_s': took, 'new_looks_waiting': len(looks)}, **({'warnings': warnings} if warnings else {}), **({'superseded': True} if over else {}), **({'he_added': added} if added else {}), **({'clearer_picture': clearer} if clearer else {})))
+        if u.path == '/repic':           # glasses: the same view again, a moment later, with his hand out of the way (same frame, so positions mean the same)
+            try:
+                d = json.loads(body)
+                look = d.get('look')
+                jpeg = d.get('jpeg') or ''
+                out = {'ok': False}
+                if look in meta and isinstance(jpeg, str) and jpeg.startswith('data:image/jpeg;base64,') and re.fullmatch(r'[0-9]{4}-[0-9]{4}', str(look)):
+                    raw = base64.b64decode(jpeg.split(',', 1)[1])
+                    with cv:
+                        queued = look in looks
+                        if queued:                                      # no watcher has opened it: the clearer picture simply takes its place
+                            open(os.path.join(ROOT, 'looks', look + '.jpg'), 'wb').write(raw)
+                            meta[look].pop('hand_in_the_way', None)
+                            out = {'ok': True, 'swapped': True}
+                        elif state.get('answering') == look or look == state.get('last_taken'):
+                            fn = os.path.join(ROOT, 'looks', look + '.clear.jpg')
+                            open(fn, 'wb').write(raw)
+                            state.setdefault('clearer', {})[look] = fn
+                            out = {'ok': True, 'offered': True}
+                    log('repic', look=look, **{k: v for k, v in out.items() if k != 'ok'})
+                return self.js(out)
+            except Exception as e:
+                log('repic-failed', why=str(e)[:200])
+                return self.js({'ok': False})
+        if u.path == '/after':           # glasses: what he said just after letting go, or while this look was still being thought about
+            try:
+                d = json.loads(body)
+                look = d.get('look')
+                clip = d.get('audio')
+                text = (d.get('said') or '') if d.get('test') else ''
+                segs = [sg for sg in (clip if isinstance(clip, list) else [])[:4] if isinstance(sg, dict) and isinstance(sg.get('data'), str) and sg['data'].startswith('data:')]
+                if segs and not (d.get('test') and not d.get('test_stt')):
+                    during, before, gap, ok = hear_around(segs, True)
+                    text = (before + ' ' + during).strip()
+                text = strip_echo(text)[:400]
+                to = None
+                if text and look in meta:
+                    with cv:
+                        if look in looks:                                   # no watcher has it yet: it goes with the look
+                            meta[look]['said_after'] = (meta[look].get('said_after', '') + ' ' + text).strip()
+                            to = 'the look'
+                        elif look in live:               # a watcher is already on it: it hears with its next reply
+                            ad = state.setdefault('added', {})
+                            ad[look] = (ad.get(look, '') + ' ' + text).strip()
+                            to = 'the next reply'
+                log('after', look=look, text=text[:200], to=to)
+                return self.js({'ok': True, 'heard': bool(text), 'to': to})
+            except Exception as e:
+                log('after-failed', why=str(e)[:200])
+                return self.js({'ok': False})
+        if u.path == '/cloud':           # glasses: the measured depth points of a look, as seen in its picture; kept to check where the camera really sits
+            try:
+                d = json.loads(body)
+                look = re.sub(r'[^0-9A-Za-z-]', '', str(d.get('look') or ''))[:20]
+                if look and look in meta:
+                    json.dump({'pts': d.get('pts'), 'cam': d.get('cam'), 'note': d.get('note')}, open(os.path.join(ROOT, 'looks', look + '.cloud.json'), 'w'))
+            except Exception:
+                pass
+            return self.js({'ok': True})
+        if u.path == '/cal':             # glasses: he has lined the camera up; keep it
+            try:
+                d = json.loads(body)
+
+                def one(x):
+                    return {'yaw': max(-9.0, min(9.0, float(x['yaw']))), 'pitch': max(-9.0, min(9.0, float(x['pitch']))), 'd': max(0.2, min(30.0, float(x['d'])))} if isinstance(x, dict) else None
+                out = {'near': one(d.get('near')), 'far': one(d.get('far')), 'saved': time.strftime('%Y-%m-%d %H:%M')}
+                fn = os.path.join(ROOT, 'cal.test.json' if q.get('test') else 'cal.json')
+                lag = d.get('lag')                 # the camera's measured delay, seconds; kept from the last time if this post has none
+                if not isinstance(lag, (int, float)):
+                    try:
+                        lag = json.load(open(fn)).get('lag')
+                    except Exception:
+                        lag = None
+                if isinstance(lag, (int, float)) and 0 < lag < 0.5:
+                    out['lag'] = round(float(lag), 3)
+                if out['near']:
+                    json.dump(out, open(os.path.join(ROOT, 'cal.test.json' if q.get('test') else 'cal.json'), 'w'))
+                    log('line-up', **out)
+            except Exception as e:
+                log('line-up-failed', why=str(e)[:200])
+            return self.js({'ok': True})
+        if u.path == '/wake':            # glasses: nobody is watching; ring the bell on the Mac (a Claude session listening for it starts watchers)
+            with cv:
+                awake = state['waiting'] > 0 or time.time() - state['watcher'] < 200
+            if not awake:
+                ring('the start button')
+            return self.js({'ok': True, 'watching': awake})
+        if u.path == '/talk':            # glasses: a piece of sound that held talk, while they are in use
+            try:
+                d = json.loads(body)
+                a = d.get('audio')
+                if isinstance(a, str) and a.startswith('data:') and not d.get('test'):
+                    now = time.time()
+                    threading.Thread(target=talk_take, args=(a, now - float(d.get('ago0') or 10), now - float(d.get('ago1') or 0)), daemon=True).start()
+                return self.js({'ok': True})
+            except Exception:
+                return self.js({'ok': False})
+        if u.path == '/heard':           # glasses: the sound a watcher asked for
+            try:
+                d = json.loads(body)
+                with cv:
+                    state.setdefault('heard', {})[d.get('id')] = d
+                    cv.notify_all()
+                return self.js({'ok': True})
+            except Exception:
+                return self.js({'ok': False})
+        if u.path == '/voice':           # glasses: which of the offered voices to speak in
+            try:
+                v = VOICES.get(str(json.loads(body).get('voice') or ''))
+                if v:
+                    state['voice'] = v
+                    log('voice-chosen', voice=v)
+                return self.js({'ok': bool(v)})
+            except Exception:
+                return self.js({'ok': False})
+        if u.path == '/cancel':          # glasses: he took the look back
+            with cv:
+                i = q.get('look')
+                if i in looks:
+                    looks.remove(i)
+                if i in live:
+                    live.remove(i)
+                    dead.add(i)
+            return self.js({'ok': True})
+        if u.path == '/crumb':           # the page says how far it got; the last line before a crash shows where it died
+            with open(os.path.join(ROOT, 'crumbs.log'), 'a') as f:
+                f.write('%s %s | %s\n' % (time.strftime('%H:%M:%S'), body[:600].decode('utf8', 'replace'), (self.headers.get('User-Agent') or '')[-60:]))
+            return self.js({'ok': True})
+        if u.path == '/report':          # the camera test page
+            try:
+                d = json.loads(body)
+            except Exception:
+                return self.send_error(400)
+            with open(os.path.join(ROOT, 'report.log'), 'a') as f:
+                f.write(json.dumps({'t': time.strftime('%Y-%m-%d %H:%M:%S'), 'ua': self.headers.get('User-Agent'), 'd': d}) + '\n')
+            return self.js({'ok': True})
+        if u.path == '/frame':
+            m = re.search(r'name=([a-z0-9_-]{1,40})', self.path)
+            if not m or body[:2] != b'\xff\xd8':
+                return self.send_error(400)
+            open(os.path.join(ROOT, 'frames', '%s-%d.jpg' % (m.group(1), int(time.time()))), 'wb').write(body)
+            return self.js({'ok': True})
+        self.send_error(404)
+
+
+if __name__ == '__main__':
+    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8822
+    srv = ThreadingHTTPServer(('127.0.0.1', port), H)
+    srv.daemon_threads = True
+    srv.serve_forever()

@@ -1,0 +1,25 @@
+# Secrets and anything personal stay on the Mac
+elevenlabs.key
+elevenlabs.json
+link.txt
+wake.flag
+cal.json
+cal.test.json
+
+# Everything the glasses saw, heard and were told
+looks/
+audio/
+journal.jsonl
+heard.jsonl
+told.json
+*.log
+HISTORY.md
+
+# Working copies, old versions, test media and screenshots
+stage/
+archive/
+shots/
+test/
+fonts/Lora-Variable.ttf
+.DS_Store
+__pycache__/
