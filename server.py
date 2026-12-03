@@ -200,6 +200,7 @@ def for_claude(text, recent):
 
 
 taken_at = {}        # look -> when a watcher was shown it
+offers = []          # the questions lately offered unasked: {t, text, look}
 takers = {}          # look -> the watcher that took it, so that a spoken follow-up can go back to the one who knows the thread
 SPOKEN = []      # (when, words) of the lines the voice has said lately: the microphone hears the speaker, and those are not his words
 
@@ -407,33 +408,10 @@ def ring(why):
         pass
 
 
-SEAM_GAP = 11.0      # about how long the rest of an answer takes to arrive after its first part (measured: 4 to 12.5 s)
-SEAM_HOLD = 1.5      # the longest a thin first part is kept back: "the slightest, like very slight" (he wants answers in pieces and the first words soon; a pause that still opens is covered by the page's "there's more…")
-kept_back = {}       # look -> a first part being kept back: {'d', 'gate', 't'}
-
-
-def release(look, why='the rest came'):
-    """A first part that was being kept back goes out: its time is up, or the next part has arrived."""
-    with cv:
-        h = kept_back.pop(look, None)
-        if not h:
-            return
-        state['seq'] += 1
-        h['d']['seq'] = h['gate']['seq'] = state['seq']
-        feed.append(h['d'])
-        del feed[:-60]
-        cv.notify_all()
-    h['gate']['ev'].set()
-    log('released', look=look, seq=h['d']['seq'], held_s=round(time.time() - h['t'], 1), why=why)
-
-
-def speak_steps(lines, base, for_seq, test=False, gate=None):
+def speak_steps(lines, base, for_seq, test=False):
     """A lesson's lines, rendered in order; each goes out as soon as it is ready, always ahead of where the page has got to."""
     for i, text in lines:
         got = speak(text, '%s-%d' % (base, i), test)
-        if gate:                         # the drawing itself is being kept back: the voice is made meanwhile and follows it out
-            gate['ev'].wait(30)
-            for_seq = gate['seq'] or for_seq
         if got:
             with cv:
                 state['seq'] += 1
@@ -442,12 +420,9 @@ def speak_steps(lines, base, for_seq, test=False, gate=None):
                 cv.notify_all()
 
 
-def speak_later(text, name, for_seq, test=False, gate=None):
+def speak_later(text, name, for_seq, test=False):
     """The drawing has already gone out; send the voice after it as soon as it is ready."""
     got = speak(text, name, test)
-    if gate:
-        gate['ev'].wait(30)
-        for_seq = gate['seq'] or for_seq
     if got:
         with cv:
             state['seq'] += 1
@@ -459,7 +434,7 @@ def speak_later(text, name, for_seq, test=False, gate=None):
 # ---------- checking an answer before it goes out, and drawings the watcher has saved for reuse
 BASIC = {'script', 'glow', 'radiate', 'callout', 'point', 'trace', 'corners', 'underline', 'circle', 'spot', 'x', 'arrow', 'stroke', 'label', 'text', 'card', 'measure', 'area', 'mover', 'model', 'hoop', 'bubble', 'beam', 'tip',
          'sketch', 'svg', 'flow', 'rays', 'currents', 'drops', 'wave', 'count', 'timeline', 'graph', 'figure', 'brace', 'sweep', 'orbit', 'arc', 'ruler', 'loupe'}
-TOPKEYS = {'sfx', 'say', 'style', 'depth', 'items', 'hold', 'keep', 'moving', 'look_style', 'steps', 'skip', 'more', 'subject', 'clear', 'look', 'now', 'erase', 'note', 'quick', 'light'}
+TOPKEYS = {'sfx', 'say', 'style', 'depth', 'items', 'hold', 'keep', 'moving', 'look_style', 'steps', 'skip', 'more', 'subject', 'clear', 'look', 'now', 'erase', 'note', 'light', 'offer'}
 SLOP = ['fascinating', 'essentially', 'basically', 'testament', 'interestingly', 'in a sense', 'the key is', 'beautifully', 'remarkabl', 'incredibl', 'it turns out', 'delve', 'tapestry', 'not just', 'more than just']
 
 
@@ -563,7 +538,7 @@ def prepare(d, vmax=1.0):
         if not (-0.05 <= v[0] <= 1.05 and -0.05 <= v[1] <= vmax + 0.04):
             W('%s %s is outside the picture: u runs 0 to 1 and v runs 0 to %.2f (both are fractions of the WIDTH)' % (name, v[:2], vmax) if vmax < 0.99 else '%s %s is outside the picture' % (name, v[:2]))
 
-    talky = bool(d.get('quick')) or not (d.get('items') or any(isinstance(x, dict) and x.get('items') for x in (d.get('steps') if isinstance(d.get('steps'), list) else [])))   # a reply in conversation: voice first, or voice alone
+    talky = not (d.get('items') or any(isinstance(x, dict) and x.get('items') for x in (d.get('steps') if isinstance(d.get('steps'), list) else [])))   # a reply in conversation: voice first, or voice alone
 
     def spoken(text, where):
         if not isinstance(text, str):
@@ -640,13 +615,9 @@ def prepare(d, vmax=1.0):
     if 'items' in d:
         d['items'] = items(d.get('items'), 'the answer')
     if isinstance(d.get('steps'), list):
-        if len(d['steps']) > 7:
-            W('%d steps is a long lesson; three to six holds attention' % len(d['steps']))
         for i, stp in enumerate(d['steps']):
             if isinstance(stp, dict):
                 spoken(stp.get('say'), 'step %d' % (i + 1))
-                if stp.get('say') and not stp.get('items') and not talky and i < len(d['steps']) - 1:      # a closing word (a check to try, a word of advice) needs no drawing
-                    W('step %d says something but draws nothing: show the thing it claims' % (i + 1))
                 if 'items' in stp:
                     stp['items'] = items(stp.get('items'), 'step %d' % (i + 1))
     if isinstance(d.get('subject'), list):
@@ -771,6 +742,10 @@ class H(SimpleHTTPRequestHandler):
                         hb = habits()
                         if hb:
                             m['habits'] = hb
+                        if m.get('why') == 'glance':
+                            ol = [q['text'] for q in offers if time.time() - q['t'] < 1800]
+                            if ol:
+                                m['offered_lately'] = ol
                     if prev:
                         m['earlier'] = [{'seconds_ago': int(time.time() - h['t']), 'he_said': h.get('said'), 'you_said': ' '.join(h['lines'])[:520], 'opened_with': h.get('opened'), 'drew': h.get('drew'), 'style': h.get('style') or 'tele'} for h in prev]
                     return self.js(m)
@@ -956,6 +931,9 @@ class H(SimpleHTTPRequestHandler):
                 d['said'] = text
                 d.pop('held_s', None)
                 d['prefer'] = takers.get(last['look']) if last else None
+            if isinstance(d.get('offer'), str) and d.get('why') == 'ask':      # he pinched while an offered question was up: with no words that is a yes; with words it is his own question, asked beside it
+                d['accepted_offer' if not (d.get('said') or '').strip() else 'offer_showing'] = d['offer'][:60]
+                d['prefer'] = takers.get(d.get('offer_look'))
             if d.get('maybe') and not (d.get('said') or '').strip():      # he held a pinch while an answer was on its way or playing, and said nothing: not a new question
                 log('ignored', why='held pinch during an answer, no words', before=(d.get('said_before') or '')[:120], held_s=d.get('held_s'))
                 return self.js({'ignored': True, 'stt': heard})
@@ -970,7 +948,7 @@ class H(SimpleHTTPRequestHandler):
                 m = {'look': i, 'picture': p, 'why': d.get('why', 'ask'), 't': time.time()}
                 if isinstance(d.get('hand'), dict) and d['hand'].get('tip_m'):
                     m['hand_m'] = d['hand']['tip_m']
-                for k in ('said', 'pointing', 'size', 'zoom', 'mode', 'depth_m', 'depths', 'since_last_s', 'voice', 'held_s', 'heard_from', 'speech', 'drawn', 'your_drawing_is_showing', 'hand_in_the_way', 'beginner', 'prefer', 'said_before', 'said_before_gap_s', 'motion', 'test', 'during_answer', 'intro', 'seconds_ago'):
+                for k in ('said', 'pointing', 'size', 'zoom', 'mode', 'depth_m', 'depths', 'since_last_s', 'voice', 'held_s', 'heard_from', 'speech', 'drawn', 'your_drawing_is_showing', 'hand_in_the_way', 'beginner', 'prefer', 'accepted_offer', 'offer_showing', 'said_before', 'said_before_gap_s', 'motion', 'test', 'during_answer', 'intro', 'seconds_ago'):
                     if d.get(k) is not None:
                         m[k] = d[k]
                 meta[i] = m
@@ -1011,6 +989,17 @@ class H(SimpleHTTPRequestHandler):
                 return self.js({'error': 'not valid JSON: ' + str(e)[:200]}, 400)
             look = q.get('look') or d.get('look') or ''
             d['look'] = look
+            if 'offer' in d:                                  # nobody asked: a question Claude could answer, written by the thing for him to take up with a pinch
+                of = re.sub(r'\s+', ' ', re.sub(r"[^a-z ….,'?!-]", '', str(d.get('offer') or '').lower().replace('...', '…'))).strip()[:44]
+                if of and (meta.get(look) or {}).get('why') == 'glance':
+                    d['offer'] = of
+                    for k in ('say', 'steps', 'more'):
+                        d.pop(k, None)
+                    with cv:
+                        offers.append({'t': time.time(), 'text': of, 'look': look})
+                        del offers[:-12]
+                else:
+                    d.pop('offer')
             if 'note' in d:                                   # a waiting note in the watcher's own words: only what the pen can write
                 nt = re.sub(r'\s+', ' ', re.sub(r"[^a-z ….,'?!-]", '', str(d.get('note') or '').lower().replace('...', '…'))).strip()[:30]
                 if nt:
@@ -1021,7 +1010,6 @@ class H(SimpleHTTPRequestHandler):
                     d.pop('note')
             if look in meta and meta[look].get('why') == 'heard' and 'keep' not in d and not d.get('erase') and not d.get('items') and not any(isinstance(x, dict) and (x.get('items') or x.get('erase')) for x in (d.get('steps') or [])):
                 d['keep'] = True                              # a spoken reply in conversation leaves up whatever is being talked about
-            release(look)                                     # a first part of this answer still being kept back goes out ahead of this one
             raw = bool(q.get('raw')) or look not in meta      # tests write straight in the page's own unit
             size = (meta.get(look) or {}).get('size') or [1000, 563]
             asp = size[0] / float(size[1])
@@ -1072,12 +1060,6 @@ class H(SimpleHTTPRequestHandler):
             vok = meta.get(look, {}).get('voice') is not False
             steps = d.get('steps') if isinstance(d.get('steps'), list) else []
             lines = [(i, x['say']) for i, x in enumerate(steps[:10]) if isinstance(x, dict) and isinstance(x.get('say'), str) and x['say'].strip()]
-            hold = 0     # "a little bit of latency between the first line and the second ... they think it's over": a first part too short to last until the rest arrives waits a few seconds, even at the cost of a later first line
-            if d.get('more') is True and spoke and not raw and not d.get('quick') and not meta[look].get('intro') and not meta[look].get('parts_spoken'):
-                runs = sum(len(t.split()) for t in spoke) * 0.4 + len(spoke) * 1.3
-                hold = min(SEAM_HOLD, SEAM_GAP - runs)
-                if hold < 1:
-                    hold = 0
             if look in meta and spoke:
                 meta[look]['parts_spoken'] = meta[look].get('parts_spoken', 0) + 1
                 late = time.time() - taken_at.get(look, time.time())
@@ -1085,32 +1067,22 @@ class H(SimpleHTTPRequestHandler):
                     warnings = list(warnings or []) + ['his first words came %d s after you were shown this (the aim is about thirteen): next time send a glow or a note at once, or the opening two steps, before composing the rest' % late]
             elif look in meta:
                 meta[look]['sent_before'] = True
-            gate = {'ev': threading.Event(), 'seq': None} if hold else None
             if lines and vok:
-                threading.Thread(target=speak_steps, args=(lines, 'f%d-%d' % (int(time.time()), seq), seq, bool(meta.get(look, {}).get('test')) or look not in meta, gate), daemon=True).start()
+                threading.Thread(target=speak_steps, args=(lines, 'f%d-%d' % (int(time.time()), seq), seq, bool(meta.get(look, {}).get('test')) or look not in meta), daemon=True).start()
             elif lines:
                 d['caption'] = True
             if isinstance(say, str) and say.strip() and vok:
                 d['voice_coming'] = True
-                threading.Thread(target=speak_later, args=(say, 'a%d-%d' % (int(time.time()), seq), seq, bool(meta.get(look, {}).get('test')) or look not in meta, gate), daemon=True).start()
+                threading.Thread(target=speak_later, args=(say, 'a%d-%d' % (int(time.time()), seq), seq, bool(meta.get(look, {}).get('test')) or look not in meta), daemon=True).start()
             elif isinstance(say, str) and say.strip():
                 d['caption'] = True       # his sound is off: the page shows the line as words
             d['seq'] = seq
             took = round(time.time() - meta[look]['t'], 1) if look in meta else None
-            if hold:
-                with cv:
-                    kept_back[look] = {'d': d, 'gate': gate, 't': time.time()}
-                    if d.get('light') is not False and (isinstance(d.get('subject'), list) or steps):      # meanwhile the thing itself lights up: found, and more is on its way
-                        state['seq'] += 1
-                        feed.append({'seq': state['seq'], 'type': 'found', 'look': look, 'subject': d.get('subject'), 'depth': d.get('depth'), 'style': d.get('style'), 'steps': [{'items': (steps[0].get('items') or [])[:1]}] if steps and isinstance(steps[0], dict) else None})
-                        cv.notify_all()
-                threading.Timer(hold, release, args=(look, 'its time was up')).start()
-            else:
-                with cv:
-                    feed.append(d)
-                    del feed[:-60]
-                    cv.notify_all()
-            log('draw', look=look, seq=seq, held_s=round(hold, 1) or None, took_s=took, items=len(d.get('items') or []) + sum(len(x.get('items') or []) for x in steps if isinstance(x, dict)), steps=len(steps), say=say or ' / '.join(t for _, t in lines)[:400], skip=bool(d.get('skip')))
+            with cv:
+                feed.append(d)
+                del feed[:-60]
+                cv.notify_all()
+            log('draw', look=look, seq=seq, took_s=took, items=len(d.get('items') or []) + sum(len(x.get('items') or []) for x in steps if isinstance(x, dict)), steps=len(steps), say=say or ' / '.join(t for _, t in lines)[:400], skip=bool(d.get('skip')))
             json.dump(d, open(os.path.join(ROOT, 'looks', (look or 'free-%d' % seq) + '.draw.json'), 'w'))
             try:
                 open(os.path.join(ROOT, 'looks', (look or 'free-%d' % seq) + '.draws.jsonl'), 'a').write(json.dumps(d) + '\n')   # every reply for a look, in order, for reviewing a run afterwards

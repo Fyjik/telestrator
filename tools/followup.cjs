@@ -23,7 +23,7 @@ const req = (method, p, body) => new Promise((res, rej) => { const r = http.requ
   await req('POST', '/draw?raw=1&look=' + B.look, JSON.stringify({ skip: true })); await W(600); ok('if the watcher lets it go by, nothing happens', !await J(() => T.S.waitingFor) && await J(() => T.S.groups.length >= 1));
   // another, answered in voice alone, first line sent at once
   wz = req('GET', '/next?who=Z&wait=25'); await W(300); await say('tell me more about the spring'); const C = await wz; ok('a second follow-up arrives', C.why === 'heard', C.said);
-  const r1 = await req('POST', '/draw?look=' + C.look, JSON.stringify({ more: true, quick: true, say: 'Sure.' })); ok('a quick spoken line is not kept back', !JSON.stringify(r1).includes('kept back') && !r1.error, r1.warnings);
+  const r1 = await req('POST', '/draw?look=' + C.look, JSON.stringify({ more: true, say: 'Sure.' })); ok('a quick spoken line goes straight out, with no complaint', !r1.error && !(r1.warnings || []).length, r1.warnings);
   await W(700); const r2 = await req('POST', '/draw?look=' + C.look, JSON.stringify({ keep: true, say: 'It stores the push of your finger and gives it back all at once.' })); ok('the rest follows, with no drawing at all', !r2.error && !r2.superseded, r2.warnings);
   await W(1500); ok('the spoken answer plays', await J(() => performance.now() < (T.S.voiceUntil || 0) + 900 || T.S.filmBusy > 0 || T.S.lastAnswerAt > 0)); await idle();
   ok('answering keeps the conversation open', await J(() => performance.now() - T.S.convAt < 8000), await J(() => Math.round(performance.now() - T.S.convAt)));
