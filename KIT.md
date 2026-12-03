@@ -5,10 +5,11 @@ Ready-made things to draw, so that you spend your thought on what to teach and n
 ## Placing things without thinking about it
 
 - Positions and sizes everywhere are in fractions of the picture's WIDTH, across and down alike (see "Where things go" in WATCHER.md): the scene's bottom edge is at about v 0.56.
-- Put `"subject": [u, v]` at the top of your answer: the thing you are talking about. Anything that needs room (a sketch, a chain, a graph, a card, a model) and has no `at` then finds its own place: the page looks at the picture, picks the calmest empty patch near the subject, keeps clear of the subject and of everything already drawn, and stays inside his view. Give `at` only when you want a particular spot. `"beside": [u, v]` finds room near some other point.
-- A place is remembered by its **board**. Everything sent to the same board in one lesson lands in the same spot, so later steps add to the same drawing. A `sketch` uses the board `"main"` unless you name another; each ready-made tool uses a board of its own name. So a sketch built over four steps stays put, and a `graph` sent afterwards finds fresh room. Name a board (`"board": "b"`) to start a second drawing somewhere else. `"clear": true` on a step wipes the drawings and forgets the boards.
+- Put `"subject": [u, v]` at the top of your answer: the thing you are talking about. Anything that needs room (a sketch, a chain, a graph, a note, a model) and has no `at` then finds its own place: the page looks at the picture, picks the calmest empty patch near the subject, keeps clear of the subject and of everything already drawn, and stays inside his view. Give `at` only when you want a particular spot. `"beside": [u, v]` finds room near some other point.
+- A place is remembered by its **board**. Everything sent to the same board in one lesson lands in the same spot, so later steps add to the same drawing. A `sketch` uses the board `"main"` unless you name another; each ready-made tool uses a board of its own name. So a sketch built over four steps stays put, and a `graph` sent afterwards finds fresh room. Name a board (`"board": "b"`) to start a second drawing somewhere else. `"erase": "all"` on a step wipes the drawings and forgets the boards.
 - Words (`label`, `callout`, `point`) are still laid out automatically and kept off everything else.
 - `"surface"`: `"wall"` (default, upright facing him), `"floor"` or `"table"` (lying flat), `"air"` (tilted to face him). `"turn": 35` swings a wall drawing to match a wall seen at an angle.
+- Every item takes `"life": 6` (it fades by itself after that many seconds) and `"name": "word"`. `"erase": "all"` or `"erase": ["word", ...]`, at the top level of an answer or on a step, rubs out everything drawn so far or just the things named.
 - Every item takes `color`: `"ink"` (the pen), `"accent"`, `"second"`, or a soft named colour (`red`, `green`, `blue`, `orange`, `pink`, `purple`, `white`, `cream`). The same names work for `stroke` and `fill` inside a sketch. Avoid neon hex colours. It also takes `w` (width as a fraction of the picture, usually 0.2 to 0.4), `t` (seconds after its step starts).
 
 ## Behind, in front of, and round the real thing
@@ -31,7 +32,6 @@ Things behind a real object stay visible through it, like an X-ray. Use this fre
 | `{"type":"point","to":[u,v],"text":"Two words"}` | an arrow to a spot with words at its tail |
 | `{"type":"trace","pts":[[u,v],[u,v],[u,v]],"text":"Two words"}` | the pen runs along a real edge or outline through your points, with the name at its end |
 | `{"type":"corners","at":[u,v],"r":0.06,"ry":0.05,"text":"Two words"}` | four corner ticks round a thing, like a viewfinder, with the name beneath. Good for a framed or boxy thing. |
-| any item: `"life": 6`, `"name": "arrow1"`; top level or step: `"erase": "all"` or `"erase": ["arrow1"]` | `life`: the item fades by itself after that many seconds. `name` it and a later `erase` rubs out just that; `"erase": "all"` clears everything drawn so far |
 | `{"type":"glow","at":[u,v],"r":0.07}` | a soft pulsing light on a thing, with a fine ring: "this one". Draws the eye without a word; good as the very first mark |
 | `{"type":"radiate","at":[u,v],"r":0.04,"reach":1.5,"to":"him","color":"orange"}` | something given off by a thing (warmth, light, sound, a smell): rings that leave it, travel out into the room and thin away after `reach` metres. `to`: `"him"` (default: straight toward the wearer), `"up"`, `"down"`, `"left"`, `"right"` or `"all"`. `grow` (how much the rings widen, default 2.6), `speed` (seconds per trip), `n`, `life` |
 | `{"type":"script","at":[u,v],"text":"cold air","size":1,"turn":30}` | one to three words written out by the pen in joined-up light, letter by letter, shading from the pen's colour into its accent (`at` is the middle of the words; `turn` stands it at an angle to him, in degrees, so it can run along a wall or away into the room). Small letters only (a to z, and `… . , ' ? ! -`). For a name, a title over a drawing, one word that is the point. Not for sentences: use `label` or `note` for anything to be read at a glance |
@@ -43,7 +43,9 @@ Things behind a real object stay visible through it, like an X-ray. Use this fre
 | `{"type":"stamp","at":[u,v],"kind":"star"}` | a quick reaction beside a thing: `star`, `tick`, `cross`, `bang`, `question` |
 | `{"type":"label","at":[u,v],"text":"Words","to":[u,v]}` | hand-lettered words at `at`; `to` joins them to the thing with a curved flick of the pen |
 | `{"type":"area","pts":[[u,v],[u,v],[u,v],[u,v]],"color":"cream"}` | a soft filled patch over a real region (three or more corners, in order): light up a plate, a panel, a stretch of floor |
-| also | `x`, `circle`, `spot`, `measure`, `hoop`, `bubble`, `beam` |
+| `{"type":"circle","at":[u,v],"r":0.06,"ry":0.05}` | the plain ring round a thing (never drawn narrower than 0.03). `spot` is the same as a soft filled disc; `{"type":"x","at":[u,v]}` a cross: not this one |
+| `{"type":"measure","from":[u,v],"to":[u,v],"text":"80 cm"}` | a dimension line between two points, with its figure |
+| `{"type":"hoop","at":[u,v],"r":0.06}` | a ring of light with real thickness standing round the thing in the room (`spin`, `tilt`, `width`); `bubble` is a sphere of light round it, `beam` a shaft of light on it. None of the three has been used yet |
 
 ## Motion in the room
 
@@ -61,7 +63,6 @@ Things behind a real object stay visible through it, like an X-ray. Use this fre
 | `{"type":"arc","from":[u,v,d],"to":[u,v,d],"height":0.3}` | a throw, a jet, a bounce: a true arc through the room with a ball travelling it |
 | `{"type":"drops","from":[u,v],"len":0.15,"every":1.6,"color":"cream"}` | drips: a drop swells at `from`, falls straight down the real room and splashes, again and again, with a small sound. `to` gives the landing spot instead of `len`; with neither, the drop falls to the real floor or table below when the glasses have found one; `n` up to 4 drops in rotation. Wax, a leaking tap, rain off an edge, sweat, condensation |
 
-Any of these takes `"life": 6` to fade away after that many seconds, for an effect that should pass and not linger.
 
 `stroke`, `arrow`, `mover` and `flow` also take `"at":[u,v]` with `"local":[[x,y,z],...]` in metres round that point (x right, y up, z toward him), for anything that curves through space.
 
@@ -85,7 +86,6 @@ These are mostly hand-lettered words and numbers arranged on the wall. He likes 
 | `{"type":"formula","text":"F = k x","notes":[["k","how stiff the spring is"],["x","how far you push"]]}` | a relation written large, with what each symbol means | 300 wide |
 | `{"type":"note","title":"Why it snaps","lines":["The spring stores your push.","Past centre it lets go at once."]}` | a few handwritten lines on the wall, when words are the right thing | 300 wide |
 | `{"type":"figure","at":[u,v,d],"h":1.75}` | a stick figure of a known height standing at a spot (`at` is where its feet are), for scale. Make it small (`"h":0.12` on a table) and give it `"act"` to bring it to life: `flinch` (jerks back each time a drop lands, when it shares `every` with some `drops`), `jump`, `sway`, `nod`. `"text"` puts a word beside it. | |
-| `{"type":"card","title":"Toggle switch","body":"One sentence.","rows":[["rating","15 A"]]}` | the same as `note`: a title and a few handwritten lines | |
 | `{"type":"model","parts":[...],"spin":30}` | a small solid thing built from boxes, spheres, cylinders, cones, tori | |
 
 ## Drawing your own: `sketch`
@@ -125,10 +125,6 @@ Inside any sketch (or `loupe`, or `extra`), write `<part name='spring' from='160
 All take `color`. Example, a sprung lever in six short elements:
 
 `<svg viewBox='0 0 300 220'><part name='box' x='70' y='40' w='160' h='160' label='inside'/><part name='lever' id='arm' from='150,120' to='118,44'/><part name='pivot' at='150,120'/><part name='spring' from='160,150' to='160,196'/><text x='170' y='124'>pin</text><text x='176' y='180' fill='second'>spring</text></svg>`
-
-## Saving a drawing you will want again
-
-Add `"save_as": "name"` to any item and it is kept. Later, `{"type":"use","name":"name"}` draws it again, with any fields you add overriding the saved ones. Put `{placeholders}` in a saved item's strings and fill them with `"with": {"placeholder": "value"}`. `wait.sh` lists the saved names as `saved_drawings`.
 
 ## Sound
 

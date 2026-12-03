@@ -7,7 +7,6 @@
 <style>
   @font-face { font-family: "Barlow C"; src: url(fonts/bc500.woff2) format("woff2"); font-weight: 500; }
   @font-face { font-family: "Barlow C"; src: url(fonts/bc700.woff2) format("woff2"); font-weight: 700; }
-  @font-face { font-family: "Lora V"; src: url(fonts/Lora-Variable.ttf) format("truetype"); font-weight: 400 700; }
   :root { color-scheme: dark; --ink: #f3efe6; --soft: #a9a6b8; --a: #ffdea8; --b: #ffa0b8; --c: #cba6ff; }
   html, body { margin: 0; height: 100%; background: #07080c; color: var(--ink); font: 19px/1.45 "Barlow C", -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden; -webkit-user-select: none; user-select: none; touch-action: none; }
   #start { position: fixed; inset: 0; z-index: 5; overflow-y: auto; touch-action: pan-y; display: flex; flex-direction: column; align-items: center; padding: 18px 24px 22px; text-align: center; box-sizing: border-box;
@@ -29,10 +28,6 @@
   #goWin { display: block; margin-top: 10px; margin-bottom: auto; color: #77758a; font-size: 15px; text-decoration: none; border-bottom: 1px dotted rgba(255, 255, 255, .2); padding-bottom: 1px; }
   #goWin:hover { color: var(--soft); }
   #start button:disabled { background: rgba(255, 255, 255, .05); color: #6f6d7c; box-shadow: 0 0 0 1px rgba(255, 255, 255, .1) inset; cursor: default; }
-  .how { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 20px 0 4px; max-width: 900px; }
-  .how div { flex: 1 1 150px; max-width: 190px; padding: 12px 12px 11px; border-radius: 16px; background: rgba(255, 255, 255, .035); box-shadow: 0 0 0 1px rgba(255, 255, 255, .08) inset; text-align: left; }
-  .how b { display: block; font-weight: 700; font-size: 18px; background: linear-gradient(100deg, var(--a), var(--b), var(--c)); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  .how span { color: var(--soft); font-size: 16px; line-height: 1.25; display: block; margin-top: 2px; }
   .opts { display: flex; gap: 8px 10px; flex-wrap: wrap; justify-content: center; margin-top: 30px; max-width: 800px; }
   label.opt { display: flex; gap: 9px; align-items: center; padding: 6px 13px 6px 8px; border-radius: 999px; color: var(--soft); font-size: 15px; background: rgba(255, 255, 255, .03); box-shadow: 0 0 0 1px rgba(255, 255, 255, .09) inset; cursor: pointer; transition: color .2s, box-shadow .2s; }
   label.opt.sel { padding: 6px 8px 6px 13px; } label.opt select { font: inherit; color: var(--ink); background: transparent; border: 0; outline: 0; max-width: 210px; cursor: pointer; } label.opt select option { color: #111; }
@@ -85,12 +80,12 @@
 'use strict';
 const Q = new URLSearchParams(location.search);
 const CFG = {
-  picW: 1000, glanceW: 1000, ring: Q.get('ring') !== null ? +Q.get('ring') : 1,
+  picW: 1000, ring: Q.get('ring') !== null ? +Q.get('ring') : 1,
   camHfov: +Q.get('hfov') || 72.5,          // assumed camera field of view when the picture comes from the ordinary camera stream
   yaw: Q.get('yaw') !== null ? +Q.get('yaw') : 1.4, pitch: Q.get('pitch') !== null ? +Q.get('pitch') : 1.1,   // camera-to-head offsets in degrees for that same case
   px: 0, py: 0,                             // how far the camera sits to the left of, and above, the middle of the head, in metres (found by the line-up tool)
-  glanceEvery: +Q.get('every') || 25,
-  camLag: Q.get('lag') !== null ? +Q.get('lag') : 0.1,   // seconds between the camera taking a frame and the page seeing it     // least seconds between unasked looks
+  glanceEvery: +Q.get('every') || 25,     // least seconds between unasked looks
+  camLag: Q.get('lag') !== null ? +Q.get('lag') : 0.1,   // seconds between the camera taking a frame and the page seeing it (used until the delay has been measured)
   ANG: 0.00055,                           // radians per text-canvas pixel at design size
 };
 const $ = id => document.getElementById(id);
@@ -111,9 +106,9 @@ let seed = 7; const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t
 const PREF = { voice: true, glance: true, voiceId: 'lowell' }; try { Object.assign(PREF, JSON.parse(localStorage.getItem('tele_pref3') || '{}')); } catch (e) {}
 const savePref = () => { try { localStorage.setItem('tele_pref3', JSON.stringify(PREF)); } catch (e) {} };
 // ---------- state
-const S = { mode: null, glance: true, since: 0, now: 0, pending: new Map(), cancelled: new Set(), queued: new Map(), groups: [], watching: false,
-  lastLookAt: -1e9, lastAnswerAt: -1e9, lastGlanceDir: null, lastGlancePos: null, lastGlanceAt: -1e9, lastGlanceThumb: null, skips: 0, steadyFor: 0, prevDir: null, prevT: 0,
-  head: new M4(), headPos: new V3(), headDir: new V3(0, 0, -1), frame: null, viewerPose: null, grabWaiters: [], press: null, lastTap: -1e9, lastLookId: null, speechOK: null, stats: { looks: 0, drawn: 0, dropped: 0, refined: 0 } };
+const S = { mode: null, since: 0, now: 0, pending: new Map(), cancelled: new Set(), queued: new Map(), groups: [], watching: false,
+  lastLookAt: -1e9, lastAnswerAt: -1e9, lastGlanceDir: null, lastGlancePos: null, lastGlanceAt: -1e9, lastGlanceThumb: null, skips: 0, steadyFor: 0, prevDir: null,
+  head: new M4(), headPos: new V3(), headDir: new V3(0, 0, -1), frame: null, viewerPose: null, grabWaiters: [], press: null, lastTap: -1e9, lastLookId: null, stats: { looks: 0, drawn: 0, dropped: 0, refined: 0 } };
 window.T = { S, CFG };
 
 // ---------- three
@@ -127,17 +122,16 @@ T.scene = scene; T.world = world; T.camera = camera; T.renderer = renderer;
 
 // ---------- styles: every colour must be bright, because black is invisible on the glasses
 const HAND = '"Coming Soon", casual, "Marker Felt", "Bradley Hand", "Comic Sans MS", cursive';
-const SANS = '"Barlow C", "Helvetica Neue", Arial, sans-serif', SERIF = '"Lora V", Georgia, serif';
 // He likes the hand lettering and called the condensed capitals and the serif "ugly text". So every style is lettered by hand; they differ in pen, colour, capitals and, where the device has it, a script for headings.
 function hasFont(name) { try { const c = document.createElement('canvas').getContext('2d'), t = 'mmwwiiLLqq 0123'; c.font = '40px monospace'; const a = c.measureText(t).width; c.font = '40px "' + name + '", monospace'; return Math.abs(c.measureText(t).width - a) > .5; } catch (e) { return false; } }
 const SCRIPT = hasFont('Dancing Script') ? '"Dancing Script", ' + HAND : HAND;
 const STYLES = {   // glow: how strong the halo is. hot: how far the middle of a line burns toward white.
-  tele:      { ink: '#ffd866', accent: '#ffffff', second: '#93d8ff', font: HAND, head: HAND, wobble: .62, width: 1.5, glow: .2, hot: 0.3, panel: 'rgba(14,16,20,.8)', edge: '#ffe14a' },                   // the commentator's pen: warm gold light
-  chalk:     { ink: '#fff3dc', accent: '#ffd08a', second: '#a6e4ff', font: HAND, head: HAND, wobble: .8, width: 1.35, glow: .11, hot: 0.12, panel: 'rgba(28,38,34,.82)', edge: '#fff6dd' },                  // soft and matt, hardly any halo
-  neon:      { ink: '#7fe9ff', accent: '#ff9be8', second: '#c8ff8a', font: HAND, head: HAND, wobble: .25, width: 1.05, glow: .36, hot: 0.6, panel: 'rgba(8,18,30,.8)', edge: '#5cf2ff', white: true },       // glass tubing: white-hot middle, deep halo
-  museum:    { ink: '#f3cf86', accent: '#fff4e0', second: '#ffb69a', font: HAND, head: SCRIPT, wobble: .2, width: .95, glow: .18, hot: 0.22, panel: 'rgba(30,24,16,.84)', edge: '#e9c46a', white: true },   // candle amber, fine line
-  blueprint: { ink: '#b4dcff', accent: '#ffffff', second: '#ffd870', font: HAND, head: HAND, wobble: .08, width: .8, glow: .16, hot: 0.4, panel: 'rgba(10,26,48,.84)', edge: '#a9dcff', white: true, caps: true },   // cool, exact, thin
-  field:     { ink: '#d2f5b0', accent: '#ffd49a', second: '#ffffff', font: HAND, head: HAND, wobble: .5, width: .95, glow: .16, hot: 0.22, panel: 'rgba(18,30,20,.82)', edge: '#e2f7c8' },                    // leaf and straw
+  tele:      { ink: '#ffd866', accent: '#ffffff', second: '#93d8ff', font: HAND, head: HAND, wobble: .62, width: 1.5, glow: .2, hot: 0.3 },                   // the commentator's pen: warm gold light
+  chalk:     { ink: '#fff3dc', accent: '#ffd08a', second: '#a6e4ff', font: HAND, head: HAND, wobble: .8, width: 1.35, glow: .11, hot: 0.12 },                  // soft and matt, hardly any halo
+  neon:      { ink: '#7fe9ff', accent: '#ff9be8', second: '#c8ff8a', font: HAND, head: HAND, wobble: .25, width: 1.05, glow: .36, hot: 0.6, white: true },       // glass tubing: white-hot middle, deep halo
+  museum:    { ink: '#f3cf86', accent: '#fff4e0', second: '#ffb69a', font: HAND, head: SCRIPT, wobble: .2, width: .95, glow: .18, hot: 0.22, white: true },   // candle amber, fine line
+  blueprint: { ink: '#b4dcff', accent: '#ffffff', second: '#ffd870', font: HAND, head: HAND, wobble: .08, width: .8, glow: .16, hot: 0.4, white: true, caps: true },   // cool, exact, thin
+  field:     { ink: '#d2f5b0', accent: '#ffd49a', second: '#ffffff', font: HAND, head: HAND, wobble: .5, width: .95, glow: .16, hot: 0.22 },                    // leaf and straw
 };
 STYLES.marker = STYLES.tele;
 const NAMED = { red: '#ff8f85', green: '#9fe8a8', blue: '#93c9ff', orange: '#ffbe78', pink: '#ffabd2', purple: '#cbb0ff', white: '#ffffff', cream: '#fff3da', yellow: '#ffdc55' };
@@ -148,9 +142,9 @@ function bright(c) { // lift any colour that would be too dark to see, and calm 
 const RINGMIN = .03;   // a ring or corner marks drawn round a thing are at least this wide each way (fractions of the picture's width, about two degrees): a tight ring that lands a little off looks wrong, a roomy one still holds the thing
 function styleFor(cmd) {
   const st = Object.assign({}, STYLES[cmd.style] || STYLES.tele), o = (cmd.look_style && typeof cmd.look_style === 'object') ? cmd.look_style : {};
-  for (const k of ['ink', 'accent', 'second']) if (typeof o[k] === 'string') { st[k] = o[k]; if (k === 'ink') st.edge = o[k]; }
+  for (const k of ['ink', 'accent', 'second']) if (typeof o[k] === 'string') st[k] = o[k];
   if (typeof o.weight === 'number') st.width *= clamp(o.weight, .4, 3); if (typeof o.hand === 'number') st.wobble = clamp(o.hand, 0, 2); if (typeof o.text === 'number') st.textK = clamp(o.text, .6, 2);
-  if (o.font === 'script') { st.head = SCRIPT; st.caps = false; } else if (o.font === 'caps') { st.font = st.head = HAND; st.caps = true; } else if (typeof o.font === 'string') { st.font = st.head = HAND; st.caps = false; }   // "sans" and "serif" were dropped: all lettering is by hand
+  if (o.font === 'script') { st.head = SCRIPT; st.caps = false; } else if (o.font === 'caps') { st.head = HAND; st.caps = true; } else if (typeof o.font === 'string') { st.head = HAND; st.caps = false; }   // "sans" and "serif" were dropped: all lettering is by hand
   if (typeof o.glow === 'boolean') st.glow = o.glow ? .3 : 0; else if (typeof o.glow === 'number') st.glow = clamp(o.glow, 0, .5); return st;
 }
 function colour(st, c) { if (c === 'accent' || c === 'second' || c === 'ink') return bright(st[c]); if (typeof c === 'string' && c) return bright(c); return bright(st.ink); }
@@ -244,37 +238,19 @@ function textPlane(draw, w, h, d) { // draw(ctx) paints a w x h design-pixel can
   m.renderOrder = 6; m.userData.face = true; m.userData.tilt = (rnd() - .5) * .3; return m;
 }
 function labelPlane(st, text, sub, col, size, d) {
-  size *= (st.textK || 1); const fs = 35 * size, fs2 = 24 * size, bar = st.bar ? 5 * size : 0, pad = 12, gapB = bar ? 9 * size : 0; const meas = document.createElement('canvas').getContext('2d');
+  size *= (st.textK || 1); const fs = 35 * size, fs2 = 24 * size, pad = 12; const meas = document.createElement('canvas').getContext('2d');
   const T1 = st.caps ? str(text, 90).toUpperCase() : str(text, 90); const T2 = str(sub, 140);
   meas.font = `700 ${fs}px ${st.head}`; const l1 = T1 ? wrap(meas, T1, 460) : []; const w1 = l1.length ? Math.max(...l1.map(l => meas.measureText(l).width)) : 0;
   meas.font = `500 ${fs2}px ${st.font}`; const l2 = T2 ? wrap(meas, T2, 460) : []; const w2 = l2.length ? Math.max(...l2.map(l => meas.measureText(l).width)) : 0;
-  const w = Math.max(w1, w2, 4) + pad * 2 + bar + gapB, h = l1.length * fs * 1.12 + l2.length * fs2 * 1.25 + pad * 2 + (l2.length ? 3 : 0);
+  const w = Math.max(w1, w2, 4) + pad * 2, h = l1.length * fs * 1.12 + l2.length * fs2 * 1.25 + pad * 2 + (l2.length ? 3 : 0);
   const css = '#' + col.getHexString();
   return { mesh: textPlane(ctx => {
-    ctx.textBaseline = 'top'; let y = pad; const x0 = pad + bar + gapB;
+    ctx.textBaseline = 'top'; let y = pad; const x0 = pad;
     ctx.shadowColor = 'rgba(0,0,0,.7)'; ctx.shadowBlur = fs * .3; ctx.shadowOffsetY = fs * .04;
-    if (bar) { ctx.fillStyle = css; ctx.beginPath(); ctx.roundRect(pad, pad + fs * .08, bar, h - pad * 2 - fs * .12, bar / 2); ctx.fill(); }
     ctx.font = `700 ${fs}px ${st.head}`; ctx.fillStyle = st.white ? '#ffffff' : css; for (const l of l1) { ctx.fillText(l, x0, y); ctx.fillText(l, x0, y); y += fs * 1.12; }
     y += l2.length ? 3 : 0; ctx.font = `500 ${fs2}px ${st.font}`; ctx.fillStyle = 'rgba(255,255,255,.9)'; for (const l of l2) { ctx.fillText(l, x0, y); ctx.fillText(l, x0, y); y += fs2 * 1.25; }
   }, w, h, d), w, h };
 }
-function cardPlane(st, it, d) {
-  const W0 = clamp(num(it.width, 380), 240, 560), pad = 18; const meas = document.createElement('canvas').getContext('2d'); const rows = [];
-  const push = (text, font, size, colr, gap) => { meas.font = `${font}`; for (const l of wrap(meas, text, W0 - pad * 2)) rows.push({ l, font, size, colr, gap: 0 }); if (rows.length) rows[rows.length - 1].gap = gap; };
-  const edge = '#' + bright(st.edge).getHexString(), acc = '#' + bright(st.accent).getHexString();
-  if (it.kicker) push(str(it.kicker, 60).toUpperCase(), `700 17px "Barlow C", sans-serif`, 17, acc, 4);
-  if (it.title) push(st.caps ? str(it.title, 80).toUpperCase() : str(it.title, 80), `700 31px ${st.head}`, 31, '#ffffff', 8);
-  if (it.body) push(str(it.body, 320), `500 22px ${st.font}`, 22, '#e8ecf1', 8);
-  const kv = Array.isArray(it.rows) ? it.rows.slice(0, 6).filter(r => Array.isArray(r)) : [];
-  let h = pad * 2; for (const r of rows) h += r.size * 1.28 + r.gap; h += kv.length * 30 + (kv.length ? 6 : 0);
-  return { mesh: textPlane(ctx => {
-    const r = 14; ctx.beginPath(); ctx.roundRect(1.5, 1.5, W0 - 3, h - 3, r); ctx.globalAlpha = .72; ctx.fillStyle = st.panel; ctx.fill(); ctx.globalAlpha = .8; ctx.lineWidth = 2; ctx.strokeStyle = edge; ctx.stroke(); ctx.globalAlpha = 1;
-    ctx.fillStyle = acc; ctx.fillRect(pad, 0, 46, 5);
-    ctx.textBaseline = 'top'; let y = pad; for (const q of rows) { ctx.font = q.font; ctx.fillStyle = q.colr; ctx.fillText(q.l, pad, y); y += q.size * 1.28 + q.gap; }
-    if (kv.length) { y += 6; for (const [k, v] of kv) { ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(pad, y - 3); ctx.lineTo(W0 - pad, y - 3); ctx.stroke(); ctx.font = `500 20px "Barlow C", sans-serif`; ctx.fillStyle = '#b9c2cd'; ctx.textAlign = 'left'; ctx.fillText(str(k, 28), pad, y); ctx.font = `700 21px "Barlow C", sans-serif`; ctx.fillStyle = '#ffffff'; ctx.textAlign = 'right'; ctx.fillText(str(v, 28), W0 - pad, y); ctx.textAlign = 'left'; y += 30; } }
-  }, W0, h, d), w: W0, h };
-}
-const fadeIn = (mesh, D) => ({ obj: mesh, dur: D, update(t) { mesh.material.opacity = clamp(t / .35, 0, 1); const s = .9 + .1 * clamp(t / .35, 0, 1); mesh.scale.setScalar(s); } });
 
 // ---------- solid things
 function partMesh(p, st) {
@@ -548,12 +524,10 @@ function leadLine(P, st, it, c, d, col) { // from the edge of the box toward the
   for (let i = 0; i <= 10; i++) { const q = i / 10; pts.push(A0.clone().lerp(B0, q).addScaledVector(sd, bend * 4 * q * (1 - q) * (1 - .35 * q))); }
   return strokeItem({ ...st, wobble: st.wobble * .8, glow: st.glow * .6 }, pts, col, d, .62, clamp(L / (d * .8), .28, .6));
 }
-function panelItem(P, st, it, mesh, c, d, col) { const g = new THREE.Group(); g.add(mesh); const lead = leadLine(P, st, it, c, d, col); if (lead) g.add(lead.obj);
-  return { obj: g, dur: .6, lines: lead ? lead.lines : [], faces: [mesh], update(t) { const k = clamp(t / .35, 0, 1); mesh.material.opacity = k; mesh.scale.setScalar(.92 + .08 * k); lead && lead.update(t - .25); } }; }
 function buildItem(P, st, it, dDef) { const prev = ZB; ZB = it && (it.behind || it.front) ? { behind: it.behind === true ? true : (num(it.behind, 0) || 0), front: it.front === true ? -1 : (num(it.front, 0) || 0) } : null; try { return buildItem0(P, st, it, dDef); } finally { ZB = prev; } }
 function buildItem0(P, st, it, dDef) {
   const type = str(it.type, 20), col = colour(st, it.color);
-  if (!Array.isArray(it.at) && ['graph', 'timeline', 'card', 'model'].includes(type)) { const w0 = type === 'model' ? .16 : clamp(num(it.w, type === 'timeline' ? .4 : .28), .05, .9), h0 = type === 'timeline' ? .2 : type === 'model' ? .26 : w0 * .66 * P.aspect, c = roomFor(P, it, w0, h0, it.board || type); it = { ...it, at: [c[0], c[1]] }; }
+  if (!Array.isArray(it.at) && ['graph', 'timeline', 'model'].includes(type)) { const w0 = type === 'model' ? .16 : clamp(num(it.w, type === 'timeline' ? .4 : .28), .05, .9), h0 = type === 'timeline' ? .2 : type === 'model' ? .26 : w0 * .66 * P.aspect, c = roomFor(P, it, w0, h0, it.board || type); it = { ...it, at: [c[0], c[1]] }; }
   const more = buildMore(P, st, it, dDef, col, type); if (more !== undefined) return more;
   if (type === 'circle' || type === 'spot') {
     const c = pt(P, it.at, dDef); const asp = P.aspect; const rx = Math.max(RINGMIN, clamp(num(it.r, .06), .008, .6)), ry = Math.max(RINGMIN * asp, clamp(num(it.ry, rx * asp), .008, .8));
@@ -611,19 +585,6 @@ function buildItem0(P, st, it, dDef) {
     mesh.position.copy(W(P, c[0], c[1], a.d)); const g = new THREE.Group(); g.add(mesh); let lead = null;
     lead = leadLine(P, st, it, c, a.d, col); if (lead) g.add(lead.obj);
     return { obj: g, dur: .45, lines: lead ? lead.lines : [], faces: [mesh], update(t) { mesh.material.opacity = clamp(t / .3, 0, 1); lead && lead.update(t - .1); } };
-  }
-  if (type === 'card') { const a = pt(P, it.at, dDef); const cp = it._lp || cardPlane(st, it, a.d), mesh = cp.mesh; const c = it._c || [num(it.at && it.at[0], .5), num(it.at && it.at[1], .5)]; mesh.position.copy(W(P, c[0], c[1], a.d)); const pi = panelItem(P, st, it, mesh, c, a.d, colour(st, 'ink')); if (it.turn !== undefined || it.surface) { const F = surfaceFrame(P, mesh.position.clone(), it); mesh.quaternion.setFromRotationMatrix(new M4().makeBasis(F.x, F.y, F.z)); pi.faces = []; } return pi; }
-  if (type === 'svg') { // a free-form picture the watcher draws itself: diagrams, cross-sections, little charts
-    const a = pt(P, it.at, dDef); let svg = str(it.svg, 20000); if (!/^\s*<svg[\s>]/i.test(svg)) return null; const asp = svgAspect(svg), wF = clamp(num(it.w, .28), .05, .9);
-    if (!/xmlns\s*=/.test(svg)) svg = svg.replace(/<svg/i, '<svg xmlns="http://www.w3.org/2000/svg"');
-    const open = /<svg[^>]*>/i.exec(svg); if (!open) return null; const fam = st.font.replace(/"/g, "'").replace(/^italic /, '');
-    const inner = svg.slice(open.index + open[0].length).replace(/<\/svg>\s*$/i, '').replace(/<text(?![^>]*\bstroke\s*=)/gi, '<text stroke="none"').replace(/<text(?![^>]*\bfill\s*=)/gi, '<text fill="currentColor"');
-    svg = open[0] + `<g color="#${col.getHexString()}" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" font-family="${fam}" font-size="16">` + inner + '</g></svg>';
-    const Wm = wF * 2 * a.d / P.Pm.elements[0], cw = Math.min(1600, Math.round(wF * 2600)), ch = Math.round(cw / asp), cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
-    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(Wm, Wm / asp), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthTest: false })); mesh.renderOrder = 6;
-    const img = new Image(); img.onload = () => { try { const x = cv.getContext('2d'); if (it.panel !== false) { x.beginPath(); x.roundRect(3, 3, cw - 6, ch - 6, cw * .03); x.fillStyle = st.panel; x.fill(); x.lineWidth = Math.max(2, cw * .004); x.strokeStyle = '#' + bright(st.edge).getHexString(); x.globalAlpha = .7; x.stroke(); x.globalAlpha = 1; } x.drawImage(img, 0, 0, cw, ch); tex.needsUpdate = true; } catch (e) {} }; img.onerror = () => console.warn('svg did not parse'); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-    const c = it._c || [num(it.at && it.at[0], .5), num(it.at && it.at[1], .5)]; mesh.position.copy(W(P, c[0], c[1], a.d)); return panelItem(P, st, it, mesh, c, a.d, col);
   }
   if (type === 'measure') {
     const a = pt(P, it.from, dDef), b = pt(P, it.to, a.d); const cam = new V3().setFromMatrixPosition(P.M), dir = b.w.clone().sub(a.w), side = new V3().crossVectors(dir, a.w.clone().sub(cam)).normalize(), tk = a.d * .012;
@@ -690,7 +651,7 @@ function expand(items) {
   }
   return out;
 }
-// keep words, cards and pictures off each other and off the things they point at; all in picture coordinates
+// keep words and pictures off each other and off the things they point at; all in picture coordinates
 function layout(P, st, items, dDef) {
   const kx = CFG.ANG * P.Pm.elements[0] / 2, ky = CFG.ANG * P.Pm.elements[5] / 2, asp = P.aspect, B = (P.placed || []).map(b => ({ ...b, fixed: true, old: true })); const fix = (cx, cy, w, h) => B.push({ cx, cy, w, h, fixed: true });
   for (const it of items) { if (!it || typeof it !== 'object') continue; const at = Array.isArray(it.at) ? it.at : null, u = at ? num(at[0], .5) : .5, v = at ? num(at[1], .5) : .5;
@@ -699,7 +660,6 @@ function layout(P, st, items, dDef) {
         const ref = Array.isArray(it.to) ? it.to : (Array.isArray(it._away) ? it._away : null);
         if (ref) { const dx = num(ref[0], .5) - u, dy = num(ref[1], .5) - v; if (Math.abs(dy) > Math.abs(dx) * asp * 1.6) cy += (dy < 0 ? 1 : -1) * (h / 2 + .015); else cx += (dx < 0 ? 1 : -1) * (w / 2 + .01); }
         B.push({ it, cx, cy, w, h }); }
-      else if (it.type === 'card' && at) { const cp = cardPlane(st, it, pt(P, at, dDef).d); it._lp = cp; B.push({ it, cx: u, cy: v, w: cp.w * kx, h: cp.h * ky }); }
       else if ((it.type === 'svg' || it.type === 'sketch' || it.type === 'graph' || it.type === 'timeline') && at) { const w = clamp(num(it.w, .3), .05, .9) * .9; fix(u, v, w, w * asp * (it.type === 'timeline' ? .25 : .6)); }
       else if ((it.type === 'circle' || it.type === 'spot') && at) { const rx = clamp(num(it.r, .06), .008, .6), ry = clamp(num(it.ry, rx * asp), .008, .8); if (rx <= .2) fix(u, v, rx * 1.7, ry * 1.7); }
       else if (it.type === 'x' && at) fix(u, v, .04, .04 * asp);
@@ -718,7 +678,6 @@ function layout(P, st, items, dDef) {
   for (const b of B) if (!b.fixed) { b.it._c = [b.cx, b.cy]; b.it._box = [b.w, b.h]; }
   P.placed = (P.placed || []).concat(B.filter(b => !b.old).map(b => ({ cx: b.cx, cy: b.cy, w: b.w, h: b.h }))).slice(-40);
 }
-function svgAspect(svg) { const m = /viewBox\s*=\s*["']\s*[-\d.eE]+[\s,]+[-\d.eE]+[\s,]+([\d.eE]+)[\s,]+([\d.eE]+)/.exec(svg); return m && +m[1] > 0 && +m[2] > 0 ? +m[1] / +m[2] : 1.4; }
 function addAnswer(cmd, P, shift) {
   const st = styleFor(cmd); let dDef = clamp(num(cmd.depth, 2.5), .25, 400); const g = new THREE.Group(); const items = []; let cursor = 0;
   P.curBoards = []; if (Array.isArray(cmd.subject)) P.subject = cmd.subject; const list = expand(Array.isArray(cmd.items) ? cmd.items.slice(0, 60) : []);
@@ -743,7 +702,7 @@ function addAnswer(cmd, P, shift) {
 }
 function setOpacity(o, k) { o.traverse(n => { if (n.material) { if (n.userData.baseOpacity === undefined) n.userData.baseOpacity = n.material.opacity || 1; n.material.opacity = n.userData.baseOpacity * k; } }); }
 function dispose(o) { o.traverse(n => { if (n.geometry) n.geometry.dispose(); if (n.material) { if (n.material.map) n.material.map.dispose(); n.material.dispose(); } }); }
-function wipe() { for (const G of S.groups) { world.remove(G.g); dispose(G.g); } S.groups.length = 0; stopVoice(); S.film = (S.film || 0) + 1; if (typeof inkClear === 'function') inkClear(); }
+function wipe() { for (const G of S.groups) { world.remove(G.g); dispose(G.g); } S.groups.length = 0; stopVoice(); S.film = (S.film || 0) + 1; inkClear(); }
 const yawOf = M => { const d = new V3(0, 0, -1).transformDirection(M); return Math.atan2(-d.x, -d.z); };
 function tickCarry(now, dt) { // a drawing belongs to its place: walk round it, walk away from it, and it stays. Only an answer to a look taken on the move travels with him
   if (S.mode !== 'xr') return; if (S.prevHead) { const v = S.headPos.distanceTo(S.prevHead) / Math.max(dt, .004); if (v < 40) S.speed = (S.speed || 0) + (v - (S.speed || 0)) * Math.min(1, dt / .8); } S.prevHead = S.headPos.clone();
@@ -774,7 +733,7 @@ function tickGroups(now) {
   }
 }
 
-// ---------- the mark that shows a look was taken, pinned where he was looking
+// ---------- bursts of light: at his fingers as a pinch opens, in the tutorial, where drawings were when he stops them, and (in a window only) where a look was aimed
 const BURSTS = [];
 function burst(parent, pos, size, opts) { // a ring that opens and a spray of sparks that fly out and fade
   const o = opts || {}, g = new THREE.Group(); g.position.copy(pos); const col = new THREE.Color(o.color || 0xffe27a), n = o.sparks === undefined ? 9 : o.sparks, parts = [];
@@ -785,10 +744,7 @@ function burst(parent, pos, size, opts) { // a ring that opens and a spray of sp
 function tickBursts(now) { for (let i = BURSTS.length - 1; i >= 0; i--) { const B = BURSTS[i], k = (now - B.born) / B.life; if (k >= 1) { B.parent.remove(B.g); dispose(B.g); BURSTS.splice(i, 1); continue; }
     if (B.face) { if (S.mode === 'win') B.g.quaternion.identity(); else B.g.lookAt(S.headPos); } const e = 1 - Math.pow(1 - k, 2.2); B.ring.scale.setScalar(B.size * (.25 + .85 * e)); B.ring.material.opacity = .85 * Math.pow(1 - k, 1.6);
     for (const q of B.parts) { const r = B.size * (.3 + 1.5 * e * q.sp); q.m.position.set(Math.cos(q.a) * r, Math.sin(q.a) * r - B.size * .35 * k * k, q.dz * r); q.m.scale.setScalar(B.size * .09 * (1 - k * .6)); q.m.material.opacity = Math.pow(1 - k, 1.3); } } }
-let reticle = null;
-function showReticle(P, uv) { burst(world, W(P, uv[0], uv[1], 1.6), .03, { face: true, life: .9 }); }   // the pop of light where the look was aimed: "got it"
-function hideReticle() {}
-function tickReticle(now) { tickBursts(now); }
+function showReticle(P, uv) { burst(world, W(P, uv[0], uv[1], 1.6), .03, { face: true, life: .9 }); }   // the pop of light where the look was aimed: "got it" (in a window only; in the glasses the light is at his fingers, see tickPinch)
 
 // ---------- waiting notes: while it thinks, the pen writes a few words in the room beside what he pinched at, doodles next to them, and blows them away.
 // Every letter and doodle is a pen path prepared in scribe.js; nothing here is a font.
@@ -845,9 +801,9 @@ function penNote(text, doodle, o) { // write a few words (and perhaps a doodle) 
   const SL = o.sky ? [[0, -.03], [-.3, .09], [.3, .09], [-.36, -.1], [.36, -.1], [0, .2], [-.2, .22], [.2, .22]] : [[0, -.15], [-.19, -.11], [.19, -.11], [-.23, .03], [.23, .03], [-.16, .14], [.16, .14]]; let si = o.slot; if (si === undefined && o.sky && o.plain) si = 0;   // sky: written all round the middle of his view, for when there is nothing yet to look at
   if (si === undefined) { const Pc = S.curLook && S.pending.get(S.curLook), boxes = (Pc && Pc.placed) || [], clear = k => { try { if (!boxes.length || !Pc.Minv) return true; const uv = toUV(Pc, S.headPos.clone().addScaledVector(aim.dir, D).addScaledVector(right, SL[k][0] * D).addScaledVector(up, SL[k][1] * D)); if (!uv) return true; return !boxes.some(b => Math.abs(uv[0] - b.cx) < b.w / 2 + .13 && Math.abs(uv[1] - b.cy) < b.h / 2 + .1); } catch (e) { return true; } };   // not over a drawing that is already up
     const all = SL.map((q, k) => k).filter(k => k !== NOTE.slot), first = all.filter(k => k < 3), free = (NOTE.n === 0 ? first : all).filter(clear), pool = free.length ? free : all.filter(clear).length ? all.filter(clear) : (NOTE.n === 0 ? first : all); si = pool[Math.floor(Math.random() * pool.length)]; } NOTE.slot = si;
-  const apart = !!doodle && !o.one && !o.plain && Math.random() < .5, W0 = SCRIBE.write(text), left = SL[si][0] > .05 ? false : SL[si][0] < -.05 ? true : Math.random() < .5, wide = W0.w + (doodle && !apart ? 3.8 : 0), jx = (Math.random() - .5) * .07, jy = (Math.random() - .5) * .05;   // apart: the doodle goes somewhere else in view
+  const apart = !!doodle && !o.one && !o.plain && Math.random() < .5, W0 = SCRIBE.write(text), left = SL[si][0] > .05 ? false : SL[si][0] < -.05 ? true : Math.random() < .5, wide = W0.w + (doodle && !apart ? 3.8 : 0), jx = o.one ? 0 : (Math.random() - .5) * .07, jy = o.one ? 0 : (Math.random() - .5) * .05;   // apart: the doodle goes somewhere else in view
   const g = new THREE.Group(); g.position.copy(S.headPos).addScaledVector(aim.dir, D).addScaledVector(right, (SL[si][0] + jx) * D).addScaledVector(up, (SL[si][1] + jy) * D);
-  if (S.mode === 'win') g.quaternion.identity(); else g.lookAt(S.headPos); const bz = calm ? 0 : (Math.random() - .5) * 3.2, by = calm ? 0 : (Math.random() - .5) * .9; if (!o.flat) { g.rotateY((Math.random() - .5) * (calm ? .3 : .95)); g.rotateX((Math.random() - .5) * (calm ? .1 : .34)); g.rotateZ((Math.random() - .5) * .12); }   // never square on to him: turned, leaning, and (bz, by) bent like a ribbon, so it sits in the room
+  if (o.dy) g.position.addScaledVector(up, o.dy * xh); if (S.mode === 'win') g.quaternion.identity(); else g.lookAt(S.headPos); const bz = calm ? 0 : (Math.random() - .5) * 3.2, by = calm ? 0 : (Math.random() - .5) * .9; if (!o.flat) { g.rotateY((Math.random() - .5) * (calm ? .3 : .95)); g.rotateX((Math.random() - .5) * (calm ? .1 : .34)); g.rotateZ((Math.random() - .5) * .12); }   // never square on to him: turned, leaning, and (bz, by) bent like a ribbon, so it sits in the room
   if (NOTE.n === 0 && !o.one) NOTE.pal = ((NOTE.pal === undefined ? Math.floor(Math.random() * PALS.length) : NOTE.pal) + 1 + Math.floor(Math.random() * (PALS.length - 1))) % PALS.length; const pal = PALS[o.pal !== undefined ? o.pal : (NOTE.pal || 0)];
   const x0 = (-wide / 2 + (doodle && !apart && left ? 3.8 : 0)) * xh, xa = -wide / 2 * xh, xb = wide / 2 * xh, r = xh * .064, ph = Math.random() * 6, mats = glowMats(), parts = []; let t = 0;
   const tintAt = c => { const f = clamp((c.x - xa) / (xb - xa), 0, 1) * (pal.length - 1), i = Math.min(pal.length - 2, Math.floor(f)), k = f - i; return [0, 1, 2].map(j => (pal[i][j] + (pal[i + 1][j] - pal[i][j]) * k) / 255); };
@@ -913,8 +869,8 @@ const WAKE_LATE = [["claude isn't waking…", 'ask'], ['ask for it in the chat',
 const NET = [['lost the connection…', 'wave'], ['trying again…', 'clock'], ['checking the wires…', 'lens'], ['hold on…', 'hourglass']];
 const SKY = ['rainbow', 'rainbow2', 'apple', 'planet', 'star', 'sun', 'sparkle', 'plane', 'balloon', 'kite', 'moon', 'cube', 'pyramid', 'flower', 'umbrella', 'boat', 'cherries', 'tulip', 'tree', 'cactus', 'lantern', 'bird', 'cloud', 'sprout'];
 function tickThink(now) { // which note is up, one at a time, each somewhere new, the last one blown away as the next begins. Three reasons to write: it is thinking; Claude is being woken; the connection has gone.
-  if (S.waitingFor && !S.wasWaiting) { S.thinkAt = now; S.thinkCalm = 0; NOTE.n = 0; NOTE.handSaid = false; } S.wasWaiting = !!S.waitingFor;
-  const pn = performance.now(), busyTut = TUT.on && TUT.step !== 'demo', quiet = !(filmOn()) && pn > (S.voiceUntil || 0) + 500 && !S.listening && !(S.press && !S.press.released);
+  if (S.waitingFor && !S.wasWaiting) { S.thinkCalm = 0; NOTE.n = 0; NOTE.handSaid = false; } S.wasWaiting = !!S.waitingFor;
+  const pn = performance.now(), busyTut = TUT.on && TUT.step !== 'demo' && TUT.step !== 'waking', quiet = !(filmOn()) && pn > (S.voiceUntil || 0) + 500 && !S.listening && !(S.press && !S.press.released);
   const net = !!(S.started && S.netBadAt && pn - S.netBadAt > 5000), wake = !!(S.started && !net && S.watching === false && S.rangAt && !busyTut && !S.paused && !CAL.on && !CAL.armed && (!Q.get('test') || Q.get('wake'))), thinking = !!S.waitingFor && quiet && !busyTut && !S.paused;
   const mode = net ? 'net' : wake ? 'wake' : thinking ? 'think' : '';
   if (NOTE.cur && NOTE.cur.puffAt) { NOTE.cur = null; NOTE.gapAt = now; }
@@ -932,15 +888,9 @@ function tickThink(now) { // which note is up, one at a time, each somewhere new
   try { if (mode !== 'think') NOTE.aim = null; NOTE.cur = penNote(pick[0], pick[1], { extra, sky: mode === 'wake', plain: mode !== 'think' && NOTE.n < 2 }); NOTE.n++; } catch (e) { if (!NOTE.err) { NOTE.err = true; crumb('waiting note failed', { err: String(e).slice(0, 120) }); } }
 }
 
-// ---------- the sign that it is listening or thinking: a small light at the very edge of his view, never in the middle
-const hud = new THREE.Group(); scene.add(hud); hud.visible = false; const comet = [];
-for (let i = 0; i < 0; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfff1b0, transparent: true, opacity: 0, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending })); m.renderOrder = 8; hud.add(m); comet.push(m); }
-const micG = new THREE.Group(); hud.add(micG); micG.visible = false;
-(function () { const k = .009, col = bright('#5ce1ff'), L = pts => { const m = lineMesh(pts.map(q => new V3(q[0] * k, q[1] * k, 0)), col, k * .075, 0, true); drawOn(m, 1); micG.add(m); };
-  const cap = []; for (let i = 0; i <= 20; i++) { const t = i / 20 * Math.PI * 2; cap.push([Math.cos(t) * .34, .42 + Math.sin(t) * .62]); } L(cap);
-  const cup = []; for (let i = 0; i <= 12; i++) { const t = Math.PI + i / 12 * Math.PI; cup.push([Math.cos(t) * .62, .3 + Math.sin(t) * .72]); } L(cup); L([[0, -.42], [0, -.95]]); L([[-.36, -.97], [.36, -.95]]); })();
+// ---------- the sign that it is listening: a short run of bars of light a little way in front of him, dancing with his voice (waveShow). Thinking is shown by the handwritten notes (tickThink), not here.
+const hud = new THREE.Group(); scene.add(hud); hud.visible = false;
 const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,226,150,.85)'); g.addColorStop(.4, 'rgba(255,208,104,.34)'); g.addColorStop(1, 'rgba(255,190,80,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
-const glows = []; for (let i = 0; i < 8; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, opacity: 0, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending })); m.renderOrder = 8; hud.add(m); glows.push(m); }
 function micLevel() { if (!S.an) return 0; if (!S.anF || S.anF.length !== S.an.fftSize) S.anF = new Float32Array(S.an.fftSize); S.an.getFloatTimeDomainData(S.anF); let q = 0; for (let i = 0; i < S.anF.length; i += 3) { const a = Math.abs(S.anF[i]); if (a > q) q = a; } return Math.min(1, q); }
 function viewTan() { const m = (S.mode === 'xr' && S.viewerPose && S.viewerPose.views[0]) ? S.viewerPose.views[0].projectionMatrix : camera.projectionMatrix.elements; return [1 / m[0], 1 / m[5]]; }
 const WAVE = { g: null, bars: [], lv: 0 };
@@ -951,43 +901,41 @@ function waveShow(on, level, k, now, b, D) { // the sign that it is listening
   for (const q of WAVE.bars) { const a = .14 + q.env * (.1 + .12 * Math.sin(now * 2.2 + q.ph * .4) + WAVE.lv * (1.1 + .9 * Math.sin(now * (9 + (q.ph % 3)) + q.ph))); q.bar.scale.y = Math.max(.08, a); q.m.material.opacity = .96 * k; q.h.material.opacity = .9 * k; } }
 function tickHud(now, dt) {
   if (S.waitingFor && now - S.waitingAt > 32) { S.waitingFor = null; penSay('no answer, pinch again', 'ask', 3); }
+  const mlv = (S.listening || (S.press && EAR.cur)) ? micLevel() : 0; if (S.busy > .02 && S.press && !S.press.released) { S.press.peak = Math.max(S.press.peak || 0, mlv); if (mlv > .04) S.micWorks = true; if (mlv > Math.max(.06, S.press.peak * .35)) S.press.loudAt = performance.now(); }   // how loud he is during a pinch, once it is listening or an answer is pending (as it has always been on the glasses)
   const want = S.listening ? 2 : (S.waitingFor ? 1 : 0); if (want) S.hudKind = want; S.busy = (S.busy || 0) + ((want ? 1 : 0) - (S.busy || 0)) * Math.min(1, dt * 4);
-  hud.visible = S.busy > .02; if (!hud.visible) return;
+  hud.visible = S.hudKind === 2 && S.busy > .02; if (!hud.visible) return;   // only the listening sign lives here now; while it thinks there is nothing to draw
   if (S.mode === 'xr') { hud.position.copy(S.headPos); hud.quaternion.setFromRotationMatrix(S.head); } else { hud.position.set(0, 0, 0); hud.quaternion.identity(); }
-  const [tx, ty] = viewTan(), D = 1.4, a = tx * D * .86, b = ty * D * .84, lv = S.busy, sg = Math.sign, pw = Math.pow, listen = S.hudKind === 2;
-  const mlv = (S.listening || (S.press && EAR.cur)) ? micLevel() : 0; if (S.press && !S.press.released) { S.press.peak = Math.max(S.press.peak || 0, mlv); if (mlv > .04) S.micWorks = true; if (mlv > Math.max(.06, S.press.peak * .35)) S.press.loudAt = performance.now(); }
-  micG.visible = false; waveShow(listen, mlv, lv, now, b, D); if (false) { micG.position.set(0, -b * .92, -D); micG.rotation.z = Math.sin(now * 9) * (.07 + Math.min(.5, mlv * 2.2)) * lv; micG.scale.setScalar((1 + .08 * Math.sin(now * 13)) * (.4 + .6 * lv)); micG.traverse(n => { if (n.material) n.material.opacity = .95 * lv; }); }
-  glows.forEach((m, i) => { m.material.opacity = 0; if (true) return; const side = i < 4 ? -1 : 1, k = i % 4, ph = i * 1.7;        // pools of warm light down each side, pulsing plainly enough to say "working on it"
-    m.position.set(side * a * (1.03 + .03 * Math.sin(now * .35 + ph)), ((k - 1.5) / 1.5) * b * .72 + b * .1 * Math.sin(now * .5 + ph), -D);
-    m.scale.set(a * .62 * (1 + .12 * Math.sin(now * .7 + ph)), b * .95, 1); m.material.opacity = lv * (.2 + .3 * (.5 + .5 * Math.sin(now * 2.1 - k * .9 + (side > 0 ? 1.4 : 0)))); });
+  const [, ty] = viewTan(), D = 1.4; waveShow(true, mlv, S.busy, now, ty * D * .84, D);
 }
 
 // ---------- the tutorial: three moves, each shown by a small hand that performs it, a couple of words, and an answer to what he does:
 // sparkles at his own hand when he gets it, two words of correction when he does not. It sits low in front of him and never blocks.
-const TUT = { on: false, step: '', g: null, art: null, since: 0, tries: 0, show: 1, after: '', fade: 0 };
+const TUT = { on: false, step: '', g: null, art: null, since: 0, show: 1, fade: 0 };
 const TUTP = { // step: [title, written out in the joined-up hand; a few words under it; drawing; the step a correction returns to]. From 'pinch' on it is practice: nothing is sent.
   intro1:      ['telestrator', 'Look at something. Learn about it.', 'i1'],
   intro2:      ['see how things work', 'I draw on what you are looking at, and explain it.', 'i2'],
   demo:        ['for example…', '', null],
   how:         ['your turn', 'Three moves to ask me things. Just practice: nothing is sent.', null],
-  pinch:       ['quick pinch', 'Asks about whatever you are looking at.', 'pinch'],
+  pinch:       ['pinch, then drop', 'One quick pinch at what you are looking at, then your hand straight down.', 'pinch'],
   quicker:     ['quicker', 'Just a tap. Let go at once.', 'pinch', 'pinch'],
   still:       ['keep your hand still', 'Tap. Do not point or move.', 'pinch', 'pinch'],
-  handdown:    ['and hand down', 'Tap, then drop your hand at once, so I can see.', 'pinch', 'pinch'],
+  handdown:    ['now hand down', 'Good pinch. Let your hand drop out of the way, so I can see.', 'drop'],   /* not a correction: the tap was right, it only waits for the hand to go */
   right1:      ["yes, that's right", 'One tap, and straight back down.', null],
-  hold:        ['hold to ask', 'Pinch, hold, say your question, let go.', 'speak'],
+  hold:        ['hold to ask', 'Pinch and hold, ask out loud, then let go.', 'speak'],
   hearing:     ['listening', 'Talk. Then let go.', 'speak', 'hold'],
   unheard:     ['did not hear you', 'Say something while you hold.', 'speak', 'hold'],
+  louder:      ['a little louder', 'I only just heard that. Speak up while you hold.', 'speak', 'hold'],
   keepholding: ['keep holding', 'Pinch and hold. Then talk.', 'speak', 'hold'],
   right2:      ["yes, that's right", 'Hold while you ask.', null],
-  loop:        ['circle it', 'To ask about one thing: hold the pinch and draw round it.', 'loop'],
-  drawloop:    ['draw while pinched', 'Move your hand round the thing.', 'loop', 'loop'],
-  right3:      ["yes, that's right", '', null],
+  loop:        ['circle it', 'Hold the pinch and draw a ring round the apple.', 'loop'],
+  drawloop:    ['draw while pinched', 'Keep the pinch closed and move your hand round the apple.', 'loop', 'loop'],
+  round:       ['round the apple', 'Draw your ring right round the apple.', 'loop', 'loop'],
+  right3:      ["yes, that's right", 'Circle one thing to ask about just that.', null],
   done:        ['now for real', 'Pinch at anything. Two quick pinches stop me.', 'wait'],
 };
 const TUT_HIGH = ['intro1', 'intro2', 'demo', 'how'];   // the opening sits nearer the middle of his view; the practice sits low, out of the way of his hand
 const TU = .115;   // the size of the small drawings, in metres per unit
-const tutBase = () => (TUTP[TUT.step] && TUTP[TUT.step][3]) || TUT.step;
+const tutBase = () => TUT.step === 'handdown' ? 'pinch' : (TUTP[TUT.step] && TUTP[TUT.step][3]) || TUT.step;
 function tutLine(g, pts, col, wide, op) { const m = lineMesh(pts.map(q => new V3(q[0] * TU, q[1] * TU, 0)), col, TU * (wide || .04), 0, true); if (!m) return null; drawOn(m, 1); m.material.transparent = true; m.material.depthTest = false; m.material.opacity = op === undefined ? 1 : op; m.userData.tutBase = m.material.opacity; m.renderOrder = 9; g.add(m); return m; }
 function tutHand(g, col) { // a clear, simple hand: palm, three relaxed fingers, and a forefinger and thumb that really close. set(c, k): c from 0 (open) to 1 (tips touching), k how visible
   const h = new THREE.Group(); g.add(h); h.scale.setScalar(TU * 1.05); const parts = [], lit = bright('#ffe14a'), dimc = new THREE.Color('#8f7f5c');
@@ -1053,19 +1001,21 @@ function tutArt(kind) { // the scene for a step: { obj, right, update(t, k) } wh
   const home = real ? new V3(0, -.05, 0) : new V3(0, 0, 0), low = real ? .46 : TU * 1.6, at = (x, y) => hd.g.position.set(home.x + x, home.y + y, 0), spark = (size, col) => { const w = hd.tipWorld(); g.worldToLocal(w); burst(g, w, size || .026, { sparks: 9, life: .75, color: col || 0xffffff }); };
   const seen = () => { if (S.mode !== 'xr' || !S.rays) return 1; for (const r of S.rays.values()) if (r.tip && S.now - r.t < .4 && r.tip.clone().sub(S.headPos).angleTo(S.headDir) < .6) return .22; return 1; };   // his own hand is up: the example hand stands back
   const up = (q, t0, t1, t2, t3) => q < t0 ? 0 : q < t1 ? ease((q - t0) / (t1 - t0)) : q < t2 ? 1 : q < t3 ? 1 - ease((q - t2) / (t3 - t2)) : 0;   // 0 to 1 and back, between four moments
-  if (kind === 'pinch') { let cyc = -1; // one move, at the speed it should be done: the arm comes up, taps once, and is gone again
-    return { obj: g, right: real, update(t, k) { const q = t % 2.4, r = up(q, 0, .32, .82, 1.14), c = up(q, .4, .5, .6, .72); at(0, -(1 - r) * low); hd.set(c, k * seen() * (real ? Math.min(1, r * 3) : 1)); const n = Math.floor(t / 2.4); if (c === 1 && n !== cyc && k > .5) { cyc = n; spark(); } } }; }
+  const downArrow = x => { const u = real ? 1 / TU : 1; return tutLine(g, [[x * u, .1 * u], [x * u, -.26 * u], [(x - .05) * u, -.19 * u], [x * u, -.26 * u], [(x + .05) * u, -.19 * u]].map(q => real ? q : [q[0] * 9, q[1] * 6]), soft, .05); };   /* beside the hand: where it goes next */
+  if (kind === 'pinch') { let cyc = -1; const arr = downArrow(.17); // one move, at the speed it should be done: the arm comes up, taps once, and is gone again, with an arrow to say so
+    return { obj: g, right: real, update(t, k) { const q = t % 2.6, r = up(q, 0, .32, .82, 1.2), c = up(q, .4, .5, .6, .72); at(0, -(1 - r) * low); hd.set(c, k * seen() * (real ? Math.min(1, r * 3) : 1)); if (arr) { drawOn(arr, ease(clamp((q - .74) / .4, 0, 1))); arr.material.opacity = k * (q < 1.7 ? 1 : Math.max(0, 1 - (q - 1.7) * 2.5)); } const n = Math.floor(t / 2.6); if (c === 1 && n !== cyc && k > .5) { cyc = n; spark(); } } }; }
+  if (kind === 'drop') { const arr = downArrow(.17); // the pinch was right: the open hand goes down and out, again and again, until his own does
+    return { obj: g, right: real, update(t, k) { const q = t % 2.2, r = 1 - ease(clamp((q - .35) / .7, 0, 1)); at(0, -(1 - r) * low); hd.set(0, k * seen() * (real ? Math.min(1, r * 3) : .25 + .75 * r)); if (arr) { drawOn(arr, ease(clamp((q - .2) / .45, 0, 1))); arr.material.opacity = k * (q < 1.6 ? 1 : Math.max(0, 1 - (q - 1.6) * 2.5)); } } }; }
   if (kind === 'speak') { const bub = new THREE.Group(); g.add(bub); bub.position.set(real ? -.2 : -1.25 * TU, real ? .2 : .62 * TU, 0); bub.scale.setScalar(real ? 1.15 : .8); // comes up, pinches and holds while words come out, lets go, goes down
     const o = []; for (let i = 0; i <= 26; i++) { const an = (-64 + i * 11.3) * Math.PI / 180; o.push([Math.cos(an) * .8, Math.sin(an) * .5]); } o.push([.5, -.78]); o.push([.2, -.47]); tutLine(bub, o, soft, .035); const bars = [-.42, -.14, .14, .42].map(x => tutLine(bub, [[x, -.2], [x, .2]], soft, .05));
     return { obj: g, right: real, live: false, update(t, k) { const q = t % 5.2, r = this.live ? 1 : up(q, 0, .4, 3.95, 4.3), c = this.live ? 1 : up(q, .6, .75, 3.6, 3.8), on = this.live || (q > .95 && q < 3.5), lv = this.live ? Math.min(1, micLevel() * 4) : .7; at(0, -(1 - r) * low); hd.set(c, k * (this.live ? 1 : seen()) * (real ? Math.min(1, r * 3) : 1));
         bub.traverse(n => { if (n.material) n.material.opacity = n.userData.tutBase * k * (on ? 1 : 0); }); bars.forEach((m, i) => { if (m) m.scale.y = on ? .35 + lv * (.8 + .9 * Math.abs(Math.sin(t * (7 + i * 1.7) + i * 2))) : .3; }); } }; }
-  if (kind === 'loop') { const R = real ? .11 : TU, cx = real ? -.2 : -.2 * TU, cy = real ? .08 : 0, pts = []; for (let i = 0; i <= 44; i++) { const an = (20 - i * 8.6) * Math.PI / 180; pts.push([(Math.cos(an) * R + cx) / TU, (Math.sin(an) * R * .8 + cy) / TU]); } const ring = tutLine(g, pts, soft, .045); if (!real) hd.g.scale.multiplyScalar(.5); // comes up, pinches, draws a loop, lets go, goes down
-    return { obj: g, right: real, update(t, k) { const q = t % 5.6, r = up(q, 0, .4, 4.05, 4.4), c = up(q, .7, .85, 3.7, 3.9), e = ease(clamp((q - 1.3) / 2.2, 0, 1)), an = (20 - e * 378) * Math.PI / 180; if (ring) { drawOn(ring, e); ring.material.opacity = k * (q < 4.4 ? 1 : Math.max(0, 1 - (q - 4.4) * 2)); }
+  if (kind === 'loop') { const R = real ? .11 : TU, cx = real ? -.2 : -.2 * TU, cy = real ? .08 : 0, pts = []; for (let i = 0; i <= 44; i++) { const an = (20 - i * 8.6) * Math.PI / 180; pts.push([(Math.cos(an) * R + cx) / TU, (Math.sin(an) * R * .8 + cy) / TU]); } const ring = tutLine(g, pts, soft, .045); if (!real) hd.g.scale.multiplyScalar(.5); // comes up, pinches, draws a loop round the apple (see tutTarget), lets go, goes down
+    return { obj: g, right: real, centre: new V3(cx, cy, 0), update(t, k) { const q = t % 5.6, r = up(q, 0, .4, 4.05, 4.4), c = up(q, .7, .85, 3.7, 3.9), e = ease(clamp((q - 1.3) / 2.2, 0, 1)), an = (20 - e * 378) * Math.PI / 180; if (ring) { drawOn(ring, e); ring.material.opacity = k * (q < 4.4 ? 1 : Math.max(0, 1 - (q - 4.4) * 2)); }
         const tx = Math.cos(an) * R + cx, ty = Math.sin(an) * R * .8 + cy, w = hd.tipWorld(); g.worldToLocal(w); const off = w.sub(hd.g.position);   // keep the pinched fingertips, not the wrist, on the line
         hd.g.position.set(tx - off.x, ty - off.y - (1 - r) * low, 0); hd.set(c, k * seen() * (real ? Math.min(1, r * 3) : 1)); } }; }
-  if (kind === 'wait') { // the hand goes down out of the way; little fireworks bloom while it is away
-    return { obj: g, right: real, last: 0, update(t, k) { const r = 1 - ease(clamp(t / .9, 0, 1)); at(0, -(1 - r) * low); hd.set(0, k * seen() * (real ? Math.min(1, r * 3) : .25 + .75 * r));
-        if (t > 1 && t - this.last > .8 && k > .5) { this.last = t; burst(g, new V3(home.x + (Math.random() - .5) * .22, home.y + .02 + Math.random() * .16, 0), .016 + Math.random() * .012, { sparks: 7, life: 1.3, color: new THREE.Color().setHSL(Math.random(), .85, .66) }); } } }; }
+  if (kind === 'wait') { // the hand goes down out of the way, and stays down
+    return { obj: g, right: real, update(t, k) { const r = 1 - ease(clamp(t / .9, 0, 1)); at(0, -(1 - r) * low); hd.set(0, k * seen() * (real ? Math.min(1, r * 3) : .25 + .75 * r)); } }; }
   return null;
 }
 function tutClear() { if (TUT.g) { scene.remove(TUT.g); dispose(TUT.g); } TUT.g = null; TUT.art = null; TUT.text = []; TUT.title = null; }
@@ -1078,16 +1028,26 @@ function tutSeat(snap) { // low in front of him, still in the room; it takes one
   const g = TUT.g; if (!g) return; const f = S.headDir.clone(); f.y = 0; if (f.lengthSq() < 1e-4) f.set(0, 0, -1); f.normalize(); const [, ty] = viewTan(), want = S.headPos.clone().addScaledVector(f, 1.3).add(new V3(0, -1.3 * Math.min(.3, ty * (TUT_HIGH.includes(TUT.step) ? .2 : .5)), 0));
   if (!TUT.seat) TUT.seat = want; if (snap) { g.position.copy(TUT.seat); } else { const to = TUT.seat.clone().sub(S.headPos), away = to.angleTo(S.headDir) > .5 || to.length() > 2 || to.length() < .8; TUT.off = away ? (TUT.off || 0) + .016 : 0; if (TUT.off > .45) { TUT.seat = want; TUT.off = 0; } if (g.position.distanceToSquared(TUT.seat) > 1e-7) g.position.lerp(TUT.seat, .1); }
   if (S.mode === 'win') g.quaternion.identity(); else g.lookAt(S.headPos); }
-function tutStep(name, keepTries) { const was = tutBase(), wasHigh = TUT_HIGH.includes(TUT.step); TUT.step = name; TUT.since = S.now; TUT.clear = 0; TUT.tapAt = 0; if (wasHigh !== TUT_HIGH.includes(name)) TUT.seat = null; const P = TUTP[name], fix = !!(P && P[3]);
+function tutTarget(on) { // the thing to draw a ring round in the last practice: a small apple of light, where the example hand draws its ring
+  if (!on) { const o = TUT.target; TUT.target = null; if (o) { scene.remove(o.g); dispose(o.g); } return; } if (TUT.target || !window.SCRIBE) return;
+  const o = scriptObj({ doodle: 'apple' }, .04, { pal: PALS[2], order: 9, delay: .3 }); o.t0 = S.now; o.k = 0; scene.add(o.g); TUT.target = o; tutTargetSeat(true); }
+function tutTargetSeat(snap) { const o = TUT.target, a = TUT.art; if (!o || !TUT.g) return; if (a && a.centre) { if (snap) TUT.g.updateMatrixWorld(true); const want = a.obj.localToWorld(a.centre.clone()); if (snap) o.g.position.copy(want); else o.g.position.lerp(want, .25); } if (S.mode === 'win') o.g.quaternion.identity(); else o.g.lookAt(S.headPos); o.g.rotateY(Math.sin(S.now * .9) * .5); o.k += (1 - o.k) * .08; o.update(S.now - o.t0); o.opacity(o.k); }
+function tutRound(k) { // did his stroke go round the apple, as he sees it? the angle the stroke sweeps about the direction of the apple
+  const o = TUT.target; if (!o || !k || !k.dirs || k.dirs.length < 6) return false; const c = o.g.position.clone().sub(S.headPos).normalize(), rt = new V3().crossVectors(c, new V3(0, 1, 0)).normalize(), upv = new V3().crossVectors(rt, c); let sweep = 0, prev = null, far = 0;
+  for (const d of k.dirs) { const x = d.dot(rt), y = d.dot(upv), a = Math.atan2(y, x); far = Math.max(far, Math.hypot(x, y)); if (prev !== null) { let da = a - prev; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; sweep += da; } prev = a; }
+  crumb('tutorial: his ring', { sweep_deg: Math.round(sweep * 57.3), widest_deg: Math.round(far * 57.3), points: k.dirs.length }); return Math.abs(sweep) > 4 && far < .8; }
+function tutStep(name) { const was = tutBase(), wasHigh = TUT_HIGH.includes(TUT.step); TUT.step = name; TUT.since = S.now; if (name !== 'handdown') TUT.tapAt = 0; if (wasHigh !== TUT_HIGH.includes(name)) TUT.seat = null; const P = TUTP[name], fix = !!(P && P[3]);
   if (P) tutPanel(P[0], P[1], P[2], name.startsWith('right') || name === 'done' ? PALS[3] : (fix && name !== 'hearing' ? PALS[2] : name === 'intro2' ? PALS[1] : PALS[0]), tutBase() === was);
-  if (TUT.art) TUT.art.live = name === 'hearing'; if (fix && name !== 'hearing') blip(300, .09, .05); crumb('tutorial: ' + name); }
-function tutStart() { Object.assign(TUT, { on: true, seat: null, asked: false, look: null, demoOn: false, idle: 0, tapAt: 0, fresh: true }); TUT.step = ''; tutStep('intro1'); if (HAND3.state !== 'ready') loadHand().then(ok => { if (ok && TUT.on && TUTP[TUT.step] && ['pinch', 'speak', 'loop', 'wait'].includes(TUTP[TUT.step][2])) { TUT.artKind = null; tutStep(TUT.step, true); } }); }
+  if (TUT.art) TUT.art.live = name === 'hearing'; if (fix && name !== 'hearing') blip(300, .09, .05); tutTarget(tutBase() === 'loop'); crumb('tutorial: ' + name); }
+function tutStart() { Object.assign(TUT, { on: true, seat: null, asked: false, look: null, lookFail: false, demoOn: false, idle: 0, tapAt: 0, fresh: true, wokeAt: 0 }); TUT.step = ''; tutStep(S.watching || Q.get('nowait') ? 'intro1' : 'waking'); /* Claude still waking: the waking notes play first, and the opening begins when it is there */ if (HAND3.state !== 'ready') loadHand().then(ok => { if (ok && TUT.on && TUTP[TUT.step] && ['pinch', 'speak', 'loop', 'wait'].includes(TUTP[TUT.step][2])) { TUT.artKind = null; tutStep(TUT.step); } }); }
 async function introLook() { // while the opening plays, a real look at whatever he is facing goes to Claude, so that a small real example is ready when the words end
-  try { S.depthNeedAt = S.now; const P = await grabNext(); if (!P || !TUT.on) return; const id = await sendLook(P, 'ask', '', undefined, { intro: true, behind: 'intro' }); if (typeof id !== 'string' || id === 'ignored' || !TUT.on) return;
-    TUT.look = id; S.askLook = id; S.queued.set(id, []); S.nextUp = id; S.nextAim = { P, uv: [.5, .5] }; crumb('tutorial: a look for the example has gone', { look: id, watching: !!S.watching }); } catch (e) { crumb('tutorial: the example look failed', { err: String(e).slice(0, 100) }); } }
+  try { let P = null; for (let n = 0; n < 8 && !P && TUT.on; n++) { S.depthNeedAt = S.now; P = await grabNext(); if (!P) { if (n === 0) crumb('tutorial: no picture for the example yet', { cam_err: S.camErr ? String(S.camErr).slice(0, 80) : null, video: vid.videoWidth }); await sleep(400); } }
+    if (!TUT.on) return; if (!P) { TUT.lookFail = true; crumb('tutorial: no picture for the example'); return; }
+    const id = await sendLook(P, 'ask', '', undefined, { intro: true, behind: 'intro' }); if (!TUT.on) return; if (typeof id !== 'string' || id === 'ignored') { TUT.lookFail = true; crumb('tutorial: the example look was not taken', { got: String(id) }); return; }
+    TUT.look = id; S.askLook = id; S.queued.set(id, []); S.nextUp = id; S.nextAim = { P, uv: [.5, .5] }; crumb('tutorial: a look for the example has gone', { look: id, watching: !!S.watching }); } catch (e) { TUT.lookFail = true; crumb('tutorial: the example look failed', { err: String(e).slice(0, 100) }); } }
 function introDrop() { const id = TUT.look; TUT.look = null; if (!id) return; S.cancelled.add(id); S.queued.delete(id); if (S.nextUp === id) S.nextUp = null; if (S.waitingFor === id) S.waitingFor = null; fetch('cancel?look=' + id, { method: 'POST', body: '{}' }).catch(() => {}); }
 function beginnerNow() { if (!S.tutDoneAt || S.now - S.tutDoneAt > 300) return undefined; S.tutLooks = (S.tutLooks || 0) + 1; return S.tutLooks <= 2 ? true : undefined; }   // only the first two looks after the tutorial are a beginner's: in one session all seven were marked so, and answers were kept simple throughout
-function tutEnd(msg) { if (TUT.on) { S.tutDoneAt = S.now; S.tutLooks = 0; if (TUT_HIGH.includes(TUT.step) && !TUT.demoOn) introDrop(); } TUT.on = false; TUT.step = ''; tutClear(); if (msg) penSay(msg, null, 1.6); }
+function tutEnd(msg) { if (TUT.on) { S.tutDoneAt = S.now; S.tutLooks = 0; if (TUT_HIGH.includes(TUT.step) && !TUT.demoOn) introDrop(); } TUT.on = false; TUT.step = ''; tutClear(); tutTarget(false); if (msg) penSay(msg, null, 1.6); }
 const tutHandUp = () => { if (S.mode !== 'xr' || !S.rays) return false; for (const r of S.rays.values()) if (r.tip && S.now - r.t < .4 && r.tip.clone().sub(S.headPos).angleTo(S.headDir) < .5) return true; return false; };
 function tutCheer(pr, quiet) { // he did it: sparkles round his own hand, and a bright note (the second note comes with "that's right")
   let at = null; if (pr && pr.src && S.rays) { const r = S.rays.get(pr.src); if (r) at = (r.tip && r.thumb) ? r.tip.clone().add(r.thumb).multiplyScalar(.5) : (r.tip || null); } if (!at && pr && pr.ray && S.mode === 'xr') at = pr.ray.tip || null;
@@ -1096,39 +1056,39 @@ function tutCheer(pr, quiet) { // he did it: sparkles round his own hand, and a 
   blip(990, .1, .06); if (!quiet) setTimeout(() => blip(1320, .12, .05), 110); }
 function tutJudge(pr, i) { // called when he lets go during the practice. The move is judged here and nothing is sent anywhere. A move done wrong is shown again; it never moves on by itself.
   const s = tutBase(), quick = !pr.listened && i.held < 520;
-  if (s === 'pinch') { if (quick && !i.inked) { tutCheer(pr, true); TUT.tapAt = S.now; return; } return tutStep(i.inked ? 'still' : 'quicker', true); }   // a good tap: now the hand has to drop too (see tickTut)
-  if (s === 'hold') { const pn = performance.now(), hears = !!S.an || !!EAR.fake, during = hears ? earLoud(pr.t0, pn) : 0, before = hears ? earLoud(pr.t0 - 2500, pr.t0 - 100) : 0, ok = hears ? during >= .3 || (before >= .5 && i.held > 500) : i.held > 900;
+  if (TUT.step === 'handdown') return;   /* the tap was already right: only the hand has to go */
+  if (s === 'pinch') { if (quick && !i.inked) { tutCheer(pr, true); TUT.tapAt = S.now; return; } return tutStep(i.inked ? 'still' : 'quicker'); }   // a good tap: now the hand has to drop too (see tickTut)
+  if (s === 'hold') { const pn = performance.now(), hears = !!S.an || !!EAR.fake, during = hears ? earLoud(pr.t0, pn) : 0, before = hears ? earLoud(pr.t0 - 2500, pr.t0 - 100) : 0, ok = hears ? during >= .25 || (before >= .5 && i.held > 500) : i.held > 900, faint = hears && !ok && (during >= .05 || (pr.peak || 0) > earBar() * .6);   /* some sound, but soft: many people speak too quietly at first */
     if (!ok && S.an && !EAR.fake && AC && AC.state === 'running' && i.held > 1200 && (pr.peak || 0) < 1e-5) { micReopen(); TUT.dead = (TUT.dead || 0) + 1; if (TUT.dead >= 2) { crumb('tutorial: no sound at all from the microphone, skipping the talking step'); flash('No sound from the microphone. Carrying on', 3); return tutStep('loop'); } }
     crumb('tutorial: he let go', { held_ms: Math.round(i.held), spoke_s: +during.toFixed(2), before_s: +before.toFixed(2), ok, loudest: +(pr.peak || 0).toFixed(4), bar: +earBar().toFixed(3) });
-    if (ok) { tutCheer(pr); return tutStep('right2'); } return tutStep(!pr.listened && i.held < 650 ? 'keepholding' : 'unheard', true); }
-  if (s === 'loop') { if (i.inked) { tutCheer(pr); return tutStep('right3'); } return tutStep('drawloop', true); }
+    if (ok) { tutCheer(pr); return tutStep('right2'); } return tutStep(!pr.listened && i.held < 650 ? 'keepholding' : faint ? 'louder' : 'unheard'); }
+  if (s === 'loop') { if (!i.inked) return tutStep('drawloop'); if (!tutRound(pr.ink)) return tutStep('round'); tutCheer(pr); if (TUT.target) burst(world, TUT.target.g.position.clone(), .03, { face: true, sparks: 12, life: .9, color: 0xffd9a0 }); return tutStep('right3'); }
 }
-function tutEvent(kind) { // what the page has just done, as far as the tutorial cares
-  if (!TUT.on) return; if (kind === 'listening' && tutBase() === 'hold' && TUT.step !== 'hearing') tutStep('hearing', true); }
 function tickTut(now, dt) {
   if (!TUT.on) return; if (TUT.fresh) { TUT.fresh = false; TUT.since = now; }   // the clock for the first scene starts with the first frame that shows it
   const s = TUT.step, age = now - TUT.since, P = TUTP[s];
+  if (s === 'waking') { if (S.watching && !TUT.wokeAt) TUT.wokeAt = now; if ((TUT.wokeAt && now - TUT.wokeAt > 2.6) || age > 100) tutStep('intro1'); return; }   /* 'ready when you are' is read, then the opening */
   if (s === 'intro1') { if (age > .9 && !TUT.asked) { TUT.asked = true; introLook(); } if (age > 3.8) tutStep('intro2'); }
   else if (s === 'intro2') { if (age > 4.6) tutStep('demo'); }
   else if (s === 'demo') { // the real example plays (or is thought about, with the usual notes); then on to the practice
     if (age > 1.6) TUT.show = 0; const id = TUT.look, next = () => { for (const G of S.groups) retire(G); tutStep('how'); };
     if (id && S.curLook === id && (S.lastAnswerAt || 0) > TUT.since - 9 && S.groups.some(G => G.look === id)) TUT.demoOn = true;
     if (TUT.demoOn) { TUT.idle = engagedNow() ? 0 : (TUT.idle || 0) + dt; if (TUT.idle > 1.8) next(); }
-    else if (age > 13 || (age > 1.8 && (!id || !S.watching))) { crumb('tutorial: no example came', { waited_s: +age.toFixed(1), look: id, watching: !!S.watching }); introDrop(); next(); } }
+    else if (age > 14 || (age > 1.8 && (TUT.lookFail || !S.watching))) { crumb('tutorial: no example came', { waited_s: +age.toFixed(1), look: id, watching: !!S.watching }); introDrop(); next(); } }
   else if (s === 'how') { if (age > 3.2) tutStep('pinch'); }
-  else if (P && P[3] && s !== 'hearing' && age > 2.6) tutStep(P[3], true);   // a correction has been read: back to the move itself
-  else if (s === 'hearing' && !(S.press && !S.press.released) && age > 1.5 && !S.listening) tutStep('hold', true);
-  else if (s === 'pinch' && TUT.tapAt) { if (!tutHandUp()) { if (now - TUT.tapAt > .15) { blip(1320, .12, .05); tutStep('right1'); } } else if (now - TUT.tapAt > 1.3) tutStep('handdown', true); }   // the tap was right; the hand has to drop as well
+  else if (P && P[3] && s !== 'hearing' && age > (s === 'louder' || s === 'round' ? 3 : 2.6)) tutStep(P[3]);   // a correction has been read: back to the move itself
+  else if (s === 'hearing' && !(S.press && !S.press.released) && age > 1.5 && !S.listening) tutStep('hold');
+  else if ((s === 'pinch' || s === 'handdown') && TUT.tapAt) { if (!tutHandUp()) { if (now - TUT.tapAt > .15) { blip(1320, .12, .05); tutStep('right1'); } } else if (s === 'pinch' && now - TUT.tapAt > .9) tutStep('handdown'); }   // the tap was right; the hand has to drop as well, and it waits for that without asking for the tap again
   else if (s === 'right1' && age > 1.8) tutStep(S.mic || EAR.fake ? 'hold' : 'loop');
   else if (s === 'right2' && age > 1.9) tutStep('loop');
-  else if (s === 'right3' && age > 1.3) tutStep('done');
+  else if (s === 'right3' && age > 2.4) tutStep('done');
   else if (s === 'done' && age > 6) return tutEnd();
-  const g = TUT.g; if (!g || !TUT.on) return; tutSeat(false); TUT.fade += (TUT.show - TUT.fade) * Math.min(1, dt * 5); TUT.textFade += (TUT.show - TUT.textFade) * Math.min(1, dt * 6);
+  const g = TUT.g; if (!g || !TUT.on) return; tutSeat(false); tutTargetSeat(false); TUT.fade += (TUT.show - TUT.fade) * Math.min(1, dt * 5); TUT.textFade += (TUT.show - TUT.textFade) * Math.min(1, dt * 6);
   for (const m of TUT.text || []) m.material.opacity = TUT.textFade; if (TUT.title) { TUT.title.update(now - TUT.since); TUT.title.opacity(TUT.textFade); } g.visible = TUT.fade > .02 || TUT.textFade > .02; if (TUT.art) TUT.art.update(now - TUT.since, TUT.fade);
 }
-T.TUT = TUT; T.tutStart = tutStart; T.tutStep = tutStep; T.tutEnd = tutEnd;
+T.TUT = TUT; T.tutStart = tutStart; T.tutStep = tutStep; T.tutEnd = tutEnd; T.tutRound = tutRound;
 
-// ---------- three small signs drawn with the same pen, low and to the left: pause, voice, leave. Faint until he looks at them.
+// ---------- six small signs drawn with the same pen, just under the bottom edge of his view: pause, voice, unasked remarks, tutorial, line-up, leave. Faint until he looks at them; the name of the one under him is written above it.
 const dock = new THREE.Group(); scene.add(dock); dock.visible = false; const chips = [], SZ = .013;
 const arcPts = r => { const a = []; for (let i = 0; i <= 8; i++) { const t = (-42 + i * 10.5) * Math.PI / 180; a.push([.2 + Math.cos(t) * r, Math.sin(t) * r]); } return a; };
 const SPEAKER = [[-.78, -.2], [-.42, -.24], [-.02, -.6], [.02, .58], [-.4, .26], [-.76, .22], [-.78, -.2]];
@@ -1172,7 +1132,7 @@ function control(id) {
   blip(id === 'exit' ? 330 : 720, .08, .06);
   if (id === 'pause') { S.paused = !S.paused; if (S.paused) { S.waitingFor = null; stopVoice(); } penSay(S.paused ? 'paused' : 'watching again', null, 1.6); }
   else if (id === 'voice') { PREF.voice = !PREF.voice; if (!PREF.voice) stopVoice(); savePref(); penSay(PREF.voice ? 'voice on' : 'voice off', null, 1.6); }
-  else if (id === 'glance' || id === 'auto') { PREF.glance = !PREF.glance; S.skips = 0; savePref(); penSay(PREF.glance ? 'speaking up unasked' : 'only when you pinch', null, 1.8); }
+  else if (id === 'auto') { PREF.glance = !PREF.glance; S.skips = 0; savePref(); penSay(PREF.glance ? 'speaking up unasked' : 'only when you pinch', null, 1.8); }
   else if (id === 'help') { if (TUT.on) tutEnd('tutorial off'); else tutStart(); }
   else if (id === 'cal') { if (CAL.on) calDone(); else if (CAL.armed) { CAL.armed = false; flash('Line-up left as it was'); calAfter(); } else calArm(); }
   else if (id === 'exit') { S.leaving = 'user'; if (S.mode === 'xr') { try { renderer.xr.getSession().end(); } catch (e) {} } else leaveWin(); }
@@ -1207,7 +1167,7 @@ function playAudio(url) { // queued: a new line starts when the one before it ha
 }
 function speakHere(text) { text = untag(text); try { if (window.speechSynthesis && PREF.voice) { const u = new SpeechSynthesisUtterance(str(text, 1200)); u.rate = 1.05; speechSynthesis.speak(u); } } catch (e) {} }
 let caption = null;
-function showCaption(text, secs) { // a line of words low in view: what Claude would have said, or what it heard him say
+function showCaption(text, secs) { // a line of words low in view: what Claude would have said aloud, shown when the voice is off
   text = str(untag(text), 220); const dur = secs || Math.max(3.5, text.split(/\s+/).length * .42);
   if (S.mode !== 'xr') { flash(text, dur); return; }
   try { if (caption) { scene.remove(caption); dispose(caption); } const lp = labelPlane({ ...STYLES.tele, white: false }, '', text, bright('#ffffff'), 1.15, 1.3); caption = lp.mesh; caption.material.opacity = 1; caption.userData.until = S.now + dur; scene.add(caption); } catch (e) {}
@@ -1379,7 +1339,7 @@ function tickMem(now) { // one small picture every two seconds, with where the h
     const c = camNow(); fr.M = c.M; fr.Pm = c.Pm; fr.t = now; fr.planes = S.planes || null; fr.cloud = S.cloud && now - S.cloud.t < 1 ? S.cloud : null; } catch (e) { MEM.every = 1e9; crumb('picture memory failed', { err: String(e).slice(0, 100) }); } }
 function frameAsLook(fr) { const P = pack(fr.canvas, fr.canvas.width, fr.canvas.height, fr.M, fr.Pm, S.mode === 'win' ? 'window' : 'camera stream', false, true); P.t = fr.t; P.planes = fr.planes; P.cloud = fr.cloud || P.cloud; P.full = fr.canvas; return P; }
 T.RING = RING; T.cleanFrame = cleanFrame;
-// ---------- depth: a few times a second the glasses' own depth map is read on a coarse grid and kept as points in the room, so marks can sit at the measured distance
+// ---------- depth: round each look (it rests in between, where the glasses allow that) the glasses' own depth map is read a few times a second on a coarse grid and kept as points in the room, so marks can sit at the measured distance
 const DEP = { every: .4, last: 0, GX: 64, GY: 40 }, PERF = { n: 0, sum: 0, slow: 0, worst: 0, t0: 0, dep: 0, ring: 0 };
 function tickPerf(now, dt) { // every 20 s, how smoothly frames are running, so jitter can be traced afterwards
   if (S.mode !== 'xr') return; PERF.n++; PERF.sum += dt; if (dt > .022) PERF.slow++;
@@ -1427,7 +1387,7 @@ void main(){ vec2 nv = vec2(gl_FragCoord.x / size.x, 1.0 - gl_FragCoord.y / size
 function tickDepth(now) {
   const D = S.depth; if (!D || D.off || S.mode !== 'xr' || !S.frame || !S.viewerPose) return; const ses = S.frame.session;
   if (D.canRest === undefined) D.canRest = Q.get('depthrest') !== '0' && typeof ses.pauseDepthSensing === 'function' && typeof ses.resumeDepthSensing === 'function';
-  if (D.canRest && D.ok) { const want = !!(S.press && !S.press.released) || PREF.glance || now - (S.depthNeedAt || -99) < (!D.resting && D.gotSince && !(S.wantCloud && S.wantCloud.length) ? .6 : 4);   // sensing depth every frame may cost frames, and it is only needed round a look
+  if (D.canRest && D.ok) { const want = !!(S.press && !S.press.released) || now - (S.depthNeedAt || -99) < (!D.resting && D.gotSince && !(S.wantCloud && S.wantCloud.length) ? .6 : 4);   // sensing depth every frame may cost frames, and it is only needed round a look
     if (want && D.resting) { try { ses.resumeDepthSensing(); } catch (e) {} D.resting = false; D.wokeAt = now; D.gotSince = false; }
     else if (!want && !D.resting) { try { ses.pauseDepthSensing(); D.resting = true; if (!D.saidRest) { D.saidRest = true; crumb('depth rests between looks'); } } catch (e) { D.canRest = false; crumb('depth cannot rest', { err: String(e).slice(0, 80) }); } }
     if (D.resting) return;
@@ -1509,10 +1469,6 @@ function zoomOf(mk, asp) { // the middle of what he marked, as a box [u0, v0, u1
   const d = mk.drawn, b = d.box, c = mk.pointing || d.centre, line = d.kind === 'line', hw = line ? .13 : clamp(.3 * (b[2] - b[0]), .1, .2), hh = (line ? .1 : clamp(.3 * (b[3] - b[1]) / asp, .08, .15)) * asp;
   const cu = clamp(c[0], hw, 1 - hw), cv = clamp(c[1], hh, 1 - hh); return [cu - hw, cv - hh, cu + hw, cv + hh];
 }
-function sendCloud(id, P) { // the measured depth points as they fall in this look's picture: kept on the Mac to check where the camera really sits
-  if (S.mode !== 'xr' || !id) return; setTimeout(() => { try { const C = P.cloud; if (!C || !C.n) return; const o = new V3().setFromMatrixPosition(P.M), pts = [], w = new V3();
-      for (let i = 0; i < C.n; i++) { w.set(C.pts[i * 3], C.pts[i * 3 + 1], C.pts[i * 3 + 2]); const uv = toUV(P, w); if (!uv || uv[0] < 0 || uv[0] > 1 || uv[1] < 0 || uv[1] > 1) continue; pts.push([+uv[0].toFixed(3), +uv[1].toFixed(3), +w.distanceTo(o).toFixed(2)]); }
-      fetch('cloud', { method: 'POST', body: JSON.stringify({ look: id, pts, cam: { hfov: CFG.camHfov, yaw: CFG.yaw, pitch: CFG.pitch } }) }).catch(() => {}); } catch (e) {} }, 2500); }
 async function sendLook(P, why, said, pointing, extra, marks, zoom) {
   if (!P) { flash('No camera picture'); return; }
   const src = P.canvas || shot, w = src.width, hm = src.height, c = document.createElement('canvas'), full = P.full; let z = null;
@@ -1526,19 +1482,17 @@ async function sendLook(P, why, said, pointing, extra, marks, zoom) {
   let dg; try { if (cloudGrid(P)) dg = [.18, .5, .82].map(v => [.1, .3, .5, .7, .9].map(u => { const q = gridAt(P, u, v); return q ? +q.toFixed(1) : null; })); } catch (e) {}   // measured metres on a coarse grid over the scene, for the watcher
   const body = { test: Q.get('test') ? true : undefined, depth_m: dm ? +dm.toFixed(2) : undefined, depths: dg, motion: S.mode === 'xr' && (S.speed || 0) > 2.5 ? 'riding' : (S.mode === 'xr' && (S.speed || 0) > .55 ? 'walking' : undefined), ...(extra || {}), your_drawing_is_showing: shown || undefined, voice: PREF.voice, cam: { hfov: CFG.camHfov, yaw: CFG.yaw, pitch: CFG.pitch, px: CFG.px || undefined, py: CFG.py || undefined, lag_ms: Math.round((LAG.lag != null ? LAG.lag : CFG.camLag) * 1000), lag_measured: LAG.lag != null, turn_dps: P.turn }, why, said: said || undefined, size: [w, hm], zoom: z ? { rect: [z.x, z.y, z.dw, z.dh], box: zoom.map(q => +q.toFixed(4)) } : undefined, mode: P.src, pointing: pointing ? pointing.map(q => +q.toFixed(3)) : undefined, since_last_s: S.now - S.lastLookAt < 1e6 ? Math.round(S.now - S.lastLookAt) : undefined, pose: P.M.elements.map(q => +q.toFixed(4)), jpeg: c.toDataURL('image/jpeg', why === 'glance' ? .7 : .82) };
   if (why !== 'peek') { S.lastLookAt = S.now; S.stats.looks++; }
-  try { const r = await (await fetch('look', { method: 'POST', body: JSON.stringify(body) })).json(); if (r.ignored) return 'ignored'; P.why = why; sendCloud(r.look, P); S.pending.set(r.look, P); if (r.stt === 'failed') { S.sttBad = true; crumb('transcription failed on the Mac; using the browser instead'); } if (mine && body.behind) S.lastLookId = r.look; else if (mine) { if (S.askLook && S.askLook !== r.look) { S.cancelled.add(S.askLook); fetch('cancel?look=' + S.askLook, { method: 'POST', body: '{}' }).catch(() => {}); } S.askLook = r.look; S.lastLookId = r.look; } S.watching = r.watching; if (!r.watching && mine) { S.rangAt = S.rangAt || performance.now(); if (S.mode !== 'xr' || Q.get('test')) flash(performance.now() - S.rangAt > 75000 ? 'Claude has not woken up. Ask it in the chat' : 'Claude was asleep. Waking it: about half a minute', 4); } /* in the glasses the waking notes say it */ for (const k of S.pending.keys()) if (S.pending.size > 12) S.pending.delete(k); else break; return r.look; }
-  catch (e) { flash('Could not reach the Mac'); }
+  try { const r = await (await fetch('look', { method: 'POST', body: JSON.stringify(body) })).json(); if (r.ignored) return 'ignored'; P.why = why; S.pending.set(r.look, P); if (r.stt === 'failed') crumb('transcription failed on the Mac for this look', { look: r.look }); if (mine && body.behind) S.lastLookId = r.look; else if (mine) { if (S.askLook && S.askLook !== r.look) { S.cancelled.add(S.askLook); fetch('cancel?look=' + S.askLook, { method: 'POST', body: '{}' }).catch(() => {}); } S.askLook = r.look; S.lastLookId = r.look; } S.watching = r.watching; if (!r.watching && mine) { S.rangAt = S.rangAt || performance.now(); if (S.mode !== 'xr' || Q.get('test')) flash(performance.now() - S.rangAt > 75000 ? 'Claude has not woken up. Ask it in the chat' : 'Claude was asleep. Waking it: about half a minute', 4); } /* in the glasses the waking notes say it */ for (const k of S.pending.keys()) if (S.pending.size > 12) S.pending.delete(k); else break; return r.look; }
+  catch (e) { flash('Could not reach the Mac'); crumb('a look could not be sent', { why, err: String(e).slice(0, 100) }); }
 }
 let notice = null;
 function flash(text, secs, plain) { S.note = { text, at: S.now }; const t = $('toast'); if (!plain && S.mode === 'xr' && S.started && window.SCRIBE && text.length <= 30 && /^[a-z …\.,'?!-]+$/i.test(text)) { try { penNote(text.toLowerCase(), null, { quick: true, one: true, hold: Math.max(1.6, (secs || 2.6) - .8) }); return; } catch (e) {} }   // short messages are written in the same hand
   if (S.mode === 'xr') { try { if (notice) { scene.remove(notice); dispose(notice); } const lp = labelPlane(STYLES.tele, text, '', bright('#ffe14a'), .8, 1.5); notice = lp.mesh; notice.material.opacity = 1; notice.userData.until = S.now + (secs || 3); scene.add(notice); } catch (e) {} return; }
   t.textContent = text; t.classList.add('on'); clearTimeout(flash.t); flash.t = setTimeout(() => t.classList.remove('on'), (secs || 2.6) * 1000); }
 function tickNotice(now) { if (!notice) return; if (now > notice.userData.until) { scene.remove(notice); dispose(notice); notice = null; return; } const [, ty] = viewTan(); notice.position.copy(S.headPos).addScaledVector(S.headDir, 1.5).add(new V3(0, 1, 0).transformDirection(S.head).multiplyScalar(-1.5 * ty * .45)); notice.lookAt(S.headPos); }
-function status() {}
 
 // ---------- his own pen: keep the pinch closed and move, and a line follows his fingers through the room
-const INK = { live: [], col: 0xffeede };
-const penDot = new THREE.Mesh(new THREE.SphereGeometry(.0028, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffeede, transparent: true, opacity: 0, depthTest: false, depthWrite: false })); penDot.renderOrder = 12; scene.add(penDot);
+const INK = { live: [] };
 function inkPoint() { // where the pinch is now, in the room (or, in a window, under the pointer one metre out)
   const pr = S.press; if (!pr) return null;
   if (S.mode === 'xr') { const r = pr.src && S.rays && S.rays.get(pr.src); if (!r || S.now - r.t > .3) return null; return r.tip && r.thumb ? r.tip.clone().add(r.thumb).multiplyScalar(.5) : r.o.clone().addScaledVector(r.d, .04); }
@@ -1554,16 +1508,15 @@ function inkRebuild(k) { for (const m of (k.meshes || [])) { world.remove(m); di
   const d = sm[0].distanceTo(S.headPos) || .4, r = Math.max(.0016, d * .0046), s0 = seed; seed = 4242; const core = lineMesh(sm, new THREE.Color(0xffffff), r, 0, true, false); seed = 4242; const halo = lineMesh(sm, new THREE.Color(0xffc9a3), r * 2.2, 0, true, false); seed = s0; if (!core) return;
   drawOn(core, 1); core.material.vertexColors = true; core.material.opacity = .93; core.renderOrder = 11; world.add(core); k.meshes.push(core); k.mesh = core; k.settled = false; inkTint(k); if (halo) { drawOn(halo, 1); halo.material.opacity = .18; halo.material.blending = THREE.AdditiveBlending; halo.renderOrder = 10; world.add(halo); k.meshes.push(halo); } }
 function tickInk(now) {
-  const pr = S.press; let dot = 0;
+  const pr = S.press;
   if (pr && !pr.released) { const raw = inkPoint(); if (raw) { const held = (performance.now() - pr.t0) / 1000, dt = Math.min(.1, now - (pr.inkT || now)); pr.inkT = now;
       // steady the tracked point: follow slowly when the hand is nearly still, quickly when it is really moving
       if (!pr.filt) pr.filt = raw.clone(); else { const sp = pr.filt.distanceTo(raw) / Math.max(dt, .004); pr.filt.lerp(raw, clamp(.16 + sp * 1.5, .16, .8)); } const q = pr.filt.clone();
       if (!pr.anchor) pr.anchor = q.clone(); else pr.anchor.lerp(q, 1 - Math.exp(-dt / .4));                 // where the hand has been resting: slow drift carries this along, a real stroke leaves it behind
-      if (!pr.gesture) { const far = S.mode === 'xr' ? (S.listening && micLevel() > .05 ? .12 : .08) : .05;   // talking hands wander: ask for a bolder stroke then if (held > .5) { dot = .75; penDot.position.copy(q); }
-        if (held > .5 && q.distanceTo(pr.anchor) > far) { pr.gesture = true; pr.ink = { pts: [q.clone()], dirs: [q.clone().sub(S.headPos).normalize()], times: [S.now], len: 0 }; hideReticle(); blip(1320, .04, .04); S.film = (S.film || 0) + 1; stopVoice(); } }
+      if (!pr.gesture) { const far = S.mode === 'xr' ? (S.listening && micLevel() > .05 ? .12 : .08) : .05;   // talking hands wander: ask for a bolder stroke then
+        if (held > .5 && q.distanceTo(pr.anchor) > far) { pr.gesture = true; pr.ink = { pts: [q.clone()], dirs: [q.clone().sub(S.headPos).normalize()], times: [S.now], len: 0 }; blip(1320, .04, .04); S.film = (S.film || 0) + 1; stopVoice(); } }
       else { const k = pr.ink, last = k.pts[k.pts.length - 1]; if (last.distanceTo(q) > (S.mode === 'xr' ? .01 : .005)) { k.len += last.distanceTo(q); k.pts.push(q); k.dirs.push(q.clone().sub(S.headPos).normalize()); k.times.push(S.now); if (k.pts.length > 400) { k.pts.shift(); k.dirs.shift(); k.times.shift(); } inkRebuild(k); } else if (!k.settled) inkTint(k); } } }
   for (const k of INK.live) if (!k.settled) inkTint(k);
-  penDot.material.opacity += (dot - penDot.material.opacity) * .3; penDot.visible = penDot.material.opacity > .02;
   for (let i = INK.live.length - 1; i >= 0; i--) { const k = INK.live[i], age = now - k.done, life = k.life || 9; if (age > life) { for (const m of (k.meshes || [])) { world.remove(m); dispose(m); } INK.live.splice(i, 1); } else if (age > life - 1.2) for (const m of (k.meshes || [])) m.material.opacity = (m === k.mesh ? .95 : .2) * Math.max(0, (life - age) / 1.2); }
 }
 function inkClear() { for (const k of INK.live) for (const m of (k.meshes || [])) { world.remove(m); dispose(m); } INK.live.length = 0; S.inkSet = null; clearTimeout(S.inkTimer); }
@@ -1585,7 +1538,7 @@ function sendInk() { const set = S.inkSet; S.inkSet = null; clearTimeout(S.inkTi
 // ---------- showing Claude what is already drawn: its own marks are laid over the picture it is sent, so he can circle a part of them and ask
 let ovRT = null, ovCam = null, ovBuf = null, ovCv = null;
 function overlayOnto(c, P, hm) {
-  if (!S.groups.some(G => G.born >= 0) || S.overlayBad) return false; const vis = [hud.visible, dock.visible]; hud.visible = false; dock.visible = false; const hidden = INK.live.concat(S.press && S.press.ink ? [S.press.ink] : []).flatMap(k => k.meshes || []).filter(m => m.visible); hidden.forEach(m => m.visible = false); penDot.visible = false;
+  if (!S.groups.some(G => G.born >= 0) || S.overlayBad) return false; const vis = [hud.visible, dock.visible]; hud.visible = false; dock.visible = false; const hidden = INK.live.concat(S.press && S.press.ink ? [S.press.ink] : []).flatMap(k => k.meshes || []).filter(m => m.visible); hidden.forEach(m => m.visible = false);
   try { const x = c.getContext('2d');
     if (S.mode !== 'xr') { renderer.render(scene, camera); x.drawImage(renderer.domElement, 0, 0, c.width, hm || c.height); }
     else { const w = 512, h = Math.round(512 / P.aspect); if (!ovRT || ovRT.height !== h) { ovRT = new THREE.WebGLRenderTarget(w, h); ovBuf = new Uint8Array(w * h * 4); ovCv = document.createElement('canvas'); ovCv.width = w; ovCv.height = h; ovCam = new THREE.PerspectiveCamera(); ovCam.matrixAutoUpdate = false; ovCam.matrixWorldAutoUpdate = false; }
@@ -1598,9 +1551,9 @@ function overlayOnto(c, P, hm) {
 const inFrame = fn => new Promise(res => (S.jobs = S.jobs || []).push(() => { let r; try { r = fn(); } catch (e) {} res(r); }));
 function burnMarks(c, lines, hm) { const x = c.getContext('2d'), w = c.width, h = hm || c.height; x.save(); x.lineJoin = 'round'; x.lineCap = 'round'; for (const [lw, col] of [[9, 'rgba(0,0,0,.75)'], [5, '#00e5ff']]) { x.lineWidth = lw; x.strokeStyle = col; for (const l of lines) { x.beginPath(); l.forEach((q, i) => i ? x.lineTo(q[0] * w, q[1] * h) : x.moveTo(q[0] * w, q[1] * h)); x.stroke(); } } x.restore(); }
 
-// ---------- the microphone is kept all the time in short pieces, so that what was said just before a pinch can go with the look. Nothing leaves the glasses until a pinch.
+// ---------- the microphone is kept all the time in short pieces, so that what was said just before a pinch can go with the look. Sound leaves the glasses only with a look (a pinch, or an unasked glance), when a watcher asks for it (hear), or, while the glasses are in use, as talk to be written down (earStream).
 const EAR = { seg: [], cur: null, lv: [], every: 10, keep: 7, last: 0, tried: 0, floor: 0, fake: null };
-function earAn() { if (S.mic && AC && !S.an) { try { S.an = AC.createAnalyser(); S.an.fftSize = 2048; S.anBuf = new Uint8Array(2048); AC.createMediaStreamSource(S.mic).connect(S.an); } catch (e) { S.an = null; } } }
+function earAn() { if (S.mic && AC && !S.an) { try { S.an = AC.createAnalyser(); S.an.fftSize = 2048; AC.createMediaStreamSource(S.mic).connect(S.an); } catch (e) { S.an = null; } } }
 function earReset() { // forget everything heard so far and let go of the old microphone: the next start opens a fresh one
   const c = EAR.cur; EAR.cur = null; if (c) { c.chunks = null; try { c.mr.onstop = null; c.mr.stop(); } catch (e) {} } EAR.seg.length = 0; EAR.lv.length = 0; EAR.floor = 0; EAR.tried = 0; S.an = null;
   if (S.mic) { try { S.mic.getTracks().forEach(t => t.stop()); } catch (e) {} S.mic = null; } }
@@ -1609,7 +1562,7 @@ async function micReopen() { // the microphone is giving pure silence (another p
   if (EAR.reopening || (EAR.reopens || 0) >= 4 || performance.now() - (EAR.reopenAt || -1e9) < 15000 || !navigator.mediaDevices) return; EAR.reopenAt = performance.now(); EAR.reopening = true; EAR.reopens = (EAR.reopens || 0) + 1; micNote('silent, opening it again (try ' + EAR.reopens + ')');
   try { const st = await navigator.mediaDevices.getUserMedia({ audio: true }); earReset(); S.mic = st; micNote('reopened'); } catch (e) { crumb('microphone: could not reopen', { err: String(e).slice(0, 80) }); } EAR.reopening = false; }
 function earStart() { // begin a new piece
-  if (!(S.mic && window.MediaRecorder) || S.sttBad === true || EAR.off || Q.get('ear') === '0') return;
+  if (!(S.mic && window.MediaRecorder) || EAR.off || Q.get('ear') === '0') return;
   try { const type = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find(t => MediaRecorder.isTypeSupported(t)) || '', c = { chunks: [], t0: performance.now(), mr: new MediaRecorder(S.mic, type ? { mimeType: type, audioBitsPerSecond: 32000 } : undefined) };
     c.mr.ondataavailable = e => { if (e.data && e.data.size && c.chunks) c.chunks.push(e.data); };
     c.mr.onstop = () => { c.t1 = c.t1 || performance.now(); c.blob = new Blob(c.chunks, { type: c.mr.mimeType || 'audio/webm' }); c.chunks = null; EAR.seg.push(c); while (EAR.seg.length > EAR.keep) EAR.seg.shift(); if (c.done) c.done(); setTimeout(() => earStream(c), 1500); };
@@ -1642,8 +1595,7 @@ async function earGather(pr, spoke) { // the pieces of sound round this pinch, e
     return out.length ? out : null; } finally { EAR.busy = false; }
 }
 T.EAR = EAR; T.earLoud = earLoud; T.earAfter = earAfter; T.duck = duck; T.earReset = earReset;
-// ---------- asking: quick press = look now; press, hold and speak = a question; two quick presses = wipe
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+// ---------- asking: quick press = look now; press, hold and speak = a question; two quick presses = stop, if something was going on
 function pressStart(pointing, ray, src) {
   audioOn(); S.lastPinchAt = performance.now(); S.depthNeedAt = S.now; const now = performance.now(), more = !!S.inkSet; if (more) clearTimeout(S.inkTimer);   // another stroke of the same drawing
   if (S.mode === 'xr' && S.hover) { control(S.hover.def.id); S.press = null; S.lastTap = -1e9; return; }
@@ -1652,26 +1604,19 @@ function pressStart(pointing, ray, src) {
   if (S.paused) { flash('Paused'); return; }
   const tut = TUT.on && TUT.step !== 'done';   // practice: every pinch is just a pinch
   if (!more && !tut && now - (S.wipedAt || -1e9) < 650) { S.stats.ignored = (S.stats.ignored || 0) + 1; return; }   // a third pinch in a flurry, straight after a wipe
-  if (!more && !tut && now - S.lastTap < 420) { S.lastTap = -1e9; S.press = null;   // two quick pinches
-    if (S.pairBusy) { stopAll('two quick pinches'); S.wipedAt = now; } else S.stats.ignored = (S.stats.ignored || 0) + 1;   // something was on (thinking, an answer, a remark, drawings) before the pair began: stop it. Otherwise it was a nervous double pinch, and counts as the one pinch it began as
-    return; }
-  S.pairBusy = !tut && !more && (engagedNow() || !!S.unasked || S.groups.some(G => !G.retired) || INK.live.length > 0);
-  const pr = { t0: now, pointing, ray, src, P: null, words: '', final: false, rec: null }; S.press = pr; pr.busy = !tut && !!(S.waitingFor && S.now - S.waitingAt < 25); pr.mid = !tut && now < (S.voiceUntil || 0) + 1500; pr.eng = !tut && engagedNow(); if (S.unasked) { pr.over = true; pr.busy = false; pr.mid = false; pr.eng = false; }   // an answer is on its way, or being given (an unasked remark does not count: his pinch takes over from it)
-  S.lastBusy = pr.busy; if (!more) pluck(620, .05); pr.peak = 0; earAn();
+  const second = !more && !tut && now - S.lastTap < 420;   // perhaps the second of two quick pinches. That is only known when it is let go: if it turns into a hold, it is an ordinary pinch
+  if (!second) S.pairBusy = !tut && !more && (engagedNow() || !!S.unasked || S.groups.some(G => !G.retired) || INK.live.length > 0);   // was anything going on before the pair began?
+  const pr = { t0: now, pointing, ray, src, P: null, second }; S.press = pr; pr.busy = !tut && !!(S.waitingFor && S.now - S.waitingAt < 25); pr.mid = !tut && now < (S.voiceUntil || 0) + 1500; pr.eng = !tut && engagedNow(); if (S.unasked) { pr.over = true; pr.busy = false; pr.mid = false; pr.eng = false; }   // an answer is on its way, or being given (an unasked remark does not count: his pinch takes over from it)
+  if (!more) pluck(620, .05); pr.peak = 0; earAn();
   if (more) { pr.P = S.inkSet.P; pr.timer = setTimeout(() => { if (!pr.released && S.press === pr) listen(pr); }, 700); return; }
   grabNext().then(P => { pr.P = P; if (P && pr.ray) { try { const uv = toUV(P, pr.ray.o.clone().addScaledVector(pr.ray.d, 3)); if (uv && uv[0] > .03 && uv[0] < .97 && uv[1] > .03 && uv[1] < .97) pr.pointing = uv; const r3 = a => a ? a.map(x => +x.toFixed(3)) : null; pr.hand = { which: pr.ray.hand, tip: r3(pr.ray.tip && toUV(P, pr.ray.tip)), thumb: r3(pr.ray.thumb && toUV(P, pr.ray.thumb)), tip_m: pr.ray.tip ? +pr.ray.tip.distanceTo(S.headPos).toFixed(2) : null }; } catch (e) {} }
-    if (P && !pr.gesture && !pr.busy && !pr.eng && !tut && S.mode !== 'xr') showReticle(P, pr.pointing || [.5, .5]);   /* in the glasses the light is at his fingers instead */ if (pr.released) finish(pr); });
+    if (P && !pr.gesture && !pr.eng && !tut && S.mode !== 'xr') showReticle(P, pr.pointing || [.5, .5]);   /* in the glasses the light is at his fingers instead */ if (pr.released) finish(pr); });
   pr.timer = setTimeout(() => { if (!pr.released && S.press === pr) listen(pr); }, 700);   // held well past a plain pinch: he wants to say something
 }
 function listen(pr) {
-  S.listening = true; pr.listened = true; tutEvent('listening'); blip(1180, .06, .05); if (pr.busy || pr.mid || pr.eng) duck(true);   // an answer is on its way or playing: go quiet under him, and carry on unless he really asks something
+  S.listening = true; pr.listened = true; if (TUT.on && tutBase() === 'hold' && TUT.step !== 'hearing') tutStep('hearing'); blip(1180, .06, .05); if (pr.mid || pr.eng) duck(true);   // an answer is on its way or playing: go quiet under him, and carry on unless he really asks something
   else if (S.voiceUntil > performance.now() || S.groups.length) { stopVoice(); S.film = (S.film || 0) + 1; }   // he is speaking: stop talking over him
-  earAn(); if (EAR.cur) return;   // his words are in the pieces of sound already being kept; the Mac transcribes them
-  if (!SR || S.speechOK === false) return;
-  try { const rec = new SR(); rec.lang = navigator.language || 'en-US'; rec.interimResults = true; rec.continuous = true;
-    rec.onresult = e => { let t = ''; for (const r of e.results) t += r[0].transcript; pr.words = t.trim(); S.speechOK = true; };
-    rec.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') S.speechOK = false; };
-    rec.onend = () => { pr.final = true; if (pr.waitEnd) pr.waitEnd(); }; rec.start(); pr.rec = rec; } catch (e) { S.speechOK = false; }
+  earAn();   // his words are in the pieces of sound already being kept; the Mac transcribes them
 }
 function pluck(f, vol, len) { if (!AC) return; try { const t = AC.currentTime, g = AC.createGain(), o1 = AC.createOscillator(), o2 = AC.createOscillator(), g2 = AC.createGain(); len = len || .22; o1.type = 'sine'; o2.type = 'triangle'; o1.frequency.setValueAtTime(f * 1.02, t); o1.frequency.exponentialRampToValueAtTime(f, t + .06); o2.frequency.value = f * 2; g2.gain.value = .28;
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol || .06, t + .006); g.gain.exponentialRampToValueAtTime(.0001, t + len); o1.connect(g); o2.connect(g2).connect(g); g.connect(AC.destination); o1.start(t); o2.start(t); o1.stop(t + len + .02); o2.stop(t + len + .02); } catch (e) {} }   // a soft plucked note: the pinch going in, and (a fifth higher) coming out
@@ -1701,16 +1646,18 @@ async function tail(pr, cap0) { // people let go a moment before the last word i
 async function finish(pr) {
   if (pr.done) return; pr.done = true; let said = '', audio; const held = +(pr.held / 1000).toFixed(1), inked = !!(pr.gesture && pr.ink && pr.ink.pts.length > 2); let set = null;
   if (TUT.on && TUT.step !== 'done') { // practice: the tutorial judges the move, and nothing is recorded or sent
-    if (pr.rec) { try { pr.rec.stop(); } catch (e) {} } if (S.press === pr) S.press = null; S.listening = false;
+    if (S.press === pr) S.press = null; S.listening = false;
     if (pr.ink) { if (inked) { pr.ink.done = S.now; pr.ink.life = .9; INK.live.push(pr.ink); } else for (const m of (pr.ink.meshes || [])) { world.remove(m); dispose(m); } }
     tutJudge(pr, { inked, held: pr.held }); return; }
   if (TUT.on) tutEnd();   // its closing line was still up: this pinch is a real one
+  if (pr.second && pr.held < 450 && !pr.listened && !inked) { S.lastTap = -1e9; if (S.press === pr) S.press = null; if (pr.ink) for (const m of (pr.ink.meshes || [])) { world.remove(m); dispose(m); }   // two quick pinches
+    if (S.pairBusy) { stopAll('two quick pinches'); S.wipedAt = performance.now(); } else S.stats.ignored = (S.stats.ignored || 0) + 1; return; }   // something was on before the pair began (thinking, an answer, a remark, drawings): stop it. Otherwise it was a nervous double pinch and counts as the one pinch it began as
   if (inked) { // a drawn mark: keep it up at once, and wait a moment in case another stroke follows
     pr.ink.done = S.now; pr.ink.life = 14; INK.live.push(pr.ink); set = S.inkSet || (S.inkSet = { P: pr.P, strokes: [], said: '', hand: pr.hand, pointing: pr.pointing }); set.strokes.push(pr.ink); set.held = held; S.film = (S.film || 0) + 1; stopVoice(); clearTimeout(S.inkTimer); }
   const pnow = performance.now(), hears = !!(S.an && S.micWorks), spoke = !!(pr.listened || inked || ((pr.peak || 0) > .09 && pr.held > 350));
   const sameAim = !!(S.lastAsk && (S.mode === 'win' ? (!pr.pointing || !S.lastAsk.uv || Math.hypot(pr.pointing[0] - S.lastAsk.uv[0], pr.pointing[1] - S.lastAsk.uv[1]) < .15) : (S.headDir.angleTo(S.lastAsk.dir) < .2 && S.headPos.distanceTo(S.lastAsk.pos) < .5))), playing = !pr.over && (pnow < (S.voiceUntil || 0) + 400 || !!pr.mid);
   const letGo = why => { duck(false); if (S.press === pr) S.press = null; S.listening = false; if (pr.ink) for (const m of (pr.ink.meshes || [])) { world.remove(m); dispose(m); } S.stats.ignored = (S.stats.ignored || 0) + 1; if (why) crumb('pinch let go by', { why, held_ms: Math.round(pr.held || 0), thinking: !!pr.busy }); };
-  const eng = !!(pr.eng || pr.busy || playing), tap = !pr.listened && !inked;   // tap: a quick pinch, whatever the room happened to be saying at the time
+  const eng = !!(pr.eng || playing), tap = !pr.listened && !inked;   // tap: a quick pinch, whatever the room happened to be saying at the time
   if (eng && sameAim && tap && !S.inkSet) { letGo(); if (S.now - (S.hintAt || -99) > 7) { S.hintAt = S.now; if (pr.busy) penSay('still on it…', null, 1.5); } return; }   // a stray or impatient tap at the same thing while it is still working on it, or answering: let it go by
   const thinkingOf = pr.busy && typeof S.waitingFor === 'string' && S.waitingFor !== 'pending' ? S.waitingFor : null;
   const maybe = eng && sameAim && !!pr.listened && !inked && !S.inkSet;   // held, at the same thing, while an answer was on its way or playing: it counts only if he said something
@@ -1718,7 +1665,6 @@ async function finish(pr) {
   const talking = hears && !spoke && earLoud(pnow - 450, pnow) > .25;   // a quick pinch, but he is in the middle of saying something: hear him out
   if (EAR.cur && hears && (spoke || talking)) { try { await tail(pr, talking ? 1800 : 0); } catch (e) {} }
   if (EAR.cur || EAR.seg.length) { try { audio = await earGather(pr, spoke); if (audio && !S.audCrumb) { S.audCrumb = true; crumb('sound sent with the look', { pieces: audio.length, bytes: audio.reduce((a, q) => a + q.data.length, 0), from_s: audio[0].t0, peak: +(pr.peak || 0).toFixed(3), tail_ms: Math.round(pr.tail || 0) }); } } catch (e) { crumb('voice clip failed', { err: String(e).slice(0, 100) }); } }
-  else if (pr.rec) { try { pr.rec.stop(); } catch (e) {} if (!pr.final) await Promise.race([new Promise(r => pr.waitEnd = r), new Promise(r => setTimeout(r, 1600))]); said = pr.words; }
   if (T.fakeSaid != null && spoke) said = T.fakeSaid;   // tests
   if (pr.listened && pr.held > 1200 && S.an && AC && AC.state === 'running' && !EAR.fake && (pr.peak || 0) < 1e-5) micReopen();   // he held on to speak and not one sample of sound came: open the microphone afresh for next time
   if (maybe && !audio && !said) return letGo('held during an answer, no sound');
@@ -1743,7 +1689,7 @@ async function finish(pr) {
   if (pr.over && !maybe && !behind) { stopVoice(); S.film = (S.film || 0) + 1; for (const G of S.groups) retire(G); S.unasked = false; }   // his own question ends the unasked remark at once
   S.skips = 0; if (!maybe && !behind) { S.waitingFor = 'pending'; S.waitingAt = S.now; noteAim(pr.P, pr.pointing); }
   let handy = false; try { handy = S.mode === 'xr' && !pr.swapped && (pr.handOver || handCover(handBlobs(pr.P), pr.P.aspect) > .03); } catch (e) {}   // his hand shows in the picture that is about to go
-  const id = await sendLook(pr.P, 'ask', said, pr.pointing, { hand: pr.hand, held_s: +(pr.held / 1000).toFixed(1), audio, hand_in_the_way: pr.handOver ? true : undefined, beginner: beginnerNow(), maybe: maybe || undefined, during_answer: pr.mid || pr.busy ? true : undefined, second: handy, behind: behind || undefined, behind_s: behind ? +(S.now - (S.curAt || S.now)).toFixed(1) : undefined, behind_turn_deg: behind && S.curDir ? Math.round(S.headDir.angleTo(S.curDir) * 180 / Math.PI) : undefined, replaces: behind && S.nextUp ? S.nextUp : undefined });
+  const id = await sendLook(pr.P, 'ask', said, pr.pointing, { hand: pr.hand, held_s: +(pr.held / 1000).toFixed(1), audio, hand_in_the_way: pr.handOver ? true : undefined, beginner: beginnerNow(), maybe: maybe || undefined, second: handy, behind: behind || undefined, behind_s: behind ? +(S.now - (S.curAt || S.now)).toFixed(1) : undefined, behind_turn_deg: behind && S.curDir ? Math.round(S.headDir.angleTo(S.curDir) * 180 / Math.PI) : undefined, replaces: behind && S.nextUp ? S.nextUp : undefined });
   if (typeof id === 'string' && id !== 'ignored' && (S.stopAt || 0) > pr.t0) { S.cancelled.add(id); fetch('cancel?look=' + id, { method: 'POST', body: '{}' }).catch(() => {}); S.waitingFor = null; return; }   // he stopped everything while this was on its way
   if (handy && typeof id === 'string' && id !== 'ignored') secondLook(id, pr.P);
   if (id === 'ignored') { duck(false); S.stats.ignored = (S.stats.ignored || 0) + 1; crumb('pinch let go by', { why: 'held during an answer, no words', held_ms: Math.round(pr.held || 0), thinking: !!pr.busy }); return; }
@@ -1751,7 +1697,7 @@ async function finish(pr) {
     if (S.nextUp) { S.cancelled.add(S.nextUp); S.queued.delete(S.nextUp); } S.queued.set(id, []); S.nextUp = id; S.nextAim = { P: pr.P, uv: pr.pointing }; crumb('second pinch waits its turn', { look: id, behind, held_ms: Math.round(pr.held || 0), same_aim: sameAim });
     if (pr.listened) { S.duckFor = id; setTimeout(() => { if (S.duckFor === id) { S.duckFor = null; duck(false); } }, 14000); } else duck(false);   // he held on and spoke: stay quiet under him until the watcher has judged it
     if (!sameAim) { const a = NOTE.aim; noteAim(pr.P, pr.pointing); penSay("that's next", null, 1.4); NOTE.aim = a; } earAfter(id, performance.now()); return; }
-  if (maybe) { stopVoice(); S.film = (S.film || 0) + 1; }   // he did ask something new: the old answer stops here
+  if (maybe) { stopVoice(); S.film = (S.film || 0) + 1; }   // reached only when no look was in hand for this one to wait behind (a drawing that came without a look): his question replaces what was playing
   duck(false); S.waitingFor = id && S.watching ? id : null; S.waitingAt = S.now; newAsk(id); earAfter(id, performance.now());
 }
 function sendAfter(id, audio, said) { if (!id || (!audio && !said)) return; fetch('after', { method: 'POST', body: JSON.stringify({ look: id, audio: audio || undefined, said: said || undefined, test: Q.get('test') ? true : undefined }) }).then(r => r.json()).then(r => crumb('words after the pinch sent', { look: id, heard: !!r.heard, to: r.to || null })).catch(() => {}); }
@@ -1775,10 +1721,10 @@ function tickGlance(now, dt) { // unasked looks: when he has rested his eyes on 
   else if (now - lastThumbAt > .5) { lastThumbAt = now; grabNext(true).then(P => { if (!P) return; S.steadyFor = (lastThumb && thumbDiff(P.gray, lastThumb) < 7) ? S.steadyFor + .5 : 0; lastThumb = P.gray; }); }
   if (TUT.on || CAL.on || CAL.armed || S.inkSet || engagedNow() || tutHandUp() || (S.speed || 0) > .55 || S.groups.some(G => !G.retired)) return;   // never over an answer, a drawing still up, a raised hand, or while he is walking
   const gap = CFG.glanceEvery * Math.min(4, Math.pow(1.5, Math.max(0, S.skips - 2)));
-  if (S.steadyFor < 2.5 || now - S.lastLookAt < gap || now - (S.lastAnswerAt || -99) < 20 || S.busyGlance) return;
+  if (S.steadyFor < 1.5 || now - S.lastLookAt < gap || now - (S.lastAnswerAt || -99) < 20 || S.busyGlance) return;
   const fresh = S.mode === 'xr' ? (!S.lastGlanceDir || S.lastGlanceDir.angleTo(S.headDir) * 180 / Math.PI > 15 || S.lastGlancePos.distanceTo(S.headPos) > 1.5 || now - S.lastGlanceAt > 150)
                                 : (!S.lastGlanceThumb || thumbDiff(lastThumb, S.lastGlanceThumb) > 16 || now - S.lastGlanceAt > 150);
-  if (!fresh) return; S.busyGlance = true; S.lastGlanceAt = now; S.lastGlanceDir = S.headDir.clone(); S.lastGlancePos = S.headPos.clone(); S.lastGlanceThumb = lastThumb;
+  if (!fresh) return; S.depthNeedAt = now; if (S.steadyFor < 2.5) return; /* depth is woken a second before the look, and rests otherwise */ S.busyGlance = true; S.lastGlanceAt = now; S.lastGlanceDir = S.headDir.clone(); S.lastGlancePos = S.headPos.clone(); S.lastGlanceThumb = lastThumb;
   (async () => { const P = await grabNext(); let audio = null; try { const pn = performance.now(); if (EAR.cur && S.an && S.micWorks && earLoud(pn - 15000, pn) > .8) audio = await earGather({ t0: pn, held: 0 }, false); } catch (e) {}   // what was being said just now goes with it, so a remark can fit the conversation
     await sendLook(P, 'glance', '', undefined, audio ? { audio: audio.slice(-2) } : undefined); })().catch(() => {}).finally(() => { S.busyGlance = false; });
 }
@@ -1788,10 +1734,13 @@ const filmOn = () => (S.filmBusy || 0) > 0 && S.filmGen === (S.film || 0);   // 
 function eraseDo(what) { // Claude rubs out what it drew: everything ("all"), or the things it named
   if (what === 'all' || what === true) { for (const G of S.groups) if (G.born >= 0) retire(G); return; } const names = (Array.isArray(what) ? what : [what]).map(String);
   for (const G of S.groups) if (G.born >= 0) for (const b of G.items) if (b.name && names.includes(b.name) && !b.gone) b.life = Math.max(.01, Math.min(b.life || 1e9, (S.now - G.born) - b.t0)); }
-function stopAll(why) { // stop: whatever is being thought about, said or drawn ends here, and anything waiting its turn is dropped
+function stopAll(why) { // stop: whatever is being thought about, said or drawn ends here, and anything waiting its turn is dropped. It is made plain that this happened, and why, because two quick pinches can be made by accident.
   for (const id of new Set([S.curLook, S.nextUp, S.lastLookId, S.askLook, ...S.queued.keys()].filter(q => typeof q === 'string'))) { S.cancelled.add(id); fetch('cancel?look=' + id, { method: 'POST', body: '{}' }).catch(() => {}); }
-  const was = !!S.unasked; S.queued.clear(); S.nextUp = null; S.waitingFor = null; S.lastAsk = null; S.unasked = false; S.stopAt = performance.now(); duck(false); hideReticle(); wipe(); blip(330, .12); if (was) S.skips = Math.max(S.skips || 0, 4);   // an unasked remark he stopped: offer fewer for a while
-  if (S.started) penSay('stopped', null, 1.0); crumb('stopped', { why, unasked: was }); }
+  const was = !!S.unasked; S.queued.clear(); S.nextUp = null; S.waitingFor = null; S.lastAsk = null; S.unasked = false; S.guideTo = null; S.stopAt = performance.now(); duck(false); stopVoice(); S.film = (S.film || 0) + 1; inkClear();
+  for (const G of S.groups) { if (G.born >= 0 && !G.retired) { try { const c = new THREE.Box3().setFromObject(G.g).getCenter(new V3()); if (isFinite(c.x)) burst(world, c, .05, { face: true, three: true, sparks: 12, life: 1.0, color: 0xfff0cc }); } catch (e) {} } retire(G); }   // the drawings let go: a breath of sparks where each was, and they fade
+  pluck(784, .05, .2); setTimeout(() => pluck(523, .05, .32), 130); if (was) S.skips = Math.max(S.skips || 0, 4);   // two falling notes. An unasked remark he stopped: offer fewer for a while
+  if (S.started) { const a = NOTE.aim; NOTE.aim = null; if (NOTE.cur && !NOTE.cur.puffAt) puff(NOTE.cur, true); S.note = { text: 'stopped', at: S.now }; try { NOTE.cur = penNote('stopped', null, { quick: true, one: true, hold: 2.2, slot: 0 }); } catch (e) {} S.stopTold = (S.stopTold || 0) + 1; if (S.stopTold <= 3 && window.SCRIBE) setTimeout(() => { try { if (S.started) penNote('two quick pinches do that', null, { quick: true, one: true, hold: 2.4, slot: 0, dy: -3, size: .0145, pal: NOTE.pal || 0 }); } catch (e) {} }, 550); NOTE.aim = a; }   // the first few times it also says what did it
+  crumb('stopped', { why, unasked: was }); }
 function engagedNow() { return (TUT.on && (TUT.step === 'intro1' || TUT.step === 'intro2')) || !!S.waitingFor || filmOn() || performance.now() < (S.voiceUntil || 0) + 700 || S.now - (S.lastAnswerAt || -99) < 1.2; }   // an answer is on its way, or is being given
 function newAsk(id) { if (typeof id !== 'string' || id === 'ignored') return; S.unasked = false; S.curLook = id; S.curAt = S.now; S.curDir = S.headDir.clone(); for (const k of S.queued.keys()) S.cancelled.add(k); S.queued.clear(); S.nextUp = null; }   // a fresh question: it is the one in hand, and nothing waits behind it
 function tickQueue(now) { // the answer in hand has finished: the pinch that was waiting has its turn
@@ -1804,7 +1753,7 @@ async function handle(cmd) {
     (fr ? Promise.resolve(frameAsLook(fr)) : grabNext()).then(P => P && sendLook(P, 'peek', '', undefined, { peek: cmd.id, seconds_ago: fr ? Math.round(S.now - fr.t) : 0 })).catch(() => {}); return; }
   if (cmd.type === 'hear') { (async () => { let out = []; try { const secs = clamp(num(cmd.secs, 20), 3, 70), pn = performance.now(); if (EAR.cur || EAR.seg.length) { EAR.busy = true; try { await earCut(); const url = b => new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.onerror = () => r(null); fr.readAsDataURL(b); });
           for (const c of EAR.seg.slice()) { if (!c.blob || c.blob.size < 800 || c.t1 < pn - secs * 1000 || c.sent) continue; const data = await url(c.blob); if (data) { c.sent = true; out.push({ data, t0: +((c.t0 - pn) / 1000).toFixed(2), t1: +((c.t1 - pn) / 1000).toFixed(2) }); } } } finally { EAR.busy = false; } } } catch (e) {}
-      fetch('heard', { method: 'POST', body: JSON.stringify({ id: cmd.id, audio: out.slice(-7), test: Q.get('test') ? true : undefined }) }).catch(() => {}); })(); return; }   // a watcher asked what was said in the last while: the sound kept on the glasses goes to be written down   // a watcher asked to see what he is looking at now
+      fetch('heard', { method: 'POST', body: JSON.stringify({ id: cmd.id, audio: out.slice(-7), test: Q.get('test') ? true : undefined }) }).catch(() => {}); })(); return; }   // a watcher asked what was said in the last while: the sound kept on the glasses goes to be written down
   if (cmd.type === 'audio') { if (cmd.step !== undefined) { const e = S.aud[cmd.for + ':' + cmd.step] || (S.aud[cmd.for + ':' + cmd.step] = {}); e.url = cmd.audio; e.res && e.res(cmd.audio); } else { S.audSay[cmd.for] = cmd.audio; if (S.sayFor === cmd.for) { clearTimeout(S.sayTimer); playAudio(cmd.audio); } } return; }
   if (S.paused) return; if (cmd.look && S.cancelled.has(cmd.look)) { S.stats.dropped++; return; }
   if (cmd.look && S.queued.has(cmd.look)) { if (S.duckFor === cmd.look) { S.duckFor = null; duck(false); }
@@ -1813,8 +1762,8 @@ async function handle(cmd) {
     else if (engagedNow()) { S.queued.get(cmd.look).push(cmd); return; }
     else { S.queued.delete(cmd.look); if (S.nextUp === cmd.look) S.nextUp = null; S.curLook = cmd.look; S.curAt = S.now; S.askLook = cmd.look; } }
   { const P0 = cmd.look ? S.pending.get(cmd.look) : null; if (P0 && P0.why === 'glance' && S.waitingFor) { S.stats.dropped++; return; } } if (cmd.look && (cmd.look === S.waitingFor || S.waitingFor === 'pending')) S.waitingFor = null; if (cmd.more === true && cmd.look) { S.waitingFor = cmd.look; S.waitingAt = S.now; S.thinkCalm = (cmd.say || (Array.isArray(cmd.steps) && cmd.steps.some(q => q && q.say))) ? S.now : 0; }   // a first mark that says more is on its way keeps the waiting sign up
-  let P = cmd.look ? S.pending.get(cmd.look) : null; const why = P ? P.why : 'free'; cmd.why = why; if (!cmd.skip) { S.lastDrawAt = S.now; tutEvent('answer'); }
-  if (cmd.look && cmd.look === S.lastLookId) { hideReticle(); for (const k of INK.live) k.life = Math.min(k.life || 9, (S.now - k.done) + 3.5); }
+  let P = cmd.look ? S.pending.get(cmd.look) : null; const why = P ? P.why : 'free'; cmd.why = why;
+  if (cmd.look && cmd.look === S.lastLookId) { for (const k of INK.live) k.life = Math.min(k.life || 9, (S.now - k.done) + 3.5); }
   if (cmd.skip) { if (why === 'glance') S.skips++; return; }
   if (cmd.clear === true || cmd.clear === 'all') wipe(); if (cmd.erase && !(Array.isArray(cmd.steps) && cmd.steps.length)) eraseDo(cmd.erase);
   if (!P) P = await grabNext(); if (!P) return;
@@ -1837,7 +1786,7 @@ async function runFilm(cmd, P, shift) { // a lesson in steps: each step's drawin
   for (let i = 0; i < steps.length; i++) { const stp = steps[i], words = str(stp.say, 400).split(/\s+/).length; let url = null;
     if (stp.say && PREF.voice && !cmd.caption) url = await audioFor(cmd.seq + ':' + i, i === 0 ? 1800 : 5000);
     if (mine !== (S.film || 0) || S.paused || !S.started) return;
-    if (stp.clear) { for (const G of made) retire(G); made.length = 0; P.placed = []; P.boards = {}; } if (i === 0 && cmd.erase) eraseDo(cmd.erase); if (stp.erase) eraseDo(stp.erase);
+    if (stp.clear || stp.erase === 'all') { for (const G of made) retire(G); made.length = 0; P.placed = []; P.boards = {}; } if (i === 0 && cmd.erase) eraseDo(cmd.erase); if (stp.erase) eraseDo(stp.erase);
     const G = addAnswer({ ...cmd, items: stp.items, seq: (cmd.seq || 1) * 37 + i }, P, shift); G.born = S.now; G.hold = 900; S.lastAnswerAt = S.now; if (stp.sfx) setTimeout(() => sfx(str(stp.sfx, 20)), clamp(num(stp.sfx_at, .4), 0, 20) * 1000);
     for (const O of made) { if (O.retired) continue; if (O.boardKeys.length && O.boardKeys.some(k2 => G.boardKeys.includes(k2))) { O.stepsAgo = 0; continue; } O.stepsAgo = (O.stepsAgo || 0) + 1; if (O.stepsAgo >= 4) { retire(O); O.boardKeys.filter(k2 => !made.some(M => M !== O && !M.retired && M.boardKeys.includes(k2)) && !G.boardKeys.includes(k2)).forEach(k2 => releaseBoard(P, k2)); } else if (O.stepsAgo >= 2 && O.end < S.now - O.born) O.dimTo = .42; }
     made.push(G); const t0 = performance.now(), need = G.end + .3;
@@ -1856,10 +1805,9 @@ window.addEventListener('offline', () => { if (!S.netBadAt) S.netBadAt = perform
 function tick(now) {
   const dt = Math.min(.1, now - S.now || .016); S.now = now; lagSeen(now);
   S.headPos.setFromMatrixPosition(S.head); S.headDir.set(0, 0, -1).transformDirection(S.head);
-  if (S.grabWaiters.length && S.mode === 'xr' && S.grabWaiters.some(w => !w.light)) { S.grabSince = S.grabSince || now; let rate = 0; const ps = S.poses || []; if (ps.length > 3) { const p1 = ps[ps.length - 1]; let p0 = ps[0]; for (let i = ps.length - 2; i >= 0; i--) if (p1.t - ps[i].t >= .08) { p0 = ps[i]; break; }
-      rate = new V3(0, 0, -1).transformDirection(p0.M).angleTo(new V3(0, 0, -1).transformDirection(p1.M)) / Math.max(.02, p1.t - p0.t); } S.grabHold = rate > .4 && now - S.grabSince < .2; if (!S.grabHold && now - S.grabSince > .03) crumb('picture waited for his head to settle', { ms: Math.round((now - S.grabSince) * 1000) }); } else S.grabHold = false;
+  if (S.grabWaiters.length && S.mode === 'xr' && S.grabWaiters.some(w => !w.light)) { S.grabSince = S.grabSince || now; S.grabHold = headRate() > .4 && now - S.grabSince < .2; if (!S.grabHold && now - S.grabSince > .03) crumb('picture waited for his head to settle', { ms: Math.round((now - S.grabSince) * 1000) }); } else S.grabHold = false;
   if (S.grabWaiters.length && !S.grabHold) { S.grabSince = 0; const ws = S.grabWaiters.splice(0); let P = null; try { P = grabNow(ws.some(w => !w.light)); } catch (e) { S.camErr = String(e); } ws.forEach(w => w.res(P)); }
-  tickPerf(now, dt); tickDepth(now); tickLag(now); tickRing(now); tickMem(now); tickCal(now); tickEar(); tickGlance(now, dt); tickCarry(now, dt); tickGroups(now); tickReticle(now); tickNotice(now); tickQueue(now); tickThink(now); tickNotes(now, dt); tickPinch(now, dt); tickGuide(now, dt); tickHud(now, dt); tickDock(now, dt); tickTut(now, dt); tickCaption(now); tickInk(now); if (S.jobs && S.jobs.length) S.jobs.splice(0).forEach(f => f());
+  tickPerf(now, dt); tickDepth(now); tickLag(now); tickRing(now); tickMem(now); tickCal(now); tickEar(); tickGlance(now, dt); tickCarry(now, dt); tickGroups(now); tickBursts(now); tickNotice(now); tickQueue(now); tickThink(now); tickNotes(now, dt); tickPinch(now, dt); tickGuide(now, dt); tickHud(now, dt); tickDock(now, dt); tickTut(now, dt); tickCaption(now); tickInk(now); if (S.jobs && S.jobs.length) S.jobs.splice(0).forEach(f => f());
 }
 function layoutWin() { const vw = vid.videoWidth || 16, vh = vid.videoHeight || 9, sw = innerWidth, sh = innerHeight, k = Math.min(sw / vw, sh / vh), w = vw * k, h = vh * k; for (const el of [vid, $('gl')]) { el.style.left = (sw - w) / 2 + 'px'; el.style.top = (sh - h) / 2 + 'px'; el.style.width = w + 'px'; el.style.height = h + 'px'; } renderer.setSize(w, h, false); camera.projectionMatrix.copy(projOfVideo()); CFG.ANG = 2 * Math.tan(CFG.camHfov * Math.PI / 360) / 1250; camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); S.winRect = [(sw - w) / 2, (sh - h) / 2, w, h]; }
 async function openCamera(withMic) { // on the glasses the microphone is asked for in the same breath, so no second prompt can appear once he is inside AR
@@ -1894,14 +1842,14 @@ async function startXR() {
   renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local'); await renderer.xr.setSession(session); crumb('xr start ' + route + ' session set');
   S.wantBinding = route === 'xr' && feats.includes('camera-access'); S.depth = null; S.cloud = null;
   if (DEPTH) { if (feats.includes('depth-sensing')) { try { S.depth = { usage: session.depthUsage, fmt: session.depthDataFormat }; crumb('depth granted', S.depth); } catch (e) { crumb('depth granted but not described', { err: String(e).slice(0, 100) }); depthState('no'); } } else { depthState('no'); crumb('depth not granted'); } }
-  S.mode = 'xr'; S.started = true; S.route = route; lagBegin(); $('start').style.display = 'none'; S.feats = feats; CFG.ANG = +Q.get('text') || 0.0008; let frames = 0;
-  setTimeout(() => { const vp = S.viewerPoseSeen; fetch('report', { method: 'POST', body: JSON.stringify({ what: 'telestrator session', route, feats, blend: session.environmentBlendMode, viewCamera: vp || null, video: [vid.videoWidth, vid.videoHeight], videoTime: +vid.currentTime.toFixed(2), camErr: S.camErr || null, speech: !!SR, inputs: session.inputSources.length, frames }) }).catch(() => {}); if (!vp && !vid.videoWidth) flash('These glasses give the page no camera picture'); }, 4000);
+  S.mode = 'xr'; S.started = true; lagBegin(); $('start').style.display = 'none'; S.feats = feats; CFG.ANG = +Q.get('text') || 0.0008; let frames = 0;
+  setTimeout(() => { const vp = S.viewerPoseSeen; fetch('report', { method: 'POST', body: JSON.stringify({ what: 'telestrator session', route, feats, blend: session.environmentBlendMode, viewCamera: vp || null, video: [vid.videoWidth, vid.videoHeight], videoTime: +vid.currentTime.toFixed(2), camErr: S.camErr || null, inputs: session.inputSources.length, frames }) }).catch(() => {}); if (!vp && !vid.videoWidth) flash('These glasses give the page no camera picture'); }, 4000);
   S.rays = new Map(); dock.userData.to = null; refreshChips();
   session.addEventListener('selectstart', e => { const r = S.rays.get(e.inputSource); pressStart(null, r && S.now - r.t < .5 ? r : null, e.inputSource); });
   session.addEventListener('selectend', pressEnd);
   session.addEventListener('end', () => { crumb('session ended', { frames }); earReset(); try { if (vid.srcObject) { vid.srcObject.getTracks().forEach(t => t.stop()); vid.srcObject = null; } } catch (e) {} S.started = false; S.mode = null; renderer.setAnimationLoop(null); wipe(); for (const N of NOTE.live.splice(0)) { world.remove(N.g); dispose(N.g); } NOTE.cur = null; NOTE.mode = ''; if (TUT.on) tutEnd(); $('start').style.display = 'flex';
     const why = S.leaving; S.leaving = null; crumb('back at the start', { why: why || 'the glasses ended it', frames }); if (why === 'net') { $('msg').textContent = 'The connection was lost. Check the network, then start again.'; S.netBadAt = 0; } else if (!why && frames > 240) $('again').classList.add('on'); });   // not his doing (taken off, locked, handed to someone): one tap brings it back
-  renderer.setAnimationLoop((t, frame) => { S.frame = frame; frames++; if (frames === 1) crumb('xr start ' + route + ' first frame'); if (frames === 90) { crumb('running fine', { route }); try { if (localStorage.getItem('tele_depth') === 'try') depthState('started'); } catch (e) {} if (PLANES) { try { localStorage.setItem('tele_planes', 'ok'); } catch (e) {} } }
+  renderer.setAnimationLoop((t, frame) => { if (!frame) return; /* three also runs this on the window's own frames, which have no camera or pose: a picture asked for on one of those came back empty */ S.frame = frame; frames++; if (frames === 1) crumb('xr start ' + route + ' first frame'); if (frames === 90) { crumb('running fine', { route }); try { if (localStorage.getItem('tele_depth') === 'try') depthState('started'); } catch (e) {} if (PLANES) { try { localStorage.setItem('tele_planes', 'ok'); } catch (e) {} } }
     if (frame) { const vp = frame.getViewerPose(renderer.xr.getReferenceSpace()); S.viewerPose = vp; if (vp) { S.head.fromArray(vp.transform.matrix); (S.poses = S.poses || []).push({ t: t / 1000, M: S.head.clone() }); if (S.poses.length > 110) S.poses.shift(); if (LAG.on) { LAG.H.push({ t: t / 1000, q: new THREE.Quaternion().setFromRotationMatrix(S.head) }); if (LAG.H.length > 4200) LAG.H.splice(0, 600); } if (!S.viewerPoseSeen) for (const v of vp.views) if (v.camera) S.viewerPoseSeen = { w: v.camera.width, h: v.camera.height, views: vp.views.length }; }
       const ref = renderer.xr.getReferenceSpace();
       if (frame.detectedPlanes && frames % 20 === 0) { try { const out = []; frame.detectedPlanes.forEach(pl => { if (out.length > 40) return; const ps = frame.getPose(pl.planeSpace, ref); if (!ps) return; const M = new M4().fromArray(ps.transform.matrix); out.push({ M, Minv: M.clone().invert(), poly: Array.from(pl.polygon, q => [q.x, q.z]), flat: pl.orientation === 'horizontal' }); }); S.planes = out; if (!S.plCrumb && out.length) { S.plCrumb = true; crumb('surfaces seen', { n: out.length, flat: out.filter(q => q.flat).length }); } } catch (e) { if (!S.plErr) { S.plErr = true; crumb('surfaces failed', { err: String(e).slice(0, 100) }); } } }
@@ -1914,7 +1862,7 @@ if (Q.get('test') && !Q.get('glance')) PREF.glance = false; /* test pages stay q
 $('goWin').onclick = e => { if (e && e.preventDefault) e.preventDefault(); return startWin().then(() => { if ($('optTut').checked && S.started) tutStart(); }); }; $('goSkip').onclick = () => goXR(false); $('goAR').onclick = () => goXR(true);
 const goXR = withTut => { if (withTut !== undefined) $('optTut').checked = !!withTut; wakeClaude(); return startXR().then(() => { if (!S.started) return; const tut = $('optTut').checked; if ($('optCal').checked) { $('optCal').checked = false; S.tutAfterCal = tut; setTimeout(() => { if (S.started && S.mode === 'xr' && !CAL.on) calArm(); }, 1200); } else if (tut) tutStart(); }); };
 if (navigator.xr) navigator.xr.isSessionSupported('immersive-ar').then(ok => { $('goAR').disabled = !ok; $('goSkip').disabled = !ok; }).catch(() => {});
-document.fonts && document.fonts.load('700 30px "Barlow C"'), document.fonts && document.fonts.load('500 20px "Lora V"');
+document.fonts && document.fonts.load('700 30px "Barlow C"');
 async function hello() { // before he starts: is the Mac there, and is Claude watching? Said plainly on the start screen
   const el = $('ready'); if (!el || S.started) return;
   if (navigator.onLine === false) { el.textContent = 'The glasses have no internet connection.'; el.className = 'bad'; return; }

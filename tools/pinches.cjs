@@ -21,8 +21,7 @@ const req = (method, p, body) => new Promise((res, rej) => { const r = http.requ
   await J(() => { T.fakeSaid = null; T.S.voiceUntil = performance.now() + 9000; }); await press(1600); await W(600);
   ok('a held pinch with no words while the answer is being spoken is let go by, and the answer carries on', await looks() === n0 && await J(() => T.S.groups.length > 0), { looks: await looks(), drawings: await J(() => T.S.groups.length) });
   await J(() => { T.fakeSaid = 'and what about the other one'; }); w = req('GET', '/next?who=P&wait=20'); await W(300); await press(1600); const B = await w; await W(500);
-  ok('a held pinch with words during the answer is a new question', !!B.look && B.look !== A.look && B.said === 'and what about the other one' && await looks() === n0 + 1, { look: B.look, said: B.said, during_answer: B.during_answer, recent_first_lines: B.recent_first_lines });
-  ok('the next look is told how recent answers began', Array.isArray(B.recent_first_lines) && B.recent_first_lines.includes('Test line.'), B.recent_first_lines);
+  ok('a held pinch with words during the answer is a new question', !!B.look && B.look !== A.look && B.said === 'and what about the other one' && await looks() === n0 + 1, { look: B.look, said: B.said });
   const log = require('fs').readFileSync(path.join(dir, 'crumbs.log'), 'utf8').trim().split('\n').slice(-14).filter(l => /let go by|same look/.test(l)).map(l => l.slice(9, 150)); console.log('  notes:', JSON.stringify(log));
   console.log(errs.length ? 'ERRORS\n' + errs.join('\n') : 'no page errors'); console.log(fails ? fails + ' FAILED' : 'all passed'); await b.close();
 })();
