@@ -44,7 +44,11 @@ def untag(text):
 VOICES = {'mark': 'UgBBYS2sOqTuMpoF3BR0', 'lowell': 'XxGp0QgHUscY6yYqUxAi', 'alice': 'Xb7hH8MSUJpSbSDYk0k2', 'cedric': 'VvVVKaa2nHZpbZdtSRSX', 'jessica': 'cgSgspJ2msm6clMCkdW9', 'hale': 'wWWn96OtTHu1sn8SRGEr'}   # the voices offered on the start page
 
 
-def eleven(text, name):
+LIVE = {}            # a voice line still arriving from ElevenLabs: name -> {'buf', 'done'}. It is passed on to the glasses as it comes, so the first words play about a second sooner
+lv = threading.Condition()
+
+
+def eleven(text, name, live=False):
     """ElevenLabs, if Hemanth has put an API key in elevenlabs.key (optional elevenlabs.json: {"voice": id, "model": id}). Returns the file path or None."""
     kf = os.path.join(ROOT, 'elevenlabs.key')
     if not os.path.exists(kf):
@@ -69,10 +73,41 @@ def eleven(text, name):
         req = urllib.request.Request('https://api.elevenlabs.io/v1/text-to-speech/%s/stream?output_format=mp3_44100_64' % cfg['voice'],
                                      data=json.dumps({'text': (text if '_v4' in cfg['model'] or '_v3' in cfg['model'] else untag(text))[:1200], 'model_id': cfg['model']}).encode(),
                                      headers={'xi-api-key': key, 'Content-Type': 'application/json', 'Accept': 'audio/mpeg'})
-        data = urllib.request.urlopen(req, timeout=12).read()
-        if len(data) < 500:
+        r = urllib.request.urlopen(req, timeout=12)
+        if not live:
+            data = r.read()
+            if len(data) < 500:
+                raise ValueError('short reply')
+            open(os.path.join(ROOT, 'audio', name + '.mp3'), 'wb').write(data)
+            return 'audio/' + name + '.mp3'
+        first = r.read(1200)
+        if len(first) < 400:
             raise ValueError('short reply')
-        open(os.path.join(ROOT, 'audio', name + '.mp3'), 'wb').write(data)
+        st = {'buf': bytearray(first), 'done': False}
+        with lv:
+            LIVE[name] = st
+
+        def pump():
+            try:
+                while True:
+                    chunk = r.read1(4096) if hasattr(r, 'read1') else r.read(2048)
+                    if not chunk:
+                        break
+                    with lv:
+                        st['buf'] += chunk
+                        lv.notify_all()
+            except Exception as e:
+                log('eleven-stream-failed', why=str(e)[:160])
+            finally:
+                try:
+                    open(os.path.join(ROOT, 'audio', name + '.mp3'), 'wb').write(bytes(st['buf']))
+                except OSError:
+                    pass
+                with lv:
+                    st['done'] = True
+                    lv.notify_all()
+                threading.Timer(180, lambda: LIVE.pop(name, None)).start()
+        threading.Thread(target=pump, daemon=True).start()
         return 'audio/' + name + '.mp3'
     except Exception as e:
         log('eleven-failed', why=str(e)[:200])
@@ -93,10 +128,10 @@ def tell_voice(text):
         cv.notify_all()
 
 
-def speak(text, name, test=False):
+def speak(text, name, test=False, live=False):
     """Render a line to audio/<name>.*: ElevenLabs when a key is there, else the Mac's own voice. Returns the path to serve, or None."""
     t0 = time.time()
-    got = None if test else eleven(text, name)
+    got = None if test else eleven(text, name, live)
     if not got and not test and os.path.exists(os.path.join(ROOT, 'elevenlabs.key')):
         got = eleven(text, name + 'r')          # one more try: most failures are a passing network fault
         if not got:
@@ -422,25 +457,30 @@ def show_voices(lines, for_seq, test=False):
                 cv.notify_all()
 
 
+def est_secs(text):
+    """About how long a line takes to say: the page needs a figure while the sound is still arriving and its true length is not yet known."""
+    return round(len(untag(text).split()) * 0.4 + 0.7, 1)
+
+
 def speak_steps(lines, base, for_seq, test=False):
     """A lesson's lines, rendered in order; each goes out as soon as it is ready, always ahead of where the page has got to."""
     for i, text in lines:
-        got = speak(text, '%s-%d' % (base, i), test)
+        got = speak(text, '%s-%d' % (base, i), test, True)
         if got:
             with cv:
                 state['seq'] += 1
-                feed.append({'seq': state['seq'], 'type': 'audio', 'for': for_seq, 'step': i, 'audio': got})
+                feed.append({'seq': state['seq'], 'type': 'audio', 'for': for_seq, 'step': i, 'audio': got, 'est': est_secs(text)})
                 del feed[:-60]
                 cv.notify_all()
 
 
 def speak_later(text, name, for_seq, test=False):
     """The drawing has already gone out; send the voice after it as soon as it is ready."""
-    got = speak(text, name, test)
+    got = speak(text, name, test, True)
     if got:
         with cv:
             state['seq'] += 1
-            feed.append({'seq': state['seq'], 'type': 'audio', 'for': for_seq, 'audio': got})
+            feed.append({'seq': state['seq'], 'type': 'audio', 'for': for_seq, 'audio': got, 'est': est_secs(text)})
             del feed[:-60]
             cv.notify_all()
 
@@ -886,6 +926,32 @@ class H(SimpleHTTPRequestHandler):
                 state['stop'] = state['waiting'] > 0    # only a watcher that is there can be told to stop
                 cv.notify_all()
             return self.js({'ok': True})
+        ma = re.fullmatch(r'/audio/([a-z0-9-]+)\.mp3', u.path)
+        st = LIVE.get(ma.group(1)) if ma else None
+        if st is not None and not st['done']:          # a voice line still arriving: pass it on as it comes
+            self.send_response(200)
+            self.send_header('Content-Type', 'audio/mpeg')
+            self.send_header('Cache-Control', 'no-store')
+            self.send_header('Transfer-Encoding', 'chunked')
+            self.end_headers()
+            pos = 0
+            try:
+                while True:
+                    with lv:
+                        while pos >= len(st['buf']) and not st['done']:
+                            lv.wait(1)
+                        chunk = bytes(st['buf'][pos:])
+                        done = st['done']
+                    if chunk:
+                        self.wfile.write(b'%x\r\n' % len(chunk) + chunk + b'\r\n')
+                        self.wfile.flush()
+                        pos += len(chunk)
+                    elif done:
+                        break
+                self.wfile.write(b'0\r\n\r\n')
+            except (BrokenPipeError, ConnectionResetError, OSError):
+                pass
+            return
         if not STATIC.match(u.path):
             return self.send_error(404)
         self.path = '/index.html' if u.path == '/' else u.path
