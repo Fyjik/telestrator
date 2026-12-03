@@ -1,8 +1,14 @@
 # Telestrator
 
-A telestrator for everyday life. You wear AR glasses, pinch at something, and Claude draws on the real room in three dimensions and explains it aloud: a ring of light round the thing, heat radiating from a fireplace toward you, a sketch that builds up on the wall beside it.
+A telestrator for everyday life. You wear AR glasses, pinch at something, and Claude draws on the real room in three dimensions and talks you through it: a ring of light round the thing, heat radiating from a fireplace toward you, a mechanism built in the air beside it with a lever that really swings.
 
 ![The start page](docs/start-page.png)
+
+After the first pinch you can simply keep talking: follow-up questions need no gesture. Now and then, when you rest your eyes on something, a question appears beside it in handwriting ("why doesn't a paper cup go soggy?"); pinch if you want the answer, or let it drift away.
+
+A one-minute tutorial opens with three pre-made examples of what an answer can be, drawn and spoken exactly as a live one is:
+
+![The tutorial's examples](docs/tutorial-examples.png)
 
 While it thinks, it writes short notes in the air in a hand-drawn script, with doodles:
 
@@ -16,12 +22,13 @@ This is a personal prototype, built in a few days of conversation between Hemant
 
 ## How it works
 
-- `index.html` (with `scribe.js`, `kit.js`, `three.min.js`) is a WebXR page that runs in the glasses' browser. A pinch takes a picture, with the pose of the head, and posts it to the server. Answers come back as drawing commands, which the page places in the room (using depth sensing where the glasses grant it) and plays with a voice.
+- `index.html` (with `scribe.js`, `kit.js`, `three.min.js`) is a WebXR page that runs in the glasses' browser. A pinch takes a picture at the camera's full size, with the pose of the head, and posts it to the server. Answers come back in small pieces as drawing commands, which the page places in the room (using depth sensing where the glasses grant it) and plays with a voice that starts as soon as its first sound arrives.
 - `server.py` is a small Python server with no dependencies. It queues the pictures, hands them to the watchers, checks their answers, makes the voice (ElevenLabs, or the Mac's own `say`), transcribes speech, and keeps a journal.
-- The watchers are Claude sub-agents started from a Claude Code session. Each loops on `tools/wait.sh` (wait for a picture) and `tools/draw.sh` (answer it). `WATCHER.md` is their brief; `KIT.md` lists everything they can draw.
+- The watchers are Claude sub-agents started from a Claude Code session. Each loops on `tools/wait.sh` (wait for a picture) and `tools/draw.sh` (answer it), and may look closer (`zoom.sh`), look again (`peek.sh`), listen back (`hear.sh`), search its own journal (`recall.sh`) or the web when an answer needs it. `WATCHER.md` is their brief, written as nudges with reasons and not as rules: what to say, what to draw, in what order and whether to speak at all are theirs to judge. `KIT.md` lists everything they can draw.
+- `showcase.json` holds the tutorial's pre-made examples, in the same form as a live answer.
 - `CLAUDE.md` describes the system for a Claude Code session working on it: how to boot it, how the parts fit, how to test.
 
-Gestures: a quick pinch asks about what you are looking at; pinch and hold to ask aloud; hold and move to circle one thing; two quick pinches stop everything.
+Gestures: a quick pinch asks about what you are looking at; pinch and hold to ask aloud; hold and move to circle one thing; two quick pinches stop everything. For two minutes after a pinch or an answer, anything said aloud that sounds meant for Claude is answered without a pinch. A pinch while an offered question is showing takes it up.
 
 ## Running it
 
@@ -37,7 +44,7 @@ The brief and some tools contain absolute paths from the machine this was built 
 
 ## Privacy
 
-The page sends pictures from the glasses' camera, and speech from the microphone while it is in use, to the server on your own computer, which keeps them. The link made by `start.sh` is public while the tunnel is running. Pictures, recordings, transcripts and keys are not part of this repository.
+The page sends pictures from the glasses' camera, and speech from the microphone while it is in use (within two minutes of a pinch or an answer), to the server on your own computer, which keeps them. With an ElevenLabs key, that speech and the answers' words go to ElevenLabs to be transcribed and spoken; a watcher's web search carries only the name of a thing. The link made by `start.sh` is public while the tunnel is running. Pictures, recordings, transcripts and keys are not part of this repository.
 
 ## Credits
 

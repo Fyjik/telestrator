@@ -208,14 +208,14 @@
       0.5,
       0.55
      ],
-     "w": 0.62,
+     "w": 0.46,
      "t": 0.2,
      "surface": "air",
-     "turn": 28,
+     "turn": 18,
      "points": [
       [
        "1884",
-       "the quick-break switch"
+       "quick-break switch"
       ],
       [
        "1916",
@@ -223,7 +223,7 @@
       ],
       [
        "now",
-       "the one on your wall"
+       "on your wall"
       ]
      ],
      "now": 2

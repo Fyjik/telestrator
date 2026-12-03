@@ -777,7 +777,7 @@ class H(SimpleHTTPRequestHandler):
                     for k in ('size', 'mode', 'since_last_s', 'during_answer', 'test', 'prefer', 'heard_from'):      # the server's own business, not the watcher's
                         m.pop(k, None)
                     prev = [h for h in history if h['look'] != take][-2:]
-                    if m.get('why') != 'glance' and not m.get('intro'):
+                    if m.get('why') != 'glance':
                         m['try'] = roll()
                         if len(((m.get('said') or '') + ' ' + (m.get('said_after') or '')).split()) >= 3 or m.get('drawn'):
                             for k in ('kind_of_answer', 'length'):      # he asked or marked something: the question decides what kind of answer and how long
@@ -965,6 +965,7 @@ class H(SimpleHTTPRequestHandler):
         u = urlparse(self.path)
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
         if u.path == '/look':            # glasses: a picture, plus where the head was
+            t_in = time.time()
             try:
                 d = json.loads(body)
                 jpg = base64.b64decode(d.pop('jpeg').split(',')[-1])
@@ -1028,7 +1029,7 @@ class H(SimpleHTTPRequestHandler):
                 m = {'look': i, 'picture': p, 'why': d.get('why', 'ask'), 't': time.time()}
                 if isinstance(d.get('hand'), dict) and d['hand'].get('tip_m'):
                     m['hand_m'] = d['hand']['tip_m']
-                for k in ('said', 'pointing', 'size', 'zoom', 'mode', 'depth_m', 'depths', 'since_last_s', 'voice', 'held_s', 'heard_from', 'speech', 'drawn', 'your_drawing_is_showing', 'hand_in_the_way', 'beginner', 'prefer', 'accepted_offer', 'offer_showing', 'said_before', 'said_before_gap_s', 'motion', 'test', 'during_answer', 'intro', 'seconds_ago'):
+                for k in ('said', 'pointing', 'size', 'zoom', 'mode', 'depth_m', 'depths', 'since_last_s', 'voice', 'held_s', 'heard_from', 'speech', 'drawn', 'your_drawing_is_showing', 'hand_in_the_way', 'beginner', 'prefer', 'accepted_offer', 'offer_showing', 'said_before', 'said_before_gap_s', 'motion', 'test', 'during_answer', 'seconds_ago'):
                     if d.get(k) is not None:
                         m[k] = d[k]
                 meta[i] = m
@@ -1058,7 +1059,7 @@ class H(SimpleHTTPRequestHandler):
             if not watching and m['why'] != 'glance' and not d.get('test'):
                 ring('a look with nobody watching')
             log('look', look=i, why=m['why'], said=m.get('said'), bytes=len(jpg))
-            return self.js({'look': i, 'watching': watching, 'stt': heard})
+            return self.js({'look': i, 'watching': watching, 'stt': heard, 'spent_ms': int((time.time() - t_in) * 1000)})
         if u.path == '/draw':            # watcher: the answer to a look
             if not self.local():
                 return self.send_error(403)
@@ -1143,7 +1144,7 @@ class H(SimpleHTTPRequestHandler):
             if look in meta and spoke:
                 meta[look]['parts_spoken'] = meta[look].get('parts_spoken', 0) + 1
                 late = time.time() - taken_at.get(look, time.time())
-                if meta[look]['parts_spoken'] == 1 and not raw and meta[look].get('why') == 'ask' and not meta[look].get('intro') and late > (30 if meta[look].get('sent_before') else 19):
+                if meta[look]['parts_spoken'] == 1 and not raw and meta[look].get('why') == 'ask' and late > (30 if meta[look].get('sent_before') else 19):
                     warnings = list(warnings or []) + ['his first words came %d s after you were shown this (the aim is about thirteen): next time send a glow or a note at once, or the opening two steps, before composing the rest' % late]
             elif look in meta:
                 meta[look]['sent_before'] = True
@@ -1347,7 +1348,7 @@ class H(SimpleHTTPRequestHandler):
 if __name__ == '__main__':
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8822
     for f in os.listdir(os.path.join(ROOT, 'looks')):      # pictures are copied for each watcher as it takes them; yesterday's copies are of no use to anyone
-        if (f.startswith('w-') or f.endswith('.full.jpg')) and time.time() - os.path.getmtime(os.path.join(ROOT, 'looks', f)) > 3600:
+        if f.startswith('w-') and time.time() - os.path.getmtime(os.path.join(ROOT, 'looks', f)) > 3600:
             try:
                 os.remove(os.path.join(ROOT, 'looks', f))
             except OSError:
