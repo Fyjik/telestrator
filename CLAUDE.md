@@ -44,6 +44,10 @@ Watchers stay on Opus: a test on four of his own looks (3 Dec) found Sonnet 3.5 
 - A test server on another port cannot ring the doorbell. `?test=1` pages are voiced by the Mac, are not transcribed, stay out of the journal and keep unasked remarks off unless `?glance=1`.
 - Things only the glasses can tell: brightness and weight of the lines, text size, frame rate (the `frames` crumb every 20 s), whether hands are tracked when it matters. Nothing is "done" until he has seen it; say so.
 
+## The public repository
+
+`https://github.com/Fyjik/telestrator` (public, MIT, created 3 Dec 2026 at his request; `gh` is installed and signed in as Fyjik). This folder is the working copy: `git add -A && git commit && git push` after a change has been deployed and he asks, or as part of a pass he asked for. `.gitignore` keeps everything personal on the Mac: the ElevenLabs key, the live link, `looks/`, `audio/`, the journal and transcripts, logs, `HISTORY.md` (he chose to keep it private), `stage/`, `archive/`, `shots/`, `test/`. Before each push, look at `git status` for anything new that should not go out. Commits are authored with his GitHub noreply address (set in this repo's config), and name no model.
+
 ## Rules that are his
 
 - Privacy and credits: the ElevenLabs key lives only in `elevenlabs.key` (never print or commit it; it is limited to speech and transcription). Pictures and transcripts are of his home and the people in it; watchers do not identify people or quote overheard talk. `/next`, `/draw`, `/state`, `/stop`, `/peek`, `/hear`, `/recall` answer only on the Mac. The link is public while the tunnel is up.
