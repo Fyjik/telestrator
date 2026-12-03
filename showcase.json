@@ -1,0 +1,148 @@
+{
+ "depth": 1.4,
+ "hold": 3,
+ "style": "tele",
+ "steps": [
+  {
+   "say": "I can show you how a thing works. Inside a light switch, a spring snaps the lever across.",
+   "sfx": "snap",
+   "sfx_at": 2.6,
+   "items": [
+    {
+     "type": "script",
+     "at": [
+      0.5,
+      0.2
+     ],
+     "text": "how it works",
+     "size": 1.3
+    },
+    {
+     "type": "sketch",
+     "at": [
+      0.5,
+      0.56
+     ],
+     "w": 0.42,
+     "surface": "air",
+     "svg": "<svg viewBox='0 0 300 220'><part name='box' x='70' y='40' w='160' h='160'/><part name='lever' id='arm' from='150,120' to='118,44'/><part name='pivot' at='150,120'/><part name='spring' from='160,152' to='160,196'/><text x='178' y='180' fill='second'>spring</text></svg>",
+     "animate": [
+      {
+       "id": "arm",
+       "rotate": [
+        0,
+        44
+       ],
+       "about": [
+        150,
+        120
+       ],
+       "snap": true,
+       "dur": 1.6
+      }
+     ],
+     "t": 0.25
+    }
+   ],
+   "pause": 0.5
+  },
+  {
+   "say": "Or where it came from, and who thought of it.",
+   "erase": "all",
+   "items": [
+    {
+     "type": "script",
+     "at": [
+      0.5,
+      0.2
+     ],
+     "text": "its history",
+     "size": 1.3,
+     "color": "accent"
+    },
+    {
+     "type": "timeline",
+     "at": [
+      0.5,
+      0.56
+     ],
+     "w": 0.46,
+     "surface": "air",
+     "points": [
+      [
+       "1884",
+       "the quick-break switch"
+      ],
+      [
+       "1916",
+       "the toggle"
+      ],
+      [
+       "now",
+       "the one on your wall"
+      ]
+     ],
+     "now": 2,
+     "t": 0.25
+    }
+   ],
+   "pause": 0.5
+  },
+  {
+   "say": "Or what this room could be, drawn full size where you stand.",
+   "erase": "all",
+   "items": [
+    {
+     "type": "script",
+     "at": [
+      0.5,
+      0.2
+     ],
+     "text": "what it could be",
+     "size": 1.3
+    },
+    {
+     "type": "sketch",
+     "at": [
+      0.5,
+      0.58
+     ],
+     "w": 0.36,
+     "surface": "air",
+     "svg": "<svg viewBox='0 0 360 240'><path d='M40,210 L40,140 Q40,120 60,120 L60,170 L150,170 L150,120 Q170,120 170,140 L170,210 Z'/><path d='M60,170 L60,105 Q105,85 150,105 L150,170' stroke='second'/><line x1='250' y1='210' x2='250' y2='70'/><path d='M222,70 L278,70 L266,28 L234,28 Z' stroke='accent'/><line x1='232' y1='210' x2='268' y2='210'/><g id='glow'><line x1='250' y1='84' x2='250' y2='104' stroke='accent'/><line x1='228' y1='84' x2='214' y2='100' stroke='accent'/><line x1='272' y1='84' x2='286' y2='100' stroke='accent'/></g><text x='70' y='232'>a chair here</text><text x='222' y='232' fill='second'>a lamp</text></svg>",
+     "animate": [
+      {
+       "id": "glow",
+       "scale": [
+        1,
+        1.25
+       ],
+       "about": [
+        250,
+        78
+       ],
+       "dur": 1.2
+      }
+     ],
+     "t": 0.25
+    }
+   ],
+   "pause": 0.5
+  },
+  {
+   "say": "Whatever you're looking at, just ask.",
+   "erase": "all",
+   "items": [
+    {
+     "type": "script",
+     "at": [
+      0.5,
+      0.42
+     ],
+     "text": "just ask",
+     "size": 1.6
+    }
+   ]
+  }
+ ]
+}

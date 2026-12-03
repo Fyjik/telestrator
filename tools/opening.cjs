@@ -20,11 +20,8 @@ const req = (method, p, body) => new Promise((res, rej) => { const r = http.requ
   for (let i = 0; i < 70; i++) { await W(2000); if ((await req('GET', '/state')).watcher_waiting === 0 && await p.evaluate(() => T.S.watching === false)) break; }
   ok('nobody is watching to begin with', await p.evaluate(() => T.S.watching === false)); await p.click('#goAR'); await W(5000);
   const st = () => p.evaluate(() => ({ step: T.TUT.step, panel: !!T.TUT.g, mode: T.NOTE.mode, note: T.NOTE.cur ? T.NOTE.cur.text || true : null, looks: T.S.stats.looks }));
-  let s = await st(); ok('the tutorial waits, with the waking notes and no panel', s.step === 'waking' && !s.panel && s.mode === 'wake' && s.looks === 0, s); await p.screenshot({ path: path.join(out, 'open-waking.png') });
-  const w0 = req('GET', '/next?who=Y&wait=25'); let t0 = Date.now(), got = ''; for (let i = 0; i < 30 && got !== 'intro1'; i++) { await W(400); got = (await st()).step; }
-  ok('when Claude is there the opening begins', got === 'intro1', { step: got, after_s: (Date.now() - t0) / 1000 }); const lk = await w0; ok('and the example look goes, marked as the introduction', !!lk.look && lk.intro === true, { look: lk.look, intro: lk.intro });
-  await req('POST', '/draw?raw=1&look=' + lk.look, JSON.stringify({ depth: 2, steps: [{ say: 'An example line.', items: [{ type: 'circle', at: [.4, .4], r: .08 }] }] }));
-  let demo = false; for (let i = 0; i < 40 && !demo; i++) { await W(400); demo = await p.evaluate(() => T.TUT.step === 'demo' && T.TUT.demoOn); } ok('the example plays in the glasses after the opening', demo, await st());
-  let how = ''; for (let i = 0; i < 40 && how !== 'pinch'; i++) { await W(400); how = (await st()).step; } ok('then the practice begins', how === 'pinch', how);
+  let s = await st(); ok('the tutorial begins at once, with Claude still asleep', (s.step === 'intro1' || s.step === 'demo') && s.looks === 0, s); await p.screenshot({ path: path.join(out, 'open-asleep.png') });
+  let demo = false; for (let i = 0; i < 40 && !demo; i++) { await W(400); demo = await p.evaluate(() => T.TUT.step === 'demo' && T.TUT.demoOn); } ok('the pre-made examples play in the glasses after the opening', demo, await st());
+  let how = ''; for (let i = 0; i < 90 && how !== 'pinch'; i++) { await W(400); how = (await st()).step; } ok('then the practice begins', how === 'pinch', how);
   console.log(errs.length ? 'ERRORS\n' + errs.join('\n') : 'no page errors'); console.log(fails ? fails + ' FAILED' : 'all passed'); await b.close();
 })();

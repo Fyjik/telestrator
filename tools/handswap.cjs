@@ -27,8 +27,8 @@ const req = (method, p, body) => new Promise((res, rej) => { const r = http.requ
   ok('with his hand raised beside the thing, a picture from before it came up is sent', log.some(l => /before his hand came up/.test(l)), { kept, log, look: look.look, hand_in_the_way: look.hand_in_the_way });
   // a long held pinch with the hand up the whole time: the ordinary recent pictures all have the hand in them, so the kept hand-free one is used
   await J(() => { T.S.waitingFor = null; window.__hand = 'low'; }); await W(2500); await J(() => { window.__hand = 'up'; }); await W(600);
-  const w2 = req('GET', '/next?wait=20'); await W(200); await J(() => XD.controllers.right.updateButtonValue('trigger', 1)); await W(5200); await J(() => XD.controllers.right.updateButtonValue('trigger', 0));
+  const w2 = req('GET', '/next?wait=20'); await W(200); await J(() => XD.controllers.right.updateButtonValue('trigger', 1)); await W(4300); await J(() => XD.controllers.right.updateButtonValue('trigger', 0));
   const look2 = await w2; await W(600); const log2 = fs.readFileSync(path.join(dir, 'crumbs.log'), 'utf8').trim().split('\n').slice(-8).filter(l => /his hand|before his hand|earlier picture/.test(l)).map(l => l.slice(9, 220)), m2 = (log2.join(' ').match(/"age_s":([\d.]+)/g) || []).map(x => +x.slice(8)).pop();
-  ok('after a five second hold with the hand up, the kept hand-free picture is sent', m2 > 4.5, { log2, look: look2.look, hand_in_the_way: look2.hand_in_the_way });
+  ok('after a four second hold with the hand up (longer, with no words, is taken for a hand holding something), the kept hand-free picture is sent', m2 > 3.6, { log2, look: look2.look, hand_in_the_way: look2.hand_in_the_way });
   console.log(errs.length ? 'ERRORS\n' + errs.join('\n') : 'no page errors'); console.log(fails ? fails + ' FAILED' : 'all passed'); await b.close();
 })();

@@ -25,9 +25,9 @@ const req = (method, p, body) => new Promise((res, rej) => { const r = http.requ
   const watcher = req('GET', '/next?wait=20'); await W(300); await J(() => XD.controllers.right.updateButtonValue('trigger', 1)); await W(120); await J(() => XD.controllers.right.updateButtonValue('trigger', 0)); const look = await watcher;
   ok('the watcher is told the measured distance', Math.abs((look.depth_m || 0) - 4) < .6, { depth_m: look.depth_m, pointing: look.pointing });
   const head0 = await J(() => T.S.headPos.toArray());
-  await req('POST', '/draw?raw=1&look=' + look.look, JSON.stringify({ depth: 3, say: 'Test.', items: [{ type: 'circle', at: [.5, .5], r: .08 }, { type: 'stroke', pts: [[.4, .6], [.5, .62], [.6, .6]] }, { type: 'label', at: [.7, .3], text: 'Wall', to: [.5, .5] }] })); await W(3000);
+  await req('POST', '/draw?raw=1&look=' + look.look, JSON.stringify({ depth: 3.4, say: 'Test.', items: [{ type: 'circle', at: [.5, .5], r: .08 }, { type: 'stroke', pts: [[.4, .6], [.5, .62], [.6, .6]] }, { type: 'label', at: [.7, .3], text: 'Wall', to: [.5, .5] }] })); await W(3000);
   const c = await J(() => { const g = T.S.groups.find(G => !G.found); if (!g) return null; const b = new THREE.Box3().setFromObject(g.items[0].obj), v = new THREE.Vector3(); b.getCenter(v); return v.toArray(); });
-  ok('a guess of 3 m is corrected: the circle sits on the wall 4 m ahead', c && Math.abs(c[2] - (head0[2] - 3.94)) < .25, c && c.map(x => +x.toFixed(2)));
+  ok('a guess of 3.4 m is corrected: the circle sits on the wall 4 m ahead (a measurement more than a fifth beyond the guess would be taken for glass)', c && Math.abs(c[2] - (head0[2] - 3.94)) < .25, c && c.map(x => +x.toFixed(2)));
   // glass and thin things: the sensor reads the wall behind them, so a measurement much farther than the watcher's own figure is not believed
   await req('POST', '/draw?raw=1&look=' + look.look, JSON.stringify({ depth: 1.5, say: 'Test.', items: [{ type: 'circle', at: [.5, .5], r: .05 }] })); await W(2500);
   const thin = await J(() => { const g = T.S.groups[T.S.groups.length - 1]; if (!g) return null; const b = new THREE.Box3().setFromObject(g.items[0].obj), v = new THREE.Vector3(); b.getCenter(v); return v.toArray(); });

@@ -2,7 +2,7 @@
 # Telestrator server. The glasses page posts a picture ("look"); a watcher (Claude) takes it with /next and answers with /draw;
 # the page collects the drawing from /feed. /next, /draw and /state answer only on this Mac, never through the tunnel.
 # python3 server.py [port]   (default 8822)
-import base64, json, os, random, re, shutil, subprocess, sys, threading, time, urllib.request
+import base64, hashlib, json, os, random, re, shutil, subprocess, sys, threading, time, urllib.request
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 
@@ -408,6 +408,20 @@ def ring(why):
         pass
 
 
+def show_voices(lines, for_seq, test=False):
+    """The tutorial's pre-made examples: their lines are made once for each voice and kept, so that a tutorial costs nothing after the first."""
+    vid = state.get('voice') if state.get('voice') in VOICES.values() else VOICES['mark']
+    for i, text in lines:
+        name = 'sc' + hashlib.sha1(((('test' if test else vid) + '|' + text)).encode()).hexdigest()[:18]
+        got = next(('audio/' + name + ext for ext in ('.mp3', '.m4a') if os.path.exists(os.path.join(ROOT, 'audio', name + ext))), None) or speak(text, name, test)
+        if got:
+            with cv:
+                state['seq'] += 1
+                feed.append({'seq': state['seq'], 'type': 'audio', 'for': for_seq, 'step': i, 'audio': got})
+                del feed[:-60]
+                cv.notify_all()
+
+
 def speak_steps(lines, base, for_seq, test=False):
     """A lesson's lines, rendered in order; each goes out as soon as it is ready, always ahead of where the page has got to."""
     for i, text in lines:
@@ -434,7 +448,7 @@ def speak_later(text, name, for_seq, test=False):
 # ---------- checking an answer before it goes out, and drawings the watcher has saved for reuse
 BASIC = {'script', 'glow', 'radiate', 'callout', 'point', 'trace', 'corners', 'underline', 'circle', 'spot', 'x', 'arrow', 'stroke', 'label', 'text', 'card', 'measure', 'area', 'mover', 'model', 'hoop', 'bubble', 'beam', 'tip',
          'sketch', 'svg', 'flow', 'rays', 'currents', 'drops', 'wave', 'count', 'timeline', 'graph', 'figure', 'brace', 'sweep', 'orbit', 'arc', 'ruler', 'loupe'}
-TOPKEYS = {'sfx', 'say', 'style', 'depth', 'items', 'hold', 'keep', 'moving', 'look_style', 'steps', 'skip', 'more', 'subject', 'clear', 'look', 'now', 'erase', 'note', 'light', 'offer'}
+TOPKEYS = {'sfx', 'say', 'style', 'depth', 'items', 'hold', 'keep', 'moving', 'look_style', 'steps', 'skip', 'more', 'subject', 'clear', 'look', 'now', 'erase', 'note', 'light', 'offer', 'grace'}
 SLOP = ['fascinating', 'essentially', 'basically', 'testament', 'interestingly', 'in a sense', 'the key is', 'beautifully', 'remarkabl', 'incredibl', 'it turns out', 'delve', 'tapestry', 'not just', 'more than just']
 
 
@@ -1105,6 +1119,26 @@ class H(SimpleHTTPRequestHandler):
                 added = state.setdefault('added', {}).pop(look, None)
                 clearer = state.setdefault('clearer', {}).pop(look, None)
             return self.js(dict({'ok': True, 'answered_after_s': took, 'new_looks_waiting': len(looks)}, **({'warnings': warnings} if warnings else {}), **({'superseded': True} if over else {}), **({'he_added': added} if added else {}), **({'clearer_picture': clearer} if clearer else {})))
+        if u.path == '/showcase':        # glasses: the tutorial asks for its pre-made examples (showcase.json), which play as a real answer would
+            try:
+                if time.time() - state.get('showcase_at', 0) < 8:
+                    return self.js({'ok': False})
+                state['showcase_at'] = time.time()
+                d = json.load(open(os.path.join(ROOT, 'showcase.json')))
+                test = bool(json.loads(body or b'{}').get('test'))
+                with cv:
+                    state['seq'] += 1
+                    d.update(seq=state['seq'], showcase=True)
+                    feed.append(d)
+                    del feed[:-60]
+                    cv.notify_all()
+                lines = [(i, x['say']) for i, x in enumerate(d.get('steps') or []) if isinstance(x, dict) and x.get('say')]
+                threading.Thread(target=show_voices, args=(lines, d['seq'], test), daemon=True).start()
+                log('showcase', seq=d['seq'])
+                return self.js({'ok': True})
+            except Exception as e:
+                log('showcase-failed', why=str(e)[:160])
+                return self.js({'ok': False})
         if u.path == '/repic':           # glasses: the same view again, a moment later, with his hand out of the way (same frame, so positions mean the same)
             try:
                 d = json.loads(body)
