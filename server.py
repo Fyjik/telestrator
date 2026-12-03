@@ -340,7 +340,8 @@ LEANS = ['the pen on the real thing, hardly anything beside it', 'motion in the 
          'hand-lettered words, well laid out, with one small drawing', 'something solid standing in the space that he can walk round', 'small figures and what passes between them',
          'a number made visible', 'what is behind or inside the real thing, drawn through it', 'the floor or a table as the drawing surface']
 STYLES = ['tele', 'chalk', 'neon', 'museum', 'blueprint', 'field']
-LENGTHS = ['one mark and one line, and stop there', 'two beats', 'three beats', 'three beats', 'four or five short beats, each adding one stroke to the same drawing', 'one line to open, then a drawing that plays out with hardly a word']
+LENGTHS = ['three beats', 'three or four beats', 'four beats, the last one something he can check for himself', 'four or five short beats, each adding one stroke to the same drawing', 'five or six beats: a small lesson that builds',
+           'one line to open, then a drawing that plays out over three or four more']   # he found the shortest answers too short (3 Dec): nothing under three beats is suggested now
 TOOLS = ['script', 'glow', 'radiate', 'trace', 'corners', 'underline', 'brace', 'loupe', 'ruler', 'stamp', 'label', 'area', 'hoop', 'beam', 'measure', 'mover', 'flow', 'currents', 'wave', 'sweep', 'orbit', 'arc', 'drops',
          'chain', 'cycle', 'layers', 'bars', 'gauge', 'seesaw', 'share', 'versus', 'tree', 'timeline', 'graph', 'formula', 'note', 'figure', 'model', 'a sketch with a moving part', 'a drawing placed behind the thing', 'data-z layers in a sketch']
 
@@ -376,10 +377,33 @@ def ring(why):
         pass
 
 
-def speak_steps(lines, base, for_seq, test=False):
+SEAM_GAP = 11.0      # about how long the rest of an answer takes to arrive after its first part (measured: 4 to 12.5 s)
+SEAM_HOLD = 5.0      # the longest a first part is kept back
+kept_back = {}       # look -> a first part being kept back: {'d', 'gate', 't'}
+
+
+def release(look, why='the rest came'):
+    """A first part that was being kept back goes out: its time is up, or the next part has arrived."""
+    with cv:
+        h = kept_back.pop(look, None)
+        if not h:
+            return
+        state['seq'] += 1
+        h['d']['seq'] = h['gate']['seq'] = state['seq']
+        feed.append(h['d'])
+        del feed[:-60]
+        cv.notify_all()
+    h['gate']['ev'].set()
+    log('released', look=look, seq=h['d']['seq'], held_s=round(time.time() - h['t'], 1), why=why)
+
+
+def speak_steps(lines, base, for_seq, test=False, gate=None):
     """A lesson's lines, rendered in order; each goes out as soon as it is ready, always ahead of where the page has got to."""
     for i, text in lines:
         got = speak(text, '%s-%d' % (base, i), test)
+        if gate:                         # the drawing itself is being kept back: the voice is made meanwhile and follows it out
+            gate['ev'].wait(30)
+            for_seq = gate['seq'] or for_seq
         if got:
             with cv:
                 state['seq'] += 1
@@ -388,9 +412,12 @@ def speak_steps(lines, base, for_seq, test=False):
                 cv.notify_all()
 
 
-def speak_later(text, name, for_seq, test=False):
+def speak_later(text, name, for_seq, test=False, gate=None):
     """The drawing has already gone out; send the voice after it as soon as it is ready."""
     got = speak(text, name, test)
+    if gate:
+        gate['ev'].wait(30)
+        for_seq = gate['seq'] or for_seq
     if got:
         with cv:
             state['seq'] += 1
@@ -882,6 +909,7 @@ class H(SimpleHTTPRequestHandler):
                 return self.js({'error': 'not valid JSON: ' + str(e)[:200]}, 400)
             look = q.get('look') or d.get('look') or ''
             d['look'] = look
+            release(look)                                     # a first part of this answer still being kept back goes out ahead of this one
             raw = bool(q.get('raw')) or look not in meta      # tests write straight in the page's own unit
             size = (meta.get(look) or {}).get('size') or [1000, 563]
             asp = size[0] / float(size[1])
@@ -932,22 +960,38 @@ class H(SimpleHTTPRequestHandler):
             vok = meta.get(look, {}).get('voice') is not False
             steps = d.get('steps') if isinstance(d.get('steps'), list) else []
             lines = [(i, x['say']) for i, x in enumerate(steps[:10]) if isinstance(x, dict) and isinstance(x.get('say'), str) and x['say'].strip()]
+            hold = 0     # "a little bit of latency between the first line and the second ... they think it's over": a first part too short to last until the rest arrives waits a few seconds, even at the cost of a later first line
+            if d.get('more') is True and spoke and not raw and not meta[look].get('intro') and not meta[look].get('parts_spoken'):
+                runs = sum(len(t.split()) for t in spoke) * 0.4 + len(spoke) * 1.3
+                hold = min(SEAM_HOLD, SEAM_GAP - runs)
+                if hold < 1:
+                    hold = 0
+                else:
+                    warnings = list(warnings or []) + ['this first part plays for about %d s and the rest of an answer takes about %d s to reach him, so it was kept back %.0f s to avoid a silence in the middle. A first part of two or three steps goes out at once; so does a whole answer sent in one reply.' % (round(runs), SEAM_GAP, hold)]
+            if look in meta and spoke:
+                meta[look]['parts_spoken'] = meta[look].get('parts_spoken', 0) + 1
+            gate = {'ev': threading.Event(), 'seq': None} if hold else None
             if lines and vok:
-                threading.Thread(target=speak_steps, args=(lines, 'f%d-%d' % (int(time.time()), seq), seq, bool(meta.get(look, {}).get('test')) or look not in meta), daemon=True).start()
+                threading.Thread(target=speak_steps, args=(lines, 'f%d-%d' % (int(time.time()), seq), seq, bool(meta.get(look, {}).get('test')) or look not in meta, gate), daemon=True).start()
             elif lines:
                 d['caption'] = True
             if isinstance(say, str) and say.strip() and vok:
                 d['voice_coming'] = True
-                threading.Thread(target=speak_later, args=(say, 'a%d-%d' % (int(time.time()), seq), seq, bool(meta.get(look, {}).get('test')) or look not in meta), daemon=True).start()
+                threading.Thread(target=speak_later, args=(say, 'a%d-%d' % (int(time.time()), seq), seq, bool(meta.get(look, {}).get('test')) or look not in meta, gate), daemon=True).start()
             elif isinstance(say, str) and say.strip():
                 d['caption'] = True       # his sound is off: the page shows the line as words
             d['seq'] = seq
             took = round(time.time() - meta[look]['t'], 1) if look in meta else None
-            with cv:
-                feed.append(d)
-                del feed[:-60]
-                cv.notify_all()
-            log('draw', look=look, seq=seq, took_s=took, items=len(d.get('items') or []) + sum(len(x.get('items') or []) for x in steps if isinstance(x, dict)), steps=len(steps), say=say or ' / '.join(t for _, t in lines)[:400], skip=bool(d.get('skip')))
+            if hold:
+                with cv:
+                    kept_back[look] = {'d': d, 'gate': gate, 't': time.time()}
+                threading.Timer(hold, release, args=(look, 'its time was up')).start()
+            else:
+                with cv:
+                    feed.append(d)
+                    del feed[:-60]
+                    cv.notify_all()
+            log('draw', look=look, seq=seq, held_s=round(hold, 1) or None, took_s=took, items=len(d.get('items') or []) + sum(len(x.get('items') or []) for x in steps if isinstance(x, dict)), steps=len(steps), say=say or ' / '.join(t for _, t in lines)[:400], skip=bool(d.get('skip')))
             json.dump(d, open(os.path.join(ROOT, 'looks', (look or 'free-%d' % seq) + '.draw.json'), 'w'))
             try:
                 open(os.path.join(ROOT, 'looks', (look or 'free-%d' % seq) + '.draws.jsonl'), 'a').write(json.dumps(d) + '\n')   # every reply for a look, in order, for reviewing a run afterwards
