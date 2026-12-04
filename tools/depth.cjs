@@ -15,7 +15,7 @@ const req = (method, p, body) => new Promise((res, rej) => { const r = http.requ
   await J(() => { document.getElementById('optGlance').checked = false; }); await p.click('#goSkip'); await W(2500);
   ok('the session grants depth', await J(() => !!T.S.depth), await J(() => T.S.depth && ({ usage: T.S.depth.usage, fmt: T.S.depth.fmt })));
   ok('with no depth from the device there is no cloud, and nothing breaks', await J(() => !T.S.cloud && !T.S.depth.off));
-  const wallAt = async () => J(() => { const c = T.camNow(), P = { cloud: T.S.cloud, M: c.M, Pinv: c.Pm.clone().invert() }; return { mid: T.sensedAt(P, .5, .5), left: T.sensedAt(P, .12, .5), n: T.S.cloud && T.S.cloud.n, read_ms: T.S.depth && T.S.depth.ms && +T.S.depth.ms.toFixed(1) }; });
+  const wallAt = async () => J(() => { const c = T.camNow(), P = { cloud: T.S.cloud, M: c.M, Pinv: c.Pm.clone().invert() }; return { mid: T.sensedAt(P, .5, .5), left: T.sensedAt(P, .05, .5) /* well inside the box: at .12 the reading sat on its edge and flipped with the head's sway */, n: T.S.cloud && T.S.cloud.n, read_ms: T.S.depth && T.S.depth.ms && +T.S.depth.ms.toFixed(1) }; });
   // 1. numbers: the frame hands back a depth map that can be asked for metres
   await J(() => { T.S.depth = { usage: 'cpu-optimized', fmt: 'luminance-alpha' }; T.S.jobs = T.S.jobs || []; T.S.jobs.push(() => { Object.getPrototypeOf(T.S.frame).getDepthInformation = function () { return { width: 160, height: 90, getDepthInMeters: (x, y) => x < .33 ? 2 : 4 }; }; }); });
   await W(900); let r = await wallAt(); ok('numbers: a cloud of points is kept', r.n > 2000, r);

@@ -21,7 +21,7 @@ const req = (method, p, body) => new Promise((res, rej) => { const r = http.requ
   ok('nobody is watching to begin with', await p.evaluate(() => T.S.watching === false)); await p.click('#goAR'); await W(5000);
   const st = () => p.evaluate(() => ({ step: T.TUT.step, panel: !!T.TUT.g, mode: T.NOTE.mode, note: T.NOTE.cur ? T.NOTE.cur.text || true : null, looks: T.S.stats.looks }));
   let s = await st(); ok('the tutorial begins at once, with Claude still asleep', (s.step === 'intro1' || s.step === 'demo') && s.looks === 0, s); await p.screenshot({ path: path.join(out, 'open-asleep.png') });
-  let demo = false; for (let i = 0; i < 40 && !demo; i++) { await W(400); demo = await p.evaluate(() => T.TUT.step === 'demo' && T.TUT.demoOn); } ok('the pre-made examples play in the glasses after the opening', demo, await st());
-  let how = ''; for (let i = 0; i < 90 && how !== 'pinch'; i++) { await W(400); how = (await st()).step; } ok('then the practice begins', how === 'pinch', how);
+  let demo = false; for (let i = 0; i < 70 && !demo; i++) { await W(400); demo = await p.evaluate(() => T.TUT.step === 'demo' && T.TUT.demoOn); } ok('the pre-made examples play in the glasses after the opening', demo, await st());
+  let how = ''; for (let i = 0; i < 140 && how !== 'pinch'; i++) { await W(400); how = (await st()).step; } ok('then the practice begins', how === 'pinch', how);
   console.log(errs.length ? 'ERRORS\n' + errs.join('\n') : 'no page errors'); console.log(fails ? fails + ' FAILED' : 'all passed'); await b.close();
 })();

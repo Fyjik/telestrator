@@ -17,7 +17,7 @@ const req = (method, p, body) => new Promise((res, rej) => { const r = http.requ
   // a tap at the same thing while it thinks: let go by, lightly acknowledged
   const looks0 = await J(() => T.S.stats.looks); await tap(640, 300); await W(500); ok('a second tap at the same thing sends nothing', await J(() => T.S.stats.looks) === looks0, await J(() => T.S.note && T.S.note.text)); await shot('4stillonit');
   // the answer arrives: the note goes
-  await req('POST', '/draw?raw=1&look=' + A.look, JSON.stringify({ depth: 2, more: true, steps: [{ say: 'First line of the answer, which takes a moment to say.', items: [{ type: 'circle', at: [.5, .42], r: .08 }] }, { say: 'And a second line.', items: [{ type: 'underline', at: [.5, .55], w: .1 }] }] })); await W(1500);
+  await req('POST', '/draw?raw=1&look=' + A.look, JSON.stringify({ depth: 2, more: true, steps: [{ say: 'First line of the answer, which takes a moment to say.', items: [{ type: 'circle', at: [.5, .42], r: .08 }] }, { say: 'And a second line.', items: [{ type: 'underline', at: [.5, .55], w: .1 }] }] })); await W(2300);
   n = await notes(); ok('when the answer starts the thinking note is blown away', n.every(q => q.puffing || /next|second|still/.test(q.text)), n); ok('the answer is playing', await J(() => T.S.filmBusy > 0 && T.S.groups.length > 0));
   // meanwhile he pinches at something else: it waits its turn
   w = req('GET', '/next?who=Y&wait=20'); await W(200);

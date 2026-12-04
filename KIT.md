@@ -32,7 +32,6 @@ Things behind a real object stay visible through it, like an X-ray. Use this fre
 | `{"type":"point","to":[u,v],"text":"Two words"}` | an arrow to a spot with words at its tail |
 | `{"type":"trace","pts":[[u,v],[u,v],[u,v]],"text":"Two words"}` | the pen runs along a real edge or outline through your points, with the name at its end |
 | `{"type":"corners","at":[u,v],"r":0.06,"ry":0.05,"text":"Two words"}` | four corner ticks round a thing, like a viewfinder, with the name beneath. Good for a framed or boxy thing. |
-| `{"type":"glow","at":[u,v],"r":0.07}` | a soft pulsing light on a thing, with a fine ring: "this one". Draws the eye without a word; good as the very first mark |
 | `{"type":"radiate","at":[u,v],"r":0.04,"reach":1.5,"to":"him","color":"orange"}` | something given off by a thing (warmth, light, sound, a smell): rings that leave it, travel out into the room and thin away after `reach` metres. `to`: `"him"` (default: straight toward the wearer), `"up"`, `"down"`, `"left"`, `"right"` or `"all"`. `grow` (how much the rings widen, default 2.6), `speed` (seconds per trip), `n`, `life` |
 | `{"type":"script","at":[u,v],"text":"cold air","size":1,"turn":30}` | one to three words written out by the pen in joined-up light, letter by letter, shading from the pen's colour into its accent (`at` is the middle of the words; `turn` stands it at an angle to him, in degrees, so it can run along a wall or away into the room). Small letters only (a to z, and `… . , ' ? ! -`); `"speed": 60` writes it quickly, for a longer line such as a question. For a name, a title over a drawing, one word that is the point. Not for sentences: use `label` or `note` for anything to be read at a glance |
 | `{"type":"underline","at":[u,v],"w":0.12,"text":"Two words"}` | a quick double stroke under a thing (`at` is the middle of the stroke, just below the thing), with the name at its end |
@@ -91,16 +90,16 @@ These are mostly hand-lettered words and numbers arranged on the wall. He likes 
 
 ## Drawing your own: `sketch`
 
-`{"type":"sketch","w":0.3,"svg":"<svg viewBox='0 0 300 220'>...</svg>","animate":[...]}`
+`{"type":"sketch","w":0.45,"svg":"<svg viewBox='0 0 300 220'>...</svg>","animate":[...]}`
 
 Every `path`, `line`, `polyline`, `polygon`, `rect`, `circle` and `ellipse` is drawn with the pen in the order you wrote it; `text` becomes hand lettering. Write the elements in the order you will talk about them.
 
-- Lines are the pen colour unless you give `stroke` (`accent`, `second`, or a hex); `stroke-width` 2.5 is normal; `stroke-dasharray` makes a dashed line for a casing or a hidden edge; `fill` tints a closed shape. Text at `font-size` 14 to 18 in a 300-wide space.
+- Draw big and bold: fill the `viewBox` to its edges, a few strokes, each one meaning something. Lines are the pen colour unless you give `stroke` (`accent`, `second`, or a hex); `stroke-width` 4 is normal for the main lines of a teaching drawing, 2.5 for fine ones; `stroke-dasharray` makes a dashed line for a casing or a hidden edge; `fill` tints a closed shape. Text at `font-size` 20 to 26 in a 300-wide space, and only a word or two.
 - It must be well-formed: every tag closed, single quotes round attribute values, `and` not `&`.
 - A handful of elements per step, drawn true: parts that meet where they should, labels beside their parts.
 - To add to a drawing in a later step, send another `sketch` with the same `w` and `viewBox` (and the same board): the new strokes land on the same drawing.
 - `data-t='1.5'` on an element sets when it starts, in seconds; `data-z='20'` on a group lifts it off the surface toward him, for layered mechanisms.
-- **Moving parts:** wrap them in `<g id='name'>` and add `"animate":[{"id":"name","rotate":[0,40],"about":[x,y],"dur":1.2}]`. Also `"move":[dx,dy,dz]` and `"scale":[1,1.4]`, in drawing units; rotation is clockwise in degrees about `about`, and scaling grows from `about` too (the middle of the whole drawing if you give none, so give it). It goes there and back unless `"loop":false` (once) or `true` (round and round). `"snap":true` hesitates and then jumps, as a sprung part does. The group you animate must be in the same `sketch` item as the `animate`: to move something drawn in an earlier step, draw it again (same place, with its `id`) in the step that moves it.
+- **Moving parts:** wrap them in `<g id='name'>` and add `"animate":[{"id":"name","rotate":[0,40],"about":[x,y],"dur":1.2}]`. Also `"move":[dx,dy,dz]` and `"scale":[1,1.4]`, in drawing units; rotation is clockwise in degrees about `about`, and scaling grows from `about` too (the middle of the whole drawing if you give none, so give it). It goes there and back unless `"loop":false` (once) or `true` (round and round: a `move` then starts again from the beginning each time, though for anything that flows the `beads` part below does it in one element, along any path). `"snap":true` hesitates and then jumps, as a sprung part does. The group you animate must be in the same `sketch` item as the `animate`: to move something drawn in an earlier step, draw it again (same place, with its `id`) in the step that moves it.
 
 ### Parts: components you do not have to draw
 
@@ -119,6 +118,7 @@ Inside any sketch (or `loupe`, or `extra`), write `<part name='spring' from='160
 | `ground`, `hatch` | `x`, `y`, `w` (and `h`): a ground line, a hatched solid such as a wall in section |
 | `arrow`, `dim` | `from`, `to`, `bend`, `label`: an arrow; a double-headed dimension |
 | `battery`, `bulb`, `resistor`, `contacts`, `bolt` | `at` (or `from`/`to`); `contacts` takes `gap`, or `closed='1'` |
+| `beads` | `along` (`'40,96 248,96 248,190'` for corners, or an SVG path `'M40 96 C..'` for curves), `n` (how many, 5), `dur` (seconds for one trip, 2.4), `r` (5.5): beads of light that travel the path round and round by themselves, no `animate` needed. Current in a wire, water in a pipe, air round a room, blood, traffic, a signal. Fewer and slower beads (`n='2' dur='6'`) beside many fast ones is how "a flood" and "a trickle" are shown |
 | `flame`, `drop`, `sun`, `wave` | `at`, `s` or `r`; `wave` takes `from`, `to`, `amp`, `cycles` |
 | `person`, `eye` | `at`, `h` or `s` |
 | `star`, `tick`, `cross`, `spiral` | `at`, `r` or `s` |
@@ -127,9 +127,13 @@ All take `color`. Example, a sprung lever in six short elements:
 
 `<svg viewBox='0 0 300 220'><part name='box' x='70' y='40' w='160' h='160' label='inside'/><part name='lever' id='arm' from='150,120' to='118,44'/><part name='pivot' at='150,120'/><part name='spring' from='160,150' to='160,196'/><text x='170' y='124'>pin</text><text x='176' y='180' fill='second'>spring</text></svg>`
 
-## Sound
+## Sound and music
 
-A step (or a single answer) may carry `"sfx"`: `click`, `snap`, `pop`, `tick`, `ding`, `whoosh`, `wind`, `spark`, `hum`, `rise`, `fall`, `bubble`, `thud`, `drip`, `creak`. They are small synthesised sounds, instant and quiet. `"sfx_at": 1.2` sets the second within the step. Sparingly.
+Three kinds, each a field on a step (or on a single answer). All are quiet and sit under your voice.
+
+- `"sfx"`: a small synthesised sound, instant: `click`, `snap`, `pop`, `tick`, `tap`, `knock`, `ding`, `chime`, `sparkle`, `whoosh`, `wind`, `swell`, `spark`, `zap`, `hum`, `rise`, `fall`, `bubble`, `drip`, `splash`, `thud`, `bounce`, `heartbeat`, `creak`. `"sfx_at": 1.2` sets the second within the step (it times a `motif` too).
+- `"motif"`: a short musical phrase composed for this and played on real instruments: `wonder` (a harp run finishing high on a celesta), `reveal` (here it is), `past` (a harpsichord and a music box: long ago), `suspense` (three low plucks and a held breath), `playful` (a skip and a hop), `calm` (one piano note over a warm chord), `grand` (low strings opening wide), `sad` (a small falling sigh), `yes`, `done`.
+- `"tune"`: your own. `"tune": "kalimba D5 F#5 A5:2"` plays those notes in order; a note is a letter, an optional `#` or `b`, and an octave; `:2` makes it last two beats (one if left out), `r` is a rest, `+` joins notes into a chord (`D4+A4`). Several lines sound together: `"tune": ["harp D4 A4 D5 F#5:3", "cello D2:6"]`. For a different pace: `{"parts": [...], "beat": 0.3}` (seconds a beat; 0.24 if left out). Instruments: `kalimba`, `celesta`, `glock`, `musicbox`, `marimba`, `xylo`, `harp`, `pizz`, `piano`, `harpsichord`, `guitar`, `flute`, `clarinet`, `cello`, `strings`. Keep it to a phrase: a handful of notes says more than a melody, and it should end before your line does.
 
 ## When something is wrong
 

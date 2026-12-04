@@ -8,7 +8,7 @@ from urllib.parse import urlparse, parse_qs
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 MAXB = 8 * 1024 * 1024
-STATIC = re.compile(r'^/(index\.html|three\.min\.js|kit\.js|scribe\.js|fonts/[A-Za-z0-9.-]+\.(woff2|ttf)|audio/[a-z0-9-]+\.(m4a|mp3))?$')
+STATIC = re.compile(r'^/(index\.html|three\.min\.js|kit\.js|scribe\.js|fonts/[A-Za-z0-9.-]+\.(woff2|ttf)|audio/[a-z0-9-]+\.(m4a|mp3)|sounds/[a-z0-9-]+\.mp3)?$')
 VOICE = os.environ.get('TELE_VOICE', 'Daniel')
 cv = threading.Condition()
 looks = []          # queue of look ids not yet handed to a watcher
@@ -235,6 +235,7 @@ def for_claude(text, recent):
 
 
 taken_at = {}        # look -> when a watcher was shown it
+tut_lock = threading.Lock()
 offers = []          # the questions lately offered unasked: {t, text, look}
 takers = {}          # look -> the watcher that took it, so that a spoken follow-up can go back to the one who knows the thread
 SPOKEN = []      # (when, words) of the lines the voice has said lately: the microphone hears the speaker, and those are not his words
@@ -408,7 +409,7 @@ LEANS = ['the pen on the real thing, hardly anything beside it', 'motion in the 
 STYLES = ['tele', 'chalk', 'neon', 'museum', 'blueprint', 'field']
 LENGTHS = ['three beats', 'three or four beats', 'four beats, the last one something he can check for himself', 'four or five short beats, each adding one stroke to the same drawing', 'five or six beats: a small lesson that builds',
            'one line to open, then a drawing that plays out over three or four more']   # he found the shortest answers too short (3 Dec): nothing under three beats is suggested now
-TOOLS = ['script', 'glow', 'radiate', 'trace', 'corners', 'underline', 'brace', 'loupe', 'ruler', 'stamp', 'label', 'area', 'hoop', 'beam', 'measure', 'mover', 'flow', 'currents', 'wave', 'sweep', 'orbit', 'arc', 'drops',
+TOOLS = ['script', 'radiate', 'trace', 'corners', 'underline', 'brace', 'loupe', 'ruler', 'stamp', 'label', 'area', 'hoop', 'beam', 'measure', 'mover', 'flow', 'currents', 'wave', 'sweep', 'orbit', 'arc', 'drops',
          'chain', 'cycle', 'layers', 'bars', 'gauge', 'seesaw', 'share', 'versus', 'tree', 'timeline', 'graph', 'formula', 'note', 'figure', 'model', 'a sketch with a moving part', 'a drawing placed behind the thing', 'data-z layers in a sketch']
 
 
@@ -488,7 +489,7 @@ def speak_later(text, name, for_seq, test=False):
 # ---------- checking an answer before it goes out, and drawings the watcher has saved for reuse
 BASIC = {'script', 'glow', 'radiate', 'callout', 'point', 'trace', 'corners', 'underline', 'circle', 'spot', 'x', 'arrow', 'stroke', 'label', 'text', 'card', 'measure', 'area', 'mover', 'model', 'hoop', 'bubble', 'beam', 'tip',
          'sketch', 'svg', 'flow', 'rays', 'currents', 'drops', 'wave', 'count', 'timeline', 'graph', 'figure', 'brace', 'sweep', 'orbit', 'arc', 'ruler', 'loupe'}
-TOPKEYS = {'sfx', 'say', 'style', 'depth', 'items', 'hold', 'keep', 'moving', 'look_style', 'steps', 'skip', 'more', 'subject', 'clear', 'look', 'now', 'erase', 'note', 'light', 'offer', 'grace'}
+TOPKEYS = {'sfx', 'say', 'style', 'depth', 'items', 'hold', 'keep', 'moving', 'look_style', 'steps', 'skip', 'more', 'subject', 'clear', 'look', 'now', 'erase', 'note', 'offer', 'grace', 'tune', 'motif', 'sfx_at'}
 SLOP = ['fascinating', 'essentially', 'basically', 'testament', 'interestingly', 'in a sense', 'the key is', 'beautifully', 'remarkabl', 'incredibl', 'it turns out', 'delve', 'tapestry', 'not just', 'more than just']
 
 
@@ -1145,7 +1146,7 @@ class H(SimpleHTTPRequestHandler):
                 meta[look]['parts_spoken'] = meta[look].get('parts_spoken', 0) + 1
                 late = time.time() - taken_at.get(look, time.time())
                 if meta[look]['parts_spoken'] == 1 and not raw and meta[look].get('why') == 'ask' and late > (30 if meta[look].get('sent_before') else 19):
-                    warnings = list(warnings or []) + ['his first words came %d s after you were shown this (the aim is about thirteen): next time send a glow or a note at once, or the opening two steps, before composing the rest' % late]
+                    warnings = list(warnings or []) + ['his first words came %d s after you were shown this (the aim is about thirteen): next time send the opening, or a note saying what you are doing, before composing the rest' % late]
             elif look in meta:
                 meta[look]['sent_before'] = True
             if lines and vok:
@@ -1186,6 +1187,21 @@ class H(SimpleHTTPRequestHandler):
                 added = state.setdefault('added', {}).pop(look, None)
                 clearer = state.setdefault('clearer', {}).pop(look, None)
             return self.js(dict({'ok': True, 'answered_after_s': took, 'new_looks_waiting': len(looks)}, **({'warnings': warnings} if warnings else {}), **({'superseded': True} if over else {}), **({'he_added': added} if added else {}), **({'clearer_picture': clearer} if clearer else {})))
+        if u.path == '/tutvoice':        # glasses: one of the tutorial's own spoken lines (showcase.json, "lines"), made once for each voice and kept
+            try:
+                b = json.loads(body or b'{}')
+                text = (json.load(open(os.path.join(ROOT, 'showcase.json'))).get('lines') or {}).get(str(b.get('id')))
+                if not text:
+                    return self.js({'audio': None})
+                test = bool(b.get('test'))
+                vid = state.get('voice') if state.get('voice') in VOICES.values() else VOICES['mark']
+                name = 'sc' + hashlib.sha1((('test' if test else vid) + '|' + text).encode()).hexdigest()[:18]
+                with tut_lock:
+                    got = next(('audio/' + name + ext for ext in ('.mp3', '.m4a') if os.path.exists(os.path.join(ROOT, 'audio', name + ext))), None) or speak(text, name, test)
+                return self.js({'audio': got, 'est': est_secs(text)})
+            except Exception as e:
+                log('tutvoice-failed', why=str(e)[:160])
+                return self.js({'audio': None})
         if u.path == '/showcase':        # glasses: the tutorial asks for its pre-made examples (showcase.json), which play as a real answer would
             try:
                 if time.time() - state.get('showcase_at', 0) < 8:

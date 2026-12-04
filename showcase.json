@@ -1,507 +1,393 @@
 {
- "depth": 1.4,
+ "depth": 1.5,
  "hold": 3,
  "style": "tele",
+ "lines": {
+  "intro": "This is Telestrator. Look at anything, ask about it, and I'll draw the answer on the world around you.",
+  "how": "Your turn. Three quick moves.",
+  "pinch": "Pinch once, quickly, then let your hand drop.",
+  "hold": "Now pinch and hold, and ask something out loud.",
+  "loop": "Last one. Hold the pinch, and draw a ring round the apple.",
+  "offer": "Now and then I'll offer a question. Pinch if you want the answer.",
+  "done": "That's it. Pinch at anything you're curious about."
+ },
  "steps": [
   {
-   "say": "Inside a light switch, a spring snaps the lever across. That's why it never rests halfway.",
-   "sfx": "snap",
-   "sfx_at": 3.4,
-   "pause": 0.3,
+   "say": "A heater doesn't push warmth across a room. The air it warms rises, drifts over, cools, and sinks, and comes round to be warmed again.",
+   "pause": 0.4,
    "items": [
     {
      "type": "script",
      "at": [
       0.5,
-      0.15
+      0.13
      ],
-     "text": "how does a light switch work?",
+     "text": "how does a heater warm a room?",
      "size": 0.95,
-     "speed": 70
-    },
-    {
-     "type": "model",
-     "at": [
-      0.5,
-      0.58
-     ],
-     "t": 1.3,
-     "scale": 2.6,
-     "swing": 32,
-     "parts": [
-      {
-       "kind": "box",
-       "size": [
-        0.16,
-        0.21,
-        0.08
-       ],
-       "color": "#fff3d6",
-       "thick": 0.0016
-      },
-      {
-       "name": "lever",
-       "kind": "capsule",
-       "size": [
-        0.008,
-        0.12
-       ],
-       "pos": [
-        0,
-        0.06,
-        0
-       ],
-       "about": [
-        0,
-        -0.005,
-        0
-       ],
-       "rot": [
-        0,
-        0,
-        22
-       ],
-       "color": "#ffc21a"
-      },
-      {
-       "kind": "cylinder",
-       "size": [
-        0.004,
-        0.1
-       ],
-       "pos": [
-        0,
-        -0.005,
-        0
-       ],
-       "rot": [
-        90,
-        0,
-        0
-       ],
-       "color": "#ffffff"
-      },
-      {
-       "name": "spring",
-       "kind": "spring",
-       "size": [
-        0.02,
-        0.062
-       ],
-       "coils": 5,
-       "thick": 0.003,
-       "pos": [
-        0,
-        -0.052,
-        0
-       ],
-       "color": "#39b0ff"
-      },
-      {
-       "kind": "sphere",
-       "size": 0.008,
-       "pos": [
-        -0.055,
-        -0.09,
-        0
-       ],
-       "color": "#ff6a3d"
-      },
-      {
-       "kind": "sphere",
-       "size": 0.008,
-       "pos": [
-        0.055,
-        -0.09,
-        0
-       ],
-       "color": "#ff6a3d"
-      },
-      {
-       "name": "bridge",
-       "kind": "capsule",
-       "size": [
-        0.004,
-        0.1
-       ],
-       "pos": [
-        0,
-        -0.09,
-        0
-       ],
-       "about": [
-        0,
-        -0.005,
-        0
-       ],
-       "rot": [
-        0,
-        0,
-        98
-       ],
-       "color": "#ff6a3d"
-      }
-     ],
-     "animate": [
-      {
-       "part": "lever",
-       "rot": [
-        0,
-        0,
-        -44
-       ],
-       "snap": true,
-       "dur": 1.5
-      },
-      {
-       "part": "bridge",
-       "rot": [
-        0,
-        0,
-        -16
-       ],
-       "snap": true,
-       "dur": 1.5
-      },
-      {
-       "part": "spring",
-       "scale": [
-        1,
-        0.6,
-        1
-       ],
-       "dur": 0.75
-      }
-     ],
-     "light": true
-    },
-    {
-     "type": "script",
-     "at": [
-      0.72,
-      0.7
-     ],
-     "text": "spring",
-     "size": 0.8,
-     "color": "#39b0ff",
-     "t": 2.3
-    }
-   ]
-  },
-  {
-   "say": "The first bulbs glowed with a carbon thread, in 1879. Then tungsten. Today, no filament at all.",
-   "erase": "all",
-   "pause": 0.3,
-   "items": [
-    {
-     "type": "script",
-     "at": [
-      0.5,
-      0.15
-     ],
-     "text": "where did the light bulb come from?",
-     "size": 0.9,
-     "color": "accent",
      "speed": 70
     },
     {
      "type": "model",
      "light": true,
      "at": [
-      0.5,
-      0.42
+      0.3,
+      0.76
      ],
-     "t": 1.3,
-     "scale": 2.3,
-     "swing": 22,
+     "t": 1.1,
+     "scale": 1.6,
      "parts": [
       {
-       "kind": "sphere",
-       "size": 0.05,
-       "pos": [
-        0,
-        0.03,
-        0
+       "kind": "box",
+       "size": [
+        0.16,
+        0.11,
+        0.05
        ],
        "color": "#fff3d6",
        "thick": 0.0016
       },
       {
-       "kind": "cylinder",
+       "kind": "capsule",
        "size": [
-        0.022,
-        0.035
+        0.003,
+        0.08
        ],
        "pos": [
+        -0.045,
         0,
-        -0.04,
         0
        ],
-       "color": "#fff3d6",
-       "thick": 0.0016
-      },
-      {
-       "name": "filament",
-       "kind": "spring",
-       "size": [
-        0.011,
-        0.05
-       ],
-       "coils": 5,
-       "thick": 0.0032,
-       "pos": [
-        0,
-        0.03,
-        0
-       ],
-       "rot": [
-        0,
-        0,
-        90
-       ],
-       "color": "#ff9a2e"
+       "color": "#ff8a3d"
       },
       {
        "kind": "capsule",
        "size": [
-        0.001,
-        0.05
+        0.003,
+        0.08
        ],
        "pos": [
-        -0.018,
-        0.0,
+        -0.015,
+        0,
         0
        ],
-       "color": "#fff3d6",
-       "thick": 0.0012
+       "color": "#ff8a3d"
       },
       {
        "kind": "capsule",
        "size": [
-        0.001,
-        0.05
+        0.003,
+        0.08
        ],
        "pos": [
-        0.018,
-        0.0,
+        0.015,
+        0,
         0
        ],
-       "color": "#fff3d6",
-       "thick": 0.0012
-      }
-     ],
-     "animate": [
+       "color": "#ff8a3d"
+      },
       {
-       "part": "filament",
-       "scale": [
-        1,
-        1.25,
-        1.25
+       "kind": "capsule",
+       "size": [
+        0.003,
+        0.08
        ],
-       "dur": 0.9
+       "pos": [
+        0.045,
+        0,
+        0
+       ],
+       "color": "#ff8a3d"
       }
      ]
     },
     {
-     "type": "timeline",
-     "at": [
-      0.5,
-      0.72
-     ],
-     "w": 0.46,
-     "t": 2.5,
-     "surface": "air",
-     "turn": 18,
-     "points": [
+     "type": "arrow",
+     "t": 1.8,
+     "pts": [
       [
-       "1879",
-       "carbon thread"
+       0.3,
+       0.64
       ],
       [
-       "1906",
-       "tungsten"
+       0.28,
+       0.44
       ],
       [
-       "now",
-       "no filament"
+       0.34,
+       0.3
+      ],
+      [
+       0.5,
+       0.26
+      ],
+      [
+       0.66,
+       0.3
       ]
      ],
-     "now": 2
+     "color": "#ff9a4d",
+     "width": 1.3
+    },
+    {
+     "type": "flow",
+     "t": 2.2,
+     "pts": [
+      [
+       0.3,
+       0.64
+      ],
+      [
+       0.28,
+       0.44
+      ],
+      [
+       0.34,
+       0.3
+      ],
+      [
+       0.5,
+       0.26
+      ],
+      [
+       0.66,
+       0.3
+      ]
+     ],
+     "speed": 2.2,
+     "color": "#ffb36b",
+     "beads": true,
+     "line": false
+    },
+    {
+     "type": "script",
+     "at": [
+      0.17,
+      0.4
+     ],
+     "text": "warm air rises",
+     "size": 0.8,
+     "color": "#ff9a4d",
+     "speed": 60,
+     "t": 2.6
+    },
+    {
+     "type": "arrow",
+     "t": 4.4,
+     "pts": [
+      [
+       0.68,
+       0.32
+      ],
+      [
+       0.74,
+       0.48
+      ],
+      [
+       0.72,
+       0.68
+      ],
+      [
+       0.58,
+       0.8
+      ],
+      [
+       0.42,
+       0.8
+      ]
+     ],
+     "color": "#6ab8ff",
+     "width": 1.3
+    },
+    {
+     "type": "flow",
+     "t": 4.8,
+     "pts": [
+      [
+       0.68,
+       0.32
+      ],
+      [
+       0.74,
+       0.48
+      ],
+      [
+       0.72,
+       0.68
+      ],
+      [
+       0.58,
+       0.8
+      ],
+      [
+       0.42,
+       0.8
+      ]
+     ],
+     "speed": 2.2,
+     "color": "#8ccbff",
+     "beads": true,
+     "line": false
+    },
+    {
+     "type": "script",
+     "at": [
+      0.85,
+      0.56
+     ],
+     "text": "cools, sinks",
+     "size": 0.8,
+     "color": "#6ab8ff",
+     "speed": 60,
+     "t": 5.2
     }
    ]
   },
   {
-   "say": "A reading corner, here: a chair, and a lamp over your shoulder, drawn full size.",
+   "say": "If the Earth were this small, the Moon would be all the way over there: thirty Earths away. Light takes just over a second to cross.",
    "erase": "all",
-   "pause": 0.3,
+   "motif": "wonder",
+   "sfx_at": 1.2,
+   "pause": 0.4,
    "items": [
     {
      "type": "script",
      "at": [
       0.5,
-      0.15
+      0.13
      ],
-     "text": "how would a reading corner look here?",
-     "size": 0.9,
-     "speed": 70
+     "text": "how far away is the moon?",
+     "size": 0.95,
+     "speed": 70,
+     "color": "accent"
     },
     {
      "type": "model",
+     "light": true,
      "at": [
-      0.38,
-      0.62
+      0.26,
+      0.56,
+      0.9
      ],
-     "t": 1.3,
-     "scale": 1.5,
-     "swing": 24,
+     "t": 1.1,
+     "spin": 24,
      "parts": [
       {
-       "kind": "box",
-       "size": [
-        0.2,
-        0.05,
-        0.2
-       ],
-       "pos": [
-        0,
-        -0.07,
-        0
-       ],
-       "color": "#ff8f7a"
-      },
-      {
-       "kind": "box",
-       "size": [
-        0.2,
-        0.19,
-        0.04
-       ],
-       "pos": [
-        0,
-        0.03,
-        -0.08
-       ],
-       "color": "#ff8f7a"
-      },
-      {
-       "kind": "box",
-       "size": [
-        0.04,
-        0.1,
-        0.2
-       ],
-       "pos": [
-        -0.1,
-        -0.02,
-        0
-       ],
-       "color": "#ffc2a8"
-      },
-      {
-       "kind": "box",
-       "size": [
-        0.04,
-        0.1,
-        0.2
-       ],
-       "pos": [
-        0.1,
-        -0.02,
-        0
-       ],
-       "color": "#ffc2a8"
-      }
-     ],
-     "light": true
-    },
-    {
-     "type": "model",
-     "at": [
-      0.66,
-      0.56
-     ],
-     "t": 1.8,
-     "scale": 1.5,
-     "swing": 16,
-     "parts": [
-      {
-       "kind": "cylinder",
-       "size": [
-        0.005,
-        0.34
-       ],
-       "color": "#fff3d6"
-      },
-      {
-       "kind": "cylinder",
-       "size": [
-        0.05,
-        0.008
-       ],
-       "pos": [
-        0,
-        -0.17,
-        0
-       ],
-       "color": "#fff3d6"
-      },
-      {
-       "name": "shade",
-       "kind": "cone",
-       "size": [
-        0.06,
-        0.08
-       ],
-       "pos": [
-        0,
-        0.19,
-        0
-       ],
-       "color": "#ffd166"
-      },
-      {
-       "name": "glow",
        "kind": "sphere",
-       "size": 0.02,
-       "pos": [
-        0,
-        0.13,
-        0
-       ],
-       "color": "#ffb24d"
-      }
-     ],
-     "animate": [
+       "size": 0.035,
+       "color": "#6ab8ff",
+       "thick": 0.002
+      },
       {
-       "part": "glow",
-       "scale": [
-        1.7,
-        1.7,
-        1.7
+       "kind": "capsule",
+       "size": [
+        0.0008,
+        0.1
        ],
-       "dur": 1.1
+       "rot": [
+        0,
+        0,
+        23
+       ],
+       "color": "#fff3d6",
+       "thick": 0.001
       }
-     ],
-     "light": true
+     ]
     },
     {
-     "type": "radiate",
+     "type": "script",
      "at": [
-      0.66,
-      0.5
+      0.26,
+      0.72
      ],
-     "t": 2.3,
-     "r": 0.03,
-     "reach": 0.5,
-     "to": "down",
-     "color": "#ffb24d",
-     "n": 3
+     "text": "earth",
+     "size": 0.8,
+     "speed": 60,
+     "t": 1.6,
+     "color": "#6ab8ff"
+    },
+    {
+     "type": "model",
+     "light": true,
+     "at": [
+      0.74,
+      0.5,
+      2.4
+     ],
+     "t": 2.6,
+     "parts": [
+      {
+       "kind": "sphere",
+       "size": 0.0095,
+       "color": "#fff3d6",
+       "thick": 0.0016
+      }
+     ]
+    },
+    {
+     "type": "script",
+     "at": [
+      0.74,
+      0.6
+     ],
+     "text": "moon",
+     "size": 0.8,
+     "speed": 60,
+     "t": 3.0
+    },
+    {
+     "type": "script",
+     "at": [
+      0.5,
+      0.4
+     ],
+     "text": "thirty earths away",
+     "size": 0.75,
+     "speed": 60,
+     "t": 4.0,
+     "color": "accent"
+    },
+    {
+     "type": "mover",
+     "t": 5.4,
+     "pts": [
+      [
+       0.26,
+       0.56,
+       0.9
+      ],
+      [
+       0.74,
+       0.5,
+       2.4
+      ]
+     ],
+     "dur": 1.28,
+     "color": "#ffe9a8"
+    },
+    {
+     "type": "mover",
+     "t": 7.6,
+     "pts": [
+      [
+       0.26,
+       0.56,
+       0.9
+      ],
+      [
+       0.74,
+       0.5,
+       2.4
+      ]
+     ],
+     "dur": 1.28,
+     "color": "#ffe9a8"
     }
    ]
   },
   {
    "say": "Whatever you're looking at, just ask.",
    "erase": "all",
+   "motif": "done",
    "items": [
     {
      "type": "script",
@@ -511,15 +397,6 @@
      ],
      "text": "just ask",
      "size": 1.6
-    },
-    {
-     "type": "stamp",
-     "at": [
-      0.66,
-      0.36
-     ],
-     "kind": "star",
-     "t": 0.8
     }
    ]
   }

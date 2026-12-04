@@ -14,7 +14,7 @@ const req = (method, p, body) => new Promise((res, rej) => { const r = http.requ
   const r = await req('POST', '/draw?look=' + G.look, JSON.stringify({ offer: 'How does an Astrolabe work?', subject: [.45, .28], depth: 2, say: 'This must not be spoken.' })); await W(2600);
   ok('the offer is accepted by the server with nothing to say aloud', !r.error, r.warnings);
   const o = await J(() => T.S.offer && { text: T.S.offer.text, note: !!(T.S.offer.N && !T.S.offer.N.puffAt), mark: !!(T.S.offer.G && !T.S.offer.G.retired) });
-  ok('his question is written in the room with a light on the thing, and nothing is said', !!o && o.text === 'how does an astrolabe work?' && o.note && o.mark && await J(() => !T.S.unasked && !(T.S.filmBusy > 0) && performance.now() > (T.S.voiceUntil || 0)), o); await shot('1offer');
+  ok('his question is written in the room, with no mark the watcher did not ask for, and nothing is said', !!o && o.text === 'how does an astrolabe work?' && o.note && !o.mark && await J(() => !T.S.unasked && !(T.S.filmBusy > 0) && performance.now() > (T.S.voiceUntil || 0)), o); await shot('1offer');
   ok('the written words are in the room', await J(() => T.NOTE.live.some(n => n.text === 'how does an astrolabe work?')));
   // a pinch takes it up: a new look with a fresh picture, told which offer was accepted, sent to the watcher who offered
   w = req('GET', '/next?who=Z&wait=20'); const wy = req('GET', '/next?who=Y&wait=3'); await W(300); await tap(640, 300); const A = await w, Y = await wy;

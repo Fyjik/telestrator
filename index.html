@@ -14,28 +14,38 @@
   #sky { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: .5; }
   #start > *:not(#sky) { position: relative; }
   @media (max-width: 720px) { #sky { display: none; } }
-  #title { display: block; max-width: min(88vw, 620px); height: auto; margin: auto auto -4px; flex: none; }
+  #title { display: block; max-width: min(90vw, 700px); height: auto; margin: auto auto -10px; flex: none; }
+  #tag { display: block; max-width: 86vw; height: auto; margin: 0 auto; opacity: .92; }
   #msg { margin-bottom: 0; }
-  #start .tag { font-size: 25px; font-weight: 500; letter-spacing: .2px; margin: 0; color: var(--ink); }
-  #ready { min-height: 1.5em; margin: 14px 0 2px; font-size: 18px; color: var(--soft); display: flex; align-items: center; justify-content: center; gap: 10px; }
-  #ready::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: currentColor; box-shadow: 0 0 12px currentColor; flex: none; }
+  #ready { min-height: 1.4em; margin: 2px 0 0; font-size: 16px; letter-spacing: .3px; color: var(--soft); display: flex; align-items: center; justify-content: center; gap: 9px; opacity: .9; }
+  #ready::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 10px currentColor; flex: none; }
   #ready.good { color: #a6f0b4; } #ready.warn { color: #ffd98a; } #ready.bad { color: #ff9e8f; }
   button { font: inherit; cursor: pointer; }
-  #start button { display: block; font-size: 27px; font-weight: 700; letter-spacing: .6px; padding: 15px 58px 14px; min-width: 300px; border-radius: 999px; border: 2px solid transparent; margin: 16px auto 0; line-height: 1.15; color: #fff6ee; text-shadow: 0 0 16px rgba(255, 180, 200, .6); background: linear-gradient(#141019, #141019) padding-box, linear-gradient(100deg, var(--a), var(--b) 55%, var(--c)) border-box; animation: breathe 3.6s ease-in-out infinite; box-shadow: inset 0 0 26px rgba(255, 180, 205, .07); transition: transform .15s, box-shadow .2s, filter .2s; }
-  #start button:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.06); }
-  @keyframes breathe { 0%, 100% { filter: drop-shadow(0 0 10px rgba(255, 170, 200, .28)) drop-shadow(0 0 34px rgba(180, 150, 255, .16)); } 50% { filter: drop-shadow(0 0 16px rgba(255, 170, 200, .5)) drop-shadow(0 0 48px rgba(180, 150, 255, .3)); } }
-  #start button small { display: block; font-size: 15px; font-weight: 500; letter-spacing: .2px; opacity: .72; }
-  #start button.alt { background: none; border: 0; animation: none; text-shadow: none; color: var(--soft); font-size: 17px; font-weight: 500; letter-spacing: .2px; padding: 8px 14px; min-width: 0; box-shadow: none; text-decoration: underline; text-decoration-color: rgba(255, 255, 255, .22); text-underline-offset: 5px; }
-  #goWin { display: block; margin-top: 10px; margin-bottom: auto; color: #77758a; font-size: 15px; text-decoration: none; border-bottom: 1px dotted rgba(255, 255, 255, .2); padding-bottom: 1px; }
+  /* the one thing to press: the word "start", ringed by the pen as a telestrator rings a thing */
+  #goAR { position: relative; display: block; width: 340px; height: 150px; max-width: 86vw; margin: 6px auto 0; padding: 0; border: 0; background: none; color: var(--soft); -webkit-tap-highlight-color: transparent; transition: transform .25s ease, filter .25s ease, opacity .4s; }
+  #goAR canvas { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none; }
+  #goAR #ring { width: 100%; height: 100%; }
+  #goAR small { position: absolute; left: 0; right: 0; bottom: -4px; font-size: 15px; letter-spacing: .4px; opacity: .75; }
+  #goAR:hover:not(:disabled) { transform: scale(1.03); filter: brightness(1.12); }
+  #goAR:active:not(:disabled) { transform: scale(.98); }
+  #goAR:disabled { opacity: .38; cursor: default; }
+  .row { display: flex; gap: 14px; align-items: center; justify-content: center; margin-top: 22px; color: #6f6d7c; }
+  #start button.alt { background: none; border: 0; color: var(--soft); font-size: 16px; font-weight: 500; letter-spacing: .3px; padding: 6px 4px; text-decoration: underline; text-decoration-color: rgba(255, 255, 255, .2); text-underline-offset: 5px; transition: color .2s; }
+  #start button.alt:hover:not(:disabled) { color: var(--ink); } #start button.alt:disabled { opacity: .4; cursor: default; }
+  #goWin { display: block; margin-top: 12px; margin-bottom: auto; color: #6a687a; font-size: 14px; text-decoration: none; border-bottom: 1px dotted rgba(255, 255, 255, .18); padding-bottom: 1px; }
   #goWin:hover { color: var(--soft); }
-  #start button:disabled { background: rgba(255, 255, 255, .04); border-color: rgba(255, 255, 255, .1); color: #6f6d7c; text-shadow: none; animation: none; box-shadow: none; cursor: default; } #start button.alt:disabled { background: none; border: 0; }
-  .opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 30px auto 0; width: min(660px, 92vw); } @media (max-width: 620px) { .opts { grid-template-columns: 1fr; } }
-  label.opt { display: flex; gap: 11px; align-items: center; padding: 11px 14px; border-radius: 14px; color: var(--soft); font-size: 15.5px; line-height: 1.2; text-align: left; background: rgba(255, 255, 255, .035); box-shadow: 0 0 0 1px rgba(255, 255, 255, .08) inset; cursor: pointer; transition: color .2s, box-shadow .2s, background .2s; }
-  label.opt.sel { grid-column: 1 / -1; justify-content: space-between; padding: 9px 12px 9px 16px; } label.opt select { font: inherit; color: var(--ink); background: rgba(255, 255, 255, .06); border: 0; outline: 0; border-radius: 10px; padding: 7px 10px; flex: 1; max-width: 420px; margin-left: 14px; cursor: pointer; } label.opt select option { color: #111; }
-  label.opt input { appearance: none; -webkit-appearance: none; width: 34px; height: 20px; border-radius: 999px; background: rgba(255, 255, 255, .12); position: relative; margin: 0; flex: none; transition: background .2s; cursor: pointer; }
-  label.opt input::after { content: ""; position: absolute; left: 2px; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: #cfcbd9; transition: transform .2s, background .2s; }
-  label.opt input:checked { background: linear-gradient(100deg, var(--a), var(--b), var(--c)); } label.opt input:checked::after { transform: translateX(14px); background: #fff; }
-  label.opt:has(input:checked) { color: var(--ink); background: rgba(255, 190, 210, .06); box-shadow: 0 0 0 1px rgba(255, 200, 210, .34) inset; }
+  /* settings: out of sight until asked for; each a line of plain words with a tick drawn by the pen */
+  .opts { display: grid; gap: 4px 34px; grid-template-columns: auto auto; justify-content: center; margin: 14px auto 0; padding: 14px 26px 12px; max-width: 92vw; border-top: 1px solid rgba(255, 255, 255, .08); }
+  .opts[hidden] { display: none; }
+  @media (max-width: 620px) { .opts { grid-template-columns: auto; } }
+  label.opt { display: flex; gap: 10px; align-items: center; padding: 5px 2px; color: #7d7a8c; font-size: 16px; letter-spacing: .2px; cursor: pointer; transition: color .2s; text-align: left; }
+  label.opt input { position: absolute; opacity: 0; pointer-events: none; }
+  label.opt canvas { width: 26px; height: 26px; flex: none; }
+  label.opt:has(input:checked) { color: var(--ink); }
+  .voices { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; justify-content: center; margin-top: 8px; color: #7d7a8c; font-size: 16px; }
+  .voices button { background: none; border: 0; padding: 3px 1px; color: #8f8c9e; font-size: 16px; border-bottom: 2px solid transparent; transition: color .2s, border-color .2s; }
+  .voices button.on { color: var(--ink); border-image: linear-gradient(100deg, var(--a), var(--b), var(--c)) 1; }
+  .voices em { flex-basis: 100%; font-style: normal; font-size: 14px; color: #6f6d7c; min-height: 1.3em; }
   #msg { min-height: 1.5em; color: #ffb199; margin-top: 14px; }
   #again { position: fixed; inset: 0; z-index: 7; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; padding: 24px; cursor: pointer; background: radial-gradient(60% 46% at 30% 20%, rgba(255, 190, 150, .14), transparent 70%), radial-gradient(56% 46% at 76% 70%, rgba(190, 150, 255, .15), transparent 70%), #07080c; }
   #again.on { display: flex; }
@@ -56,15 +66,16 @@
 <div id="start">
   <canvas id="sky"></canvas>
   <canvas id="title" role="img" aria-label="Telestrator"></canvas>
-  <p class="tag">Look at something, ask, and watch the answer drawn on the world.</p>
+  <canvas id="tag" role="img" aria-label="Look at something, ask, and watch the answer drawn on the world."></canvas>
+  <button id="goAR" disabled aria-label="Start, with a one-minute tutorial"><canvas id="ring"></canvas><canvas id="startWord"></canvas><small>with a one-minute tutorial</small></button>
   <div id="ready">Checking the connection...</div>
-  <button id="goAR" disabled>Start<small>with a one-minute tutorial</small></button>
-  <button id="goSkip" class="alt" disabled>Skip the tutorial</button>
-  <div class="opts">
-    <label class="opt"><input type="checkbox" id="optVoice" checked> Speaks aloud</label>
-    <label class="opt"><input type="checkbox" id="optGlance" checked> Offers things to ask</label>
-    <label class="opt"><input type="checkbox" id="optCal"> Line up drawings first</label>
-    <label class="opt sel">Voice <select id="optVoiceId"><option value="mark">Mark: natural, easy, like a friend</option><option value="lowell">Lowell: warm, easy, American</option><option value="alice">Alice: clear British teacher</option><option value="cedric">Cedric: deep British narrator</option><option value="jessica">Jessica: bright and playful</option><option value="hale">Hale: lively, expressive</option></select></label>
+  <div class="row"><button id="goSkip" class="alt" disabled>Skip the tutorial</button><span>·</span><button id="more" class="alt" aria-expanded="false">Settings</button></div>
+  <div class="opts" id="opts" hidden>
+    <label class="opt"><input type="checkbox" id="optVoice" checked><canvas></canvas>Speaks aloud</label>
+    <label class="opt"><input type="checkbox" id="optGlance" checked><canvas></canvas>Offers things to ask</label>
+    <label class="opt"><input type="checkbox" id="optCal"><canvas></canvas>Line up the drawings first</label>
+    <div class="voices" id="voices"><span>Voice</span><button data-v="mark" data-d="natural, easy, like a friend">Mark</button><button data-v="lowell" data-d="warm, easy, American">Lowell</button><button data-v="alice" data-d="clear British teacher">Alice</button><button data-v="cedric" data-d="deep British narrator">Cedric</button><button data-v="jessica" data-d="bright and playful">Jessica</button><button data-v="hale" data-d="lively, expressive">Hale</button><em id="voiceSays"></em></div>
+    <select id="optVoiceId" hidden><option value="mark">Mark</option><option value="lowell">Lowell</option><option value="alice">Alice</option><option value="cedric">Cedric</option><option value="jessica">Jessica</option><option value="hale">Hale</option></select>
   </div>
   <input type="checkbox" id="optTut" hidden>
   <div id="msg"></div>
@@ -365,14 +376,18 @@ function sketchItem(P, st, it, dDef, col) { // a drawing of his own, written as 
   const vbA = (live.getAttribute('viewBox') || '0 0 300 200').trim().split(/[\s,]+/).map(Number), vb = { x: vbA[0] || 0, y: vbA[1] || 0, w: vbA[2] > 0 ? vbA[2] : 300, h: vbA[3] > 0 ? vbA[3] : 200 };
   live.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`); live.setAttribute('width', vb.w); live.setAttribute('height', vb.h); holder.appendChild(live); document.body.appendChild(holder);
   try {
-    const wF = clamp(num(it.w, .3), .05, 1.2) * (st.nearK || 1), hF = wF * vb.h / vb.w * P.aspect, c0 = roomFor(P, it, wF, hF); { let sb = null; try { sb = P.cloud ? sensedAt(P, c0[0], c0[1]) : null; } catch (e) {} if (sb && sb > a.d * .6 && sb < a.d * (P.thin ? 1.4 : 1.7)) a.d = sb * .985; } a.w = W(P, c0[0], c0[1], a.d);   // the same board always lands in the same place, so later steps add to the same drawing
+    const wF = clamp(num(it.w, .42), .05, 1.2) * (st.nearK || 1), hF = wF * vb.h / vb.w * P.aspect, c0 = roomFor(P, it, wF, hF);   /* a teaching drawing is large unless its author says otherwise: replays of real answers showed them too small to read */
+    try { const M = busyMap(P), X0 = Math.max(0, Math.round((c0[0] - wF / 2) * M.w)), X1 = Math.min(M.w, Math.round((c0[0] + wF / 2) * M.w)), Y0 = Math.max(0, Math.round((c0[1] - hF / 2) * M.h)), Y1 = Math.min(M.h, Math.round((c0[1] + hF / 2) * M.h)), T2 = M.B, sm = T2[Y1 * (M.w + 1) + X1] - T2[Y0 * (M.w + 1) + X1] - T2[Y1 * (M.w + 1) + X0] + T2[Y0 * (M.w + 1) + X0], avg = sm / Math.max(1, (X1 - X0) * (Y1 - Y0)), bz = 1 + clamp((avg - 105) / 110, 0, .7); if (bz > 1.02) st = { ...st, width: st.width * bz, textK: (st.textK || 1) * (1 + (bz - 1) * .45) }; } catch (e) {}   /* light on a bright wall is hard to see: there the pen is heavier and the lettering larger */
+    { let sb = null; try { sb = P.cloud ? sensedAt(P, c0[0], c0[1]) : null; } catch (e) {} if (sb && sb > a.d * .6 && sb < a.d * (P.thin ? 1.4 : 1.7)) a.d = sb * .985; } a.w = W(P, c0[0], c0[1], a.d);   // the same board always lands in the same place, so later steps add to the same drawing
     const Wm = wF * 2 * a.d / P.Pm.elements[0], k = Wm / vb.w, F = surfaceFrame(P, a.w, it), g = planeGroup(P, F);
     const L = (x, y, z) => new V3((x - vb.w / 2) * k, -(y - vb.h / 2) * k, (z || 0) * k);
-    const parts = [], lines = [], named = {}, base = { ...st, wobble: st.wobble * .8, glow: 0 }, texts = [], obst = []; let cursor = 0;
+    const parts = [], lines = [], named = {}, alongs = [], base = { ...st, wobble: st.wobble * .8, glow: 0 }, texts = [], obst = []; let cursor = 0;
     const inh = (el, name) => { for (let n = el; n && n.getAttribute; n = n.parentNode) { const v = n.getAttribute(name); if (v !== null && v !== '') return v; } return null; };
     const paint = v => (v && v !== 'none' && v !== 'currentColor' && v !== 'ink') ? colour(st, v) : col;
     const walk = (node, parent, z) => { for (const el of Array.from(node.children)) { const tag = el.tagName.toLowerCase(), dz = parseFloat(el.getAttribute('data-z')), z2 = z + (isFinite(dz) ? dz : 0);
-      if (tag === 'g') { const sub = new THREE.Group(); parent.add(sub); const id = el.getAttribute('id'); if (id) named[id] = sub; walk(el, sub, z2); continue; }
+      if (tag === 'g') { const sub = new THREE.Group(); parent.add(sub); const id = el.getAttribute('id'); if (id) named[id] = sub; const al = el.getAttribute('data-along');
+        if (al) { /* a bead that travels: the group rides along this path, round and round */ try { const pe = document.createElementNS(SVGNS, 'path'); pe.setAttribute('d', /^\s*[Mm]/.test(al) ? al : 'M' + al.trim().split(/\s+/).join(' L')); live.appendChild(pe); const len = pe.getTotalLength(), p0 = pe.getPointAtLength(0), pts = []; for (let i = 0; i <= 60; i++) { const q = pe.getPointAtLength(len * i / 60); pts.push(new V3((q.x - p0.x) * k, -(q.y - p0.y) * k, 0)); } pe.remove(); if (len > 0) alongs.push({ o: sub, pts, dur: clamp(parseFloat(el.getAttribute('data-dur')) || 2.4, .3, 30), ph: parseFloat(el.getAttribute('data-phase')) || 0 }); } catch (e) {} }
+        walk(el, sub, z2); continue; }
       const tA = parseFloat(inh(el, 'data-t')), m = el.getCTM ? el.getCTM() : null, at = (x, y) => m ? new DOMPoint(x, y).matrixTransform(m) : { x, y }; let b = null;
       if (tag === 'text') { const txt = el.textContent.trim(); if (!txt) continue; const pp = at(parseFloat(el.getAttribute('x')) || 0, parseFloat(el.getAttribute('y')) || 0), fsz = parseFloat(inh(el, 'font-size')) || 16, sc = m ? Math.hypot(m.a, m.b) : 1;
         const tm = wordsMesh(st, txt, paint(inh(el, 'fill')), Math.max(fsz * sc * k * 1.08, CFG.ANG * a.d * 14), HAND), anchor = inh(el, 'text-anchor') || 'start';
@@ -406,7 +421,8 @@ function sketchItem(P, st, it, dDef, col) { // a drawing of his own, written as 
           if (!mx && !my) break; const stp = vb.w * .02; t.cx = clamp(t.cx + mx * stp, t.w / 2 + 1, Math.max(t.w / 2 + 1, vb.w - t.w / 2 - 1)); t.cy = clamp(t.cy + my * stp, t.h / 2, Math.max(t.h / 2, vb.h - t.h / 3)); }
         boxes.push({ cx: t.cx, cy: t.cy, w: t.w, h: t.h }); t.mesh.position.copy(L(t.cx, t.cy, t.z)); }
       if (bd) { bd.vb = vb.w + 'x' + vb.h; bd.obs = { pts: pts2.slice(-900), boxes: boxes.slice(-40) }; } }
-    return { obj: g, dur: Math.max(.5, drawn), lines, live: anims.length > 0, solid: true, update(t) { for (const b of parts) { const tt = t - b.t0; if (tt < 0) continue; b.obj.visible = true; if (tt <= b.dur + .6) b.update(tt); }
+    return { obj: g, dur: Math.max(.5, drawn), lines, live: anims.length > 0 || alongs.length > 0, solid: true, update(t) { for (const al of alongs) { const q = ((t / al.dur + al.ph) % 1 + 1) % 1, fi = q * (al.pts.length - 1), i = Math.min(al.pts.length - 2, Math.floor(fi)); al.o.position.lerpVectors(al.pts[i], al.pts[i + 1], fi - i); }
+      for (const b of parts) { const tt = t - b.t0; if (tt < 0) continue; b.obj.visible = true; if (tt <= b.dur + .6) b.update(tt); }
       for (const an of anims) { let q = Math.max(0, (t - an.t) / an.dur); if (an.loop === 'yoyo') { const c = q % 2.8; q = c < 1 ? c : (c < 1.4 ? 1 : (c < 2.4 ? 2.4 - c : 0)); } else if (an.loop) q = Math.min(1, q % 1.6); else q = Math.min(1, q);
         const e = an.snap ? (q < .6 ? q * q * .5 : .18 + .82 * (1 - Math.pow(1 - (q - .6) / .4, 4))) : q * q * (3 - 2 * q), r = an.r0 + (an.r1 - an.r0) * e, sc = an.s0 + (an.s1 - an.s0) * e;
         an.o.position.copy(an.piv).sub(an.piv.clone().multiplyScalar(sc).applyAxisAngle(zAx, r)).addScaledVector(an.mv, e); an.o.rotation.z = r; an.o.scale.setScalar(sc); } } };
@@ -655,7 +671,7 @@ function buildItem0(P, st, it, dDef) {
 // quick tools: one line from the watcher becomes the usual pair of marks
 function expand(items) {
   const out = []; const A = a => Array.isArray(a) ? a : [.5, .5];
-  for (let it of items) {
+  for (let it of items) { if (it && it.type === 'glow') it = { ...it, type: 'circle', r: num(it.r, .06) };   /* the soft pulsing light is retired (he disliked it): an old 'glow' is drawn as a plain ring */
     if (!it || typeof it !== 'object') continue; const c = { color: it.color, t: it.t, behind: it.behind, front: it.front };
     if (it.type === 'card') it = { ...it, type: 'note', title: it.title || it.kicker, lines: [it.body, ...(Array.isArray(it.rows) ? it.rows.filter(Array.isArray).map(r => r.join(': ')) : [])].filter(Boolean) };
     if (it.type === 'callout') { const at = A(it.at), u = num(at[0], .5), v = num(at[1], .5), rx = clamp(num(it.r, .06), .008, .6), ry = num(it.ry, 0) || undefined, ryv = ry || rx * 1.6;
@@ -933,28 +949,29 @@ function tickHud(now, dt) {
 // ---------- the tutorial: three moves, each shown by a small hand that performs it, a couple of words, and an answer to what he does:
 // sparkles at his own hand when he gets it, two words of correction when he does not. It sits low in front of him and never blocks.
 const TUT = { on: false, step: '', g: null, art: null, since: 0, show: 1, fade: 0 };
-const TUTP = { // step: [title, written out in the joined-up hand; a few words under it; drawing; the step a correction returns to]. From 'pinch' on it is practice: nothing is sent.
-  intro1:      ['telestrator', 'Look at something. Learn about it.', 'i1'],
-  demo:        ['for example…', '', null],
-  how:         ['your turn', 'Three small moves. This is only practice: nothing is sent.', null],
-  pinch:       ['pinch, then drop', 'Look at a thing. One quick pinch, then hand down.', 'pinch'],
-  quicker:     ['quicker', 'Just a tap of finger and thumb. Let go at once.', 'pinch', 'pinch'],
-  still:       ['pinch in place', 'No need to point or reach. Tap where your hand is.', 'pinch', 'pinch'],
-  handdown:    ['now hand down', 'Good pinch. Let your hand fall, so I can see past it.', 'drop'],   /* not a correction: the tap was right, it only waits for the hand to go */
-  right1:      ["that's it", 'A quick pinch, and your hand away.', null],
-  hold:        ['hold to ask', 'Pinch and hold, ask out loud, then let go.', 'speak'],
-  hearing:     ['listening', 'Ask away. Let go when you are done.', 'speak', 'hold'],
-  unheard:     ["didn't catch that", 'Speak while you hold the pinch.', 'speak', 'hold'],
-  louder:      ['a little louder', 'I only just heard that. Speak up while you hold.', 'speak', 'hold'],
-  keepholding: ['keep holding', 'Hold the pinch closed while you talk.', 'speak', 'hold'],
-  right2:      ['heard you', 'Hold, ask, let go.', null],
-  loop:        ['circle it', 'Hold the pinch and draw a ring round the apple.', 'loop'],
-  drawloop:    ['draw while pinched', 'Keep the pinch closed and move your hand round the apple.', 'loop', 'loop'],
-  round:       ['round the apple', 'Draw your ring right round the apple.', 'loop', 'loop'],
-  right3:      ['exactly', 'Circle one thing to ask about just that.', null],
-  offer:       ['now and then', 'I may write a question beside something. Pinch if you want the answer.', null],
-  done:        ['now for real', 'Pinch at anything you are curious about, then just talk. Two quick pinches stop me.', 'wait'],
+const TUTP = { // step: [title, written out in the joined-up hand; a few words under it; drawing; the step a correction returns to]. From 'pinch' on it is practice: nothing is sent. The steps in TUT_VO are also spoken (showcase.json, "lines"), so the words on show can be few
+  intro1:      ['telestrator', '', 'i1'],
+  how:         ['your turn', 'three quick moves', null],
+  pinch:       ['pinch', 'once, then drop your hand', 'pinch'],
+  quicker:     ['quicker', 'just a tap', 'pinch', 'pinch'],
+  still:       ['stay put', 'no need to reach', 'pinch', 'pinch'],
+  handdown:    ['hand down', 'so I can see past it', 'drop'],   /* not a correction: the tap was right, it only waits for the hand to go */
+  right1:      ["that's it", '', null],
+  hold:        ['hold to ask', 'pinch, hold, speak, let go', 'speak'],
+  hearing:     ['listening', 'let go when you are done', 'speak', 'hold'],
+  unheard:     ["didn't catch that", 'speak while you hold', 'speak', 'hold'],
+  louder:      ['a little louder', '', 'speak', 'hold'],
+  keepholding: ['keep holding', 'while you talk', 'speak', 'hold'],
+  right2:      ['heard you', '', null],
+  loop:        ['circle it', 'hold, and ring the apple', 'loop'],
+  drawloop:    ['keep it pinched', 'and move round the apple', 'loop', 'loop'],
+  round:       ['round the apple', '', 'loop', 'loop'],
+  right3:      ['exactly', '', null],
+  offer:       ['now and then', "I'll offer a question: pinch to hear it", null],
+  done:        ['now for real', 'pinch at anything', 'wait'],
 };
+const TUT_VO = ['how', 'pinch', 'hold', 'loop', 'offer', 'done'];
+function tutSay(id) { /* one of the tutorial's spoken lines, each said once */ if (!PREF.voice || (TUT.said || (TUT.said = {}))[id]) return Promise.resolve(); TUT.said[id] = true; return fetch('tutvoice', { method: 'POST', body: JSON.stringify({ id, test: Q.get('test') ? true : undefined }) }).then(r => r.json()).then(r => { if (r && r.audio && TUT.on) { S.audEst[r.audio] = r.est; return playAudio(r.audio); } }).catch(() => {}); }
 const TUT_HIGH = ['intro1', 'demo', 'how'];   // the opening sits nearer the middle of his view; the practice sits low, out of the way of his hand
 const TU = .115;   // the size of the small drawings, in metres per unit
 const tutBase = () => TUT.step === 'handdown' ? 'pinch' : (TUTP[TUT.step] && TUTP[TUT.step][3]) || TUT.step;
@@ -1060,12 +1077,13 @@ function tutRound(k) { // did his stroke go round the apple, as he sees it? the 
   const o = TUT.target; if (!o || !k || !k.dirs || k.dirs.length < 6) return false; const c = o.g.position.clone().sub(S.headPos).normalize(), rt = new V3().crossVectors(c, new V3(0, 1, 0)).normalize(), upv = new V3().crossVectors(rt, c); let sweep = 0, prev = null, far = 0;
   for (const d of k.dirs) { const x = d.dot(rt), y = d.dot(upv), a = Math.atan2(y, x); far = Math.max(far, Math.hypot(x, y)); if (prev !== null) { let da = a - prev; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; sweep += da; } prev = a; }
   crumb('tutorial: his ring', { sweep_deg: Math.round(sweep * 57.3), widest_deg: Math.round(far * 57.3), points: k.dirs.length }); return Math.abs(sweep) > 4 && far < .8; }
-function tutStep(name) { const was = tutBase(), wasHigh = TUT_HIGH.includes(TUT.step); TUT.step = name; TUT.since = S.now; if (name !== 'handdown') TUT.tapAt = 0; if (wasHigh !== TUT_HIGH.includes(name)) TUT.seat = null; const P = TUTP[name], fix = !!(P && P[3]);
-  if (P) tutPanel(P[0], P[1], P[2], name.startsWith('right') || name === 'done' ? PALS[3] : (fix && name !== 'hearing' ? PALS[2] : PALS[0]), tutBase() === was);
+function tutStep(name) { if (TUT_VO.includes(name)) tutSay(name); if (name.startsWith('right')) motif('yes'); if (name === 'done') { motif('done'); sndStop('music', 2.5); }
+  const was = tutBase(), wasHigh = TUT_HIGH.includes(TUT.step); TUT.step = name; TUT.since = S.now; if (name !== 'handdown') TUT.tapAt = 0; if (wasHigh !== TUT_HIGH.includes(name)) TUT.seat = null; const P = TUTP[name], fix = !!(P && P[3]);
+  if (!P) tutClear(); else tutPanel(P[0], P[1], P[2], name.startsWith('right') || name === 'done' ? PALS[3] : (fix && name !== 'hearing' ? PALS[2] : PALS[0]), tutBase() === was);
   if (TUT.art) TUT.art.live = name === 'hearing'; if (fix && name !== 'hearing') blip(300, .09, .05); tutTarget(tutBase() === 'loop'); crumb('tutorial: ' + name); }
-function tutStart() { Object.assign(TUT, { on: true, seat: null, asked: false, demoOn: false, idle: 0, tapAt: 0, fresh: true, wokeAt: 0 }); TUT.step = ''; tutStep('intro1'); /* Claude still waking: the waking notes play first, and the opening begins when it is there */ if (HAND3.state !== 'ready') loadHand().then(ok => { if (ok && TUT.on && TUTP[TUT.step] && ['pinch', 'speak', 'loop', 'wait'].includes(TUTP[TUT.step][2])) { TUT.artKind = null; tutStep(TUT.step); } }); }
+function tutStart() { Object.assign(TUT, { on: true, seat: null, asked: false, demoOn: false, booted: false, vo: 0, said: {}, idle: 0, tapAt: 0, fresh: true, wokeAt: 0 }); TUT.step = ''; tutStep('intro1'); /* Claude still waking: the waking notes play first, and the opening begins when it is there */ if (HAND3.state !== 'ready') loadHand().then(ok => { if (ok && TUT.on && TUTP[TUT.step] && ['pinch', 'speak', 'loop', 'wait'].includes(TUTP[TUT.step][2])) { TUT.artKind = null; tutStep(TUT.step); } }); }
 function beginnerNow() { if (!S.tutDoneAt || S.now - S.tutDoneAt > 300) return undefined; S.tutLooks = (S.tutLooks || 0) + 1; return S.tutLooks <= 2 ? true : undefined; }   // only the first two looks after the tutorial are a beginner's: in one session all seven were marked so, and answers were kept simple throughout
-function tutEnd(msg) { if (TUT.on) { S.tutDoneAt = S.now; S.tutLooks = 0; if (TUT.step === 'demo') { S.film = (S.film || 0) + 1; stopVoice(); } } TUT.on = false; TUT.step = ''; tutClear(); tutTarget(false); if (msg) penSay(msg, null, 1.6); }
+function tutEnd(msg) { sndStop('music', 1.5); if (TUT.on) { S.tutDoneAt = S.now; S.tutLooks = 0; if (TUT.step === 'demo') { S.film = (S.film || 0) + 1; stopVoice(); } } TUT.on = false; TUT.step = ''; tutClear(); tutTarget(false); if (msg) penSay(msg, null, 1.6); }
 const tutHandUp = () => { if (S.mode !== 'xr' || !S.rays) return false; for (const r of S.rays.values()) if (r.tip && S.now - r.t < .4 && r.tip.clone().sub(S.headPos).angleTo(S.headDir) < .5) return true; return false; };
 function tutCheer(pr, quiet) { // he did it: sparkles round his own hand, and a bright note (the second note comes with "that's right")
   let at = null; if (pr && pr.src && S.rays) { const r = S.rays.get(pr.src); if (r) at = (r.tip && r.thumb) ? r.tip.clone().add(r.thumb).multiplyScalar(.5) : (r.tip || null); } if (!at && pr && pr.ray && S.mode === 'xr') at = pr.ray.tip || null;
@@ -1085,7 +1103,9 @@ function tutJudge(pr, i) { // called when he lets go during the practice. The mo
 function tickTut(now, dt) {
   if (!TUT.on) return; if (TUT.fresh) { TUT.fresh = false; TUT.since = now; }   // the clock for the first scene starts with the first frame that shows it
   const s = TUT.step, age = now - TUT.since, P = TUTP[s];
-  if (s === 'intro1') { if (age > 3.8) tutStep('demo'); }
+  if (s === 'intro1') { /* a boot moment first: the name writes itself to a small motif while the browser's own camera and microphone signs fade; then one spoken line on what this is */
+    if (!TUT.booted) { TUT.booted = true; sndPlay('boot', { vol: .6 }); sndPlay('tutorial', { loop: true, vol: .13, keep: 'music', at: 2.6, fade: 2 }); }
+    if (age > 2.9 && !TUT.vo) { TUT.vo = 1; tutSay('intro').then(() => { TUT.vo = 2; }); } if ((TUT.vo === 2 && age > 4.5) || age > 13) tutStep('demo'); }
   else if (s === 'demo') { /* a few pre-made examples play, drawn and spoken as a real answer would be (showcase.json on the Mac); then on to the practice */
     if (age > 1.2) TUT.show = 0; const next = () => { S.film = (S.film || 0) + 1; stopVoice(); for (const G of S.groups) retire(G); tutStep('how'); };
     if (!TUT.asked) { TUT.asked = true; fetch('showcase', { method: 'POST', body: JSON.stringify({ test: Q.get('test') ? true : undefined }) }).catch(() => {}); }
@@ -1124,7 +1144,7 @@ function glyphBuild(ch) { while (ch.m.children.length) { const c = ch.m.children
 T.chips = chips; T.PREF = PREF;
 function svgOf(id) { const d = GLYPH[id]().map(l => 'M' + l.map(q => (q[0] * 10).toFixed(1) + ' ' + (-q[1] * 10).toFixed(1)).join(' L')).join(' '); return `<svg viewBox="-11 -11 22 22" width="26" height="26"><path d="${d}" fill="none" stroke="${id === 'pause' && S.paused ? '#fff' : '#ffe14a'}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>`; }
 function refreshChips() { chips.forEach(glyphBuild); document.querySelectorAll('#bar button').forEach(b => { b.innerHTML = svgOf(b.dataset.c); }); }
-function placeDock(snap) { const f = S.headDir.clone(); f.y = 0; if (f.lengthSq() < 1e-4) return; f.normalize(); const [tx, ty] = viewTan(), yaw = Math.min(.34, Math.atan(tx) * .66), pitch = clamp(Math.atan(ty) * 1.96, .58, .78);   // just under the bottom edge of his view: he dips his head a little to find them
+function placeDock(snap) { const f = S.headDir.clone(); f.y = 0; if (f.lengthSq() < 1e-4) return; f.normalize(); const [tx, ty] = viewTan(), yaw = Math.min(.34, Math.atan(tx) * .66), pitch = clamp(Math.atan(ty) * 2.3, .74, .95);   /* well under the bottom edge of his view: he dips his head to find them (run 20: at the old height a pinch with the hand down pressed one by accident) */
   const dir = f.clone().applyAxisAngle(new V3(0, 1, 0), yaw), to = S.headPos.clone().addScaledVector(dir, Math.cos(pitch)).add(new V3(0, -Math.sin(pitch), 0)); dock.userData.to = to; dock.userData.yaw = f; if (snap) dock.position.copy(to); }
 function tickDock(now, dt) {
   if (S.mode !== 'xr') { dock.visible = false; return; } dock.visible = true;
@@ -1133,11 +1153,11 @@ function tickDock(now, dt) {
   dock.position.lerp(dock.userData.to, Math.min(1, dt * 5)); dock.lookAt(S.headPos);
   const near = dock.position.clone().sub(S.headPos).angleTo(S.headDir) < .3; let hover = null, best = .085, byHand = false; const w = new V3();   // a generous target: the nearest sign within about five degrees
   for (const ch of chips) { ch.m.getWorldPosition(w); let ang = w.clone().sub(S.headPos).angleTo(S.headDir) * 1.1, hand = false;                       // looking at it counts
-    if (S.rays) for (const r of S.rays.values()) if (now - r.t < .4) { const a = w.clone().sub(r.o).angleTo(r.d); if (a < ang) { ang = a; hand = true; } }  // so does pointing at it
+    if (S.rays && near) for (const r of S.rays.values()) if (now - r.t < .4) { const a = w.clone().sub(r.o).angleTo(r.d) * 1.3; if (a < ang) { ang = a; hand = true; } }  /* so does pointing at it, but only once he has dipped his head toward the menu */
     if (ch === S.hoverRaw) ang *= .7;                                                                            // the one already under him holds on a little, so a shaky hand does not flicker between two
     if (ang < best) { best = ang; hover = ch; byHand = hand; } }
   if (hover !== S.hoverRaw) { S.hoverRaw = hover; S.hoverSince = now; }
-  S.hover = hover && (byHand || now - S.hoverSince > .35) ? hover : null;                                        // a look must rest on it a moment before a pinch counts
+  S.hover = hover && now - S.hoverSince > (byHand ? .3 : .35) ? hover : null;                                        // a look must rest on it a moment before a pinch counts
   for (const ch of chips) { ch.hot += ((ch === S.hover ? 1 : (ch === hover ? .4 : 0)) - ch.hot) * Math.min(1, dt * 10); const o = (near ? .7 : .3) + .3 * ch.hot; ch.m.traverse(n => { if (n.material) n.material.opacity = o; }); ch.m.scale.setScalar(1 + .45 * ch.hot); }
   const want = S.hover ? S.hover.def.id + ':' + dockName(S.hover.def.id) : '', tp = dock.userData.tip;   // its name, written above it in the same hand: what a pinch will do now
   if (tp && tp.key !== want && !tp.goneAt) tp.goneAt = now; if (tp && tp.goneAt && now - tp.goneAt > .25) { dock.remove(tp.so.g); dispose(tp.so.g); dock.userData.tip = null; }
@@ -1166,8 +1186,25 @@ function sfx(name) { // tiny synthesised sounds to go with a drawing; quiet, ins
     const noise = (dur, f0, f1, q, vol, at, type) => { const n = Math.ceil(AC.sampleRate * dur), buf = AC.createBuffer(1, n, AC.sampleRate), d = buf.getChannelData(0), a = t + (at || 0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; const src = AC.createBufferSource(); src.buffer = buf; const f = AC.createBiquadFilter(); f.type = type || 'bandpass'; f.Q.value = q || 1; f.frequency.setValueAtTime(f0, a); f.frequency.exponentialRampToValueAtTime(f1, a + dur); const g = AC.createGain(); g.gain.setValueAtTime(0, a); g.gain.linearRampToValueAtTime(vol || 1, a + dur * .25); g.gain.exponentialRampToValueAtTime(.001, a + dur); src.connect(f).connect(g).connect(out); src.start(a); };
     const K = { click: () => { noise(.03, 3000, 2000, 2, 1.2); tone(1800, 900, .03, 'square', .25); }, snap: () => { noise(.02, 4000, 2500, 2, 1.4); tone(500, 140, .09, 'sine', 1); }, pop: () => tone(420, 150, .09, 'sine', 1.2), tick: () => tone(1250, 1100, .035, 'sine', .7), ding: () => { tone(880, 876, .7, 'sine', .7); tone(1320, 1316, .5, 'sine', .35); },
       whoosh: () => noise(.55, 300, 2400, .8, 1.3), wind: () => noise(1.5, 400, 900, .6, .8), spark: () => { noise(.12, 5000, 7000, 3, 1.2, 0, 'highpass'); noise(.08, 6000, 4000, 3, .9, .1, 'highpass'); }, hum: () => { tone(60, 60, 1.1, 'sine', 1.4); tone(120, 120, 1.1, 'sine', .5); }, rise: () => tone(260, 780, .45, 'sine', .8), fall: () => tone(700, 220, .45, 'sine', .8),
-      bubble: () => { tone(300, 720, .09, 'sine', .9); tone(380, 900, .08, 'sine', .7, .12); }, thud: () => tone(110, 45, .18, 'sine', 1.6), drip: () => tone(1400, 500, .06, 'sine', .9), creak: () => tone(180, 240, .5, 'sawtooth', .25) }; if (K[name]) K[name](); } catch (e) {}
+      bubble: () => { tone(300, 720, .09, 'sine', .9); tone(380, 900, .08, 'sine', .7, .12); }, thud: () => tone(110, 45, .18, 'sine', 1.6), drip: () => tone(1400, 500, .06, 'sine', .9), bounce: () => { [0, .3, .52, .66, .75].forEach((a, i) => tone(190 - i * 14, 80, .11 - i * .012, 'sine', 1.5 - i * .26, a)); }, chime: () => { tone(1320, 1316, 1.1, 'sine', .6); tone(1980, 1976, .8, 'sine', .3, .02); }, sparkle: () => { [2100, 2800, 2400, 3300].forEach((f, i) => tone(f, f * .98, .16, 'sine', .45, i * .07)); }, heartbeat: () => { tone(70, 45, .12, 'sine', 1.8); tone(62, 40, .14, 'sine', 1.5, .22); }, knock: () => { tone(320, 180, .05, 'triangle', 1.2); tone(300, 170, .05, 'triangle', 1.1, .16); }, zap: () => tone(1800, 200, .18, 'sawtooth', .35), swell: () => noise(1.2, 300, 3000, .7, 1.1), splash: () => { noise(.35, 1800, 500, .8, 1.2); tone(500, 200, .1, 'sine', .5); }, tap: () => tone(700, 500, .03, 'triangle', .9), creak: () => tone(180, 240, .5, 'sawtooth', .25) }; if (K[name]) K[name](); } catch (e) {}
 }
+/* ---------- music. Composed for this (sounds/make.py) and played from files: a boot motif, the tutorial's underscore, short motifs a watcher may call by name; and tunes a watcher writes itself, played on sampled instruments */
+const SND = { buf: {}, wait: {}, on: {}, motifs: ['wonder', 'reveal', 'past', 'suspense', 'playful', 'calm', 'yes', 'done', 'sad', 'grand'],
+  inst: { kalimba: [60, 96, 0], celesta: [60, 96, 0], glock: [72, 102, 0], musicbox: [60, 96, 0], marimba: [48, 84, 0], xylo: [60, 96, 0], harp: [36, 84, 0], pizz: [36, 72, 0], piano: [36, 90, 0], harpsichord: [48, 84, 0], guitar: [40, 76, 0], flute: [60, 90, 1], clarinet: [50, 80, 1], cello: [36, 66, 1], strings: [36, 84, 1] } };
+function sndBus() { if (!SND.bus) { SND.bus = AC.createGain(); SND.bus.connect(AC.destination); } return SND.bus; }
+function sndHush() { /* two quick pinches: whatever music an answer brought stops with it (the tutorial's own underscore is not an answer's, and stays) */ const b = SND.bus; SND.bus = null; if (!b) return; try { const t = AC.currentTime; b.gain.setValueAtTime(b.gain.value, t); b.gain.linearRampToValueAtTime(0, t + .18); setTimeout(() => { try { b.disconnect(); } catch (e) {} }, 400); } catch (e) {} }
+function sndLoad(name) { if (SND.buf[name]) return Promise.resolve(SND.buf[name]); if (!AC) return Promise.resolve(null); return SND.wait[name] || (SND.wait[name] = fetch('sounds/' + name + '.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject(new Error('missing'))).then(ab => AC.decodeAudioData(ab)).then(b => (SND.buf[name] = b)).catch(() => null)); }
+function sndPlay(name, o) { o = o || {}; if (!AC || !PREF.voice) return; sndLoad(name).then(b => { if (!b || (o.keep && SND.on[o.keep])) return; const src = AC.createBufferSource(), g = AC.createGain(), t = AC.currentTime + (o.at || 0); src.buffer = b; src.loop = !!o.loop; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(o.vol === undefined ? .55 : o.vol, t + (o.fade || .02)); src.connect(g).connect(o.keep ? AC.destination : sndBus()); src.start(t); if (o.keep) SND.on[o.keep] = { src, g }; }); }
+function sndStop(keep, fade) { const q = SND.on[keep]; if (!q) return; SND.on[keep] = null; try { const t = AC.currentTime; q.g.gain.cancelScheduledValues(t); q.g.gain.setValueAtTime(q.g.gain.value, t); q.g.gain.linearRampToValueAtTime(0, t + (fade || 1.2)); q.src.stop(t + (fade || 1.2) + .05); } catch (e) {} }
+function motif(name) { name = str(name, 20); if (SND.motifs.includes(name)) sndPlay('m-' + name, { vol: .5 }); }
+function tune(spec) { /* a tune written on the spot: "kalimba D5 F#5 A5:2", or several such lines to sound together. A note is a name and octave, ":beats" after it (1 if left out), r a rest, + joins notes into a chord */
+  if (!AC || !PREF.voice || !spec) return; try { const o = typeof spec === 'object' && !Array.isArray(spec) ? spec : { parts: spec }, parts = (Array.isArray(o.parts) ? o.parts : [o.parts || o.notes]).filter(q => typeof q === 'string').slice(0, 4), beat = clamp(num(o.beat, .24), .06, 1.5), vol = clamp(num(o.vol, 1), .1, 1.6) * .42, PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }, notes = [], need = new Set();
+    const midi = n => { const m = /^([A-Ga-g])([#b]?)(-?\d)$/.exec(n); return m ? 12 * (+m[3] + 1) + PC[m[1].toUpperCase()] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) : null; };
+    for (const line of parts) { const toks = line.trim().split(/\s+/); let inst = 'kalimba', t = 0; if (SND.inst[toks[0].replace(':', '')]) inst = toks.shift().replace(':', ''); const I = SND.inst[inst];
+      for (const tok of toks.slice(0, 64)) { if (tok === '|') continue; const [nm, b] = tok.split(':'), len = clamp(num(parseFloat(b), 1), .1, 16) * beat; if (nm !== 'r') for (const one of nm.split('+')) { const p = midi(one); if (p === null) continue; const sp = clamp(I[0] + Math.round((p - I[0]) / 6) * 6, I[0], I[0] + Math.floor((I[1] - I[0]) / 6) * 6); need.add('i-' + inst + '-' + sp); notes.push({ t, len, p, sp, inst, long: I[2] }); } t += len; if (t > 14) break; } }
+    if (!notes.length) return; Promise.all([...need].map(sndLoad)).then(() => { const t0 = AC.currentTime + .06 + clamp(num(o.at, 0), 0, 10);
+      for (const n of notes) { const b = SND.buf['i-' + n.inst + '-' + n.sp]; if (!b) continue; const src = AC.createBufferSource(), g = AC.createGain(), a = t0 + n.t; src.buffer = b; src.playbackRate.value = Math.pow(2, (n.p - n.sp) / 12); g.gain.setValueAtTime(vol, a); if (n.long) { g.gain.setValueAtTime(vol, a + Math.max(.05, n.len - .04)); g.gain.linearRampToValueAtTime(0, a + n.len + .18); } src.connect(g).connect(sndBus()); src.start(a); src.stop(a + (n.long ? n.len + .25 : Math.max(n.len, .2) + 2.2)); } }); } catch (e) { console.warn('tune', e); } }
+T.SND = SND; T.tune = tune; T.motif = motif;
 function duck(on) { S.ducked = !!on; try { if (S.voiceEl) S.voiceEl.volume = on ? .1 : 1; } catch (e) {} }
 function stopVoice() { S.audioGen = (S.audioGen || 0) + 1; try { voiceSrc && voiceSrc.stop(); } catch (e) {} voiceSrc = null; S.voiceUntil = 0; try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) {} }
 S.aud = {}; S.audSay = {}; S.audEst = {};   /* audEst: about how long each line lasts, for a line that starts playing while it is still arriving */
@@ -1325,15 +1362,28 @@ async function secondLook(id, P) {
     if (r.swapped || r.offered) { blip(1320, .05, .035); setTimeout(() => blip(1760, .07, .035), 90); penSay('took a second look', 'eyes', 2.6); } P2.canvas = null; P.sent = null;
   } catch (e) { crumb('second picture failed', { err: String(e).slice(0, 120) }); } }
 T.handCover = handCover; T.secondLook = secondLook; T.NOTE = NOTE; T.PALS = PALS; T.scriptObj = scriptObj; T.stopAll = stopAll;
-(function startPage() { // the start page: the name written out in the same light, with a few faint doodles in the dark behind it
-  const c = $('title'), sky = $('sky'); if (!c || !window.SCRIBE) return; const pal = PALS[0], col = f => { f = clamp(f, 0, 1) * (pal.length - 1); const i = Math.min(pal.length - 2, Math.floor(f)), k = f - i; return 'rgb(' + [0, 1, 2].map(j => Math.round(pal[i][j] + (pal[i + 1][j] - pal[i][j]) * k)).join(',') + ')'; };
-  const paint = (x, strokes, ox, oy, sc, lw, upto, x0, x1, alpha) => { x.lineCap = 'round'; x.lineJoin = 'round'; for (const pass of [[lw * 4.2, .045], [lw * 2.3, .1], [lw, 1], [lw * .3, .6]]) { let n = 0; x.globalAlpha = pass[1] * (alpha || 1); x.lineWidth = pass[0];
+(function startPage() { // the start page: everything on it is drawn by the same pen of light as in the glasses: the name, one line, and the word "start" with a ring thrown round it
+  const c = $('title'), sky = $('sky'); if (!c || !window.SCRIBE) return; const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const colOf = pal => f => { f = clamp(f, 0, 1) * (pal.length - 1); const i = Math.min(pal.length - 2, Math.floor(f)), k = f - i; return 'rgb(' + [0, 1, 2].map(j => Math.round(pal[i][j] + (pal[i + 1][j] - pal[i][j]) * k)).join(',') + ')'; };
+  const paint = (x, strokes, ox, oy, sc, lw, upto, x0, x1, alpha, pal) => { const col = colOf(pal || PALS[0]); x.lineCap = 'round'; x.lineJoin = 'round'; for (const pass of [[lw * 4.2, .045], [lw * 2.3, .1], [lw, 1], [lw * .3, .6]]) { let n = 0; x.globalAlpha = pass[1] * (alpha || 1); x.lineWidth = pass[0];
       for (const st of strokes) { if (n >= upto) break; if (st.length === 1) { x.beginPath(); x.arc(ox + st[0][0] * sc, oy - st[0][1] * sc, pass[0] * .62, 0, 7); x.fillStyle = pass[0] < lw ? '#fff' : col((st[0][0] - x0) / (x1 - x0)); x.fill(); n++; continue; }
         for (let i = 1; i < st.length && n < upto; i++, n++) { x.beginPath(); x.moveTo(ox + st[i - 1][0] * sc, oy - st[i - 1][1] * sc); x.lineTo(ox + st[i][0] * sc, oy - st[i][1] * sc); x.strokeStyle = pass[0] < lw ? '#fff' : col((st[i][0] - x0) / (x1 - x0)); x.stroke(); } } } x.globalAlpha = 1; };
-  const W0 = SCRIBE.write('telestrator'), sc = 46, pad = 30, w = W0.w * sc + pad * 2, h = 2.9 * sc + pad, dpr = Math.min(2, window.devicePixelRatio || 1), total = W0.strokes.reduce((a, q) => a + Math.max(1, q.length - 1), 0); c.width = w * dpr; c.height = h * dpr; c.style.width = w + 'px'; const x = c.getContext('2d'); x.scale(dpr, dpr); const t0 = performance.now();
-  (function frame() { const k = clamp((performance.now() - t0 - 350) / 2300, 0, 1), e = .5 * k + .5 * k * k * (3 - 2 * k); x.clearRect(0, 0, w, h); paint(x, W0.strokes, pad, 2.2 * sc, sc, 4.2, Math.round(e * total), 0, W0.w); if (k < 1 && !S.started) requestAnimationFrame(frame); })();
-  try { const r = sky.getBoundingClientRect(), d2 = Math.min(2, window.devicePixelRatio || 1); sky.width = r.width * d2; sky.height = r.height * d2; const y = sky.getContext('2d'); y.scale(d2, d2); const spots = [['bulb', .1, .2, 30], ['eyes', .9, .36, 24], ['snail', .13, .8, 26], ['plane', .87, .78, 30], ['sparkle', .84, .1, 22], ['cup', .31, .93, 22], ['lens', .05, .5, 22], ['star', .95, .58, 18]];
-    for (const q of spots) { const st = SCRIBE.doodle(q[0]); y.save(); y.translate(q[1] * r.width, q[2] * r.height); y.rotate((q[1] - .5) * .5); paint(y, st, 0, 0, q[3], 2.2, 1e9, -1.6, 1.6, .5); y.restore(); } } catch (e) {}
+  const count = strokes => strokes.reduce((a, q) => a + Math.max(1, q.length - 1), 0), ease = k => .5 * k + .5 * k * k * (3 - 2 * k), t0 = performance.now();
+  const written = (el, text, sc, lw, pal, delay, dur) => { /* a line of handwriting on its own canvas, written out once */ if (!el) return; const W0 = SCRIBE.write(text), pad = sc * .7, w = W0.w * sc + pad * 2, h = 2.9 * sc + pad, total = count(W0.strokes); el.width = w * dpr; el.height = h * dpr; el.style.width = w + 'px'; const x = el.getContext('2d'); x.scale(dpr, dpr);
+    (function frame() { const k = clamp((performance.now() - t0 - delay) / dur, 0, 1); x.clearRect(0, 0, w, h); paint(x, W0.strokes, pad, 2.2 * sc, sc, lw, Math.round(ease(k) * total), 0, W0.w, 1, pal); if (k < 1 && !S.started) requestAnimationFrame(frame); })(); };
+  written(c, 'telestrator', 50, 4.4, PALS[0], 350, 2300);
+  written($('tag'), 'look at something. ask. watch it drawn.', 15, 1.7, [[255, 246, 228], [255, 222, 200]], 2300, 2100);
+  written($('startWord'), 'start', 30, 3, [[255, 244, 224], [255, 214, 226]], 3300, 600);
+  { const el = $('ring'), btn = $('goAR'); if (el && btn) { const w = 340, h = 150, pts = []; el.width = w * dpr; el.height = h * dpr; const x = el.getContext('2d'); x.scale(dpr, dpr);   /* the ring: one loose loop and a little more, as the pen throws it round a thing */
+      for (let i = 0; i <= 96; i++) { const f = i / 96, a = -2.5 + f * Math.PI * 2 * 1.09, g = 1 + .05 * f, wob = 1 + .018 * Math.sin(f * 17); pts.push([Math.cos(a) * 128 * g * wob, Math.sin(a) * 44 * g * wob + 3 * Math.sin(f * 5)]); }
+      (function frame() { const now = performance.now(), k = clamp((now - t0 - 3900) / 900, 0, 1), breathe = .82 + .18 * Math.sin((now - t0) / 900); x.clearRect(0, 0, w, h); x.save(); x.translate(w / 2, h / 2 - 6); x.rotate(-.035); paint(x, [pts], 0, 0, 1, 3.1, Math.round(ease(k) * 96), -130, 130, btn.disabled ? .5 : breathe, PALS[0]); x.restore(); if (!S.started) requestAnimationFrame(frame); })(); } }
+  document.querySelectorAll('label.opt').forEach((lab, i) => { const el = lab.querySelector('canvas'), inp = lab.querySelector('input'); if (!el || !inp) return; el.width = el.height = 26 * dpr; const x = el.getContext('2d'); x.scale(dpr, dpr);   /* each setting: a small ring from the pen, and a tick in it when it is on */
+    const ring = []; for (let k = 0; k <= 30; k++) { const a = -1.9 + k / 30 * Math.PI * 2.08; ring.push([Math.cos(a) * 9.5 * (1 + .03 * Math.sin(k)), Math.sin(a) * 9.5]); } const tick = [[-5, 0], [-1.5, -4.5], [6.5, 6]];
+    const draw = () => { x.clearRect(0, 0, 26, 26); paint(x, [ring], 13, 13, 1, 1.5, 1e9, -10, 10, inp.checked ? .95 : .4, PALS[(i + 1) % PALS.length]); if (inp.checked) paint(x, [tick], 13, 13, 1, 2, 1e9, -6, 7, 1, [[255, 255, 255], [255, 236, 210]]); }; inp.addEventListener('change', draw); lab.redraw = draw; draw(); });
+  { const more = $('more'), opts = $('opts'); if (more && opts) more.onclick = () => { opts.hidden = !opts.hidden; more.setAttribute('aria-expanded', String(!opts.hidden)); more.textContent = opts.hidden ? 'Settings' : 'Hide settings'; }; }
+  { const sel = $('optVoiceId'), box = $('voices'), says = $('voiceSays'); if (sel && box) { const show = () => box.querySelectorAll('button').forEach(b => { const on = b.dataset.v === sel.value; b.classList.toggle('on', on); if (on && says) says.textContent = b.dataset.d || ''; }); box.querySelectorAll('button').forEach(b => { b.onclick = () => { sel.value = b.dataset.v; if (sel.onchange) sel.onchange(); show(); }; }); T.voiceShow = show; setTimeout(show, 0); } }
+  try { const r = sky.getBoundingClientRect(); sky.width = r.width * dpr; sky.height = r.height * dpr; const y = sky.getContext('2d'); y.scale(dpr, dpr); const spots = [['bulb', .1, .2, 30], ['eyes', .9, .36, 24], ['snail', .13, .8, 26], ['plane', .87, .78, 30], ['sparkle', .84, .1, 22], ['cup', .31, .93, 22], ['lens', .05, .5, 22], ['star', .95, .58, 18]];
+    for (const q of spots) { const st = SCRIBE.doodle(q[0]); y.save(); y.translate(q[1] * r.width, q[2] * r.height); y.rotate((q[1] - .5) * .5); paint(y, st, 0, 0, q[3], 2.2, 1e9, -1.6, 1.6, .5, PALS[0]); y.restore(); } } catch (e) {}
 })(); T.penNote = penNote; T.penSay = penSay; T.puff = puff; T.engagedNow = engagedNow;
 function tickRing(now) {
   if (!CFG.ring || !S.started || !vid.videoWidth || S.wantBinding || now - RING.last < RING.every) return;
@@ -1583,7 +1633,7 @@ function earReset() { // forget everything heard so far and let go of the old mi
 function micNote(why) { try { const t = S.mic && S.mic.getAudioTracks()[0]; crumb('microphone: ' + why, t ? { label: (t.label || '').slice(0, 40), muted: t.muted, state: t.readyState, enabled: t.enabled, rate: (t.getSettings() || {}).sampleRate, ac: AC ? AC.state : null } : { none: true }); if (t && !t.noted) { t.noted = true; t.onmute = () => crumb('microphone: the glasses muted it'); t.onunmute = () => crumb('microphone: unmuted'); t.onended = () => crumb('microphone: the track ended'); } } catch (e) {} }
 async function micReopen() { // the microphone is giving pure silence (another page or app may hold it): let go of it and ask for it afresh
   if (EAR.reopening || (EAR.reopens || 0) >= 4 || performance.now() - (EAR.reopenAt || -1e9) < 15000 || !navigator.mediaDevices) return; EAR.reopenAt = performance.now(); EAR.reopening = true; EAR.reopens = (EAR.reopens || 0) + 1; if (!EAR.saidDead && S.started) { EAR.saidDead = true; try { penSay("i can't hear the microphone", 'lens', 3.4); } catch (e) {} }   /* said once, in the room: another app (a screen recording, a call) may be holding it */ micNote('silent, opening it again (try ' + EAR.reopens + ')');
-  try { const st = await navigator.mediaDevices.getUserMedia({ audio: true }); earReset(); S.mic = st; micNote('reopened'); } catch (e) { crumb('microphone: could not reopen', { err: String(e).slice(0, 80) }); } EAR.reopening = false; }
+  try { const plain = EAR.reopens % 2 === 1, st = await navigator.mediaDevices.getUserMedia({ audio: plain ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false } : true }); earReset(); S.mic = st; micNote(plain ? 'reopened, unprocessed (another way in, in case something else holds the usual one)' : 'reopened'); } catch (e) { crumb('microphone: could not reopen', { err: String(e).slice(0, 80) }); } EAR.reopening = false; }
 function earStart() { // begin a new piece
   if (!(S.mic && window.MediaRecorder) || EAR.off || Q.get('ear') === '0') return;
   try { const type = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find(t => MediaRecorder.isTypeSupported(t)) || '', c = { chunks: [], t0: performance.now(), mr: new MediaRecorder(S.mic, type ? { mimeType: type, audioBitsPerSecond: 32000 } : undefined) };
@@ -1783,28 +1833,25 @@ function eraseDo(what) { // Claude rubs out what it drew: everything ("all"), or
   for (const G of S.groups) if (G.born >= 0) for (const b of G.items) if (b.name && names.includes(b.name) && !b.gone) b.life = Math.max(.01, Math.min(b.life || 1e9, (S.now - G.born) - b.t0)); }
 function stopAll(why) { // stop: whatever is being thought about, said or drawn ends here, and anything waiting its turn is dropped. It is made plain that this happened, and why, because two quick pinches can be made by accident.
   for (const id of new Set([S.curLook, S.nextUp, S.lastLookId, S.askLook, ...S.queued.keys()].filter(q => typeof q === 'string'))) { S.cancelled.add(id); fetch('cancel?look=' + id, { method: 'POST', body: '{}' }).catch(() => {}); }
-  const was = !!S.unasked; offerEnd(); S.queued.clear(); S.nextUp = null; S.waitingFor = null; S.lastAsk = null; S.unasked = false; S.guideTo = null; S.stopAt = performance.now(); duck(false); stopVoice(); S.film = (S.film || 0) + 1; inkClear();
+  const was = !!S.unasked; offerEnd(); S.queued.clear(); S.nextUp = null; S.waitingFor = null; S.lastAsk = null; S.unasked = false; S.guideTo = null; S.stopAt = performance.now(); S.stopNow = S.now; duck(false); stopVoice(); sndHush(); S.film = (S.film || 0) + 1; inkClear();
   for (const G of S.groups) { if (G.born >= 0 && !G.retired) { try { const c = new THREE.Box3().setFromObject(G.g).getCenter(new V3()); if (isFinite(c.x)) burst(world, c, .05, { face: true, three: true, sparks: 12, life: 1.0, color: 0xfff0cc }); } catch (e) {} } retire(G); }   // the drawings let go: a breath of sparks where each was, and they fade
   pluck(784, .05, .2); setTimeout(() => pluck(523, .05, .32), 130); if (was) S.skips = Math.max(S.skips || 0, 4);   // two falling notes. An unasked remark he stopped: offer fewer for a while
   if (S.started) { const a = NOTE.aim; NOTE.aim = null; if (NOTE.cur && !NOTE.cur.puffAt) puff(NOTE.cur, true); S.note = { text: 'stopped', at: S.now }; try { NOTE.cur = penNote('stopped', null, { quick: true, one: true, hold: 2.2, slot: 0 }); } catch (e) {} S.stopTold = (S.stopTold || 0) + 1; if (S.stopTold <= 3 && window.SCRIBE) setTimeout(() => { try { if (S.started) penNote('two quick pinches do that', null, { quick: true, one: true, hold: 2.4, slot: 0, dy: -3, size: .0145, pal: NOTE.pal || 0 }); } catch (e) {} }, 550); NOTE.aim = a; }   // the first few times it also says what did it
   crumb('stopped', { why, unasked: was }); }
-function engagedNow() { return (TUT.on && TUT.step === 'intro1') || !!S.waitingFor || filmOn() || performance.now() < (S.voiceUntil || 0) + 700 || S.now - (S.lastAnswerAt || -99) < 1.2; }   // an answer is on its way, or is being given
+function engagedNow() { return (TUT.on && TUT.step === 'intro1') || !!S.waitingFor || filmOn() || performance.now() < (S.voiceUntil || 0) + 700 || (S.now - (S.lastAnswerAt || -99) < 1.2 && (S.lastAnswerAt || -99) > (S.stopNow || -99)); }   // an answer is on its way, or is being given (and he has not just stopped it)
 function newAsk(id) { if (typeof id !== 'string' || id === 'ignored') return; S.unasked = false; S.curLook = id; S.curAt = S.now; S.curDir = S.headDir.clone(); for (const k of S.queued.keys()) S.cancelled.add(k); S.queued.clear(); S.nextUp = null; }   // a fresh question: it is the one in hand, and nothing waits behind it
 function tickQueue(now) { // the answer in hand has finished: the pinch that was waiting has its turn
   if (!S.nextUp) return; if (engagedNow()) { S.idleAt = 0; return; } S.idleAt = S.idleAt || now; if (now - S.idleAt < .6) return;
   const id = S.nextUp, held = S.queued.get(id) || []; S.nextUp = null; S.queued.delete(id); S.idleAt = 0; S.curLook = id; S.curAt = now; S.curDir = S.headDir.clone(); S.askLook = id; if (S.nextAim) noteAim(S.nextAim.P, S.nextAim.uv); crumb('second pinch has its turn', { look: id, ready: held.length });
   if (held.length) for (const c of held) S.chain = (S.chain || Promise.resolve()).then(() => handle(c)).catch(e => console.warn(e)); else { S.waitingFor = id; S.waitingAt = now; } }
 function offerShow(cmd, P) { /* nobody asked: instead of speaking up, Claude writes a question it could answer beside the thing (and may mark the thing). A pinch takes it up; otherwise it drifts away */
-  offerEnd(); const life = clamp(num(cmd.hold, 14), 5, 45), sj = Array.isArray(cmd.subject) ? cmd.subject : target(cmd), items = Array.isArray(cmd.items) && cmd.items.length ? cmd.items : (sj && cmd.light !== false ? [{ type: 'glow', at: sj.slice(0, 3), r: .05 }] : []); let G = null, N = null;
+  offerEnd(); const life = clamp(num(cmd.hold, 14), 5, 45), sj = Array.isArray(cmd.subject) ? cmd.subject : target(cmd), items = Array.isArray(cmd.items) ? cmd.items : []; let G = null, N = null;
   if (items.length) { try { G = addAnswer({ look: cmd.look, seq: cmd.seq, depth: cmd.depth, style: cmd.style, subject: sj || undefined, keep: true, hold: life, items }, P, null); G.born = S.now; G.offer = true; } catch (e) { console.warn('offer', e); } }
   try { if (sj) noteAim(P, sj); N = penNote(str(cmd.offer, 44), null, { one: true, quick: true, fast: 2.2, hold: life }); } catch (e) { console.warn('offer', e); }
   S.offer = { text: str(cmd.offer, 44), look: cmd.look, N, G, until: S.now + life + 1.5, prev: S.headPos.clone() }; blip(740, .08, .03); crumb('an offer', { look: cmd.look, text: S.offer.text }); }
 function offerEnd() { const o = S.offer; if (!o) return null; S.offer = null; try { if (o.N && !o.N.puffAt) puff(o.N, true); if (o.G && !o.G.retired) { o.G.hold = 0; o.G.end = Math.min(o.G.end, S.now - o.G.born); } } catch (e) {} return o; }
 function tickOffer(now) { const o = S.offer; if (!o) return; if (now > o.until) { offerEnd(); return; } if ((S.speed || 0) > .55 && o.N && o.N.g) o.N.g.position.add(S.headPos.clone().sub(o.prev)); o.prev.copy(S.headPos); }   /* on the move the written question comes along with him; the mark stays on the thing */
 T.offerShow = offerShow; T.offerEnd = offerEnd;
-function foundLight(P, cmd) { /* the first reply to a look has landed: a soft light on the thing at once, while the voice is being made, so he sees it has been found before a word is said. The watcher can decline it ("light": false) */
-  try { if (!P || P.found || cmd.light === false || S.cancelled.has(cmd.look)) return; const sj = Array.isArray(cmd.subject) ? cmd.subject : target(cmd.steps && cmd.steps[0] ? cmd.steps[0] : cmd); if (!Array.isArray(sj)) return; P.found = true;
-    const G = addAnswer({ look: cmd.look, seq: cmd.seq, depth: cmd.depth, style: cmd.style, keep: true, hold: 1.6, items: [{ type: 'glow', at: sj.slice(0, 3), r: .05 }] }, P, P.shift || null); G.born = S.now; G.found = true; } catch (e) { console.warn('found', e); } }
 async function handle(cmd) {
   if (cmd && cmd.showcase) { if (!TUT.on || TUT.step !== 'demo') return; TUT.demoOn = true; }   /* the tutorial's pre-made examples: only while it is asking for them */
   if (!cmd || typeof cmd !== 'object') return; if (cmd.type === 'notice') { flash(str(cmd.text, 80), 4); return; }
@@ -1833,13 +1880,12 @@ async function handle(cmd) {
     const off = w0 && S.mode === 'xr' ? w0.clone().sub(S.headPos).angleTo(S.headDir) * 180 / Math.PI : 0;
     if (off > 32 || S.now - P.t > 40) { S.stats.dropped++; return; } S.skips = 0; if (typeof cmd.offer === 'string' && cmd.offer) { offerShow(cmd, P); return; } S.unasked = true; S.unaskedAt = S.now; blip(660, .1, .035); setTimeout(() => blip(880, .16, .03), 140); crumb('an unasked remark', { look: cmd.look });   // two soft notes: it is about to mention something
   }
-  if (P && cmd.keep !== true && (why === 'ask' || why === 'heard') && (cmd.say || (Array.isArray(cmd.steps) && cmd.steps.length))) foundLight(P, cmd);
   if (cmd.keep === true && cmd.say && S.voiceUntil > performance.now()) await new Promise(r => setTimeout(r, Math.min(9000, S.voiceUntil - performance.now() + 120)));
   let shift = null; if (cmd.keep === true && P.settled) shift = P.shift || null; else try { const r = await settle(cmd, P); if (r && r.gone && why === 'glance') { S.stats.dropped++; return; } if (r && r.shift) { const tg = target(cmd), d = clamp(num(tg && tg[2], num(cmd.depth, 2.5)), .25, 400); if (r.shift.length() < d * .35) shift = r.shift; } P.settled = true; P.shift = shift; } catch (e) { console.warn('settle', e); }
-  if (cmd.keep !== true) for (const G of S.groups) if (G.born >= 0 && !G.found) { G.hold = 0; G.end = Math.min(G.end, S.now - G.born); }
+  if (cmd.keep !== true) for (const G of S.groups) if (G.born >= 0) { G.hold = 0; G.end = Math.min(G.end, S.now - G.born); }
   if (cmd.keep !== true) { P.placed = []; P.boards = {}; S.film = (S.film || 0) + 1; stopVoice(); }
   if (Array.isArray(cmd.steps) && cmd.steps.length) { const gen = S.film || 0; if (S.filmGen !== gen) { S.filmGen = gen; S.filmBusy = 0; } S.filmBusy++; S.filmQ = (cmd.keep === true && S.filmQ ? S.filmQ : Promise.resolve()).then(() => gen === (S.film || 0) ? runFilm(cmd, P, shift) : null).catch(e => console.warn('film', e)).then(() => { if (S.filmGen === gen) S.filmBusy = Math.max(0, S.filmBusy - 1); }); return; }
-  const G = addAnswer(cmd, P, shift); G.born = S.now; S.lastAnswerAt = S.now; if (cmd.sfx) setTimeout(() => sfx(str(cmd.sfx, 20)), 300);
+  const G = addAnswer(cmd, P, shift); G.born = S.now; S.lastAnswerAt = S.now; if (cmd.sfx) setTimeout(() => sfx(str(cmd.sfx, 20)), 300); if (cmd.motif) setTimeout(() => motif(cmd.motif), 300); if (cmd.tune) tune(cmd.tune);
   if (cmd.say) { S.sayFor = cmd.seq; clearTimeout(S.sayTimer); if (!PREF.voice || cmd.caption) showCaption(cmd.say); else if (!cmd.voice_coming) speakHere(cmd.say); else if (S.audSay[cmd.seq]) playAudio(S.audSay[cmd.seq]); else S.sayTimer = setTimeout(() => speakHere(cmd.say), 6000); } else blip(660, .09, .05);
 }
 async function runFilm(cmd, P, shift) { // a lesson in steps: each step's drawing begins as its line is spoken, and the next waits for both to finish
@@ -1849,7 +1895,7 @@ async function runFilm(cmd, P, shift) { // a lesson in steps: each step's drawin
     if (stp.say && PREF.voice && !cmd.caption) url = await audioFor(cmd.seq + ':' + i, i === 0 ? 1800 : 5000);
     if (mine !== (S.film || 0) || S.paused || !S.started) return;
     if (stp.clear || stp.erase === 'all') { for (const G of made) retire(G); made.length = 0; P.placed = []; P.boards = {}; } if (i === 0 && cmd.erase) eraseDo(cmd.erase); if (stp.erase) eraseDo(stp.erase);
-    const G = addAnswer({ ...cmd, items: stp.items, seq: (cmd.seq || 1) * 37 + i }, P, shift); G.born = S.now; G.hold = 900; S.lastAnswerAt = S.now; if (stp.sfx) setTimeout(() => sfx(str(stp.sfx, 20)), clamp(num(stp.sfx_at, .4), 0, 20) * 1000);
+    const G = addAnswer({ ...cmd, items: stp.items, seq: (cmd.seq || 1) * 37 + i }, P, shift); G.born = S.now; G.hold = 900; S.lastAnswerAt = S.now; if (stp.sfx) setTimeout(() => sfx(str(stp.sfx, 20)), clamp(num(stp.sfx_at, .4), 0, 20) * 1000); if (stp.motif) setTimeout(() => motif(stp.motif), clamp(num(stp.sfx_at, .4), 0, 20) * 1000); if (stp.tune) tune(stp.tune);
     for (const O of made) { if (O.retired) continue; if (O.boardKeys.length && O.boardKeys.some(k2 => G.boardKeys.includes(k2))) { O.stepsAgo = 0; continue; } O.stepsAgo = (O.stepsAgo || 0) + 1; if (O.stepsAgo >= 4) { retire(O); O.boardKeys.filter(k2 => !made.some(M => M !== O && !M.retired && M.boardKeys.includes(k2)) && !G.boardKeys.includes(k2)).forEach(k2 => releaseBoard(P, k2)); } else if (O.stepsAgo >= 2 && O.end < S.now - O.born) O.dimTo = .42; }
     made.push(G); const t0 = performance.now(), need = G.end + .3;
     if (stp.say) { if (url) await playAudio(url); else if (!PREF.voice || cmd.caption) { showCaption(stp.say); await sleep(Math.max(2500, words * 400)); } else { speakHere(stp.say); await sleep(words * 380); } }
@@ -1918,11 +1964,11 @@ async function startXR() {
       for (const src of session.inputSources) { try { const ps = frame.getPose(src.targetRaySpace, ref); if (!ps) continue; const m = new M4().fromArray(ps.transform.matrix), rec = { o: new V3().setFromMatrixPosition(m), d: new V3(0, 0, -1).transformDirection(m), t: t / 1000, hand: src.handedness };
         if (src.hand && frame.getJointPose) for (const [k, nm] of [['tip', 'index-finger-tip'], ['thumb', 'thumb-tip'], ['wrist', 'wrist']]) { const j = src.hand.get(nm), jp = j && frame.getJointPose(j, ref); if (jp) rec[k] = new V3(jp.transform.position.x, jp.transform.position.y, jp.transform.position.z); } S.rays.set(src, rec); } catch (e) {} } } tick(t / 1000); renderer.render(scene, camera); S.frame = null; });
 }
-if (Q.get('test') && !Q.get('glance')) PREF.glance = false; /* test pages stay quiet unless asked */ $('optVoice').checked = PREF.voice; $('optGlance').checked = PREF.glance; $('optVoiceId').value = PREF.voiceId || 'mark'; $('optVoiceId').onchange = () => { PREF.voiceId = $('optVoiceId').value; savePref(); }; setTimeout(loadHand, 1200);   // the tutorial's hand, fetched quietly so that it is there when asked for
+if (Q.get('test') && !Q.get('glance')) PREF.glance = false; /* test pages stay quiet unless asked */ $('optVoice').checked = PREF.voice; $('optGlance').checked = PREF.glance; $('optVoiceId').value = PREF.voiceId || 'mark'; $('optVoiceId').onchange = () => { PREF.voiceId = $('optVoiceId').value; savePref(); }; document.querySelectorAll('label.opt').forEach(l => l.redraw && l.redraw()); T.voiceShow && T.voiceShow(); setTimeout(loadHand, 1200);   // the tutorial's hand, fetched quietly so that it is there when asked for
 { const ag = $('again'), go = tut => { ag.classList.remove('on'); goXR(!!tut); };
   ag.onclick = () => go(false); $('againTut').onclick = e => { e.stopPropagation(); go(true); }; $('againNo').onclick = e => { e.stopPropagation(); ag.classList.remove('on'); }; }
-$('goWin').onclick = e => { if (e && e.preventDefault) e.preventDefault(); return startWin().then(() => { if ($('optTut').checked && S.started) tutStart(); }); }; $('goSkip').onclick = () => goXR(false); $('goAR').onclick = () => goXR(true);
-const goXR = withTut => { if (withTut !== undefined) $('optTut').checked = !!withTut; wakeClaude(); return startXR().then(() => { if (!S.started) return; const tut = $('optTut').checked; if ($('optCal').checked) { $('optCal').checked = false; S.tutAfterCal = tut; setTimeout(() => { if (S.started && S.mode === 'xr' && !CAL.on) calArm(); }, 1200); } else if (tut) tutStart(); }); };
+$('goWin').onclick = e => { if (e && e.preventDefault) e.preventDefault(); return startWin().then(() => { if ($('optTut').checked && S.started) tutStart(); else if (S.started) sndPlay('boot', { vol: .5 }); }); }; $('goSkip').onclick = () => goXR(false); $('goAR').onclick = () => goXR(true);
+const goXR = withTut => { if (withTut !== undefined) $('optTut').checked = !!withTut; wakeClaude(); return startXR().then(() => { if (!S.started) return; const tut = $('optTut').checked; if ($('optCal').checked) { $('optCal').checked = false; S.tutAfterCal = tut; setTimeout(() => { if (S.started && S.mode === 'xr' && !CAL.on) calArm(); }, 1200); } else if (tut) tutStart(); else sndPlay('boot', { vol: .5 }); /* no tutorial: the start-up motif alone says it is on */ }); };
 if (navigator.xr) navigator.xr.isSessionSupported('immersive-ar').then(ok => { $('goAR').disabled = !ok; $('goSkip').disabled = !ok; }).catch(() => {});
 document.fonts && document.fonts.load('700 30px "Barlow C"');
 async function hello() { // before he starts: is the Mac there, and is Claude watching? Said plainly on the start screen

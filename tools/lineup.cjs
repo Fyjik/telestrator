@@ -28,7 +28,7 @@ const IW = '/Users/hemanthasirvatham/Claude/bloom/tools/node_modules/iwer/build/
   await p.close(); p = await ctx.newPage(); wire(p); await boot(p); await W(800); const c3 = await J(() => ({ yaw: T.CFG.yaw, pitch: T.CFG.pitch, px: T.CFG.px, py: T.CFG.py }));
   ok('and a fresh page starts with it', Math.abs(c3.yaw - c2.yaw) < .01 && Math.abs(c3.px - c2.px) < .0005 && Math.abs(c3.pitch - c2.pitch) < .01, c3);
   // the tick box on the start screen: line up first, then the tutorial if that was ticked too
-  await p.check('#optCal'); await p.click('#goAR'); await W(2200); ok('ticking the box on the start screen begins with the line-up', await J(() => T.CAL.armed && !T.TUT.on)); await W(1800);
+  await p.click('#more'); await p.check('#optCal', { force: true }); await p.click('#goAR'); await W(2200); ok('ticking the box on the start screen begins with the line-up', await J(() => T.CAL.armed && !T.TUT.on)); await W(1800);
   ok('and the outlines come up by themselves', await J(() => T.CAL.on)); await J(() => T.control('cal')); await W(600); ok('the tutorial follows once the line-up is closed', await J(() => !T.CAL.on && T.TUT.on), await J(() => T.TUT.step));
   ok('the box is not left ticked', await J(() => !document.getElementById('optCal').checked));
   // the camera's delay, once measured, is kept with the line-up

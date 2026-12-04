@@ -1,12 +1,12 @@
 # Telestrator
 
-A telestrator for everyday life. You wear AR glasses, pinch at something, and Claude draws on the real room in three dimensions and talks you through it: a ring of light round the thing, heat radiating from a fireplace toward you, a mechanism built in the air beside it with a lever that really swings.
+A telestrator for everyday life. You wear AR glasses, pinch at something, and Claude draws on the real room in three dimensions and talks you through it: a ring round the thing, heat radiating from a fireplace toward you, a mechanism built in the air beside it with a lever that really swings.
 
 ![The start page](docs/start-page.png)
 
 After the first pinch you can simply keep talking: follow-up questions need no gesture. Now and then, when you rest your eyes on something, a question appears beside it in handwriting ("why doesn't a paper cup go soggy?"); pinch if you want the answer, or let it drift away.
 
-A one-minute tutorial opens with three pre-made questions and their answers, drawn and spoken exactly as a live one is: how does a light switch work, where did the light bulb come from, how would a reading corner look here.
+A one-minute tutorial opens with a spoken line and two pre-made questions, answered in drawing and voice exactly as a live one is: how does a heater warm a room (the air it warms rises, crosses, cools and comes back round), and how far away is the moon (Earth and Moon at true scale across your room, and a bead of light making the crossing in a second and a third).
 
 ![The tutorial's examples](docs/tutorial-examples.png)
 
@@ -25,7 +25,9 @@ This is a personal prototype, built in a few days of conversation between Hemant
 - `index.html` (with `scribe.js`, `kit.js`, `three.min.js`) is a WebXR page that runs in the glasses' browser. A pinch takes a picture at the camera's full size, with the pose of the head, and posts it to the server. Answers come back in small pieces as drawing commands, which the page places in the room (using depth sensing where the glasses grant it) and plays with a voice that starts as soon as its first sound arrives.
 - `server.py` is a small Python server with no dependencies. It queues the pictures, hands them to the watchers, checks their answers, makes the voice (ElevenLabs, or the Mac's own `say`), transcribes speech, and keeps a journal.
 - The watchers are Claude sub-agents started from a Claude Code session. Each loops on `tools/wait.sh` (wait for a picture) and `tools/draw.sh` (answer it), and may look closer (`zoom.sh`), look again (`peek.sh`), listen back (`hear.sh`), search its own journal (`recall.sh`) or the web when an answer needs it. `WATCHER.md` is their brief, written as nudges with reasons and not as rules: what to say, what to draw, in what order and whether to speak at all are theirs to judge. `KIT.md` lists everything they can draw.
-- `showcase.json` holds the tutorial's pre-made examples, in the same form as a live answer.
+- `showcase.json` holds the tutorial's pre-made examples and spoken lines, in the same form as a live answer.
+- `sounds/` holds the music: a start-up motif, the tutorial's underscore, ten short motifs and one-note samples of fifteen instruments, all written note by note in `sounds/make.py` and rendered through a soundfont. A watcher may put a sound effect, a named motif or a few bars of its own (`tune`) under any step of an answer.
+- `tools/see.cjs` replays a stored answer over its own picture and makes contact sheets, which is how answers are judged and the brief improved.
 - `CLAUDE.md` describes the system for a Claude Code session working on it: how to boot it, how the parts fit, how to test.
 
 Gestures: a quick pinch asks about what you are looking at; pinch and hold to ask aloud; hold and move to circle one thing; two quick pinches stop everything. For two minutes after a pinch or an answer, anything said aloud that sounds meant for Claude is answered without a pinch. A pinch while an offered question is showing takes it up.
@@ -48,4 +50,4 @@ The page sends pictures from the glasses' camera, and speech from the microphone
 
 ## Credits
 
-[three.js](https://threejs.org) (MIT). The tutorial's hand is the WebXR Input Profiles generic hand model (MIT), fetched at run time. Barlow Condensed (SIL Open Font License) for the start page. The handwriting and doodles in `scribe.js` were drawn for this project.
+[three.js](https://threejs.org) (MIT). The tutorial's hand is the WebXR Input Profiles generic hand model (MIT), fetched at run time. Barlow Condensed (SIL Open Font License) for the start page. The handwriting and doodles in `scribe.js` were drawn for this project. The music in `sounds/` was composed for this project and rendered with the GeneralUser GS soundfont by S. Christian Collins.
