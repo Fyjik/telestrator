@@ -576,6 +576,38 @@ def for_watcher(m):
     return m
 
 
+flat_told = set()
+ROOM_WORDS = ('floor', 'ground', 'ceiling', 'me', 'you')
+
+
+def is_flat(d):
+    """True when an answer draws four or more things and none of them uses the room's depth: no path in metres, no room word, no offset, no model, no floor drawing, no depth of its own."""
+    items = [it for it in (d.get('items') or []) if isinstance(it, dict)]
+    for st in (d.get('steps') if isinstance(d.get('steps'), list) else []):
+        if isinstance(st, dict):
+            items += [it for it in (st.get('items') or []) if isinstance(it, dict)]
+    drawn = [it for it in items if it.get('type') not in ('sfx', 'erase', 'motif', 'tune', 'dim')]
+    if len(drawn) < 4:
+        return False
+
+    def deep(v):
+        if isinstance(v, str):
+            return v.lower() in ROOM_WORDS
+        if isinstance(v, list):
+            if len(v) >= 3 and all(isinstance(q, (int, float)) for q in v[:3]) and len(v) == 3:
+                return True
+            return any(deep(q) for q in v if isinstance(q, (list, str)))
+        return False
+    for it in drawn:
+        if it.get('type') == 'model' or any(k in it for k in ('local', 'off', 'travel', 'metres', 'behind', 'arc', 'depth', 'surface', 'ahead')):
+            return False
+        if isinstance(it.get('svg'), str) and 'data-z' in it['svg']:
+            return False
+        if any(deep(it.get(k)) for k in ('at', 'to', 'from', 'pts', 'points', 'path', 'pivot', 'tip', 'beside')):
+            return False
+    return True
+
+
 def prepare(d, vmax=1.0):
     """Returns a list of plain-language warnings about likely mistakes in an answer."""
     tools, parts = kit_names()
@@ -586,7 +618,7 @@ def prepare(d, vmax=1.0):
             warn.append(m)
 
     def point(v, name):
-        if v is None or v in ('floor', 'ground', 'me', 'you'):   # room words: the floor in front of him, the wearer himself
+        if v is None or (isinstance(v, str) and v.lower() in ('floor', 'ground', 'ceiling', 'me', 'you')):   # room words: the floor in front of him, the wearer himself
             return
         if not (isinstance(v, list) and len(v) >= 2 and all(isinstance(q, (int, float)) for q in v[:2])):
             return W('%s should be [u, v]' % name)
@@ -1103,6 +1135,12 @@ class H(SimpleHTTPRequestHandler):
             except Exception as e:
                 warnings = []
                 log('prepare-failed', why=str(e)[:200])
+            try:                                 # a nudge, never a refusal: an answer of several things that all sit on one flat plane, said once for each look
+                if not raw and look not in flat_told and is_flat(d):
+                    flat_told.add(look)
+                    warnings = list(warnings or []) + ['a thought, not a fault: everything in this piece sits flat on one plane. If the idea has travel, a real size or a structure, the kit\'s first section ("In the room") puts it in the room in metres: "local" paths, "at":"floor"/"ceiling"/"me", "off":[x,y,z], a model that travels. Leave it flat if flat is the point']
+            except Exception as e:
+                log('flat-check-failed', why=str(e)[:200])
             if not raw:
                 try:
                     asked = d
