@@ -489,7 +489,7 @@ def speak_later(text, name, for_seq, test=False):
 # ---------- checking an answer before it goes out, and drawings the watcher has saved for reuse
 BASIC = {'script', 'glow', 'radiate', 'callout', 'point', 'trace', 'corners', 'underline', 'circle', 'spot', 'x', 'arrow', 'stroke', 'label', 'text', 'card', 'measure', 'area', 'mover', 'model', 'hoop', 'bubble', 'beam', 'tip',
          'sketch', 'svg', 'flow', 'rays', 'currents', 'drops', 'wave', 'count', 'timeline', 'graph', 'figure', 'brace', 'sweep', 'orbit', 'arc', 'ruler', 'loupe'}
-TOPKEYS = {'sfx', 'say', 'style', 'depth', 'items', 'hold', 'keep', 'moving', 'look_style', 'steps', 'skip', 'more', 'subject', 'clear', 'look', 'now', 'erase', 'note', 'offer', 'grace', 'tune', 'motif', 'sfx_at'}
+TOPKEYS = {'sfx', 'say', 'style', 'depth', 'items', 'hold', 'keep', 'moving', 'look_style', 'steps', 'skip', 'more', 'subject', 'clear', 'look', 'now', 'erase', 'note', 'offer', 'grace', 'tune', 'motif', 'sfx_at', 'ceiling_m'}
 SLOP = ['fascinating', 'essentially', 'basically', 'testament', 'interestingly', 'in a sense', 'the key is', 'beautifully', 'remarkabl', 'incredibl', 'it turns out', 'delve', 'tapestry', 'not just', 'more than just']
 
 
@@ -527,7 +527,7 @@ def to_page(d, asp, zoom=None):
         return p
 
     def pts(v):
-        if isinstance(v, list) and v and isinstance(v[0], list):
+        if isinstance(v, list) and v and any(isinstance(q, list) for q in v):   # a list of points (a room word such as "me" may sit among them)
             return [pts(q) for q in v]
         return one(v)
 
@@ -586,7 +586,7 @@ def prepare(d, vmax=1.0):
             warn.append(m)
 
     def point(v, name):
-        if v is None:
+        if v is None or v in ('floor', 'ground', 'me', 'you'):   # room words: the floor in front of him, the wearer himself
             return
         if not (isinstance(v, list) and len(v) >= 2 and all(isinstance(q, (int, float)) for q in v[:2])):
             return W('%s should be [u, v]' % name)

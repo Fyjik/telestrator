@@ -1,7 +1,7 @@
 # sounds/make.py - the telestrator's own music, composed here note by note and played through a soundfont.
 # Run with a Python that has numpy, scipy and soundfile, beside the film kit it borrows its synth and room from:
 #   ../middle-aged-earth/.venv/bin/python sounds/make.py
-# Writes sounds/*.mp3: boot, tutorial (a quiet loop), short motifs a watcher can call by name, and one-note samples of
+# Writes sounds/*.mp3: boot, tutorial (a quiet loop), seven waiting beds (w-NAME, soft loops), short motifs a watcher can call by name, and one-note samples of
 # a dozen instruments (i-NAME-MIDI.mp3) from which the page plays any tune a watcher writes.
 import os, sys, math, subprocess, numpy as np, scipy.signal as sg, soundfile as sf
 HERE = os.path.dirname(os.path.abspath(__file__)); KIT = os.path.join(HERE, '..', '..', 'andre-china', 'audio', 'lib'); sys.path.insert(0, KIT)
@@ -106,6 +106,75 @@ def _(M):
     for p, v, t in (('D2', 60, 0), ('A2', 56, 0.05), ('D3', 54, 0.1), ('A3', 50, 0.5), ('F#4', 46, 0.9)): M.note('strings', t, 2.6 - t, p, v, db=-7, send=0.5)
     M.note('glock', 0.95, 1.6, 'D6', 56, db=-9, pan=0.3, send=0.55)
 
+# ---- waiting beds: soft loops for the half minute while Claude wakes and the seconds while it thinks. All of them keep to the scale of D, so the theme,
+# the motifs and a note plucked over them sit on any of them. Each is rendered a few seconds over its length and the overhang folded back onto its start, so it loops without a seam.
+BEDS = {}
+def bed(name, dur, seed=3):
+    def deco(fn): BEDS[name] = (fn, dur, seed); return fn
+    return deco
+def out_loop(M, name, dur, target=-24.0, rate='96k'):
+    h = room.ir('hall'); w = np.stack([sg.fftconvolve(M.wet[:, c], h[:, c])[:M.N] for c in (0, 1)], 1); x = M.dry + w * 0.9; n = int(dur * SR); y = x[:n].copy(); t = x[n:][:n]; y[:len(t)] += t
+    y, _ = mastering.master(y, SR, target=target, ceiling_db=-3.0, comp=False, log=lambda *a, **k: None)
+    wav = os.path.join(HERE, name + '.wav'); sf.write(wav, y, SR, subtype='PCM_16'); subprocess.run([FF, '-loglevel', 'error', '-y', '-i', wav, '-codec:a', 'libmp3lame', '-b:a', rate, os.path.join(HERE, name + '.mp3')], check=True); os.remove(wav); print('wrote', name)
+@bed('w-drift', 24.0)       # four slow chords on a pad, a harp climbing through each with notes left out for air, one small bell to a chord
+def _(M):
+    ch = [(['D3', 'A3', 'F#4'], ['D4', 'A4', 'E5', 'F#5', 'A5', 'E5', 'F#5', 'D5'], 'E6'), (['B2', 'F#3', 'D4'], ['B3', 'F#4', 'A4', 'D5', 'F#5', 'D5', 'A4', 'F#4'], 'D6'),
+          (['G2', 'D3', 'B3'], ['G3', 'D4', 'F#4', 'B4', 'D5', 'F#5', 'B4', 'D5'], 'F#6'), (['A2', 'E3', 'D4'], ['A3', 'E4', 'A4', 'D5', 'E5', 'C#5', 'A4', 'E4'], 'A5')]
+    for i, (pad, arp, bell) in enumerate(ch):
+        t = 0.03 + i * 6.0
+        for p, v in zip(pad, (40, 36, 34)): M.note('pad', t, 5.9, p, v, db=-9, send=0.5)
+        for k, p in enumerate(arp):
+            if M.rng.random() < 0.22 and k not in (0, 4): continue
+            M.note('harp', t + k * 0.75, 1.6, p, 44 + (8 if k % 4 == 0 else 0) + int(M.rng.integers(0, 6)), db=-7, pan=-0.25 + 0.07 * k, send=0.4)
+        M.note('glock', t + 3.4, 1.4, bell, 34, db=-15, pan=0.35, send=0.6)
+@bed('w-clock', 16.0, 5)    # something being worked on: a marimba ticking over, a plucked bass on one and three, a kalimba putting in a word every other bar
+def _(M):
+    bars = [('D3', 'A2', ['D4', 'A4', 'F#4', 'A4']), ('D3', 'A2', ['D4', 'A4', 'F#4', 'A4']), ('G2', 'D3', ['D4', 'B4', 'G4', 'B4']), ('G2', 'D3', ['D4', 'B4', 'G4', 'B4']),
+            ('B2', 'F#3', ['D4', 'B4', 'F#4', 'B4']), ('B2', 'F#3', ['D4', 'B4', 'F#4', 'B4']), ('A2', 'E3', ['C#4', 'A4', 'E4', 'A4']), ('A2', 'E3', ['E4', 'A4', 'C#4', 'A4'])]
+    for b, (b1, b3, pat) in enumerate(bars):
+        t = 0.03 + b * 2.0
+        M.note('pizz', t, 0.5, b1, 52, db=-9, send=0.25); M.note('pizz', t + 1.0, 0.5, b3, 46, db=-10, send=0.25)
+        for k in range(8): M.note('marimba', t + k * 0.25, 0.3, pat[k % 4], 38 + (9 if k % 4 == 0 else 0), db=-11, pan=0.2 * (1 if k % 2 else -1), send=0.3)
+    for b, toks in ((1, 'r:2 A5 F#5 D5:2 r:2'), (3, 'r:2 B5 D6 B5:2 r:2'), (5, 'r:2 F#5 A5 B5:2 r:2'), (7, 'r:2 E5 C#5 A4:2 r:2')): M.line('kalimba', 0.03 + b * 2.0, 0.25, toks, vel=50, db=-8, pan=0.3, send=0.45)
+@bed('w-lull', 18.0, 9)     # a music box in three: a small tune that turns round on itself, a harp keeping the waltz very lightly underneath
+def _(M):
+    tune = ['F#5:2 A5', 'D6:3', 'B5:2 A5', 'F#5:3', 'G5:2 B5', 'E6:3', 'D6:2 C#6', 'A5:3', 'F#5:2 A5', 'D6:2 B5', 'A5 G5 E5', 'D5:3']
+    har = [('D3', 'A3', 'F#4'), ('D3', 'A3', 'F#4'), ('G2', 'B3', 'D4'), ('D3', 'A3', 'F#4'), ('G2', 'B3', 'D4'), ('A2', 'C#4', 'E4'), ('B2', 'B3', 'D4'), ('A2', 'A3', 'C#4'), ('D3', 'A3', 'F#4'), ('G2', 'B3', 'D4'), ('A2', 'A3', 'C#4'), ('D3', 'A3', 'F#4')]
+    for b in range(12):
+        t = 0.03 + b * 1.5; M.line('musicbox', t, 0.5, tune[b], vel=50, db=-6, pan=0.15, send=0.5); lo, mi, hi = har[b]
+        M.note('harp', t, 1.4, lo, 46, db=-9, pan=-0.2, send=0.35); M.note('harp', t + 0.5, 0.8, mi, 34, db=-12, pan=-0.1, send=0.35); M.note('harp', t + 1.0, 0.8, hi, 32, db=-12, pan=0.0, send=0.35)
+@bed('w-air', 20.0, 4)      # five rolled chords on the vibraphone, each left to ring, a flute laying one long note over the back half of every one
+def _(M):
+    ch = [(['D4', 'F#4', 'A4', 'C#5'], 'D3', 'A5'), (['E4', 'G4', 'B4', 'F#5'], 'E3', 'B5'), (['F#4', 'A4', 'C#5', 'E5'], 'F#3', 'C#6'), (['G4', 'B4', 'D5', 'F#5'], 'G2', 'D6'), (['A3', 'E4', 'F#4', 'C#5'], 'A2', 'E5')]
+    for i, (roll, root, top) in enumerate(ch):
+        t = 0.03 + i * 4.0; M.note('pad', t, 3.9, root, 38, db=-11, send=0.5)
+        for k, p in enumerate(roll): M.note('vibes', t + k * 0.11, 3.2, p, 48 + k * 3, db=-6, pan=-0.3 + 0.2 * k, send=0.45, tail=2.4)
+        M.note('flute', t + 1.9, 1.9, top, 40, db=-13, pan=0.25, send=0.6)
+@bed('w-rain', 20.0, 21)    # two held chords and a piano letting single high notes fall where they will, each with a fainter echo
+def _(M):
+    for t, ps in ((0.03, ('D3', 'A3', 'E4')), (10.03, ('G2', 'D3', 'A3'))):
+        for p, v in zip(ps, (40, 36, 34)): M.note('pad', t, 9.9, p, v, db=-9, send=0.5)
+    scale = ['A4', 'B4', 'D5', 'E5', 'F#5', 'A5', 'B5', 'D6', 'E6', 'F#6']; t = 0.3
+    while t < 19.6:
+        p = scale[int(M.rng.integers(0, len(scale)))]; v = int(M.rng.integers(34, 54)); pan = float(M.rng.uniform(-0.5, 0.5))
+        M.note('piano', t, 1.2, p, v, db=-7, pan=pan, send=0.5); M.note('piano', t + 0.36, 1.0, p, v - 12, db=-14, pan=-pan, send=0.6); t += float(M.rng.uniform(0.35, 1.25))
+@bed('w-tide', 24.0, 2)     # nearly there: strings swelling through four chords, the theme climbing on the celesta and its answer coming down
+def _(M):
+    ch = [('D3', 'A3', 'F#4'), ('B2', 'F#3', 'D4'), ('G2', 'D3', 'B3'), ('A2', 'E3', 'C#4')]
+    for i, ps in enumerate(ch):
+        for p, v in zip(ps, (46, 42, 40)): M.note('strings', 0.03 + i * 6.0, 5.8, p, v, db=-10, send=0.5)
+    for t, toks in ((0.9, 'A4 D5 F#5 A5:3'), (6.9, 'B5 A5 F#5 E5:3'), (12.9, 'D5 F#5 A5 B5:3'), (18.9, 'A5 F#5 E5 D5:4')): M.line('celesta', t, 0.42, toks, vel=50, db=-8, pan=0.25, send=0.5)
+    for t, p in ((3.6, 'D4'), (9.6, 'B3'), (15.6, 'G3'), (21.6, 'A3')): M.note('harp', t, 1.8, p, 44, db=-9, pan=-0.3, send=0.4)
+@bed('w-porch', 16.0, 8)    # a nylon guitar picking through four chords, unhurried, a pad barely there behind it
+def _(M):
+    bars = [('D3', ['A3', 'D4', 'F#4']), ('D3', ['A3', 'D4', 'F#4']), ('G2', ['B3', 'D4', 'G4']), ('G2', ['B3', 'D4', 'G4']), ('B2', ['F#3', 'B3', 'D4']), ('B2', ['F#3', 'B3', 'D4']), ('A2', ['G3', 'C#4', 'E4']), ('A2', ['E3', 'A3', 'C#4'])]
+    for b, (bass, (lo, mi, hi)) in enumerate(bars):
+        t = 0.03 + b * 2.0; M.note('guitar', t, 1.8, bass, 52, db=-6, pan=-0.15, send=0.3)
+        if b % 2 == 0: M.note('pad', t, 3.9, bass, 30, db=-15, send=0.5)
+        for k, p in ((2, mi), (3, hi), (4, lo), (5, mi), (6, hi), (7, mi)):
+            if k == 7 and b % 2 == 1: continue
+            M.note('guitar', t + k * 0.25, 1.0, p, 42 + (6 if k == 3 else 0), db=-7, pan=0.1, send=0.3)
+
 INSTR = {'kalimba': (60, 96, 0), 'celesta': (60, 96, 0), 'glock': (72, 102, 0), 'musicbox': (60, 96, 0), 'marimba': (48, 84, 0), 'xylo': (60, 96, 0), 'harp': (36, 84, 0), 'pizz': (36, 72, 0), 'piano': (36, 90, 0), 'harpsichord': (48, 84, 0), 'guitar': (40, 76, 0), 'flute': (60, 90, 1), 'clarinet': (50, 80, 1), 'cello': (36, 66, 1), 'strings': (36, 84, 1)}
 def samples():   # one note every six semitones for each instrument; the page bends the nearest one to the pitch it wants
     for inst, (lo, hi, long) in INSTR.items():
@@ -115,9 +184,11 @@ def samples():   # one note every six semitones for each instrument; the page be
         print('sampled', inst)
 
 if __name__ == '__main__':
-    what = sys.argv[1:] or ['boot', 'tutorial', 'motifs', 'samples']
+    what = sys.argv[1:] or ['boot', 'tutorial', 'motifs', 'samples', 'beds']
     if 'boot' in what: boot()
     if 'tutorial' in what: tutorial()
     if 'motifs' in what:
         for name, (fn, dur) in MOTIFS.items(): M = Mix(dur); fn(M); M.out('m-' + name, target=-19.0, fade=0.5)
     if 'samples' in what: samples()
+    if 'beds' in what:
+        for name, (fn, dur, seed) in BEDS.items(): M = Mix(dur + 5.0, seed=seed); fn(M); out_loop(M, name, dur)

@@ -96,7 +96,7 @@ const CFG = {
   camHfov: +Q.get('hfov') || 72.5,          // assumed camera field of view when the picture comes from the ordinary camera stream
   yaw: Q.get('yaw') !== null ? +Q.get('yaw') : 1.4, pitch: Q.get('pitch') !== null ? +Q.get('pitch') : 1.1,   // camera-to-head offsets in degrees for that same case
   px: 0, py: 0,                             // how far the camera sits to the left of, and above, the middle of the head, in metres (found by the line-up tool)
-  glanceEvery: +Q.get('every') || 25,     // least seconds between unasked looks
+  glanceEvery: +Q.get('every') || 14,     // least seconds between unasked looks
   camLag: Q.get('lag') !== null ? +Q.get('lag') : 0.1,   // seconds between the camera taking a frame and the page seeing it (used until the delay has been measured)
   ANG: 0.00055,                           // radians per text-canvas pixel at design size
 };
@@ -187,15 +187,25 @@ function shifted(P, u, v, dd) { // "behind": true puts a thing on whatever is be
   if (!ZB) return dd; if (ZB.front) return Math.max(.25, dd - (ZB.front < 0 ? Math.max(.1, dd * .15) : ZB.front)); if (ZB.behind === true) { let far = null; try { far = sensedFar(P, u, v); } catch (e) {} return far && far > dd * 1.1 ? far * .985 : dd * 1.15 + .05; }
   return ZB.behind ? dd + ZB.behind : dd;
 }
-function pt(P, a, dDef) { if (!Array.isArray(a)) a = [0.5, 0.5]; let dd = num(a[2], NaN); if (!isFinite(dd)) { dd = dDef; let sn = null; if (P.cloud) { try { sn = sensedAt(P, num(a[0], .5), num(a[1], .5)); } catch (e) {} } const far = P.thin ? 1.15 : 2.5; if (sn && sn > dDef * .6 && sn < dDef * far) dd = sn * .985; else if (P.planes) { try { const h = surfaceHit(P, num(a[0], .5), num(a[1], .5)); if (h && h.d > dDef * .6 && h.d < dDef * far) dd = h.d * .985; } catch (e) {} } dd = shifted(P, num(a[0], .5), num(a[1], .5), dd); } const d = clamp(dd, 0.25, 400); return { w: W(P, clamp(num(a[0], .5), -0.3, 1.3), clamp(num(a[1], .5), -0.3, 1.3), d), d }; }
+function roomY(P) { /* the floor and the ceiling as world heights: the floor measured where the glasses have seen it, else guessed from where his head is; the ceiling 2.5 m above it unless the answer says otherwise ("ceiling_m") */
+  if (P.roomY) return P.roomY; const cam = new V3().setFromMatrixPosition(P.M); let floor = null;
+  try { const C = P.cloud; if (C && C.n > 200) { const ys = []; for (let i = 1, e = C.n * 3; i < e; i += 3) ys.push(C.pts[i]); ys.sort((p, q) => p - q); const lo = ys[Math.floor(ys.length * .04)]; if (cam.y - lo > 1.0 && cam.y - lo < 2.0) floor = lo; } } catch (e) {}
+  if (floor === null) floor = cam.y - 1.4; return (P.roomY = { floor, ceil: floor + clamp(num(P.ceilM, 2.5), 1.8, 12) }); }
+function mePoint(P, from) { /* "me": a point just in front of his face as he stood when he looked, on the line a thing arrives along, so that it can be seen to reach him */
+  const cam = new V3().setFromMatrixPosition(P.M), dir = from && from.distanceTo(cam) > .6 ? from.clone().sub(cam).normalize() : new V3(0, 0, -1).transformDirection(P.M); const w = cam.clone().addScaledVector(dir, .5); w.y -= .1; return w; }
+function floorAhead(P, ahead) { /* a spot on the floor in front of where he stood, the way he was facing */ const cam = new V3().setFromMatrixPosition(P.M), f = new V3(0, 0, -1).transformDirection(P.M); f.y = 0; if (f.lengthSq() < 1e-4) f.set(0, 0, -1); f.normalize(); const w = cam.clone().addScaledVector(f, ahead); w.y = roomY(P).floor + .01; return w; }
+T.roomY = roomY; T.mePoint = mePoint; T.floorAhead = floorAhead;
+function pt(P, a, dDef) { if (a === 'me' || a === 'you') { const w = mePoint(P); return { w, d: .5 }; } if (a === 'floor' || a === 'ground') { const w = floorAhead(P, 1.8); return { w, d: w.distanceTo(new V3().setFromMatrixPosition(P.M)) }; } if (!Array.isArray(a)) a = [0.5, 0.5]; let dd = num(a[2], NaN); if (!isFinite(dd)) { dd = dDef; let sn = null; if (P.cloud) { try { sn = sensedAt(P, num(a[0], .5), num(a[1], .5)); } catch (e) {} } const far = P.thin ? 1.15 : 2.5; if (sn && sn > dDef * .6 && sn < dDef * far) dd = sn * .985; else if (P.planes) { try { const h = surfaceHit(P, num(a[0], .5), num(a[1], .5)); if (h && h.d > dDef * .6 && h.d < dDef * far) dd = h.d * .985; } catch (e) {} } dd = shifted(P, num(a[0], .5), num(a[1], .5), dd); } const d = clamp(dd, 0.25, 400); return { w: W(P, clamp(num(a[0], .5), -0.3, 1.3), clamp(num(a[1], .5), -0.3, 1.3), d), d }; }
 function frameAt(P, A) { // metres around a point: x to his right, y up, z toward him
   const cam = new V3().setFromMatrixPosition(P.M); const z = cam.clone().sub(A); z.y = 0; if (z.lengthSq() < 1e-6) z.set(0, 0, 1); z.normalize();
   const y = new V3(0, 1, 0), x = new V3().crossVectors(y, z).normalize(); return { x, y, z, o: A };
 }
 const loc = (F, a) => F.o.clone().addScaledVector(F.x, num(a[0], 0)).addScaledVector(F.y, num(a[1], 0)).addScaledVector(F.z, num(a[2], 0));
 function pathOf(P, it, dDef) { // an item's line: either picture points, or metres around "at"
-  if (Array.isArray(it.local) && it.at) { const A = pt(P, it.at, dDef); const F = frameAt(P, A.w); return { pts: it.local.slice(0, 200).map(a => loc(F, a)), d: A.d }; }
-  const arr = Array.isArray(it.pts) ? it.pts.slice(0, 200) : []; let d = dDef;
+  if (Array.isArray(it.local) && it.at) { const A = pt(P, it.at, dDef); if ((it.at === 'floor' || it.at === 'ground') && it.ahead !== undefined) { A.w = floorAhead(P, clamp(num(it.ahead, 1.8), .3, 12)); A.d = A.w.distanceTo(new V3().setFromMatrixPosition(P.M)); }   /* the same spot a floor drawing with that `ahead` is centred on, so a path can meet it */ const F = frameAt(P, A.w), H = roomY(P), out = [];   /* metres round a real point; a height may be "ceiling" or "floor", and a whole point may be "me" */
+    for (const a of it.local.slice(0, 200)) { if (a === 'me' || a === 'you') { out.push(mePoint(P, out[out.length - 1] || A.w)); continue; } if (!Array.isArray(a)) continue; const q = loc(F, [a[0], typeof a[1] === 'string' ? 0 : a[1], a[2]]); if (typeof a[1] === 'string') q.y = /ceil/i.test(a[1]) ? H.ceil - .03 : (/floor|ground/i.test(a[1]) ? H.floor + .02 : q.y); out.push(q); } return { pts: out, d: A.d }; }
+  let arr = Array.isArray(it.pts) ? it.pts.slice(0, 200) : [], d = dDef;
+  if (arr.some(a => typeof a === 'string')) { /* picture points with "me" among them: each is placed by itself */ const out = []; for (const a of arr) { if (a === 'me' || a === 'you') out.push(mePoint(P, out[out.length - 1])); else if (Array.isArray(a)) { const q = pt(P, a, d); d = q.d; out.push(q.w); } } return { pts: out, d: Array.isArray(arr[0]) ? pt(P, arr[0], dDef).d : dDef }; }
   if (P.cloud && arr.length) { // with measured depth, a line keeps one distance (the middle one of what it passes over) so that it does not zigzag between a thing and the wall behind it
     const ds = arr.filter(a => Array.isArray(a) && typeof a[2] !== 'number').map(a => sensedAt(P, num(a[0], .5), num(a[1], .5))).filter(q => q && q > dDef * .6 && q < dDef * (P.thin ? 1.4 : 2.5)).sort((p, q) => p - q);
     if (ds.length) { const a0 = arr.find(Array.isArray) || [.5, .5], dm = shifted(P, num(a0[0], .5), num(a0[1], .5), ds[ds.length >> 2] * .985 /* the nearer of what it passes over: an outline's own thing is in front of whatever shows past or through it (a clear bottle read as the table behind it) */); return { pts: arr.map(a => Array.isArray(a) && typeof a[2] === 'number' ? pt(P, a, dDef).w : W(P, clamp(num(a && a[0], .5), -.3, 1.3), clamp(num(a && a[1], .5), -.3, 1.3), dm)), d: dm }; } }
@@ -358,13 +368,20 @@ function evictOldest(P) { // nothing free: the oldest drawing in this look, othe
   for (const G of S.groups) if (G.boardKeys && G.boardKeys.includes(key)) retire(G); releaseBoard(P, key); return true; }
 function roomFor(P, it, wF, hF, boardName) { // a drawing's place: given outright, or remembered for its board, or found
   P.boards = P.boards || {}; const key = str(boardName || it.board || 'main', 30), had = P.boards[key]; (P.curBoards = P.curBoards || []).includes(key) || P.curBoards.push(key);
-  if (Array.isArray(it.at)) { const c = [clamp(num(it.at[0], .5), Math.min(.5, wF / 2 + .03), Math.max(.5, 1 - wF / 2 - .03)), clamp(num(it.at[1], .5), Math.min(.5, hF / 2 + .05), Math.max(.5, 1 - hF / 2 - .05))]; if (!had) (P.placed = P.placed || []).push({ cx: c[0], cy: c[1], w: wF, h: hF }); P.boards[key] = { c, w: wF, h: hF }; return c; }
+  if (Array.isArray(it.at)) { if (had && had.at && Math.abs(had.at[0] - num(it.at[0], .5)) < .02 && Math.abs(had.at[1] - num(it.at[1], .5)) < .02) return had.c;   /* the same board again: where it was put the first time */
+    let c = [clamp(num(it.at[0], .5), Math.min(.5, wF / 2 + .03), Math.max(.5, 1 - wF / 2 - .03)), clamp(num(it.at[1], .5), Math.min(.5, hF / 2 + .05), Math.max(.5, 1 - hF / 2 - .05))];
+    if (!it.over && P.subject) { /* a board whose edge would cut across the thing he asked about is slid clear of it, made a little smaller if it must be (runs 21 and 22: a sketch's lines ran through the soundbar and the cereal box). One laid squarely on the thing is taken as meant */
+      const su = num(P.subject[0], .5), sv = num(P.subject[1], .5), mu = .075, mv = .12, clips = Math.abs(c[0] - su) < wF / 2 + mu && Math.abs(c[1] - sv) < hF / 2 + mv, meant = Math.abs(c[0] - su) < wF * .22 && Math.abs(c[1] - sv) < hF * .22;
+      if (clips && !meant) { const tryAx = (i, size, m, edge) => { const s0 = i ? sv : su, side = c[i] < s0 ? -1 : 1, avail = side < 0 ? s0 - m - edge : 1 - edge - (s0 + m), k = Math.min(1, avail / size); if (k < .68) return null; const sz = size * k, cc = side < 0 ? Math.min(c[i], s0 - m - sz / 2) : Math.max(c[i], s0 + m + sz / 2); return { i, k, cc, cost: Math.abs(cc - c[i]) + (1 - k) * .5 }; };
+        const a = tryAx(0, wF, mu, .03), b = tryAx(1, hF, mv, .05), best = a && b ? (a.cost <= b.cost ? a : b) : (a || b); if (best) { c[best.i] = best.cc; if (best.k < 1) { c = [clamp(c[0], wF * best.k / 2 + .03, 1 - wF * best.k / 2 - .03), clamp(c[1], hF * best.k / 2 + .05, 1 - hF * best.k / 2 - .05)]; c[best.i] = best.cc; c.k = best.k; wF *= best.k; hF *= best.k; } console.warn('board slid clear of the thing itself'); } } }
+    if (!had) (P.placed = P.placed || []).push({ cx: c[0], cy: c[1], w: wF, h: hF }); P.boards[key] = { c, w: wF, h: hF, at: [num(it.at[0], .5), num(it.at[1], .5)] }; return c; }
   if (had && Math.abs(had.w - wF) < .08) return had.c;
   const near = Array.isArray(it.beside) ? it.beside : (P.subject || [.5, .5]); let c = findRoom(P, wF, hF, near); for (let n = 0; !c && n < 3 && evictOldest(P); n++) c = findRoom(P, wF, hF, near);
   if (!c) { const nu = num(near[0], .5); c = [clamp(nu < .5 ? nu + wF / 2 + .1 : nu - wF / 2 - .1, Math.min(.5, wF / 2 + .04), Math.max(.5, .96 - wF / 2)), clamp(num(near[1], .5), Math.min(.5, hF / 2 + .1), Math.max(.5, .9 - hF / 2))]; }
   P.boards[key] = { c, w: wF, h: hF }; (P.placed = P.placed || []).push({ cx: c[0], cy: c[1], w: wF, h: hF }); return c;
 }
 function sketchItem(P, st, it, dDef, col) { // a drawing of his own, written as SVG, but drawn stroke by stroke with the pen, in the room, and able to move
+  const onFloor = it.at === 'floor' || it.at === 'ground'; if (onFloor) it = { ...it, at: undefined, surface: 'floor' };   /* laid on the floor in front of him, whatever he was looking at */
   const a = pt(P, Array.isArray(it.at) ? it.at : (Array.isArray(it.beside) ? it.beside : (P.subject || [.5, .5])), dDef); let src = str(it.svg, 30000); if (!/^\s*<svg[\s>]/i.test(src)) return null; if (!/xmlns\s*=/.test(src)) src = src.replace(/<svg/i, '<svg xmlns="' + SVGNS + '"');
   let doc = new DOMParser().parseFromString(src, 'image/svg+xml'), root = doc.documentElement;
   if (!root || root.nodeName !== 'svg' || doc.getElementsByTagName('parsererror').length) { doc = new DOMParser().parseFromString(src, 'text/html'); root = doc.querySelector('svg'); if (!root) { console.warn('sketch: the svg did not parse'); return null; } }   // strict reading failed: read it the forgiving way
@@ -376,10 +393,10 @@ function sketchItem(P, st, it, dDef, col) { // a drawing of his own, written as 
   const vbA = (live.getAttribute('viewBox') || '0 0 300 200').trim().split(/[\s,]+/).map(Number), vb = { x: vbA[0] || 0, y: vbA[1] || 0, w: vbA[2] > 0 ? vbA[2] : 300, h: vbA[3] > 0 ? vbA[3] : 200 };
   live.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`); live.setAttribute('width', vb.w); live.setAttribute('height', vb.h); holder.appendChild(live); document.body.appendChild(holder);
   try {
-    const wF = clamp(num(it.w, .42), .05, 1.2) * (st.nearK || 1), hF = wF * vb.h / vb.w * P.aspect, c0 = roomFor(P, it, wF, hF);   /* a teaching drawing is large unless its author says otherwise: replays of real answers showed them too small to read */
+    let wF = clamp(num(it.w, .42), .05, 1.2) * (st.nearK || 1), hF = wF * vb.h / vb.w * P.aspect; const c0 = roomFor(P, it, wF, hF); if (c0.k) { wF *= c0.k; hF *= c0.k; }   /* a teaching drawing is large unless its author says otherwise: replays of real answers showed them too small to read */
     try { const M = busyMap(P), X0 = Math.max(0, Math.round((c0[0] - wF / 2) * M.w)), X1 = Math.min(M.w, Math.round((c0[0] + wF / 2) * M.w)), Y0 = Math.max(0, Math.round((c0[1] - hF / 2) * M.h)), Y1 = Math.min(M.h, Math.round((c0[1] + hF / 2) * M.h)), T2 = M.B, sm = T2[Y1 * (M.w + 1) + X1] - T2[Y0 * (M.w + 1) + X1] - T2[Y1 * (M.w + 1) + X0] + T2[Y0 * (M.w + 1) + X0], avg = sm / Math.max(1, (X1 - X0) * (Y1 - Y0)), bz = 1 + clamp((avg - 105) / 110, 0, .7); if (bz > 1.02) st = { ...st, width: st.width * bz, textK: (st.textK || 1) * (1 + (bz - 1) * .45) }; } catch (e) {}   /* light on a bright wall is hard to see: there the pen is heavier and the lettering larger */
     { let sb = null; try { sb = P.cloud ? sensedAt(P, c0[0], c0[1]) : null; } catch (e) {} if (sb && sb > a.d * .6 && sb < a.d * (P.thin ? 1.4 : 1.7)) a.d = sb * .985; } a.w = W(P, c0[0], c0[1], a.d);   // the same board always lands in the same place, so later steps add to the same drawing
-    const Wm = wF * 2 * a.d / P.Pm.elements[0], k = Wm / vb.w, F = surfaceFrame(P, a.w, it), g = planeGroup(P, F);
+    const Wm = it.metres !== undefined ? clamp(num(it.metres, 1), .03, 14) : wF * 2 * a.d / P.Pm.elements[0], k = Wm / vb.w; if (onFloor) { const Hm = Wm * vb.h / vb.w; a.w = floorAhead(P, clamp(num(it.ahead, .7 + Hm / 2), .3, 12)); a.d = a.w.distanceTo(new V3().setFromMatrixPosition(P.M)); } const F = surfaceFrame(P, a.w, it), g = planeGroup(P, F);
     const L = (x, y, z) => new V3((x - vb.w / 2) * k, -(y - vb.h / 2) * k, (z || 0) * k);
     const parts = [], lines = [], named = {}, alongs = [], base = { ...st, wobble: st.wobble * .8, glow: 0 }, texts = [], obst = []; let cursor = 0;
     const inh = (el, name) => { for (let n = el; n && n.getAttribute; n = n.parentNode) { const v = n.getAttribute(name); if (v !== null && v !== '') return v; } return null; };
@@ -399,7 +416,7 @@ function sketchItem(P, st, it, dDef, col) { // a drawing of his own, written as 
         if (stroke !== 'none') { const dash = inh(el, 'stroke-dasharray');
           if (dash && dash !== 'none') { const nd = Math.max(3, Math.round(len / ((parseFloat(dash) || 6) * 2.2))), step = Math.max(1, Math.round(n / nd / 2)), segs = []; for (let i = 0; i + step <= n; i += step * 2) segs.push(pts.slice(i, i + step + 1));
             const ss = segs.map(sg => strokeItem({ ...base, wobble: 0, glow: 0 }, sg, c, a.d, wK * .8, .07, true)).filter(Boolean); ss.forEach(x => sub.add(x.obj)); if (ss.length) s0 = { dur: Math.min(1.2, ss.length * .05 + .1), lines: ss.flatMap(x => x.lines), update(t) { ss.forEach((x, i) => x.update(t - i * .05)); } }; }
-          else { const x = strokeItem(base, pts, c, a.d, wK, pace, len < vb.w * .14 || pts[0].distanceTo(pts[pts.length - 1]) < k * 3); if (x) { sub.add(x.obj); s0 = x; } } }   // short strokes and closed shapes keep an even weight; open lines get pen pressure
+          else { const ends = pts[0].distanceTo(pts[pts.length - 1]) / k, x = strokeItem(base, pts, c, a.d, wK, pace, len < vb.w * .14 || ends < 3 || (len > vb.w * .4 && ends > len * .97)); if (x) { sub.add(x.obj); s0 = x; } } }   // short strokes and closed shapes keep an even weight; open lines get pen pressure, but not a long ruled one (a floor, a ceiling, an axis), which came out as a wedge right across the drawing in run 21
         let fm = null; if (fill && fill !== 'none' && pts.length > 3) { try { const tri = THREE.ShapeUtils.triangulateShape(pts.map(q => new THREE.Vector2(q.x, q.y)), []), pos = []; for (const t of tri) for (const i of t) pos.push(pts[i].x, pts[i].y, pts[i].z);
             const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); const op = clamp(parseFloat(inh(el, 'fill-opacity')) || .2, .05, .7);
             fm = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: paint(fill), transparent: true, opacity: 0, side: THREE.DoubleSide, depthTest: false, depthWrite: false })); fm.userData.op = op; fm.userData.baseOpacity = op; fm.renderOrder = 3; sub.add(fm); } catch (e) {} }
@@ -717,7 +734,7 @@ function layout(P, st, items, dDef) {
 }
 function addAnswer(cmd, P, shift) {
   const st = styleFor(cmd); let dDef = clamp(num(cmd.depth, 2.5), .25, 400); const g = new THREE.Group(); const items = []; let cursor = 0;
-  P.curBoards = []; if (Array.isArray(cmd.subject)) P.subject = cmd.subject; const list = expand(Array.isArray(cmd.items) ? cmd.items.slice(0, 60) : []);
+  P.curBoards = []; if (Array.isArray(cmd.subject)) P.subject = cmd.subject; if (cmd.ceiling_m !== undefined) { P.ceilM = cmd.ceiling_m; P.roomY = null; } const list = expand(Array.isArray(cmd.items) ? cmd.items.slice(0, 60) : []);
   if (!P.subject) { const f = list.find(q => q && Array.isArray(q.at) && ['circle', 'spot', 'hoop', 'bubble', 'x'].includes(q.type)); if (f) P.subject = f.at; }
   if (P.cloud) { try { const sj = P.subject || target(cmd) || [.5, .5], sn = typeof sj[2] === 'number' ? null : sensedAt(P, num(sj[0], .5), num(sj[1], .5)), gave = cmd.depth != null, fits = sn && sn > dDef * .4 && sn < dDef * (gave ? 1.2 : 6); P.thin = !!(sn && gave && sn >= dDef * 1.2);   /* measured well beyond the watcher's own estimate: glass, clear plastic or a thin thing; the estimate stands */
       if (sn && !P.sensedSaid) { P.sensedSaid = true; crumb(fits ? 'distance measured' : P.thin ? 'distance: measured much farther than the estimate (glass or a thin thing?), keeping the estimate' : 'distance: the measurement is far from the estimate, keeping the estimate', { estimate_m: +dDef.toFixed(2), measured_m: +sn.toFixed(2) }); } if (fits) dDef = sn; } catch (e) {} }
@@ -835,7 +852,7 @@ function scriptObj(what, xh, o) { // words (a string) or a doodle ({ doodle: nam
 function penNote(text, doodle, o) { // write a few words (and perhaps a doodle) in the room, as one line of light drawn stroke by stroke
   if (!window.SCRIBE) return null; o = o || {}; let aim = NOTE.aim; if (!aim || aim.dir.angleTo(S.headDir) > .5) aim = { dir: S.headDir.clone(), D: aim ? aim.D : 1.5 };
   const calm = !!(o.one || o.plain || o.flat), D = aim.D * (calm ? 1 : .8 + Math.random() * .5), xh = D * (o.size || .021) * clamp(+Q.get('notes') || 1, .5, 3) * (calm ? 1 : .9 + Math.random() * .3), /* each note at a distance of its own */ right = new V3().crossVectors(aim.dir, new V3(0, 1, 0)); if (right.lengthSq() < 1e-4) right.set(1, 0, 0); right.normalize(); const up = new V3().crossVectors(right, aim.dir).normalize();
-  const SL = o.sky ? [[0, -.03], [-.3, .09], [.3, .09], [-.36, -.1], [.36, -.1], [0, .2], [-.2, .22], [.2, .22]] : [[0, -.15], [-.19, -.11], [.19, -.11], [-.23, .03], [.23, .03], [-.16, .14], [.16, .14]]; let si = o.slot; if (si === undefined && o.sky && o.plain) si = 0;   // sky: written all round the middle of his view, for when there is nothing yet to look at
+  const SL = o.sky ? [[0, -.03], [-.34, .1], [.34, .1], [-.5, -.12], [.5, -.12], [0, .24], [-.26, .27], [.26, .27], [-.72, .05], [.72, .05], [-.62, .3], [.62, .3]] : [[0, -.16], [-.22, -.12], [.22, -.12], [-.3, .04], [.3, .04], [-.2, .17], [.2, .17], [-.48, -.05], [.48, -.05], [-.42, .2], [.42, .2]];   /* run 21: not all in one place. The first note of a wait is near the middle; later ones range out to the edges of his view and past them, so there is something to find by looking round */ let si = o.slot; if (si === undefined && o.sky && o.plain) si = 0;   // sky: written all round the middle of his view, for when there is nothing yet to look at
   if (si === undefined) { const Pc = S.curLook && S.pending.get(S.curLook), boxes = (Pc && Pc.placed) || [], clear = k => { try { if (!boxes.length || !Pc.Minv) return true; const uv = toUV(Pc, S.headPos.clone().addScaledVector(aim.dir, D).addScaledVector(right, SL[k][0] * D).addScaledVector(up, SL[k][1] * D)); if (!uv) return true; return !boxes.some(b => Math.abs(uv[0] - b.cx) < b.w / 2 + .13 && Math.abs(uv[1] - b.cy) < b.h / 2 + .1); } catch (e) { return true; } };   // not over a drawing that is already up
     const all = SL.map((q, k) => k).filter(k => k !== NOTE.slot), first = all.filter(k => k < 3), free = (NOTE.n === 0 ? first : all).filter(clear), pool = free.length ? free : all.filter(clear).length ? all.filter(clear) : (NOTE.n === 0 ? first : all); si = pool[Math.floor(Math.random() * pool.length)]; } NOTE.slot = si;
   const apart = !!doodle && !o.one && !o.plain && Math.random() < .5, W0 = SCRIBE.write(text), left = SL[si][0] > .05 ? false : SL[si][0] < -.05 ? true : Math.random() < .5, wide = W0.w + (doodle && !apart ? 3.8 : 0), jx = o.one ? 0 : (Math.random() - .5) * .07, jy = o.one ? 0 : (Math.random() - .5) * .05;   // apart: the doodle goes somewhere else in view
@@ -909,21 +926,21 @@ function tickThink(now) { // which note is up, one at a time, each somewhere new
   if (S.waitingFor && !S.wasWaiting) { S.thinkCalm = 0; NOTE.n = 0; NOTE.handSaid = false; S.thinkSay = null; } S.wasWaiting = !!S.waitingFor;
   const pn = performance.now(), busyTut = TUT.on && TUT.step !== 'demo', quiet = !(filmOn()) && pn > (S.voiceUntil || 0) + 500 && !S.listening && !(S.press && !S.press.released);
   const net = !!(S.started && S.netBadAt && pn - S.netBadAt > 5000), wake = !!(S.started && !net && S.watching === false && S.rangAt && !busyTut && !S.paused && !CAL.on && !CAL.armed && (!Q.get('test') || Q.get('wake'))), thinking = !!S.waitingFor && quiet && !busyTut && !S.paused;
-  const mode = net ? 'net' : wake ? 'wake' : thinking ? 'think' : '';
+  const mode = net ? 'net' : wake ? 'wake' : thinking ? 'think' : ''; bedTick(mode, now);
   if (NOTE.cur && NOTE.cur.puffAt) { NOTE.cur = null; NOTE.gapAt = now; }
-  if (mode !== NOTE.mode) { const was = NOTE.mode; NOTE.mode = mode; if (NOTE.cur && !NOTE.cur.one) { puff(NOTE.cur, true); NOTE.cur = null; } NOTE.quietAt = 0; if (mode === 'wake' || mode === 'net') NOTE.n = 0;
+  if (mode !== NOTE.mode) { const was = NOTE.mode; NOTE.mode = mode; if (NOTE.cur && !NOTE.cur.one) NOTE.cur = null; for (const N of NOTE.live) if (N.waiting && !N.puffAt) puff(N, true); NOTE.quietAt = 0; if (mode === 'wake' || mode === 'net') NOTE.n = 0;
     if (was === 'wake' && mode !== 'net' && S.watching) { penSay('ready when you are', 'sparkle', 2.4); blip(880, .09, .05); setTimeout(() => blip(1320, .12, .05), 120); crumb('claude woke', { after_s: S.rangAt ? Math.round((pn - S.rangAt) / 1000) : null }); S.rangAt = 0; }
     if (was === 'net' && S.started) { penSay('back again', 'sun', 1.8); crumb('connection back'); }
     if (mode === 'net') crumb('connection lost', { online: navigator.onLine }); }
   if (net && pn - S.netBadAt > 42000 && !S.leaving) { crumb('no connection for 42 s: back to the start'); S.leaving = 'net'; try { if (S.mode === 'xr') renderer.xr.getSession().end(); else leaveWin(); } catch (e) {} return; }
   if (!mode) return; NOTE.quietAt = NOTE.quietAt || now;
-  if (NOTE.cur) { if (!NOTE.cur.one && NOTE.cur.doneAt && now - NOTE.cur.doneAt > (mode === 'think' ? 2.4 : 3)) { puff(NOTE.cur); NOTE.cur = null; NOTE.gapAt = now; } return; }
+  if (NOTE.cur) { if (!NOTE.cur.one && NOTE.cur.doneAt && now - NOTE.cur.doneAt > (mode === 'think' ? 1.1 : 1.5)) { NOTE.cur.hold = mode === 'think' ? 3.4 : 4.6; NOTE.cur = null; NOTE.gapAt = now - .45; } return; }   /* the next one starts somewhere else while this one is still up: two at a time, then the older is blown away */
   if (now - NOTE.quietAt < (mode !== 'think' ? .8 : S.thinkCalm ? .35 : .45) || now - (NOTE.gapAt || 0) < .8 || performance.now() - (S.startAt || 0) < 1500) return;
   let pick = null, extra; if (mode === 'think' && S.mode === 'xr' && NOTE.n >= 1 && !NOTE.handSaid && !S.thinkCalm) { try { const c = camNow(), fr = { M: c.M, Minv: c.M.clone().invert(), Pm: c.Pm }; if (handCover(handBlobs(fr), vid.videoWidth / Math.max(1, vid.videoHeight)) > .05) { NOTE.handSaid = true; pick = ['hand down, please', null]; } } catch (e) {} }
   if (!pick && mode === 'think' && S.thinkSay) { pick = [S.thinkSay, null]; S.thinkSay = null; }
   if (!pick) { const pool = mode === 'net' ? (pn - S.netBadAt > 33000 ? [['going back to the start…', 'clock']] : NET) : mode === 'wake' ? (pn - S.rangAt > 75000 ? WAKE_LATE : NOTE.n < 2 ? [WAKE[NOTE.n]] : WAKE.slice(2)) : S.thinkCalm ? NOTES.more : NOTE.n === 0 ? NOTES.open : NOTE.n < 3 ? NOTES.mid : NOTES.late, fresh = pool.filter(q => !NOTE.used.includes(q[0]));
-    pick = (fresh.length ? fresh : pool)[Math.floor(Math.random() * (fresh.length || pool.length))]; NOTE.used.push(pick[0]); if (NOTE.used.length > 6) NOTE.used.shift(); if (mode === 'wake' && NOTE.n >= 2 && NOTE.n % 2 === 0) extra = SKY[Math.floor(Math.random() * SKY.length)]; }   // while Claude wakes, something else is drawn in the sky now and then
-  try { if (mode !== 'think') NOTE.aim = null; NOTE.cur = penNote(pick[0], pick[1], { extra, sky: mode === 'wake', plain: mode !== 'think' && NOTE.n < 2 }); NOTE.n++; } catch (e) { if (!NOTE.err) { NOTE.err = true; crumb('waiting note failed', { err: String(e).slice(0, 120) }); } }
+    pick = (fresh.length ? fresh : pool)[Math.floor(Math.random() * (fresh.length || pool.length))]; NOTE.used.push(pick[0]); if (NOTE.used.length > 6) NOTE.used.shift(); if ((mode === 'wake' && NOTE.n >= 2) || (mode === 'think' && NOTE.n >= 1 && Math.random() < .5)) extra = SKY[Math.floor(Math.random() * SKY.length)]; }   // while Claude wakes, something else is drawn in the sky now and then
+  try { if (mode !== 'think') NOTE.aim = null; NOTE.cur = penNote(pick[0], pick[1], { extra, sky: mode === 'wake', plain: mode !== 'think' && NOTE.n < 2 }); if (NOTE.cur) NOTE.cur.waiting = true; NOTE.n++; if (BED.on && NOTE.n > 1) tune({ parts: 'celesta ' + ['D5', 'E5', 'F#5', 'A5', 'B5', 'D6'][Math.floor(Math.random() * 6)] + ':2', vol: .3 }, true); }   /* each new note rings once over the waiting music */ catch (e) { if (!NOTE.err) { NOTE.err = true; crumb('waiting note failed', { err: String(e).slice(0, 120) }); } }
 }
 
 // ---------- the sign that it is listening: a short run of bars of light a little way in front of him, dancing with his voice (waveShow). Thinking is shown by the handwritten notes (tickThink), not here.
@@ -951,26 +968,26 @@ function tickHud(now, dt) {
 const TUT = { on: false, step: '', g: null, art: null, since: 0, show: 1, fade: 0 };
 const TUTP = { // step: [title, written out in the joined-up hand; a few words under it; drawing; the step a correction returns to]. From 'pinch' on it is practice: nothing is sent. The steps in TUT_VO are also spoken (showcase.json, "lines"), so the words on show can be few
   intro1:      ['telestrator', '', 'i1'],
-  how:         ['your turn', 'three quick moves', null],
+  how:         ['your turn', '', null],
   pinch:       ['pinch', 'once, then drop your hand', 'pinch'],
   quicker:     ['quicker', 'just a tap', 'pinch', 'pinch'],
   still:       ['stay put', 'no need to reach', 'pinch', 'pinch'],
   handdown:    ['hand down', 'so I can see past it', 'drop'],   /* not a correction: the tap was right, it only waits for the hand to go */
-  right1:      ["that's it", '', null],
+  right1:      ["that's a look", 'I see what you see, and explain it', null],   /* the first gesture gets its full why; the later two are kept to a word (run 22: the whole thing ran eighty seconds and felt long) */
   hold:        ['hold to ask', 'pinch, hold, speak, let go', 'speak'],
   hearing:     ['listening', 'let go when you are done', 'speak', 'hold'],
   unheard:     ["didn't catch that", 'speak while you hold', 'speak', 'hold'],
   louder:      ['a little louder', '', 'speak', 'hold'],
   keepholding: ['keep holding', 'while you talk', 'speak', 'hold'],
-  right2:      ['heard you', '', null],
+  right2:      ['heard you', 'ask anything this way', null],
   loop:        ['circle it', 'hold, and ring the apple', 'loop'],
   drawloop:    ['keep it pinched', 'and move round the apple', 'loop', 'loop'],
   round:       ['round the apple', '', 'loop', 'loop'],
-  right3:      ['exactly', '', null],
+  right3:      ['exactly', 'a ring picks the thing', null],
   offer:       ['now and then', "I'll offer a question: pinch to hear it", null],
   done:        ['now for real', 'pinch at anything', 'wait'],
 };
-const TUT_VO = ['how', 'pinch', 'hold', 'loop', 'offer', 'done'];
+const TUT_VO = ['pinch', 'right1', 'hold', 'right2', 'loop', 'right3', 'done'];
 function tutSay(id) { /* one of the tutorial's spoken lines, each said once */ if (!PREF.voice || (TUT.said || (TUT.said = {}))[id]) return Promise.resolve(); TUT.said[id] = true; return fetch('tutvoice', { method: 'POST', body: JSON.stringify({ id, test: Q.get('test') ? true : undefined }) }).then(r => r.json()).then(r => { if (r && r.audio && TUT.on) { S.audEst[r.audio] = r.est; return playAudio(r.audio); } }).catch(() => {}); }
 const TUT_HIGH = ['intro1', 'demo', 'how'];   // the opening sits nearer the middle of his view; the practice sits low, out of the way of his hand
 const TU = .115;   // the size of the small drawings, in metres per unit
@@ -1105,19 +1122,19 @@ function tickTut(now, dt) {
   const s = TUT.step, age = now - TUT.since, P = TUTP[s];
   if (s === 'intro1') { /* a boot moment first: the name writes itself to a small motif while the browser's own camera and microphone signs fade; then one spoken line on what this is */
     if (!TUT.booted) { TUT.booted = true; sndPlay('boot', { vol: .6 }); sndPlay('tutorial', { loop: true, vol: .13, keep: 'music', at: 2.6, fade: 2 }); }
-    if (age > 2.9 && !TUT.vo) { TUT.vo = 1; tutSay('intro').then(() => { TUT.vo = 2; }); } if ((TUT.vo === 2 && age > 4.5) || age > 13) tutStep('demo'); }
+    if (age > 2.2 && !TUT.vo) { TUT.vo = 1; tutSay('intro').then(() => { TUT.vo = 2; }); } if ((TUT.vo === 2 && age > 4) || age > 11) tutStep('demo'); }
   else if (s === 'demo') { /* a few pre-made examples play, drawn and spoken as a real answer would be (showcase.json on the Mac); then on to the practice */
-    if (age > 1.2) TUT.show = 0; const next = () => { S.film = (S.film || 0) + 1; stopVoice(); for (const G of S.groups) retire(G); tutStep('how'); };
+    if (age > 1.2) TUT.show = 0; const next = () => { S.film = (S.film || 0) + 1; stopVoice(); for (const G of S.groups) retire(G); tutStep('pinch'); };   /* straight to his turn: one example, then the first move */
     if (!TUT.asked) { TUT.asked = true; fetch('showcase', { method: 'POST', body: JSON.stringify({ test: Q.get('test') ? true : undefined }) }).catch(() => {}); }
-    if (TUT.demoOn) { TUT.idle = engagedNow() ? 0 : (TUT.idle || 0) + dt; if (TUT.idle > 1.2) next(); }
+    if (TUT.demoOn) { TUT.idle = engagedNow() ? 0 : (TUT.idle || 0) + dt; if (TUT.idle > .9) next(); }
     else if (age > 7) { crumb('tutorial: the examples did not come', { waited_s: +age.toFixed(1) }); next(); } }
-  else if (s === 'how') { if (age > 3.2) tutStep('pinch'); }
+  else if (s === 'how') { if (age > 2) tutStep('pinch'); }
   else if (P && P[3] && s !== 'hearing' && age > (s === 'louder' || s === 'round' ? 3 : 2.6)) tutStep(P[3]);   // a correction has been read: back to the move itself
   else if (s === 'hearing' && !(S.press && !S.press.released) && age > 1.5 && !S.listening) tutStep('hold');
   else if ((s === 'pinch' || s === 'handdown') && TUT.tapAt) { if (!tutHandUp()) { if (now - TUT.tapAt > .15) { blip(1320, .12, .05); tutStep('right1'); } } else if (s === 'pinch' && now - TUT.tapAt > .9) tutStep('handdown'); }   // the tap was right; the hand has to drop as well, and it waits for that without asking for the tap again
-  else if (s === 'right1' && age > 1.8) tutStep(S.mic || EAR.fake ? 'hold' : 'loop');
-  else if (s === 'right2' && age > 1.9) tutStep('loop');
-  else if (s === 'right3' && age > 2.4) tutStep(PREF.glance ? 'offer' : 'done');
+  else if (s === 'right1' && age > (PREF.voice ? 3.7 : 2.4)) tutStep(S.mic || EAR.fake ? 'hold' : 'loop');
+  else if (s === 'right2' && age > 2) tutStep('loop');
+  else if (s === 'right3' && age > 1.9) tutStep('done');   /* offers are not taught here: the first few carry their own hint when they come */
   else if (s === 'offer' && age > 4.2) tutStep('done');
   else if (s === 'done' && age > 6) return tutEnd();
   const g = TUT.g; if (!g || !TUT.on) return; tutSeat(false); tutTargetSeat(false); TUT.fade += (TUT.show - TUT.fade) * Math.min(1, dt * 5); TUT.textFade += (TUT.show - TUT.textFade) * Math.min(1, dt * 6);
@@ -1144,7 +1161,7 @@ function glyphBuild(ch) { while (ch.m.children.length) { const c = ch.m.children
 T.chips = chips; T.PREF = PREF;
 function svgOf(id) { const d = GLYPH[id]().map(l => 'M' + l.map(q => (q[0] * 10).toFixed(1) + ' ' + (-q[1] * 10).toFixed(1)).join(' L')).join(' '); return `<svg viewBox="-11 -11 22 22" width="26" height="26"><path d="${d}" fill="none" stroke="${id === 'pause' && S.paused ? '#fff' : '#ffe14a'}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>`; }
 function refreshChips() { chips.forEach(glyphBuild); document.querySelectorAll('#bar button').forEach(b => { b.innerHTML = svgOf(b.dataset.c); }); }
-function placeDock(snap) { const f = S.headDir.clone(); f.y = 0; if (f.lengthSq() < 1e-4) return; f.normalize(); const [tx, ty] = viewTan(), yaw = Math.min(.34, Math.atan(tx) * .66), pitch = clamp(Math.atan(ty) * 2.3, .74, .95);   /* well under the bottom edge of his view: he dips his head to find them (run 20: at the old height a pinch with the hand down pressed one by accident) */
+function placeDock(snap) { const f = S.headDir.clone(); f.y = 0; if (f.lengthSq() < 1e-4) return; f.normalize(); const [tx, ty] = viewTan(), yaw = Math.min(.34, Math.atan(tx) * .66), pitch = clamp(Math.atan(ty) * 2.7, .9, 1.06);   /* well under the bottom edge of his view: he dips his head to find them (run 20: at the old height a pinch with the hand down pressed one by accident) */
   const dir = f.clone().applyAxisAngle(new V3(0, 1, 0), yaw), to = S.headPos.clone().addScaledVector(dir, Math.cos(pitch)).add(new V3(0, -Math.sin(pitch), 0)); dock.userData.to = to; dock.userData.yaw = f; if (snap) dock.position.copy(to); }
 function tickDock(now, dt) {
   if (S.mode !== 'xr') { dock.visible = false; return; } dock.visible = true;
@@ -1158,7 +1175,7 @@ function tickDock(now, dt) {
     if (ang < best) { best = ang; hover = ch; byHand = hand; } }
   if (hover !== S.hoverRaw) { S.hoverRaw = hover; S.hoverSince = now; }
   S.hover = hover && now - S.hoverSince > (byHand ? .3 : .35) ? hover : null;                                        // a look must rest on it a moment before a pinch counts
-  for (const ch of chips) { ch.hot += ((ch === S.hover ? 1 : (ch === hover ? .4 : 0)) - ch.hot) * Math.min(1, dt * 10); const o = (near ? .7 : .3) + .3 * ch.hot; ch.m.traverse(n => { if (n.material) n.material.opacity = o; }); ch.m.scale.setScalar(1 + .45 * ch.hot); }
+  for (const ch of chips) { ch.hot += ((ch === S.hover ? 1 : (ch === hover ? .4 : 0)) - ch.hot) * Math.min(1, dt * 10); const o = (near ? .7 : .13) + .3 * ch.hot;   /* run 21: lower still, and barely there until he dips his head to it */ ch.m.traverse(n => { if (n.material) n.material.opacity = o; }); ch.m.scale.setScalar(1 + .45 * ch.hot); }
   const want = S.hover ? S.hover.def.id + ':' + dockName(S.hover.def.id) : '', tp = dock.userData.tip;   // its name, written above it in the same hand: what a pinch will do now
   if (tp && tp.key !== want && !tp.goneAt) tp.goneAt = now; if (tp && tp.goneAt && now - tp.goneAt > .25) { dock.remove(tp.so.g); dispose(tp.so.g); dock.userData.tip = null; }
   if (want && !dock.userData.tip && window.SCRIBE) { try { const so = scriptObj(dockName(S.hover.def.id), .0125, { speed: 70, pal: PALS[0], order: 9 }); so.g.position.set(clamp(S.hover.m.position.x, -.2 + so.w / 2, .2 - so.w / 2 + .1), .052, 0); dock.add(so.g); dock.userData.tip = { key: want, so, born: now }; } catch (e) {} }
@@ -1194,10 +1211,20 @@ const SND = { buf: {}, wait: {}, on: {}, motifs: ['wonder', 'reveal', 'past', 's
 function sndBus() { if (!SND.bus) { SND.bus = AC.createGain(); SND.bus.connect(AC.destination); } return SND.bus; }
 function sndHush() { /* two quick pinches: whatever music an answer brought stops with it (the tutorial's own underscore is not an answer's, and stays) */ const b = SND.bus; SND.bus = null; if (!b) return; try { const t = AC.currentTime; b.gain.setValueAtTime(b.gain.value, t); b.gain.linearRampToValueAtTime(0, t + .18); setTimeout(() => { try { b.disconnect(); } catch (e) {} }, 400); } catch (e) {} }
 function sndLoad(name) { if (SND.buf[name]) return Promise.resolve(SND.buf[name]); if (!AC) return Promise.resolve(null); return SND.wait[name] || (SND.wait[name] = fetch('sounds/' + name + '.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject(new Error('missing'))).then(ab => AC.decodeAudioData(ab)).then(b => (SND.buf[name] = b)).catch(() => null)); }
-function sndPlay(name, o) { o = o || {}; if (!AC || !PREF.voice) return; sndLoad(name).then(b => { if (!b || (o.keep && SND.on[o.keep])) return; const src = AC.createBufferSource(), g = AC.createGain(), t = AC.currentTime + (o.at || 0); src.buffer = b; src.loop = !!o.loop; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(o.vol === undefined ? .55 : o.vol, t + (o.fade || .02)); src.connect(g).connect(o.keep ? AC.destination : sndBus()); src.start(t); if (o.keep) SND.on[o.keep] = { src, g }; }); }
+function sndPlay(name, o) { o = o || {}; if (!AC || !PREF.voice) return; sndLoad(name).then(b => { if (!b || (o.keep && SND.on[o.keep]) || (o.when && !o.when())) return; const src = AC.createBufferSource(), g = AC.createGain(), t = AC.currentTime + (o.at || 0); src.buffer = b; src.loop = !!o.loop;
+    if (o.loop && o.edges) { /* an mp3 comes back with a little silence at each end: the loop runs between the first and last samples that sound, so it turns over without a gap */ if (b._ls === undefined) { const d = b.getChannelData(0); let i = 0, j = d.length - 1; while (i < j && Math.abs(d[i]) < .002) i++; while (j > i && Math.abs(d[j]) < .002) j--; b._ls = i / b.sampleRate; b._le = (j + 1) / b.sampleRate; } if (b._le - b._ls > 2) { src.loopStart = b._ls; src.loopEnd = b._le; } }
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(o.vol === undefined ? .55 : o.vol, t + (o.fade || .02)); src.connect(g).connect(o.keep ? AC.destination : sndBus()); src.start(t); if (o.keep) SND.on[o.keep] = { src, g }; }); }
 function sndStop(keep, fade) { const q = SND.on[keep]; if (!q) return; SND.on[keep] = null; try { const t = AC.currentTime; q.g.gain.cancelScheduledValues(t); q.g.gain.setValueAtTime(q.g.gain.value, t); q.g.gain.linearRampToValueAtTime(0, t + (fade || 1.2)); q.src.stop(t + (fade || 1.2) + .05); } catch (e) {} }
-function motif(name) { name = str(name, 20); if (SND.motifs.includes(name)) sndPlay('m-' + name, { vol: .5 }); }
-function tune(spec) { /* a tune written on the spot: "kalimba D5 F#5 A5:2", or several such lines to sound together. A note is a name and octave, ":beats" after it (1 if left out), r a rest, + joins notes into a chord */
+function motif(name) { name = str(name, 20); S.sndAt = S.now; if (SND.motifs.includes(name)) sndPlay('m-' + name, { vol: .5 }); }
+/* music for a wait: while Claude is being woken, and while it thinks, one of seven soft loops plays (sounds/w-*.mp3, composed in sounds/make.py, all in the theme's key), a different one each time; it fades as the first words come. Run 21: waiting should feel like a small thing happening */
+const BED = { names: ['w-drift', 'w-clock', 'w-lull', 'w-air', 'w-rain', 'w-tide', 'w-porch'], on: null, want: false, since: 0, used: [], next: null };
+function bedNext() { const pool = BED.names.filter(n => !BED.used.includes(n)); BED.next = pool[Math.floor(Math.random() * pool.length)]; sndLoad(BED.next); }
+function bedTick(mode, now) { const want = !!AC && PREF.voice && !S.paused && !TUT.on && Q.get('beds') !== '0' && (mode === 'wake' || (mode === 'think' && (!S.thinkCalm || now - (S.sndAt || -99) > 5)));   /* between the pieces of an answer only when the watcher's own sounds have been quiet a while */
+  if (S.started && AC && !BED.next) bedNext(); if (want !== BED.want) { BED.want = want; BED.since = now; }
+  if (want && !BED.on && BED.next && now - BED.since > (mode === 'wake' ? 1.5 : S.thinkCalm ? 3 : .7)) { const name = BED.next; BED.on = name; BED.used.push(name); if (BED.used.length > 4) BED.used.shift(); sndPlay(name, { loop: true, edges: true, vol: mode === 'wake' ? .2 : .17, keep: 'bed', fade: 1.6, when: () => BED.on === name }); crumb('waiting music', { name, mode }); bedNext(); }
+  if (!want && BED.on) { BED.on = null; sndStop('bed', 1); } }
+T.BED = BED;
+function tune(spec, own) { if (!own) S.sndAt = S.now; /* a tune written on the spot: "kalimba D5 F#5 A5:2", or several such lines to sound together. A note is a name and octave, ":beats" after it (1 if left out), r a rest, + joins notes into a chord */
   if (!AC || !PREF.voice || !spec) return; try { const o = typeof spec === 'object' && !Array.isArray(spec) ? spec : { parts: spec }, parts = (Array.isArray(o.parts) ? o.parts : [o.parts || o.notes]).filter(q => typeof q === 'string').slice(0, 4), beat = clamp(num(o.beat, .24), .06, 1.5), vol = clamp(num(o.vol, 1), .1, 1.6) * .42, PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }, notes = [], need = new Set();
     const midi = n => { const m = /^([A-Ga-g])([#b]?)(-?\d)$/.exec(n); return m ? 12 * (+m[3] + 1) + PC[m[1].toUpperCase()] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) : null; };
     for (const line of parts) { const toks = line.trim().split(/\s+/); let inst = 'kalimba', t = 0; if (SND.inst[toks[0].replace(':', '')]) inst = toks.shift().replace(':', ''); const I = SND.inst[inst];
@@ -1816,9 +1843,9 @@ function tickGlance(now, dt) { tickOffer(now); // unasked looks: when he has res
   if (!PREF.glance || S.paused || !S.watching || S.press) return;
   if (S.mode === 'xr') { if (S.prevDir) { const ang = S.prevDir.angleTo(S.headDir) * 180 / Math.PI; S.steadyFor = (ang / Math.max(dt, .001) < 9) ? S.steadyFor + dt : 0; } S.prevDir = S.headDir.clone(); }
   else if (now - lastThumbAt > .5) { lastThumbAt = now; grabNext(true).then(P => { if (!P) return; S.steadyFor = (lastThumb && thumbDiff(P.gray, lastThumb) < 7) ? S.steadyFor + .5 : 0; lastThumb = P.gray; }); }
-  if (TUT.on || CAL.on || CAL.armed || S.inkSet || engagedNow() || tutHandUp() || (S.speed || 0) > 2.5 || S.offer || S.groups.some(G => !G.retired)) return;   /* never over an answer, a drawing or an offer still up, a raised hand, or at the speed of a vehicle (on foot is fine now that an unasked look brings a written offer, not a voice) */
+  if (TUT.on || CAL.on || CAL.armed || S.inkSet || engagedNow() || tutHandUp() || (S.speed || 0) > 2.5 || S.offer || (S.groups.some(G => !G.retired) && !(S.curDir && S.curDir.angleTo(S.headDir) * 57.3 > 28))) return;   /* never over an answer, a drawing or an offer still up, a raised hand, or at the speed of a vehicle (on foot is fine now that an unasked look brings a written offer, not a voice) */
   const gap = CFG.glanceEvery * Math.min(4, Math.pow(1.5, Math.max(0, S.skips - 2)));
-  if (S.steadyFor < 1.5 || now - S.lastLookAt < gap || now - (S.lastAnswerAt || -99) < 20 || S.busyGlance) return;
+  if (S.steadyFor < 1.5 || now - S.lastLookAt < gap || now - (S.lastAnswerAt || -99) < 9 || S.busyGlance) return;
   const fresh = S.mode === 'xr' ? (!S.lastGlanceDir || S.lastGlanceDir.angleTo(S.headDir) * 180 / Math.PI > 15 || S.lastGlancePos.distanceTo(S.headPos) > 1.5 || now - S.lastGlanceAt > 150)
                                 : (!S.lastGlanceThumb || thumbDiff(lastThumb, S.lastGlanceThumb) > 16 || now - S.lastGlanceAt > 150);
   if (!fresh) return; S.depthNeedAt = now; if (S.steadyFor < 2.5) return; /* depth is woken a second before the look, and rests otherwise */ S.busyGlance = true; S.lastGlanceAt = now; S.lastGlanceDir = S.headDir.clone(); S.lastGlancePos = S.headPos.clone(); S.lastGlanceThumb = lastThumb;
@@ -1848,8 +1875,9 @@ function offerShow(cmd, P) { /* nobody asked: instead of speaking up, Claude wri
   offerEnd(); const life = clamp(num(cmd.hold, 14), 5, 45), sj = Array.isArray(cmd.subject) ? cmd.subject : target(cmd), items = Array.isArray(cmd.items) ? cmd.items : []; let G = null, N = null;
   if (items.length) { try { G = addAnswer({ look: cmd.look, seq: cmd.seq, depth: cmd.depth, style: cmd.style, subject: sj || undefined, keep: true, hold: life, items }, P, null); G.born = S.now; G.offer = true; } catch (e) { console.warn('offer', e); } }
   try { if (sj) noteAim(P, sj); N = penNote(str(cmd.offer, 44), null, { one: true, quick: true, fast: 2.2, hold: life }); } catch (e) { console.warn('offer', e); }
-  S.offer = { text: str(cmd.offer, 44), look: cmd.look, N, G, until: S.now + life + 1.5, prev: S.headPos.clone() }; blip(740, .08, .03); crumb('an offer', { look: cmd.look, text: S.offer.text }); }
-function offerEnd() { const o = S.offer; if (!o) return null; S.offer = null; try { if (o.N && !o.N.puffAt) puff(o.N, true); if (o.G && !o.G.retired) { o.G.hold = 0; o.G.end = Math.min(o.G.end, S.now - o.G.born); } } catch (e) {} return o; }
+  let Hn = null; try { const seen = +(localStorage.getItem('tele.offers') || 0); localStorage.setItem('tele.offers', seen + 1); if (seen < 4 && window.SCRIBE) setTimeout(() => { try { if (S.offer && S.offer.look === cmd.look) S.offer.H = penNote('pinch to hear it', null, { quick: true, one: true, hold: life - 1.2, slot: 0, dy: -3, size: .0145, pal: NOTE.pal || 0 }); } catch (e) {} }, 1200); } catch (e) {}   /* the first few offers say what to do with them */
+  S.offer = { text: str(cmd.offer, 44), look: cmd.look, N, G, H: Hn, until: S.now + life + 1.5, prev: S.headPos.clone() }; blip(740, .08, .03); crumb('an offer', { look: cmd.look, text: S.offer.text }); }
+function offerEnd() { const o = S.offer; if (!o) return null; S.offer = null; try { if (o.N && !o.N.puffAt) puff(o.N, true); if (o.H && !o.H.puffAt) puff(o.H, true); if (o.G && !o.G.retired) { o.G.hold = 0; o.G.end = Math.min(o.G.end, S.now - o.G.born); } } catch (e) {} return o; }
 function tickOffer(now) { const o = S.offer; if (!o) return; if (now > o.until) { offerEnd(); return; } if ((S.speed || 0) > .55 && o.N && o.N.g) o.N.g.position.add(S.headPos.clone().sub(o.prev)); o.prev.copy(S.headPos); }   /* on the move the written question comes along with him; the mark stays on the thing */
 T.offerShow = offerShow; T.offerEnd = offerEnd;
 async function handle(cmd) {

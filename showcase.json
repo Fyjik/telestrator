@@ -3,17 +3,18 @@
  "hold": 3,
  "style": "tele",
  "lines": {
-  "intro": "This is Telestrator. Look at anything, ask about it, and I'll draw the answer on the world around you.",
-  "how": "Your turn. Three quick moves.",
-  "pinch": "Pinch once, quickly, then let your hand drop.",
-  "hold": "Now pinch and hold, and ask something out loud.",
-  "loop": "Last one. Hold the pinch, and draw a ring round the apple.",
-  "offer": "Now and then I'll offer a question. Pinch if you want the answer.",
+  "intro": "This is Telestrator. Look at anything, ask about it, and I'll draw the answer on the world in front of you.",
+  "pinch": "Your turn. Pinch once, quickly, and drop your hand.",
+  "right1": "That's a look. I see what you see, and explain it.",
+  "hold": "Now hold the pinch, and ask something.",
+  "right2": "Heard you.",
+  "loop": "Last one: hold the pinch, and ring the apple.",
+  "right3": "Exactly.",
   "done": "That's it. Pinch at anything you're curious about."
  },
  "steps": [
   {
-   "say": "A heater doesn't push warmth across a room. The air it warms rises, drifts over, cools, and sinks, and comes round to be warmed again.",
+   "say": "Ask how a heater warms a room, and I draw it. Warm air rises, drifts across, cools, and sinks back round.",
    "pause": 0.4,
    "items": [
     {
@@ -31,10 +32,11 @@
      "light": true,
      "at": [
       0.3,
-      0.76
+      0.76,
+      1.95
      ],
      "t": 1.1,
-     "scale": 1.6,
+     "scale": 2.0,
      "parts": [
       {
        "kind": "box",
@@ -106,23 +108,28 @@
      "pts": [
       [
        0.3,
-       0.64
+       0.64,
+       1.95
       ],
       [
        0.28,
-       0.44
+       0.44,
+       1.9
       ],
       [
        0.34,
-       0.3
+       0.3,
+       1.65
       ],
       [
        0.5,
-       0.26
+       0.26,
+       1.3
       ],
       [
        0.66,
-       0.3
+       0.3,
+       1.0
       ]
      ],
      "color": "#ff9a4d",
@@ -134,23 +141,28 @@
      "pts": [
       [
        0.3,
-       0.64
+       0.64,
+       1.95
       ],
       [
        0.28,
-       0.44
+       0.44,
+       1.9
       ],
       [
        0.34,
-       0.3
+       0.3,
+       1.65
       ],
       [
        0.5,
-       0.26
+       0.26,
+       1.3
       ],
       [
        0.66,
-       0.3
+       0.3,
+       1.0
       ]
      ],
      "speed": 2.2,
@@ -162,7 +174,8 @@
      "type": "script",
      "at": [
       0.17,
-      0.4
+      0.4,
+      1.85
      ],
      "text": "warm air rises",
      "size": 0.8,
@@ -172,27 +185,32 @@
     },
     {
      "type": "arrow",
-     "t": 4.4,
+     "t": 4.0,
      "pts": [
       [
        0.68,
-       0.32
+       0.32,
+       1.0
       ],
       [
        0.74,
-       0.48
+       0.48,
+       0.95
       ],
       [
        0.72,
-       0.68
+       0.68,
+       1.1
       ],
       [
        0.58,
-       0.8
+       0.8,
+       1.5
       ],
       [
        0.42,
-       0.8
+       0.8,
+       1.9
       ]
      ],
      "color": "#6ab8ff",
@@ -200,27 +218,32 @@
     },
     {
      "type": "flow",
-     "t": 4.8,
+     "t": 4.4,
      "pts": [
       [
        0.68,
-       0.32
+       0.32,
+       1.0
       ],
       [
        0.74,
-       0.48
+       0.48,
+       0.95
       ],
       [
        0.72,
-       0.68
+       0.68,
+       1.1
       ],
       [
        0.58,
-       0.8
+       0.8,
+       1.5
       ],
       [
        0.42,
-       0.8
+       0.8,
+       1.9
       ]
      ],
      "speed": 2.2,
@@ -231,172 +254,15 @@
     {
      "type": "script",
      "at": [
-      0.85,
-      0.56
+      0.86,
+      0.56,
+      1.05
      ],
      "text": "cools, sinks",
      "size": 0.8,
      "color": "#6ab8ff",
      "speed": 60,
-     "t": 5.2
-    }
-   ]
-  },
-  {
-   "say": "If the Earth were this small, the Moon would be all the way over there: thirty Earths away. Light takes just over a second to cross.",
-   "erase": "all",
-   "motif": "wonder",
-   "sfx_at": 1.2,
-   "pause": 0.4,
-   "items": [
-    {
-     "type": "script",
-     "at": [
-      0.5,
-      0.13
-     ],
-     "text": "how far away is the moon?",
-     "size": 0.95,
-     "speed": 70,
-     "color": "accent"
-    },
-    {
-     "type": "model",
-     "light": true,
-     "at": [
-      0.26,
-      0.56,
-      0.9
-     ],
-     "t": 1.1,
-     "spin": 24,
-     "parts": [
-      {
-       "kind": "sphere",
-       "size": 0.035,
-       "color": "#6ab8ff",
-       "thick": 0.002
-      },
-      {
-       "kind": "capsule",
-       "size": [
-        0.0008,
-        0.1
-       ],
-       "rot": [
-        0,
-        0,
-        23
-       ],
-       "color": "#fff3d6",
-       "thick": 0.001
-      }
-     ]
-    },
-    {
-     "type": "script",
-     "at": [
-      0.26,
-      0.72
-     ],
-     "text": "earth",
-     "size": 0.8,
-     "speed": 60,
-     "t": 1.6,
-     "color": "#6ab8ff"
-    },
-    {
-     "type": "model",
-     "light": true,
-     "at": [
-      0.74,
-      0.5,
-      2.4
-     ],
-     "t": 2.6,
-     "parts": [
-      {
-       "kind": "sphere",
-       "size": 0.0095,
-       "color": "#fff3d6",
-       "thick": 0.0016
-      }
-     ]
-    },
-    {
-     "type": "script",
-     "at": [
-      0.74,
-      0.6
-     ],
-     "text": "moon",
-     "size": 0.8,
-     "speed": 60,
-     "t": 3.0
-    },
-    {
-     "type": "script",
-     "at": [
-      0.5,
-      0.4
-     ],
-     "text": "thirty earths away",
-     "size": 0.75,
-     "speed": 60,
-     "t": 4.0,
-     "color": "accent"
-    },
-    {
-     "type": "mover",
-     "t": 5.4,
-     "pts": [
-      [
-       0.26,
-       0.56,
-       0.9
-      ],
-      [
-       0.74,
-       0.5,
-       2.4
-      ]
-     ],
-     "dur": 1.28,
-     "color": "#ffe9a8"
-    },
-    {
-     "type": "mover",
-     "t": 7.6,
-     "pts": [
-      [
-       0.26,
-       0.56,
-       0.9
-      ],
-      [
-       0.74,
-       0.5,
-       2.4
-      ]
-     ],
-     "dur": 1.28,
-     "color": "#ffe9a8"
-    }
-   ]
-  },
-  {
-   "say": "Whatever you're looking at, just ask.",
-   "erase": "all",
-   "motif": "done",
-   "items": [
-    {
-     "type": "script",
-     "at": [
-      0.5,
-      0.42
-     ],
-     "text": "just ask",
-     "size": 1.6
+     "t": 4.9
     }
    ]
   }

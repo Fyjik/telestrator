@@ -6,7 +6,9 @@ A telestrator for everyday life. You wear AR glasses, pinch at something, and Cl
 
 After the first pinch you can simply keep talking: follow-up questions need no gesture. Now and then, when you rest your eyes on something, a question appears beside it in handwriting ("why doesn't a paper cup go soggy?"); pinch if you want the answer, or let it drift away.
 
-A one-minute tutorial opens with a spoken line and two pre-made questions, answered in drawing and voice exactly as a live one is: how does a heater warm a room (the air it warms rises, crosses, cools and comes back round), and how far away is the moon (Earth and Moon at true scale across your room, and a bead of light making the crossing in a second and a third).
+A tutorial of under a minute opens with a spoken line and one pre-made question, answered in drawing and voice exactly as a live one is: how does a heater warm a room (the air it warms rises, crosses the room toward you, cools and goes back along the floor). Then you practise the three gestures, and it moves on only when each is done right.
+
+Watchers are asked to draw in the room itself before drawing a picture of it: a path can run in metres from a real object up to the ceiling and down to you, and a plan can be laid on the floor in front of you at its real size.
 
 ![The tutorial's examples](docs/tutorial-examples.png)
 
@@ -26,7 +28,7 @@ This is a personal prototype, built in a few days of conversation between Hemant
 - `server.py` is a small Python server with no dependencies. It queues the pictures, hands them to the watchers, checks their answers, makes the voice (ElevenLabs, or the Mac's own `say`), transcribes speech, and keeps a journal.
 - The watchers are Claude sub-agents started from a Claude Code session. Each loops on `tools/wait.sh` (wait for a picture) and `tools/draw.sh` (answer it), and may look closer (`zoom.sh`), look again (`peek.sh`), listen back (`hear.sh`), search its own journal (`recall.sh`) or the web when an answer needs it. `WATCHER.md` is their brief, written as nudges with reasons and not as rules: what to say, what to draw, in what order and whether to speak at all are theirs to judge. `KIT.md` lists everything they can draw.
 - `showcase.json` holds the tutorial's pre-made examples and spoken lines, in the same form as a live answer.
-- `sounds/` holds the music: a start-up motif, the tutorial's underscore, ten short motifs and one-note samples of fifteen instruments, all written note by note in `sounds/make.py` and rendered through a soundfont. A watcher may put a sound effect, a named motif or a few bars of its own (`tune`) under any step of an answer.
+- `sounds/` holds the music: a start-up motif, the tutorial's underscore, seven soft loops for the seconds spent waiting, ten short motifs and one-note samples of fifteen instruments, all written note by note in `sounds/make.py` and rendered through a soundfont. A watcher may put a sound effect, a named motif or a few bars of its own (`tune`) under any step of an answer.
 - `tools/see.cjs` replays a stored answer over its own picture and makes contact sheets, which is how answers are judged and the brief improved.
 - `CLAUDE.md` describes the system for a Claude Code session working on it: how to boot it, how the parts fit, how to test.
 
