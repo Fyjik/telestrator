@@ -8,7 +8,7 @@ from urllib.parse import urlparse, parse_qs
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 MAXB = 8 * 1024 * 1024
-STATIC = re.compile(r'^/(index\.html|three\.min\.js|kit\.js|scribe\.js|fonts/[A-Za-z0-9.-]+\.(woff2|ttf)|audio/[a-z0-9-]+\.(m4a|mp3)|sounds/[a-z0-9-]+\.mp3)?$')
+STATIC = re.compile(r'^/(index\.html|three\.min\.js|kit\.js|props\.js|scribe\.js|fonts/[A-Za-z0-9.-]+\.(woff2|ttf)|audio/[a-z0-9-]+\.(m4a|mp3)|sounds/[a-z0-9-]+\.mp3)?$')
 VOICE = os.environ.get('TELE_VOICE', 'Daniel')
 cv = threading.Condition()
 looks = []          # queue of look ids not yet handed to a watcher
@@ -41,25 +41,30 @@ def untag(text):
     return re.sub(r'\s{2,}', ' ', re.sub(r'\[[^\]]{1,40}\]', '', text)).strip()
 
 
-VOICES = {'mark': 'UgBBYS2sOqTuMpoF3BR0', 'lowell': 'XxGp0QgHUscY6yYqUxAi', 'alice': 'Xb7hH8MSUJpSbSDYk0k2', 'cedric': 'VvVVKaa2nHZpbZdtSRSX', 'jessica': 'cgSgspJ2msm6clMCkdW9', 'hale': 'wWWn96OtTHu1sn8SRGEr'}   # the voices offered on the start page
+VOICES = {'adam': 's3TPKV1kjDlVtZbl4Ksh', 'ryan': 'tJHJUEHzOkMoPmJJ5jo2', 'don': '8IbUB2LiiCZ85IJAHNnZ', 'archer': 'L0Dsvb3SLTyegXwtm47J', 'luca': '4JVOFy4SLQs9my0OLhEw', 'bateman': 'XTdzBt8oIEvodkwhxeA0', 'toby': 'pYDLV125o4CgqP8i49Lg',
+          'alexandra': 'kdmDKE6EkgrWrrykO9Qt', 'hope': 'uYXf8XasLslADfZ2MB4u', 'jessica': 'cgSgspJ2msm6clMCkdW9', 'alice': 'Xb7hH8MSUJpSbSDYk0k2', 'julian': '7p1Ofvcwsv7UBPoFNcpI', 'spuds': 'NOpBlnGInO9m6vDvFkFC',   # the voices offered on the start page: Adam, then the ones he liked next ("Ryan was probably second best"), women's voices, older ones
+          'will': 'bIHbv24MWmeRgasZH58o', 'mark': 'UgBBYS2sOqTuMpoF3BR0', 'lowell': 'XxGp0QgHUscY6yYqUxAi', 'cedric': 'VvVVKaa2nHZpbZdtSRSX', 'hale': 'wWWn96OtTHu1sn8SRGEr'}   # no longer on the page, kept so that a choice saved earlier still speaks
+DEFAULT_VOICE = 'adam'   # run 24: "choose like a younger male voice that's more natural ... more of like a friend"; of four auditions he chose this one: "Adam is the best of the ones you have played so far"
 
 
 LIVE = {}            # a voice line still arriving from ElevenLabs: name -> {'buf', 'done'}. It is passed on to the glasses as it comes, so the first words play about a second sooner
 lv = threading.Condition()
 
 
-def eleven(text, name, live=False):
+def eleven(text, name, live=False, voice=None):
     """ElevenLabs, if Hemanth has put an API key in elevenlabs.key (optional elevenlabs.json: {"voice": id, "model": id}). Returns the file path or None."""
     kf = os.path.join(ROOT, 'elevenlabs.key')
     if not os.path.exists(kf):
         return None
     try:
         key = open(kf).read().strip()
-        cfg = {'voice': VOICES['mark'], 'model': 'eleven_v4_turbo', 'chars_per_day': 60000}
+        cfg = {'voice': VOICES[DEFAULT_VOICE], 'model': 'eleven_v4_turbo', 'chars_per_day': 60000}
         cf = os.path.join(ROOT, 'elevenlabs.json')
         if os.path.exists(cf):
             cfg.update(json.load(open(cf)))
-        if state.get('voice') in VOICES.values():      # the voice chosen on the start page
+        if voice:                                       # a fixed line: always this voice
+            cfg['voice'] = voice
+        elif state.get('voice') in VOICES.values():    # the voice chosen on the start page
             cfg['voice'] = state['voice']
         uf = os.path.join(ROOT, 'audio', 'usage.json')            # a daily ceiling, so a long day cannot drain his credits
         use = json.load(open(uf)) if os.path.exists(uf) else {}
@@ -139,7 +144,7 @@ def voice_probe():
         voice_state['fault'] = 'no key: the Mac voice is in use'
         return
     try:
-        req = urllib.request.Request('https://api.elevenlabs.io/v1/text-to-speech/%s?output_format=mp3_44100_64' % VOICES['mark'], data=json.dumps({'text': 'a', 'model_id': 'eleven_v4_turbo'}).encode(),
+        req = urllib.request.Request('https://api.elevenlabs.io/v1/text-to-speech/%s?output_format=mp3_44100_64' % VOICES[DEFAULT_VOICE], data=json.dumps({'text': 'a', 'model_id': 'eleven_v4_turbo'}).encode(),
                                      headers={'xi-api-key': open(kf).read().strip(), 'Content-Type': 'application/json', 'Accept': 'audio/mpeg'})
         urllib.request.urlopen(req, timeout=10).read()
         voice_state['fault'] = None
@@ -158,21 +163,21 @@ def voice_probe():
 
 
 def page_line(text, test=False):
-    """One of the page's own fixed lines (the tutorial's, the line-up's): made once for each voice and kept. If it cannot be made now, the same words in another voice are used before the Mac's."""
-    vid = state.get('voice') if state.get('voice') in VOICES.values() else VOICES['mark']
+    """One of the page's own fixed lines (the tutorial's, the line-up's): made once and kept. They are always in the default voice, whichever voice is chosen for the answers ("if you change a voice, it'll keep Adam for the tutorial for now and then just use those"): the lines were written and tuned for that voice. If one cannot be made now, the same words in another voice are used before the Mac's."""
+    vid = VOICES[DEFAULT_VOICE]
     nm = lambda v: 'sc' + hashlib.sha1((v + '|' + text).encode()).hexdigest()[:18]
     have = lambda n, ext: os.path.exists(os.path.join(ROOT, 'audio', n + ext))
     if test:
         return 'audio/' + nm('test') + '.m4a' if have(nm('test'), '.m4a') else speak(text, nm('test'), True)
     if have(nm(vid), '.mp3'):
         return 'audio/' + nm(vid) + '.mp3'
-    got = eleven(text, nm(vid))
+    got = eleven(text, nm(vid), voice=vid)
     if got:
         return got
-    for v in [VOICES['mark']] + list(VOICES.values()):          # the real voice is out: another real voice saying the same words beats the Mac
+    for v in [VOICES[DEFAULT_VOICE]] + list(VOICES.values()):          # the real voice is out: another real voice saying the same words beats the Mac
         if have(nm(v), '.mp3'):
             return 'audio/' + nm(v) + '.mp3'
-    return speak(text, nm(vid) + 'x', True)                      # the Mac's voice, never kept under the real name
+    return local_voice(text, nm(vid) + 'x') or speak(text, nm(vid) + 'x', True)   # the offline voice, else the Mac's own; never kept under the real name
 
 
 def prewarm():
@@ -182,9 +187,9 @@ def prewarm():
         texts = list((d.get('lines') or {}).values()) + [x['say'] for x in (d.get('steps') or []) if isinstance(x, dict) and x.get('say')]
         made = 0
         for text in texts:
-            name = 'sc' + hashlib.sha1((VOICES['mark'] + '|' + text).encode()).hexdigest()[:18]
+            name = 'sc' + hashlib.sha1((VOICES[DEFAULT_VOICE] + '|' + text).encode()).hexdigest()[:18]
             if not os.path.exists(os.path.join(ROOT, 'audio', name + '.mp3')):
-                if not eleven(text, name):
+                if not eleven(text, name, voice=VOICES[DEFAULT_VOICE]):
                     break
                 made += 1
         log('prewarm', made=made, lines=len(texts))
@@ -203,6 +208,49 @@ def tell_voice(text):
         cv.notify_all()
 
 
+LOCALV = {'p': None, 'lock': threading.Lock()}
+
+
+def local_voice(text, name):
+    """The fallback before the Mac's own `say`: a neural voice running on this Mac (Kokoro, tools/localvoice.py in voice/venv), for when ElevenLabs cannot be used. Returns the path to serve, or None when it is not set up or fails."""
+    import select
+    proj = os.path.dirname(os.path.realpath(os.path.join(ROOT, 'tools')))
+    py, script = os.path.join(proj, 'voice', 'venv', 'bin', 'python'), os.path.join(proj, 'tools', 'localvoice.py')
+    if not (os.path.exists(py) and os.path.exists(script) and os.path.exists(os.path.join(proj, 'voice', 'model', 'kokoro-v1.0.onnx'))):
+        return None
+    wav, out = os.path.join(ROOT, 'audio', name + '.wav'), os.path.join(ROOT, 'audio', name + '.m4a')
+    with LOCALV['lock']:
+        try:
+            def line(secs):
+                r, _, _ = select.select([LOCALV['p'].stdout], [], [], secs)
+                if not r:
+                    raise TimeoutError('no reply')
+                got = LOCALV['p'].stdout.readline()
+                if not got:
+                    raise RuntimeError('worker ended')
+                return json.loads(got)
+            if LOCALV['p'] is None or LOCALV['p'].poll() is not None:
+                LOCALV['p'] = subprocess.Popen([py, script, '--serve'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, bufsize=1)
+                line(40)
+            LOCALV['p'].stdin.write(json.dumps({'text': untag(text)[:1200], 'out': wav}) + '\n')
+            LOCALV['p'].stdin.flush()
+            r = line(25)
+            if not r.get('ok'):
+                raise RuntimeError(r.get('why') or 'failed')
+            subprocess.run(['afconvert', '-f', 'm4af', '-d', 'aac', '-b', '64000', wav, out], timeout=15, check=True)
+            os.remove(wav)
+            return 'audio/' + name + '.m4a' if os.path.getsize(out) > 500 else None
+        except Exception as e:
+            log('local-voice-failed', why=str(e)[:200])
+            try:
+                if LOCALV['p']:
+                    LOCALV['p'].kill()
+            except Exception:
+                pass
+            LOCALV['p'] = None
+            return None
+
+
 def speak(text, name, test=False, live=False):
     """Render a line to audio/<name>.*: ElevenLabs when a key is there, else the Mac's own voice. Returns the path to serve, or None."""
     t0 = time.time()
@@ -210,7 +258,8 @@ def speak(text, name, test=False, live=False):
     if not got and not test and os.path.exists(os.path.join(ROOT, 'elevenlabs.key')):
         got = eleven(text, name + 'r')          # one more try: most failures are a passing network fault
         if not got:
-            tell_voice('Using the plain voice for now')
+            tell_voice('Using the offline voice for now')
+            got = local_voice(text, name)
     if not got:
         out = os.path.join(ROOT, 'audio', name + '.m4a')
         try:
@@ -481,12 +530,13 @@ KINDS = ['how it works inside, built up and set moving',
 LEANS = ['the pen on the real thing, hardly anything beside it', 'motion in the room, on the thing where it really happens', 'one drawing that grows step by step',
          'hand-lettered words, well laid out, with one small drawing', 'something solid standing in the space that he can walk round', 'small figures and what passes between them',
          'a number made visible', 'what is behind or inside the real thing, drawn through it', 'the floor or a table as the drawing surface',
-         'a small model built close, at arm\'s length, with something turning or flowing in it, for him to lean in and look round', 'the thing happening across the real room at its real size, from the real object to him']
+         'a small model built close, at arm\'s length, with something turning or flowing in it, for him to lean in and look round', 'the thing happening across the real room at its real size, from the real object to him',
+         'the everyday objects your words name, standing there ready-made (a bulb, a lamp, a battery, a person) and doing what you say they do', 'soft coloured air, steam or smoke drifting its real way through the room', 'a mechanism whose parts really move, each with its own small sound']
 STYLES = ['tele', 'chalk', 'neon', 'museum', 'blueprint', 'field']
 LENGTHS = ['three beats', 'three or four beats', 'four beats, the last one something he can check for himself', 'four or five short beats, each adding one stroke to the same drawing', 'five or six beats: a small lesson that builds',
            'one line to open, then a drawing that plays out over three or four more']   # he found the shortest answers too short (3 Dec): nothing under three beats is suggested now
 TOOLS = ['script', 'radiate', 'trace', 'corners', 'underline', 'brace', 'loupe', 'ruler', 'stamp', 'label', 'area', 'hoop', 'beam', 'measure', 'mover', 'flow', 'currents', 'wave', 'sweep', 'orbit', 'arc', 'drops',
-         'chain', 'cycle', 'layers', 'bars', 'gauge', 'seesaw', 'share', 'versus', 'tree', 'timeline', 'graph', 'formula', 'note', 'figure', 'model', 'a model at "near" built with lathe or path parts', 'a path part with flow', 'a sketch with a moving part', 'a drawing placed behind the thing', 'data-z layers in a sketch']
+         'chain', 'cycle', 'layers', 'bars', 'gauge', 'seesaw', 'share', 'versus', 'tree', 'timeline', 'graph', 'formula', 'note', 'figure', 'model', 'a model at "near" built with lathe or path parts', 'a path part with flow', 'a sketch with a moving part', 'a drawing placed behind the thing', 'data-z layers in a sketch', 'air', 'a ready-made object as a model part', 'a globe with a painted face', 'a sound on the moving item itself', 'a model shown for a moment with life']
 
 
 def roll():
@@ -562,8 +612,8 @@ def speak_later(text, name, for_seq, test=False):
 
 # ---------- checking an answer before it goes out, and drawings the watcher has saved for reuse
 BASIC = {'script', 'glow', 'radiate', 'callout', 'point', 'trace', 'corners', 'underline', 'circle', 'spot', 'x', 'arrow', 'stroke', 'label', 'text', 'card', 'measure', 'area', 'mover', 'model', 'hoop', 'bubble', 'beam', 'tip',
-         'sketch', 'svg', 'flow', 'rays', 'currents', 'drops', 'wave', 'count', 'timeline', 'graph', 'figure', 'brace', 'sweep', 'orbit', 'arc', 'ruler', 'loupe'}
-TOPKEYS = {'sfx', 'say', 'style', 'depth', 'items', 'hold', 'keep', 'moving', 'look_style', 'steps', 'skip', 'more', 'subject', 'clear', 'look', 'now', 'erase', 'note', 'offer', 'grace', 'tune', 'motif', 'sfx_at', 'ceiling_m'}
+         'sketch', 'svg', 'flow', 'air', 'stream', 'smoke', 'breeze', 'rays', 'currents', 'drops', 'wave', 'count', 'timeline', 'graph', 'figure', 'brace', 'sweep', 'orbit', 'arc', 'ruler', 'loupe'}
+TOPKEYS = {'sfx', 'say', 'style', 'depth', 'items', 'hold', 'keep', 'moving', 'look_style', 'steps', 'skip', 'more', 'subject', 'clear', 'look', 'now', 'erase', 'note', 'offer', 'grace', 'tune', 'motif', 'under', 'zoom', 'act', 'sfx_at', 'ceiling_m', 'guide', 'wish'}
 SLOP = ['fascinating', 'essentially', 'basically', 'testament', 'interestingly', 'in a sense', 'the key is', 'beautifully', 'remarkabl', 'incredibl', 'it turns out', 'delve', 'tapestry', 'not just', 'more than just']
 
 
@@ -673,7 +723,7 @@ def is_flat(d):
             return any(deep(q) for q in v if isinstance(q, (list, str)))
         return False
     for it in drawn:
-        if it.get('type') == 'model' or any(k in it for k in ('local', 'off', 'travel', 'metres', 'behind', 'arc', 'depth', 'surface', 'ahead')):
+        if it.get('type') == 'model' or any(k in it for k in ('local', 'off', 'travel', 'metres', 'behind', 'arc', 'depth', 'surface', 'ahead', 'stand', 'spring')):
             return False
         if isinstance(it.get('svg'), str) and 'data-z' in it['svg']:
             return False
@@ -710,7 +760,7 @@ def prepare(d, vmax=1.0):
             W('%s is %d words; keep a spoken line under 18, one fact in each' % (where, n))
         if len(re.findall(r'\[[^\]]{1,40}\]', text)) > 1:
             W('%s has more than one delivery tag; use one at most' % where)
-        if plain.count('...') + plain.count('\u2026') > 1:
+        if plain.count('...') + plain.count('\u2026') > 2:   # one or two set up what comes next (the brief asks for them); three in a line is a tic
             W('%s leans on ellipses; use full stops' % where)
         low = plain.lower()
         for w in SLOP:
@@ -1198,6 +1248,14 @@ class H(SimpleHTTPRequestHandler):
                     d.pop('note')
             if look in meta and meta[look].get('why') == 'heard' and 'keep' not in d and not d.get('erase') and not d.get('items') and not any(isinstance(x, dict) and (x.get('items') or x.get('erase')) for x in (d.get('steps') or [])):
                 d['keep'] = True                              # a spoken reply in conversation leaves up whatever is being talked about
+            if 'wish' in d:                                   # a watcher's note to whoever builds the kit: a tool or a ready-made thing it wanted and did not have. Kept in wishes.jsonl and read after the session; nothing reaches the glasses
+                try:
+                    w = re.sub(r'\s+', ' ', str(d.pop('wish') or '')).strip()[:300]
+                    if w:
+                        with open(os.path.join(ROOT, 'wishes.jsonl'), 'a') as f:
+                            f.write(json.dumps({'t': time.strftime('%Y-%m-%d %H:%M'), 'look': look, 'wish': w}) + '\n')
+                except Exception as e:
+                    log('wish-failed', why=str(e)[:200])
             raw = bool(q.get('raw')) or look not in meta      # tests write straight in the page's own unit
             size = (meta.get(look) or {}).get('size') or [1000, 563]
             asp = size[0] / float(size[1])

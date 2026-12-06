@@ -12,6 +12,7 @@ audio/
 journal.jsonl
 heard.jsonl
 told.json
+wishes.jsonl
 *.log
 HISTORY.md
 
@@ -23,3 +24,5 @@ test/
 fonts/Lora-Variable.ttf
 .DS_Store
 __pycache__/
+audition/
+voice/

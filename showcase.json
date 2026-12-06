@@ -3,27 +3,29 @@
  "hold": 3,
  "style": "tele",
  "lines": {
-  "intro": "This is Telestrator. Look at anything, ask about it, and I'll draw the answer on the world in front of you.",
-  "pinch": "Your turn. Pinch once, quickly, and drop your hand.",
-  "right1": "That's a look. I see what you see, and explain it.",
-  "hold": "Now hold the pinch, and ask something.",
-  "right2": "Heard you.",
-  "loop": "Last one: hold the pinch, and ring the apple.",
-  "right3": "Exactly.",
-  "done": "That's it. Pinch at anything you're curious about.",
-  "cal1": "Lining up. Look at something with clear edges, a few steps away. Drop your hand, and keep still.",
-  "cal2": "Now pinch, and drag the blue outlines onto the real edges. When they fit, pinch the tick, down below."
+  "intro": "Hey! So, this is Telestrator. I can see whatever you're looking at, and I'll explain it and draw it out for you, right here in the room.",
+  "pinch": "Okay, your turn. Look at something and pinch your thumb and finger together. Just once, then let your hand drop.",
+  "right1": "Nice, that's it. Do that any time, and I'll tell you about whatever you're looking at.",
+  "hold": "You can ask me things out loud, too. Hold the pinch while you talk, and let go when you're done. Try it, just say hi.",
+  "right2": "Hey! [chuckles] Yep, I can hear you.",
+  "loop": "Oh, and one more thing. If you want to point at something in particular, hold the pinch and draw a circle round it. Try it on the apple.",
+  "right3": "Perfect.",
+  "done": "And that's really it. Have a look around, and pinch at anything you're curious about.",
+  "cal1": "Let's line things up. Look at something with clear edges a few steps away, drop your hand, and hold still for a second.",
+  "cal2": "Now pinch and drag the blue outlines until they sit on the real edges. When they fit, pinch the tick, down below."
  },
  "steps": [
   {
-   "say": "A heater's warm air rises, crosses the room, cools, and sinks back round.",
-   "pause": 0.4,
+   "say": "Say there's a heater over there, and you wonder how it actually warms the room. You just pinch your fingers... and there it is.",
+   "pause": 0.3,
+   "motif": "warm",
+   "sfx_at": 0.3,
    "items": [
     {
      "type": "script",
      "at": [
       0.5,
-      0.11
+      0.1
      ],
      "text": "how does a heater warm a room?",
      "size": 0.95,
@@ -32,265 +34,788 @@
     {
      "type": "model",
      "light": true,
+     "hand": 1.1,
      "at": [
       0.3,
-      0.8,
+      0.82,
       2.6
      ],
-     "t": 0.6,
+     "t": 0.5,
      "parts": [
       {
-       "kind": "box",
-       "size": [
-        0.6,
-        0.46,
-        0.1
+       "kind": "path",
+       "closed": true,
+       "pts": [
+        [
+         -0.295,
+         0.1,
+         0
+        ],
+        [
+         -0.295,
+         0.44,
+         0
+        ],
+        [
+         -0.2826,
+         0.485,
+         0
+        ],
+        [
+         -0.264,
+         0.5,
+         0
+        ],
+        [
+         -0.2454,
+         0.485,
+         0
+        ],
+        [
+         -0.233,
+         0.44,
+         0
+        ],
+        [
+         -0.233,
+         0.1,
+         0
+        ],
+        [
+         -0.2454,
+         0.058,
+         0
+        ],
+        [
+         -0.264,
+         0.045,
+         0
+        ],
+        [
+         -0.2826,
+         0.058,
+         0
+        ]
        ],
+       "color": "#fff3d6",
+       "thick": 0.0032
+      },
+      {
+       "kind": "path",
+       "smooth": false,
+       "pts": [
+        [
+         -0.264,
+         0.1,
+         0.01
+        ],
+        [
+         -0.264,
+         0.44,
+         0.01
+        ]
+       ],
+       "color": "#ff8a3d",
+       "thick": 0.003,
+       "flow": 0.24,
+       "beads": 2,
+       "flowColor": "#ffd9a8",
+       "opacity": 0.9
+      },
+      {
+       "kind": "path",
+       "closed": true,
+       "pts": [
+        [
+         -0.207,
+         0.1,
+         0
+        ],
+        [
+         -0.207,
+         0.44,
+         0
+        ],
+        [
+         -0.1946,
+         0.485,
+         0
+        ],
+        [
+         -0.176,
+         0.5,
+         0
+        ],
+        [
+         -0.1574,
+         0.485,
+         0
+        ],
+        [
+         -0.145,
+         0.44,
+         0
+        ],
+        [
+         -0.145,
+         0.1,
+         0
+        ],
+        [
+         -0.1574,
+         0.058,
+         0
+        ],
+        [
+         -0.176,
+         0.045,
+         0
+        ],
+        [
+         -0.1946,
+         0.058,
+         0
+        ]
+       ],
+       "color": "#fff3d6",
+       "thick": 0.0032
+      },
+      {
+       "kind": "path",
+       "smooth": false,
+       "pts": [
+        [
+         -0.176,
+         0.1,
+         0.01
+        ],
+        [
+         -0.176,
+         0.44,
+         0.01
+        ]
+       ],
+       "color": "#ff8a3d",
+       "thick": 0.003,
+       "flow": 0.24,
+       "beads": 2,
+       "flowColor": "#ffd9a8",
+       "opacity": 0.9
+      },
+      {
+       "kind": "path",
+       "closed": true,
+       "pts": [
+        [
+         -0.119,
+         0.1,
+         0
+        ],
+        [
+         -0.119,
+         0.44,
+         0
+        ],
+        [
+         -0.1066,
+         0.485,
+         0
+        ],
+        [
+         -0.088,
+         0.5,
+         0
+        ],
+        [
+         -0.0694,
+         0.485,
+         0
+        ],
+        [
+         -0.057,
+         0.44,
+         0
+        ],
+        [
+         -0.057,
+         0.1,
+         0
+        ],
+        [
+         -0.0694,
+         0.058,
+         0
+        ],
+        [
+         -0.088,
+         0.045,
+         0
+        ],
+        [
+         -0.1066,
+         0.058,
+         0
+        ]
+       ],
+       "color": "#fff3d6",
+       "thick": 0.0032
+      },
+      {
+       "kind": "path",
+       "smooth": false,
+       "pts": [
+        [
+         -0.088,
+         0.1,
+         0.01
+        ],
+        [
+         -0.088,
+         0.44,
+         0.01
+        ]
+       ],
+       "color": "#ff8a3d",
+       "thick": 0.003,
+       "flow": 0.24,
+       "beads": 2,
+       "flowColor": "#ffd9a8",
+       "opacity": 0.9
+      },
+      {
+       "kind": "path",
+       "closed": true,
+       "pts": [
+        [
+         -0.031,
+         0.1,
+         0
+        ],
+        [
+         -0.031,
+         0.44,
+         0
+        ],
+        [
+         -0.0186,
+         0.485,
+         0
+        ],
+        [
+         0.0,
+         0.5,
+         0
+        ],
+        [
+         0.0186,
+         0.485,
+         0
+        ],
+        [
+         0.031,
+         0.44,
+         0
+        ],
+        [
+         0.031,
+         0.1,
+         0
+        ],
+        [
+         0.0186,
+         0.058,
+         0
+        ],
+        [
+         0.0,
+         0.045,
+         0
+        ],
+        [
+         -0.0186,
+         0.058,
+         0
+        ]
+       ],
+       "color": "#fff3d6",
+       "thick": 0.0032
+      },
+      {
+       "kind": "path",
+       "smooth": false,
+       "pts": [
+        [
+         0.0,
+         0.1,
+         0.01
+        ],
+        [
+         0.0,
+         0.44,
+         0.01
+        ]
+       ],
+       "color": "#ff8a3d",
+       "thick": 0.003,
+       "flow": 0.24,
+       "beads": 2,
+       "flowColor": "#ffd9a8",
+       "opacity": 0.9
+      },
+      {
+       "kind": "path",
+       "closed": true,
+       "pts": [
+        [
+         0.057,
+         0.1,
+         0
+        ],
+        [
+         0.057,
+         0.44,
+         0
+        ],
+        [
+         0.0694,
+         0.485,
+         0
+        ],
+        [
+         0.088,
+         0.5,
+         0
+        ],
+        [
+         0.1066,
+         0.485,
+         0
+        ],
+        [
+         0.119,
+         0.44,
+         0
+        ],
+        [
+         0.119,
+         0.1,
+         0
+        ],
+        [
+         0.1066,
+         0.058,
+         0
+        ],
+        [
+         0.088,
+         0.045,
+         0
+        ],
+        [
+         0.0694,
+         0.058,
+         0
+        ]
+       ],
+       "color": "#fff3d6",
+       "thick": 0.0032
+      },
+      {
+       "kind": "path",
+       "smooth": false,
+       "pts": [
+        [
+         0.088,
+         0.1,
+         0.01
+        ],
+        [
+         0.088,
+         0.44,
+         0.01
+        ]
+       ],
+       "color": "#ff8a3d",
+       "thick": 0.003,
+       "flow": 0.24,
+       "beads": 2,
+       "flowColor": "#ffd9a8",
+       "opacity": 0.9
+      },
+      {
+       "kind": "path",
+       "closed": true,
+       "pts": [
+        [
+         0.145,
+         0.1,
+         0
+        ],
+        [
+         0.145,
+         0.44,
+         0
+        ],
+        [
+         0.1574,
+         0.485,
+         0
+        ],
+        [
+         0.176,
+         0.5,
+         0
+        ],
+        [
+         0.1946,
+         0.485,
+         0
+        ],
+        [
+         0.207,
+         0.44,
+         0
+        ],
+        [
+         0.207,
+         0.1,
+         0
+        ],
+        [
+         0.1946,
+         0.058,
+         0
+        ],
+        [
+         0.176,
+         0.045,
+         0
+        ],
+        [
+         0.1574,
+         0.058,
+         0
+        ]
+       ],
+       "color": "#fff3d6",
+       "thick": 0.0032
+      },
+      {
+       "kind": "path",
+       "smooth": false,
+       "pts": [
+        [
+         0.176,
+         0.1,
+         0.01
+        ],
+        [
+         0.176,
+         0.44,
+         0.01
+        ]
+       ],
+       "color": "#ff8a3d",
+       "thick": 0.003,
+       "flow": 0.24,
+       "beads": 2,
+       "flowColor": "#ffd9a8",
+       "opacity": 0.9
+      },
+      {
+       "kind": "path",
+       "closed": true,
+       "pts": [
+        [
+         0.233,
+         0.1,
+         0
+        ],
+        [
+         0.233,
+         0.44,
+         0
+        ],
+        [
+         0.2454,
+         0.485,
+         0
+        ],
+        [
+         0.264,
+         0.5,
+         0
+        ],
+        [
+         0.2826,
+         0.485,
+         0
+        ],
+        [
+         0.295,
+         0.44,
+         0
+        ],
+        [
+         0.295,
+         0.1,
+         0
+        ],
+        [
+         0.2826,
+         0.058,
+         0
+        ],
+        [
+         0.264,
+         0.045,
+         0
+        ],
+        [
+         0.2454,
+         0.058,
+         0
+        ]
+       ],
+       "color": "#fff3d6",
+       "thick": 0.0032
+      },
+      {
+       "kind": "path",
+       "smooth": false,
+       "pts": [
+        [
+         0.264,
+         0.1,
+         0.01
+        ],
+        [
+         0.264,
+         0.44,
+         0.01
+        ]
+       ],
+       "color": "#ff8a3d",
+       "thick": 0.003,
+       "flow": 0.24,
+       "beads": 2,
+       "flowColor": "#ffd9a8",
+       "opacity": 0.9
+      },
+      {
+       "kind": "path",
+       "smooth": false,
+       "pts": [
+        [
+         -0.275,
+         0.05,
+         0
+        ],
+        [
+         -0.275,
+         0,
+         0
+        ],
+        [
+         -0.32,
+         0,
+         0
+        ]
+       ],
+       "color": "#fff3d6",
+       "thick": 0.0032
+      },
+      {
+       "kind": "path",
+       "smooth": false,
+       "pts": [
+        [
+         0.275,
+         0.05,
+         0
+        ],
+        [
+         0.275,
+         0,
+         0
+        ],
+        [
+         0.32,
+         0,
+         0
+        ]
+       ],
+       "color": "#fff3d6",
+       "thick": 0.0032
+      },
+      {
+       "kind": "path",
+       "pts": [
+        [
+         0.295,
+         0.12,
+         0
+        ],
+        [
+         0.345,
+         0.12,
+         0
+        ],
+        [
+         0.357,
+         0.1,
+         0
+        ],
+        [
+         0.357,
+         0,
+         0
+        ]
+       ],
+       "color": "#fff3d6",
+       "thick": 0.0032
+      },
+      {
+       "kind": "ring",
+       "size": 0.024,
        "pos": [
-        0,
-        0.25,
+        0.345,
+        0.155,
         0
        ],
        "color": "#fff3d6",
-       "thick": 0.004
+       "thick": 0.003
       },
       {
-       "kind": "capsule",
-       "size": [
-        0.004,
-        0.36
+       "kind": "path",
+       "smooth": false,
+       "pts": [
+        [
+         0.345,
+         0.143,
+         0
+        ],
+        [
+         0.345,
+         0.167,
+         0
+        ]
        ],
-       "pos": [
-        -0.2,
-        0.25,
-        0.06
-       ],
-       "color": "#ff8a3d"
-      },
-      {
-       "kind": "capsule",
-       "size": [
-        0.004,
-        0.36
-       ],
-       "pos": [
-        -0.1,
-        0.25,
-        0.06
-       ],
-       "color": "#ff8a3d"
-      },
-      {
-       "kind": "capsule",
-       "size": [
-        0.004,
-        0.36
-       ],
-       "pos": [
-        0,
-        0.25,
-        0.06
-       ],
-       "color": "#ff8a3d"
-      },
-      {
-       "kind": "capsule",
-       "size": [
-        0.004,
-        0.36
-       ],
-       "pos": [
-        0.1,
-        0.25,
-        0.06
-       ],
-       "color": "#ff8a3d"
-      },
-      {
-       "kind": "capsule",
-       "size": [
-        0.004,
-        0.36
-       ],
-       "pos": [
-        0.2,
-        0.25,
-        0.06
-       ],
-       "color": "#ff8a3d"
+       "color": "#fff3d6",
+       "thick": 0.0026
       }
-     ]
+     ],
+     "animate": []
     },
     {
-     "type": "arrow",
-     "t": 1.0,
+     "type": "air",
+     "t": 1.9,
      "pts": [
       [
        0.3,
-       0.6,
+       0.56,
        2.6
       ],
       [
-       0.27,
-       0.4,
+       0.285,
+       0.42,
        2.55
       ],
       [
        0.32,
-       0.24,
-       2.2
+       0.3,
+       2.25
       ],
       [
-       0.48,
-       0.19,
+       0.45,
+       0.255,
+       1.75
+      ],
+      [
+       0.58,
+       0.29,
+       1.35
+      ],
+      [
+       0.655,
+       0.43,
+       1.15
+      ],
+      [
+       0.65,
+       0.62,
+       1.2
+      ],
+      [
+       0.58,
+       0.79,
        1.6
       ],
       [
-       0.67,
-       0.25,
-       1.0
-      ]
-     ],
-     "color": "#ff9a4d",
-     "width": 1.4
-    },
-    {
-     "type": "flow",
-     "t": 1.3,
-     "pts": [
-      [
-       0.3,
-       0.6,
-       2.6
+       0.46,
+       0.87,
+       2.2
       ],
       [
-       0.27,
-       0.4,
+       0.35,
+       0.86,
        2.55
       ],
       [
-       0.32,
-       0.24,
-       2.2
-      ],
-      [
-       0.48,
-       0.19,
-       1.6
-      ],
-      [
-       0.67,
-       0.25,
-       1.0
+       0.3,
+       0.78,
+       2.6
       ]
      ],
-     "speed": 2.4,
-     "color": "#ffb36b",
-     "beads": true,
-     "line": false
+     "closed": true,
+     "n": 13,
+     "width": 0.24,
+     "speed": 0.8,
+     "colors": [
+      "#ff7a2d",
+      "#ffa24d",
+      "#ffd9a8",
+      "#a9d6ff",
+      "#5aaeff",
+      "#5aaeff"
+     ],
+     "sound": "gust",
+     "puffs": 8
     },
     {
      "type": "script",
      "at": [
-      0.16,
-      0.38,
-      2.4
+      0.13,
+      0.4,
+      2.5
      ],
      "text": "warm air rises",
      "size": 0.85,
      "color": "#ff9a4d",
      "speed": 60,
-     "t": 1.6
-    },
-    {
-     "type": "arrow",
-     "t": 2.4,
-     "pts": [
-      [
-       0.69,
-       0.29,
-       0.98
-      ],
-      [
-       0.76,
-       0.47,
-       0.9
-      ],
-      [
-       0.74,
-       0.68,
-       1.1
-      ],
-      [
-       0.6,
-       0.81,
-       1.8
-      ],
-      [
-       0.42,
-       0.81,
-       2.5
-      ]
-     ],
-     "color": "#6ab8ff",
-     "width": 1.4
-    },
-    {
-     "type": "flow",
-     "t": 2.7,
-     "pts": [
-      [
-       0.69,
-       0.29,
-       0.98
-      ],
-      [
-       0.76,
-       0.47,
-       0.9
-      ],
-      [
-       0.74,
-       0.68,
-       1.1
-      ],
-      [
-       0.6,
-       0.81,
-       1.8
-      ],
-      [
-       0.42,
-       0.81,
-       2.5
-      ]
-     ],
-     "speed": 2.4,
-     "color": "#8ccbff",
-     "beads": true,
-     "line": false
+     "t": 2.9
     },
     {
      "type": "script",
      "at": [
-      0.87,
-      0.52,
-      0.95
+      0.84,
+      0.5,
+      1.15
      ],
-     "text": "cools, sinks",
-     "size": 0.8,
+     "text": "cools, and sinks",
+     "size": 0.85,
      "color": "#6ab8ff",
      "speed": 60,
-     "t": 3.0
+     "t": 4.9
     }
    ]
   },
   {
-   "say": "And the Moon is thirty Earths away. Light takes a second to cross.",
+   "say": "Or it doesn't have to be in the room at all. Ask me how far away the Moon is, and... [chuckles] yeah. That far.",
    "erase": "all",
-   "motif": "wonder",
-   "sfx_at": 1.2,
-   "pause": 0.4,
+   "motif": "vast",
+   "sfx_at": 0.6,
+   "pause": 0.15,
    "items": [
     {
      "type": "script",
@@ -301,399 +826,66 @@
      "text": "how far away is the moon?",
      "size": 0.95,
      "speed": 70,
-     "color": "accent"
+     "color": "accent",
+     "name": "moonq"
     },
     {
      "type": "model",
      "light": true,
+     "name": "earthmoon",
      "at": [
       0.2,
       0.58,
       0.6
      ],
-     "t": 0.5,
-     "build": 2.6,
+     "turn": [
+      15.0,
+      0,
+      0
+     ],
+     "t": 0.8,
      "parts": [
       {
        "kind": "sphere",
+       "solid": true,
+       "look": "earth",
        "size": 0.04,
-       "color": "#6ab8ff",
-       "thick": 0.0022,
        "name": "earth"
       },
       {
-       "kind": "capsule",
-       "size": [
-        0.0008,
-        0.11
-       ],
-       "rot": [
-        0,
-        0,
-        23
-       ],
-       "color": "#fff3d6",
-       "thick": 0.001
-      },
-      {
-       "kind": "ring",
-       "size": 0.04,
-       "pos": [
-        0.043333333333333335,
-        0.0033333333333333335,
-        -0.06733333333333333
-       ],
-       "color": "#6ab8ff",
-       "thick": 0.0011,
-       "opacity": 0.5
-      },
-      {
-       "kind": "ring",
-       "size": 0.04,
-       "pos": [
-        0.08666666666666667,
-        0.006666666666666667,
-        -0.13466666666666666
-       ],
-       "color": "#6ab8ff",
-       "thick": 0.0011,
-       "opacity": 0.5
-      },
-      {
-       "kind": "ring",
-       "size": 0.04,
-       "pos": [
-        0.13,
-        0.010000000000000002,
-        -0.202
-       ],
-       "color": "#6ab8ff",
-       "thick": 0.0011,
-       "opacity": 0.5
-      },
-      {
-       "kind": "ring",
-       "size": 0.04,
-       "pos": [
-        0.17333333333333334,
-        0.013333333333333334,
-        -0.2693333333333333
-       ],
-       "color": "#6ab8ff",
-       "thick": 0.0011,
-       "opacity": 0.5
-      },
-      {
-       "kind": "ring",
-       "size": 0.04,
-       "pos": [
-        0.21666666666666667,
-        0.016666666666666666,
-        -0.33666666666666667
-       ],
-       "color": "#6ab8ff",
-       "thick": 0.0011,
-       "opacity": 0.5
-      },
-      {
-       "kind": "ring",
-       "size": 0.04,
-       "pos": [
-        0.26,
-        0.020000000000000004,
-        -0.404
-       ],
-       "color": "#6ab8ff",
-       "thick": 0.0011,
-       "opacity": 0.5
-      },
-      {
-       "kind": "ring",
-       "size": 0.04,
-       "pos": [
-        0.30333333333333334,
-        0.023333333333333334,
-        -0.4713333333333333
-       ],
-       "color": "#6ab8ff",
-       "thick": 0.0011,
-       "opacity": 0.5
-      },
-      {
-       "kind": "ring",
-       "size": 0.04,
-       "pos": [
-        0.3466666666666667,
-        0.02666666666666667,
-        -0.5386666666666666
-       ],
-       "color": "#6ab8ff",
-       "thick": 0.0011,
-       "opacity": 0.5
-      },
-      {
-       "kind": "ring",
-       "size": 0.04,
-       "pos": [
-        0.39,
-        0.030000000000000002,
-        -0.606
-       ],
-       "color": "#6ab8ff",
-       "thick": 0.0011,
-       "opacity": 0.5
-      },
-      {
-       "kind": "ring",
-       "size": 0.04,
-       "pos": [
-        0.43333333333333335,
-        0.03333333333333333,
-        -0.6733333333333333
-       ],
-       "color": "#6ab8ff",
-       "thick": 0.0011,
-       "opacity": 0.5
-      },
-      {
-       "kind": "ring",
-       "size": 0.04,
-       "pos": [
-        0.4766666666666667,
-        0.03666666666666667,
-        -0.7406666666666666
-       ],
-       "color": "#6ab8ff",
-       "thick": 0.0011,
-       "opacity": 0.5
-      },
-      {
-       "kind": "ring",
-       "size": 0.04,
-       "pos": [
-        0.52,
-        0.04000000000000001,
-        -0.808
-       ],
-       "color": "#6ab8ff",
-       "thick": 0.0011,
-       "opacity": 0.5
-      },
-      {
-       "kind": "ring",
-       "size": 0.04,
-       "pos": [
-        0.5633333333333334,
-        0.043333333333333335,
-        -0.8753333333333334
-       ],
-       "color": "#6ab8ff",
-       "thick": 0.0011,
-       "opacity": 0.5
-      },
-      {
-       "kind": "ring",
-       "size": 0.04,
-       "pos": [
-        0.6066666666666667,
-        0.04666666666666667,
-        -0.9426666666666667
-       ],
-       "color": "#6ab8ff",
-       "thick": 0.0011,
-       "opacity": 0.5
-      },
-      {
-       "kind": "ring",
-       "size": 0.04,
-       "pos": [
-        0.65,
-        0.05,
-        -1.01
-       ],
-       "color": "#6ab8ff",
-       "thick": 0.0011,
-       "opacity": 0.5
-      },
-      {
-       "kind": "ring",
-       "size": 0.04,
-       "pos": [
-        0.6933333333333334,
-        0.05333333333333334,
-        -1.0773333333333333
-       ],
-       "color": "#6ab8ff",
-       "thick": 0.0011,
-       "opacity": 0.5
-      },
-      {
-       "kind": "ring",
-       "size": 0.04,
-       "pos": [
-        0.7366666666666667,
-        0.05666666666666667,
-        -1.1446666666666667
-       ],
-       "color": "#6ab8ff",
-       "thick": 0.0011,
-       "opacity": 0.5
-      },
-      {
-       "kind": "ring",
-       "size": 0.04,
-       "pos": [
-        0.78,
-        0.060000000000000005,
-        -1.212
-       ],
-       "color": "#6ab8ff",
-       "thick": 0.0011,
-       "opacity": 0.5
-      },
-      {
-       "kind": "ring",
-       "size": 0.04,
-       "pos": [
-        0.8233333333333334,
-        0.06333333333333334,
-        -1.2793333333333334
-       ],
-       "color": "#6ab8ff",
-       "thick": 0.0011,
-       "opacity": 0.5
-      },
-      {
-       "kind": "ring",
-       "size": 0.04,
-       "pos": [
-        0.8666666666666667,
-        0.06666666666666667,
-        -1.3466666666666667
-       ],
-       "color": "#6ab8ff",
-       "thick": 0.0011,
-       "opacity": 0.5
-      },
-      {
-       "kind": "ring",
-       "size": 0.04,
-       "pos": [
-        0.91,
-        0.07,
-        -1.4140000000000001
-       ],
-       "color": "#6ab8ff",
-       "thick": 0.0011,
-       "opacity": 0.5
-      },
-      {
-       "kind": "ring",
-       "size": 0.04,
-       "pos": [
-        0.9533333333333334,
-        0.07333333333333333,
-        -1.4813333333333332
-       ],
-       "color": "#6ab8ff",
-       "thick": 0.0011,
-       "opacity": 0.5
-      },
-      {
-       "kind": "ring",
-       "size": 0.04,
-       "pos": [
-        0.9966666666666667,
-        0.07666666666666667,
-        -1.5486666666666666
-       ],
-       "color": "#6ab8ff",
-       "thick": 0.0011,
-       "opacity": 0.5
-      },
-      {
-       "kind": "ring",
-       "size": 0.04,
-       "pos": [
-        1.04,
-        0.08000000000000002,
-        -1.616
-       ],
-       "color": "#6ab8ff",
-       "thick": 0.0011,
-       "opacity": 0.5
-      },
-      {
-       "kind": "ring",
-       "size": 0.04,
-       "pos": [
-        1.0833333333333333,
-        0.08333333333333333,
-        -1.6833333333333333
-       ],
-       "color": "#6ab8ff",
-       "thick": 0.0011,
-       "opacity": 0.5
-      },
-      {
-       "kind": "ring",
-       "size": 0.04,
-       "pos": [
-        1.1266666666666667,
-        0.08666666666666667,
-        -1.7506666666666668
-       ],
-       "color": "#6ab8ff",
-       "thick": 0.0011,
-       "opacity": 0.5
-      },
-      {
-       "kind": "ring",
-       "size": 0.04,
-       "pos": [
-        1.1700000000000002,
-        0.09000000000000001,
-        -1.818
-       ],
-       "color": "#6ab8ff",
-       "thick": 0.0011,
-       "opacity": 0.5
-      },
-      {
-       "kind": "ring",
-       "size": 0.04,
-       "pos": [
-        1.2133333333333334,
-        0.09333333333333334,
-        -1.8853333333333333
-       ],
-       "color": "#6ab8ff",
-       "thick": 0.0011,
-       "opacity": 0.5
-      },
-      {
-       "kind": "ring",
-       "size": 0.04,
-       "pos": [
-        1.2566666666666668,
-        0.09666666666666668,
-        -1.9526666666666666
-       ],
-       "color": "#6ab8ff",
-       "thick": 0.0011,
-       "opacity": 0.5
-      },
-      {
        "kind": "sphere",
+       "solid": true,
+       "look": "moon",
        "size": 0.011,
        "pos": [
         1.3,
         0.1,
         -2.02
        ],
-       "color": "#fff3d6",
-       "thick": 0.0018,
+       "about": [
+        0,
+        0,
+        0
+       ],
        "name": "moon"
+      },
+      {
+       "kind": "ring",
+       "size": 0.02,
+       "pos": [
+        1.3,
+        0.1,
+        -2.02
+       ],
+       "about": [
+        0,
+        0,
+        0
+       ],
+       "color": "#fff3d6",
+       "thick": 0.001,
+       "opacity": 0.6,
+       "name": "halo"
       }
      ],
      "animate": [
@@ -704,23 +896,408 @@
         360,
         0
        ],
-       "dur": 9,
+       "dur": 12,
        "loop": true
+      },
+      {
+       "part": [
+        "moon",
+        "halo"
+       ],
+       "rot": [
+        0,
+        60,
+        0
+       ],
+       "dur": 3.5,
+       "loop": false,
+       "delay": 6.2
       }
-     ]
+     ],
+     "hand": 1.2
     },
     {
      "type": "script",
      "at": [
       0.2,
-      0.74,
+      0.58,
       0.6
+     ],
+     "off": [
+      0,
+      -0.075,
+      0
      ],
      "text": "earth",
      "size": 0.7,
      "speed": 60,
-     "t": 0.8,
-     "color": "#6ab8ff"
+     "t": 1.4,
+     "color": "#6ab8ff",
+     "name": "earthword"
+    },
+    {
+     "type": "model",
+     "light": true,
+     "at": [
+      0.2,
+      0.58,
+      0.6
+     ],
+     "t": 3.2,
+     "build": 1.8,
+     "life": 3.6,
+     "parts": [
+      {
+       "kind": "ring",
+       "size": 0.04,
+       "pos": [
+        0.0433,
+        0.0206,
+        -0.0642
+       ],
+       "color": "#6ab8ff",
+       "thick": 0.0011,
+       "opacity": 0.55
+      },
+      {
+       "kind": "ring",
+       "size": 0.04,
+       "pos": [
+        0.0867,
+        0.0413,
+        -0.1284
+       ],
+       "color": "#6ab8ff",
+       "thick": 0.0011,
+       "opacity": 0.55
+      },
+      {
+       "kind": "ring",
+       "size": 0.04,
+       "pos": [
+        0.13,
+        0.0619,
+        -0.1925
+       ],
+       "color": "#6ab8ff",
+       "thick": 0.0011,
+       "opacity": 0.55
+      },
+      {
+       "kind": "ring",
+       "size": 0.04,
+       "pos": [
+        0.1733,
+        0.0826,
+        -0.2567
+       ],
+       "color": "#6ab8ff",
+       "thick": 0.0011,
+       "opacity": 0.55
+      },
+      {
+       "kind": "ring",
+       "size": 0.04,
+       "pos": [
+        0.2167,
+        0.1032,
+        -0.3209
+       ],
+       "color": "#6ab8ff",
+       "thick": 0.0011,
+       "opacity": 0.55
+      },
+      {
+       "kind": "ring",
+       "size": 0.04,
+       "pos": [
+        0.26,
+        0.1239,
+        -0.3851
+       ],
+       "color": "#6ab8ff",
+       "thick": 0.0011,
+       "opacity": 0.55
+      },
+      {
+       "kind": "ring",
+       "size": 0.04,
+       "pos": [
+        0.3033,
+        0.1445,
+        -0.4492
+       ],
+       "color": "#6ab8ff",
+       "thick": 0.0011,
+       "opacity": 0.55
+      },
+      {
+       "kind": "ring",
+       "size": 0.04,
+       "pos": [
+        0.3467,
+        0.1652,
+        -0.5134
+       ],
+       "color": "#6ab8ff",
+       "thick": 0.0011,
+       "opacity": 0.55
+      },
+      {
+       "kind": "ring",
+       "size": 0.04,
+       "pos": [
+        0.39,
+        0.1858,
+        -0.5776
+       ],
+       "color": "#6ab8ff",
+       "thick": 0.0011,
+       "opacity": 0.55
+      },
+      {
+       "kind": "ring",
+       "size": 0.04,
+       "pos": [
+        0.4333,
+        0.2065,
+        -0.6418
+       ],
+       "color": "#6ab8ff",
+       "thick": 0.0011,
+       "opacity": 0.55
+      },
+      {
+       "kind": "ring",
+       "size": 0.04,
+       "pos": [
+        0.4767,
+        0.2271,
+        -0.7059
+       ],
+       "color": "#6ab8ff",
+       "thick": 0.0011,
+       "opacity": 0.55
+      },
+      {
+       "kind": "ring",
+       "size": 0.04,
+       "pos": [
+        0.52,
+        0.2478,
+        -0.7701
+       ],
+       "color": "#6ab8ff",
+       "thick": 0.0011,
+       "opacity": 0.55
+      },
+      {
+       "kind": "ring",
+       "size": 0.04,
+       "pos": [
+        0.5633,
+        0.2684,
+        -0.8343
+       ],
+       "color": "#6ab8ff",
+       "thick": 0.0011,
+       "opacity": 0.55
+      },
+      {
+       "kind": "ring",
+       "size": 0.04,
+       "pos": [
+        0.6067,
+        0.2891,
+        -0.8985
+       ],
+       "color": "#6ab8ff",
+       "thick": 0.0011,
+       "opacity": 0.55
+      },
+      {
+       "kind": "ring",
+       "size": 0.04,
+       "pos": [
+        0.65,
+        0.3097,
+        -0.9627
+       ],
+       "color": "#6ab8ff",
+       "thick": 0.0011,
+       "opacity": 0.55
+      },
+      {
+       "kind": "ring",
+       "size": 0.04,
+       "pos": [
+        0.6933,
+        0.3303,
+        -1.0268
+       ],
+       "color": "#6ab8ff",
+       "thick": 0.0011,
+       "opacity": 0.55
+      },
+      {
+       "kind": "ring",
+       "size": 0.04,
+       "pos": [
+        0.7367,
+        0.351,
+        -1.091
+       ],
+       "color": "#6ab8ff",
+       "thick": 0.0011,
+       "opacity": 0.55
+      },
+      {
+       "kind": "ring",
+       "size": 0.04,
+       "pos": [
+        0.78,
+        0.3716,
+        -1.1552
+       ],
+       "color": "#6ab8ff",
+       "thick": 0.0011,
+       "opacity": 0.55
+      },
+      {
+       "kind": "ring",
+       "size": 0.04,
+       "pos": [
+        0.8233,
+        0.3923,
+        -1.2194
+       ],
+       "color": "#6ab8ff",
+       "thick": 0.0011,
+       "opacity": 0.55
+      },
+      {
+       "kind": "ring",
+       "size": 0.04,
+       "pos": [
+        0.8667,
+        0.4129,
+        -1.2835
+       ],
+       "color": "#6ab8ff",
+       "thick": 0.0011,
+       "opacity": 0.55
+      },
+      {
+       "kind": "ring",
+       "size": 0.04,
+       "pos": [
+        0.91,
+        0.4336,
+        -1.3477
+       ],
+       "color": "#6ab8ff",
+       "thick": 0.0011,
+       "opacity": 0.55
+      },
+      {
+       "kind": "ring",
+       "size": 0.04,
+       "pos": [
+        0.9533,
+        0.4542,
+        -1.4119
+       ],
+       "color": "#6ab8ff",
+       "thick": 0.0011,
+       "opacity": 0.55
+      },
+      {
+       "kind": "ring",
+       "size": 0.04,
+       "pos": [
+        0.9967,
+        0.4749,
+        -1.4761
+       ],
+       "color": "#6ab8ff",
+       "thick": 0.0011,
+       "opacity": 0.55
+      },
+      {
+       "kind": "ring",
+       "size": 0.04,
+       "pos": [
+        1.04,
+        0.4955,
+        -1.5402
+       ],
+       "color": "#6ab8ff",
+       "thick": 0.0011,
+       "opacity": 0.55
+      },
+      {
+       "kind": "ring",
+       "size": 0.04,
+       "pos": [
+        1.0833,
+        0.5162,
+        -1.6044
+       ],
+       "color": "#6ab8ff",
+       "thick": 0.0011,
+       "opacity": 0.55
+      },
+      {
+       "kind": "ring",
+       "size": 0.04,
+       "pos": [
+        1.1267,
+        0.5368,
+        -1.6686
+       ],
+       "color": "#6ab8ff",
+       "thick": 0.0011,
+       "opacity": 0.55
+      },
+      {
+       "kind": "ring",
+       "size": 0.04,
+       "pos": [
+        1.17,
+        0.5575,
+        -1.7328
+       ],
+       "color": "#6ab8ff",
+       "thick": 0.0011,
+       "opacity": 0.55
+      },
+      {
+       "kind": "ring",
+       "size": 0.04,
+       "pos": [
+        1.2133,
+        0.5781,
+        -1.7969
+       ],
+       "color": "#6ab8ff",
+       "thick": 0.0011,
+       "opacity": 0.55
+      },
+      {
+       "kind": "ring",
+       "size": 0.04,
+       "pos": [
+        1.2567,
+        0.5988,
+        -1.8611
+       ],
+       "color": "#6ab8ff",
+       "thick": 0.0011,
+       "opacity": 0.55
+      }
+     ],
+     "sound": "shimmer",
+     "hand": 1.5
     },
     {
      "type": "script",
@@ -731,13 +1308,40 @@
      ],
      "off": [
       1.3,
-      -0.12,
-      -2.02
+      0.4994,
+      -1.9253
      ],
      "text": "moon",
      "size": 0.8,
      "speed": 60,
-     "t": 3.0
+     "t": 5.0,
+     "life": 3.0,
+     "name": "moonword"
+    },
+    {
+     "type": "mover",
+     "t": 5.4,
+     "at": [
+      0.2,
+      0.58,
+      0.6
+     ],
+     "local": [
+      [
+       0,
+       0,
+       0
+      ],
+      [
+       1.3,
+       0.6194,
+       -1.9253
+      ]
+     ],
+     "dur": 1.28,
+     "color": "#ffe9a8",
+     "life": 2.6,
+     "name": "lightline"
     },
     {
      "type": "script",
@@ -747,61 +1351,1117 @@
       0.6
      ],
      "off": [
-      0.6,
-      0.3,
-      -1.0
+      0.77,
+      0.1097,
+      -0.9627
      ],
      "text": "thirty earths away",
      "size": 0.8,
      "speed": 60,
+     "t": 6.0,
+     "color": "accent",
+     "name": "thirty"
+    },
+    {
+     "type": "model",
+     "light": true,
+     "name": "moonpath",
+     "at": [
+      0.2,
+      0.58,
+      0.6
+     ],
+     "turn": [
+      15.0,
+      0,
+      0
+     ],
+     "t": 6.6,
+     "parts": [
+      {
+       "kind": "path",
+       "closed": true,
+       "pts": [
+        [
+         2.4022,
+         0.1,
+         0.0
+        ],
+        [
+         2.3816,
+         0.1,
+         0.3135
+        ],
+        [
+         2.3203,
+         0.1,
+         0.6217
+        ],
+        [
+         2.2193,
+         0.1,
+         0.9193
+        ],
+        [
+         2.0803,
+         0.1,
+         1.2011
+        ],
+        [
+         1.9058,
+         0.1,
+         1.4623
+        ],
+        [
+         1.6986,
+         0.1,
+         1.6986
+        ],
+        [
+         1.4623,
+         0.1,
+         1.9058
+        ],
+        [
+         1.2011,
+         0.1,
+         2.0803
+        ],
+        [
+         0.9193,
+         0.1,
+         2.2193
+        ],
+        [
+         0.6217,
+         0.1,
+         2.3203
+        ],
+        [
+         0.3135,
+         0.1,
+         2.3816
+        ],
+        [
+         0.0,
+         0.1,
+         2.4022
+        ],
+        [
+         -0.3135,
+         0.1,
+         2.3816
+        ],
+        [
+         -0.6217,
+         0.1,
+         2.3203
+        ],
+        [
+         -0.9193,
+         0.1,
+         2.2193
+        ],
+        [
+         -1.2011,
+         0.1,
+         2.0803
+        ],
+        [
+         -1.4623,
+         0.1,
+         1.9058
+        ],
+        [
+         -1.6986,
+         0.1,
+         1.6986
+        ],
+        [
+         -1.9058,
+         0.1,
+         1.4623
+        ],
+        [
+         -2.0803,
+         0.1,
+         1.2011
+        ],
+        [
+         -2.2193,
+         0.1,
+         0.9193
+        ],
+        [
+         -2.3203,
+         0.1,
+         0.6217
+        ],
+        [
+         -2.3816,
+         0.1,
+         0.3135
+        ],
+        [
+         -2.4022,
+         0.1,
+         0.0
+        ],
+        [
+         -2.3816,
+         0.1,
+         -0.3135
+        ],
+        [
+         -2.3203,
+         0.1,
+         -0.6217
+        ],
+        [
+         -2.2193,
+         0.1,
+         -0.9193
+        ],
+        [
+         -2.0803,
+         0.1,
+         -1.2011
+        ],
+        [
+         -1.9058,
+         0.1,
+         -1.4623
+        ],
+        [
+         -1.6986,
+         0.1,
+         -1.6986
+        ],
+        [
+         -1.4623,
+         0.1,
+         -1.9058
+        ],
+        [
+         -1.2011,
+         0.1,
+         -2.0803
+        ],
+        [
+         -0.9193,
+         0.1,
+         -2.2193
+        ],
+        [
+         -0.6217,
+         0.1,
+         -2.3203
+        ],
+        [
+         -0.3135,
+         0.1,
+         -2.3816
+        ],
+        [
+         -0.0,
+         0.1,
+         -2.4022
+        ],
+        [
+         0.3135,
+         0.1,
+         -2.3816
+        ],
+        [
+         0.6217,
+         0.1,
+         -2.3203
+        ],
+        [
+         0.9193,
+         0.1,
+         -2.2193
+        ],
+        [
+         1.2011,
+         0.1,
+         -2.0803
+        ],
+        [
+         1.4623,
+         0.1,
+         -1.9058
+        ],
+        [
+         1.6986,
+         0.1,
+         -1.6986
+        ],
+        [
+         1.9058,
+         0.1,
+         -1.4623
+        ],
+        [
+         2.0803,
+         0.1,
+         -1.2011
+        ],
+        [
+         2.2193,
+         0.1,
+         -0.9193
+        ],
+        [
+         2.3203,
+         0.1,
+         -0.6217
+        ],
+        [
+         2.3816,
+         0.1,
+         -0.3135
+        ]
+       ],
+       "color": "#cfd6e6",
+       "thick": 0.0012,
+       "opacity": 0.45
+      }
+     ],
+     "sound": "swish",
+     "hand": 0.5
+    }
+   ]
+  },
+  {
+   "say": "And the Sun? Four hundred times further.",
+   "erase": [
+    "thirty",
+    "moonq",
+    "earthword",
+    "moonword",
+    "lightline"
+   ],
+   "motif": "cosmic",
+   "sfx_at": 0.4,
+   "pause": 0.3,
+   "zoom": {
+    "name": [
+     "earthmoon",
+     "moonpath"
+    ],
+    "to": 0.004,
+    "dur": 1.3,
+    "at": 0.4
+   },
+   "items": [
+    {
+     "type": "model",
+     "at": [
+      0.2,
+      0.58,
+      0.6
+     ],
+     "t": 1.6,
+     "parts": [
+      {
+       "kind": "sphere",
+       "size": 0.003,
+       "color": "#bfe0ff"
+      }
+     ],
+     "name": "speck"
+    },
+    {
+     "type": "model",
+     "light": true,
+     "at": [
+      0.2,
+      0.58,
+      0.6
+     ],
+     "t": 1.6,
+     "parts": [
+      {
+       "kind": "ring",
+       "size": 0.012,
+       "color": "#6ab8ff",
+       "thick": 0.0008,
+       "opacity": 0.7
+      }
+     ],
+     "name": "speckring"
+    },
+    {
+     "type": "script",
+     "at": [
+      0.2,
+      0.58,
+      0.6
+     ],
+     "off": [
+      0,
+      -0.045,
+      0
+     ],
+     "text": "earth and moon",
+     "size": 0.55,
+     "speed": 90,
+     "t": 1.9,
+     "color": "#6ab8ff"
+    },
+    {
+     "type": "model",
+     "light": true,
+     "name": "sun",
+     "at": [
+      0.2,
+      0.58,
+      0.6
+     ],
+     "off": [
+      0.75,
+      0.42,
+      -2.8
+     ],
+     "t": 1.2,
+     "sound": "swell",
+     "parts": [
+      {
+       "kind": "sphere",
+       "solid": true,
+       "look": "sun",
+       "size": 0.018,
+       "name": "sunball"
+      },
+      {
+       "kind": "ring",
+       "size": 0.031,
+       "color": "#ffd27a",
+       "thick": 0.0012,
+       "opacity": 0.6,
+       "name": "glow1"
+      },
+      {
+       "kind": "ring",
+       "size": 0.048,
+       "color": "#ffb347",
+       "thick": 0.001,
+       "opacity": 0.3,
+       "name": "glow2"
+      },
+      {
+       "kind": "path",
+       "smooth": false,
+       "ray": true,
+       "pts": [
+        [
+         0.0572,
+         -0.033,
+         0.0
+        ],
+        [
+         0.08,
+         -0.0462,
+         0.0
+        ]
+       ],
+       "color": "#ffd27a",
+       "thick": 0.0012,
+       "opacity": 0.6
+      },
+      {
+       "kind": "path",
+       "smooth": false,
+       "ray": true,
+       "pts": [
+        [
+         0.033,
+         -0.0572,
+         0.0
+        ],
+        [
+         0.0561,
+         -0.0972,
+         0.0
+        ]
+       ],
+       "color": "#ffd27a",
+       "thick": 0.0012,
+       "opacity": 0.6
+      },
+      {
+       "kind": "path",
+       "smooth": false,
+       "ray": true,
+       "pts": [
+        [
+         -0.0,
+         -0.066,
+         0.0
+        ],
+        [
+         -0.0,
+         -0.0924,
+         0.0
+        ]
+       ],
+       "color": "#ffd27a",
+       "thick": 0.0012,
+       "opacity": 0.6
+      },
+      {
+       "kind": "path",
+       "smooth": false,
+       "ray": true,
+       "pts": [
+        [
+         -0.033,
+         -0.0572,
+         0.0
+        ],
+        [
+         -0.0561,
+         -0.0972,
+         0.0
+        ]
+       ],
+       "color": "#ffd27a",
+       "thick": 0.0012,
+       "opacity": 0.6
+      },
+      {
+       "kind": "path",
+       "smooth": false,
+       "ray": true,
+       "pts": [
+        [
+         -0.0572,
+         -0.033,
+         0.0
+        ],
+        [
+         -0.08,
+         -0.0462,
+         0.0
+        ]
+       ],
+       "color": "#ffd27a",
+       "thick": 0.0012,
+       "opacity": 0.6
+      },
+      {
+       "kind": "path",
+       "smooth": false,
+       "ray": true,
+       "pts": [
+        [
+         -0.066,
+         0.0,
+         0.0
+        ],
+        [
+         -0.1122,
+         0.0,
+         0.0
+        ]
+       ],
+       "color": "#ffd27a",
+       "thick": 0.0012,
+       "opacity": 0.6
+      },
+      {
+       "kind": "path",
+       "smooth": false,
+       "ray": true,
+       "pts": [
+        [
+         -0.0572,
+         0.033,
+         0.0
+        ],
+        [
+         -0.08,
+         0.0462,
+         0.0
+        ]
+       ],
+       "color": "#ffd27a",
+       "thick": 0.0012,
+       "opacity": 0.6
+      },
+      {
+       "kind": "path",
+       "smooth": false,
+       "ray": true,
+       "pts": [
+        [
+         -0.033,
+         0.0572,
+         0.0
+        ],
+        [
+         -0.0561,
+         0.0972,
+         0.0
+        ]
+       ],
+       "color": "#ffd27a",
+       "thick": 0.0012,
+       "opacity": 0.6
+      },
+      {
+       "kind": "path",
+       "smooth": false,
+       "ray": true,
+       "pts": [
+        [
+         0.0,
+         0.066,
+         0.0
+        ],
+        [
+         0.0,
+         0.0924,
+         0.0
+        ]
+       ],
+       "color": "#ffd27a",
+       "thick": 0.0012,
+       "opacity": 0.6
+      },
+      {
+       "kind": "path",
+       "smooth": false,
+       "ray": true,
+       "pts": [
+        [
+         0.033,
+         0.0572,
+         0.0
+        ],
+        [
+         0.0561,
+         0.0972,
+         0.0
+        ]
+       ],
+       "color": "#ffd27a",
+       "thick": 0.0012,
+       "opacity": 0.6
+      },
+      {
+       "kind": "path",
+       "smooth": false,
+       "ray": true,
+       "pts": [
+        [
+         0.0572,
+         0.033,
+         0.0
+        ],
+        [
+         0.08,
+         0.0462,
+         0.0
+        ]
+       ],
+       "color": "#ffd27a",
+       "thick": 0.0012,
+       "opacity": 0.6
+      },
+      {
+       "kind": "path",
+       "smooth": false,
+       "ray": true,
+       "pts": [
+        [
+         0.066,
+         0.0,
+         0.0
+        ],
+        [
+         0.1122,
+         0.0,
+         0.0
+        ]
+       ],
+       "color": "#ffd27a",
+       "thick": 0.0012,
+       "opacity": 0.6
+      },
+      {
+       "kind": "path",
+       "pts": [
+        [
+         -2.5049,
+         -0.3021,
+         1.4877
+        ],
+        [
+         -2.3931,
+         -0.3217,
+         1.6578
+        ],
+        [
+         -2.2697,
+         -0.3398,
+         1.8198
+        ],
+        [
+         -2.1353,
+         -0.3562,
+         1.9729
+        ],
+        [
+         -1.9905,
+         -0.3708,
+         2.1165
+        ],
+        [
+         -1.8359,
+         -0.3837,
+         2.2497
+        ],
+        [
+         -1.6724,
+         -0.3947,
+         2.3719
+        ],
+        [
+         -1.5008,
+         -0.4037,
+         2.4826
+        ],
+        [
+         -1.3218,
+         -0.4108,
+         2.5813
+        ],
+        [
+         -1.1365,
+         -0.4159,
+         2.6673
+        ],
+        [
+         -0.9455,
+         -0.419,
+         2.7403
+        ],
+        [
+         -0.75,
+         -0.42,
+         2.8
+        ],
+        [
+         -0.5508,
+         -0.419,
+         2.846
+        ],
+        [
+         -0.3489,
+         -0.4159,
+         2.8782
+        ],
+        [
+         -0.1454,
+         -0.4108,
+         2.8964
+        ],
+        [
+         0.0589,
+         -0.4037,
+         2.9004
+        ],
+        [
+         0.2629,
+         -0.3947,
+         2.8903
+        ],
+        [
+         0.4656,
+         -0.3837,
+         2.8662
+        ],
+        [
+         0.666,
+         -0.3708,
+         2.828
+        ],
+        [
+         0.8632,
+         -0.3562,
+         2.7761
+        ],
+        [
+         1.0562,
+         -0.3398,
+         2.7107
+        ],
+        [
+         1.2441,
+         -0.3217,
+         2.632
+        ],
+        [
+         1.4258,
+         -0.3021,
+         2.5406
+        ]
+       ],
+       "color": "#6ab8ff",
+       "thick": 0.0009,
+       "opacity": 0.5,
+       "hand": 0.2,
+       "ghost": true
+      }
+     ],
+     "animate": [
+      {
+       "part": "sunball",
+       "rot": [
+        0,
+        360,
+        0
+       ],
+       "dur": 14,
+       "loop": true
+      },
+      {
+       "part": "glow1",
+       "scale": [
+        1.25,
+        1.25,
+        1.25
+       ],
+       "dur": 1.6,
+       "loop": true
+      },
+      {
+       "part": "glow2",
+       "scale": [
+        1.35,
+        1.35,
+        1.35
+       ],
+       "dur": 2.2,
+       "loop": true
+      }
+     ],
+     "hand": 1.3
+    },
+    {
+     "type": "script",
+     "at": [
+      0.2,
+      0.58,
+      0.6
+     ],
+     "off": [
+      0.75,
+      0.3,
+      -2.8
+     ],
+     "text": "the sun",
+     "size": 0.8,
+     "speed": 90,
+     "t": 1.6,
+     "color": "#ffd27a"
+    },
+    {
+     "type": "script",
+     "at": [
+      0.2,
+      0.58,
+      0.6
+     ],
+     "off": [
+      0.375,
+      0.41,
+      -1.4
+     ],
+     "text": "four hundred times further",
+     "size": 0.8,
+     "speed": 110,
      "t": 2.0,
      "color": "accent"
     },
     {
-     "type": "mover",
-     "t": 3.4,
+     "type": "model",
+     "light": true,
+     "hand": 1.4,
+     "name": "stars",
      "at": [
       0.2,
       0.58,
       0.6
      ],
-     "local": [
-      [
-       0,
-       0,
-       0
-      ],
-      [
-       1.3,
-       0.1,
-       -2.02
-      ]
+     "t": 0.9,
+     "build": 1.3,
+     "parts": [
+      {
+       "kind": "star",
+       "size": 0.07,
+       "pos": [
+        -0.55,
+        0.95,
+        -4
+       ],
+       "rot": [
+        0,
+        0,
+        -25
+       ],
+       "color": "#fff3d6",
+       "thick": 0.0022,
+       "name": "s0"
+      },
+      {
+       "kind": "star",
+       "size": 0.09,
+       "pos": [
+        1.9,
+        1.15,
+        -5
+       ],
+       "rot": [
+        0,
+        0,
+        12
+       ],
+       "color": "#cfe4ff",
+       "thick": 0.0028,
+       "name": "s1"
+      },
+      {
+       "kind": "star",
+       "size": 0.06,
+       "pos": [
+        2.3,
+        -0.25,
+        -4.5
+       ],
+       "rot": [
+        0,
+        0,
+        -1
+       ],
+       "color": "#ffe9a8",
+       "thick": 0.0025,
+       "name": "s2"
+      },
+      {
+       "kind": "star",
+       "size": 0.06,
+       "pos": [
+        0.35,
+        -0.95,
+        -3.6
+       ],
+       "rot": [
+        0,
+        0,
+        -14
+       ],
+       "color": "#fff3d6",
+       "thick": 0.002,
+       "name": "s3"
+      },
+      {
+       "kind": "star",
+       "size": 0.08,
+       "pos": [
+        3.4,
+        1.6,
+        -5.2
+       ],
+       "rot": [
+        0,
+        0,
+        23
+       ],
+       "color": "#cfe4ff",
+       "thick": 0.0029,
+       "name": "s4"
+      },
+      {
+       "kind": "star",
+       "size": 0.08,
+       "pos": [
+        -1.0,
+        -0.35,
+        -5
+       ],
+       "rot": [
+        0,
+        0,
+        10
+       ],
+       "color": "#ffe9a8",
+       "thick": 0.0028,
+       "name": "s5"
+      },
+      {
+       "kind": "star",
+       "size": 0.1,
+       "pos": [
+        2.7,
+        0.55,
+        -6
+       ],
+       "rot": [
+        0,
+        0,
+        -3
+       ],
+       "color": "#fff3d6",
+       "thick": 0.0033,
+       "name": "s6"
+      },
+      {
+       "kind": "star",
+       "size": 0.09,
+       "pos": [
+        4.2,
+        0.2,
+        -6
+       ],
+       "rot": [
+        0,
+        0,
+        -16
+       ],
+       "color": "#cfe4ff",
+       "thick": 0.0033,
+       "name": "s7"
+      },
+      {
+       "kind": "star",
+       "size": 0.07,
+       "pos": [
+        -0.3,
+        0.3,
+        -6
+       ],
+       "rot": [
+        0,
+        0,
+        21
+       ],
+       "color": "#ffe9a8",
+       "thick": 0.0033,
+       "name": "s8"
+      },
+      {
+       "kind": "star",
+       "size": 0.07,
+       "pos": [
+        3.0,
+        -0.9,
+        -5
+       ],
+       "rot": [
+        0,
+        0,
+        12
+       ],
+       "color": "#cfe4ff",
+       "thick": 0.0027,
+       "name": "s9"
+      }
      ],
-     "dur": 1.28,
-     "color": "#ffe9a8"
-    },
-    {
-     "type": "mover",
-     "t": 5.2,
-     "at": [
-      0.2,
-      0.58,
-      0.6
-     ],
-     "local": [
-      [
-       0,
-       0,
-       0
-      ],
-      [
-       1.3,
-       0.1,
-       -2.02
-      ]
-     ],
-     "dur": 1.28,
-     "color": "#ffe9a8"
+     "animate": [
+      {
+       "part": "s0",
+       "scale": [
+        1.35,
+        1.35,
+        1.35
+       ],
+       "dur": 0.7
+      },
+      {
+       "part": "s1",
+       "scale": [
+        1.35,
+        1.35,
+        1.35
+       ],
+       "dur": 0.93
+      },
+      {
+       "part": "s2",
+       "scale": [
+        1.35,
+        1.35,
+        1.35
+       ],
+       "dur": 1.16
+      },
+      {
+       "part": "s3",
+       "scale": [
+        1.35,
+        1.35,
+        1.35
+       ],
+       "dur": 1.39
+      },
+      {
+       "part": "s4",
+       "scale": [
+        1.35,
+        1.35,
+        1.35
+       ],
+       "dur": 1.62
+      },
+      {
+       "part": "s5",
+       "scale": [
+        1.35,
+        1.35,
+        1.35
+       ],
+       "dur": 1.85
+      },
+      {
+       "part": "s6",
+       "scale": [
+        1.35,
+        1.35,
+        1.35
+       ],
+       "dur": 2.08
+      },
+      {
+       "part": "s7",
+       "scale": [
+        1.35,
+        1.35,
+        1.35
+       ],
+       "dur": 2.31
+      },
+      {
+       "part": "s8",
+       "scale": [
+        1.35,
+        1.35,
+        1.35
+       ],
+       "dur": 2.54
+      },
+      {
+       "part": "s9",
+       "scale": [
+        1.35,
+        1.35,
+        1.35
+       ],
+       "dur": 1.9
+      }
+     ]
     }
    ]
   }

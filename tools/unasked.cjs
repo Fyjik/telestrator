@@ -9,7 +9,7 @@ const req = (method, p, body) => new Promise((res, rej) => { const r = http.requ
   await p.goto('http://127.0.0.1:' + PORT + '/?nomic=1&test=1&glance=1&every=4'); await p.waitForTimeout(1000);
   const W = ms => p.waitForTimeout(ms), J = (f, a) => p.evaluate(f, a); let fails = 0; const ok = (n, v, x) => { if (!v) fails++; console.log((v ? 'ok   ' : 'FAIL ') + n + (x !== undefined ? '  ' + JSON.stringify(x) : '')); };
   const tap = async (x, y, ms) => { await p.mouse.move(x, y); await p.mouse.down(); await W(ms || 80); await p.mouse.up(); };
-  ok('unasked remarks are on by default', await J(() => document.getElementById('optGlance').checked)); ok('the big button starts with the tutorial, the quiet one skips it', await J(() => /tutorial/.test(document.getElementById('goAR').textContent) && /Skip/.test(document.getElementById('goSkip').textContent)));
+  ok('unasked remarks are on by default', await J(() => document.getElementById('optGlance').checked)); ok('the big button starts with the tutorial, the quiet one skips it', await J(() => /tutorial/.test(document.getElementById('goAR').getAttribute('aria-label')) && /Skip/.test(document.getElementById('goSkip').textContent)));
   let w = req('GET', '/next?who=Z&wait=30'); await W(300); await p.click('#goWin'); await W(1500);
   const G = await w; ok('with nothing going on, a settled view is shown to Claude unasked', G.why === 'glance' && !!G.look, { why: G.why, look: G.look });
   await req('POST', '/draw?raw=1&look=' + G.look, JSON.stringify({ depth: 2, say: 'That bar is for sighting stars, a long remark that takes a little while to say aloud.', items: [{ type: 'circle', at: [.4, .45], r: .1 }] })); await W(900);
