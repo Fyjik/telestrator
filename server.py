@@ -79,11 +79,13 @@ def eleven(text, name, live=False):
             if len(data) < 500:
                 raise ValueError('short reply')
             open(os.path.join(ROOT, 'audio', name + '.mp3'), 'wb').write(data)
+            voice_state['fault'] = None
             return 'audio/' + name + '.mp3'
         first = r.read(1200)
         if len(first) < 400:
             raise ValueError('short reply')
         st = {'buf': bytearray(first), 'done': False}
+        voice_state['fault'] = None
         with lv:
             LIVE[name] = st
 
@@ -110,11 +112,84 @@ def eleven(text, name, live=False):
         threading.Thread(target=pump, daemon=True).start()
         return 'audio/' + name + '.mp3'
     except Exception as e:
-        log('eleven-failed', why=str(e)[:200])
+        why = str(e)[:200]
+        if isinstance(e, urllib.error.HTTPError):       # the reply says which limit: the key's own cap, the account's balance, a bad key
+            try:
+                det = json.loads(e.read() or b'{}').get('detail') or {}
+                why = '%s: %s' % (det.get('code') or det.get('status') or e.code, str(det.get('message') or '')[:160])
+            except Exception:
+                pass
+        voice_state['fault'] = why
+        voice_state['fault_at'] = time.time()
+        log('eleven-failed', why=why)
         return None
 
 
-voice_state = {'told': 0.0}
+voice_state = {'told': 0.0, 'fault': None, 'fault_at': 0.0}
+
+
+def voice_ok():
+    voice_state['fault'] = None
+
+
+def voice_probe():
+    """Asked once when the live server starts: can the voice be made at all? One character, so one credit. The answer is in /state ("voice") and start.sh prints it."""
+    kf = os.path.join(ROOT, 'elevenlabs.key')
+    if not os.path.exists(kf):
+        voice_state['fault'] = 'no key: the Mac voice is in use'
+        return
+    try:
+        req = urllib.request.Request('https://api.elevenlabs.io/v1/text-to-speech/%s?output_format=mp3_44100_64' % VOICES['mark'], data=json.dumps({'text': 'a', 'model_id': 'eleven_v4_turbo'}).encode(),
+                                     headers={'xi-api-key': open(kf).read().strip(), 'Content-Type': 'application/json', 'Accept': 'audio/mpeg'})
+        urllib.request.urlopen(req, timeout=10).read()
+        voice_state['fault'] = None
+        log('voice-check', ok=True)
+    except Exception as e:
+        why = str(e)[:160]
+        if isinstance(e, urllib.error.HTTPError):
+            try:
+                det = json.loads(e.read() or b'{}').get('detail') or {}
+                why = '%s: %s' % (det.get('code') or e.code, str(det.get('message') or '')[:160])
+            except Exception:
+                pass
+        voice_state['fault'] = why
+        voice_state['fault_at'] = time.time()
+        log('voice-check', ok=False, why=why)
+
+
+def page_line(text, test=False):
+    """One of the page's own fixed lines (the tutorial's, the line-up's): made once for each voice and kept. If it cannot be made now, the same words in another voice are used before the Mac's."""
+    vid = state.get('voice') if state.get('voice') in VOICES.values() else VOICES['mark']
+    nm = lambda v: 'sc' + hashlib.sha1((v + '|' + text).encode()).hexdigest()[:18]
+    have = lambda n, ext: os.path.exists(os.path.join(ROOT, 'audio', n + ext))
+    if test:
+        return 'audio/' + nm('test') + '.m4a' if have(nm('test'), '.m4a') else speak(text, nm('test'), True)
+    if have(nm(vid), '.mp3'):
+        return 'audio/' + nm(vid) + '.mp3'
+    got = eleven(text, nm(vid))
+    if got:
+        return got
+    for v in [VOICES['mark']] + list(VOICES.values()):          # the real voice is out: another real voice saying the same words beats the Mac
+        if have(nm(v), '.mp3'):
+            return 'audio/' + nm(v) + '.mp3'
+    return speak(text, nm(vid) + 'x', True)                      # the Mac's voice, never kept under the real name
+
+
+def prewarm():
+    """At start: every fixed line in showcase.json is made in the default voice if it is not there yet, so that the first tutorial of the day waits for nothing."""
+    try:
+        d = json.load(open(os.path.join(ROOT, 'showcase.json')))
+        texts = list((d.get('lines') or {}).values()) + [x['say'] for x in (d.get('steps') or []) if isinstance(x, dict) and x.get('say')]
+        made = 0
+        for text in texts:
+            name = 'sc' + hashlib.sha1((VOICES['mark'] + '|' + text).encode()).hexdigest()[:18]
+            if not os.path.exists(os.path.join(ROOT, 'audio', name + '.mp3')):
+                if not eleven(text, name):
+                    break
+                made += 1
+        log('prewarm', made=made, lines=len(texts))
+    except Exception as e:
+        log('prewarm-failed', why=str(e)[:160])
 
 
 def tell_voice(text):
@@ -405,12 +480,13 @@ KINDS = ['how it works inside, built up and set moving',
          'the same thing at another scale: far smaller than he can see, or its place in something far bigger']
 LEANS = ['the pen on the real thing, hardly anything beside it', 'motion in the room, on the thing where it really happens', 'one drawing that grows step by step',
          'hand-lettered words, well laid out, with one small drawing', 'something solid standing in the space that he can walk round', 'small figures and what passes between them',
-         'a number made visible', 'what is behind or inside the real thing, drawn through it', 'the floor or a table as the drawing surface']
+         'a number made visible', 'what is behind or inside the real thing, drawn through it', 'the floor or a table as the drawing surface',
+         'a small model built close, at arm\'s length, with something turning or flowing in it, for him to lean in and look round', 'the thing happening across the real room at its real size, from the real object to him']
 STYLES = ['tele', 'chalk', 'neon', 'museum', 'blueprint', 'field']
 LENGTHS = ['three beats', 'three or four beats', 'four beats, the last one something he can check for himself', 'four or five short beats, each adding one stroke to the same drawing', 'five or six beats: a small lesson that builds',
            'one line to open, then a drawing that plays out over three or four more']   # he found the shortest answers too short (3 Dec): nothing under three beats is suggested now
 TOOLS = ['script', 'radiate', 'trace', 'corners', 'underline', 'brace', 'loupe', 'ruler', 'stamp', 'label', 'area', 'hoop', 'beam', 'measure', 'mover', 'flow', 'currents', 'wave', 'sweep', 'orbit', 'arc', 'drops',
-         'chain', 'cycle', 'layers', 'bars', 'gauge', 'seesaw', 'share', 'versus', 'tree', 'timeline', 'graph', 'formula', 'note', 'figure', 'model', 'a sketch with a moving part', 'a drawing placed behind the thing', 'data-z layers in a sketch']
+         'chain', 'cycle', 'layers', 'bars', 'gauge', 'seesaw', 'share', 'versus', 'tree', 'timeline', 'graph', 'formula', 'note', 'figure', 'model', 'a model at "near" built with lathe or path parts', 'a path part with flow', 'a sketch with a moving part', 'a drawing placed behind the thing', 'data-z layers in a sketch']
 
 
 def roll():
@@ -446,10 +522,8 @@ def ring(why):
 
 def show_voices(lines, for_seq, test=False):
     """The tutorial's pre-made examples: their lines are made once for each voice and kept, so that a tutorial costs nothing after the first."""
-    vid = state.get('voice') if state.get('voice') in VOICES.values() else VOICES['mark']
     for i, text in lines:
-        name = 'sc' + hashlib.sha1(((('test' if test else vid) + '|' + text)).encode()).hexdigest()[:18]
-        got = next(('audio/' + name + ext for ext in ('.mp3', '.m4a') if os.path.exists(os.path.join(ROOT, 'audio', name + ext))), None) or speak(text, name, test)
+        got = page_line(text, test)
         if got:
             with cv:
                 state['seq'] += 1
@@ -577,7 +651,7 @@ def for_watcher(m):
 
 
 flat_told = set()
-ROOM_WORDS = ('floor', 'ground', 'ceiling', 'me', 'you')
+ROOM_WORDS = ('floor', 'ground', 'ceiling', 'me', 'you', 'near', 'close', 'hand')
 
 
 def is_flat(d):
@@ -618,7 +692,7 @@ def prepare(d, vmax=1.0):
             warn.append(m)
 
     def point(v, name):
-        if v is None or (isinstance(v, str) and v.lower() in ('floor', 'ground', 'ceiling', 'me', 'you')):   # room words: the floor in front of him, the wearer himself
+        if v is None or (isinstance(v, str) and v.lower() in ROOM_WORDS):   # room words: the floor in front of him, the wearer himself
             return
         if not (isinstance(v, list) and len(v) >= 2 and all(isinstance(q, (int, float)) for q in v[:2])):
             return W('%s should be [u, v]' % name)
@@ -950,7 +1024,7 @@ class H(SimpleHTTPRequestHandler):
             if not self.local():
                 return self.send_error(403)
             with cv:
-                return self.js({'queued': list(looks), 'looks': state['n'], 'seq': state['seq'], 'watcher_waiting': state['waiting'],
+                return self.js({'queued': list(looks), 'looks': state['n'], 'seq': state['seq'], 'watcher_waiting': state['waiting'], 'voice': voice_state.get('fault') or 'ok',
                                 'page_seen_s_ago': round(time.time() - state['page'], 1) if state['page'] else None})
         if u.path == '/stop':
             if not self.local():
@@ -1138,7 +1212,7 @@ class H(SimpleHTTPRequestHandler):
             try:                                 # a nudge, never a refusal: an answer of several things that all sit on one flat plane, said once for each look
                 if not raw and look not in flat_told and is_flat(d):
                     flat_told.add(look)
-                    warnings = list(warnings or []) + ['a thought, not a fault: everything in this piece sits flat on one plane. If the idea has travel, a real size or a structure, the kit\'s first section ("In the room") puts it in the room in metres: "local" paths, "at":"floor"/"ceiling"/"me", "off":[x,y,z], a model that travels. Leave it flat if flat is the point']
+                    warnings = list(warnings or []) + ['a thought, not a fault: everything in this piece sits flat on one plane. If the idea has travel, a real size or a structure, the kit\'s first section ("In the room") puts it in the room in metres: "local" paths, "at":"floor"/"ceiling"/"me", "off":[x,y,z], a model that travels, or a small model held close at "near". Leave it flat if flat is the point']
             except Exception as e:
                 log('flat-check-failed', why=str(e)[:200])
             if not raw:
@@ -1232,10 +1306,8 @@ class H(SimpleHTTPRequestHandler):
                 if not text:
                     return self.js({'audio': None})
                 test = bool(b.get('test'))
-                vid = state.get('voice') if state.get('voice') in VOICES.values() else VOICES['mark']
-                name = 'sc' + hashlib.sha1((('test' if test else vid) + '|' + text).encode()).hexdigest()[:18]
                 with tut_lock:
-                    got = next(('audio/' + name + ext for ext in ('.mp3', '.m4a') if os.path.exists(os.path.join(ROOT, 'audio', name + ext))), None) or speak(text, name, test)
+                    got = page_line(text, test)
                 return self.js({'audio': got, 'est': est_secs(text)})
             except Exception as e:
                 log('tutvoice-failed', why=str(e)[:160])
@@ -1407,6 +1479,8 @@ if __name__ == '__main__':
                 os.remove(os.path.join(ROOT, 'looks', f))
             except OSError:
                 pass
+    if port == 8822:                                        # the live server only: is the voice there, and are the tutorial's lines made?
+        threading.Thread(target=lambda: (voice_probe(), voice_state.get('fault') or prewarm()), daemon=True).start()
     srv = ThreadingHTTPServer(('127.0.0.1', port), H)
     srv.daemon_threads = True
     srv.serve_forever()

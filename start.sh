@@ -25,3 +25,5 @@ echo "$U" > link.txt
 : > crumbs.log
 rm -f wake.flag
 echo "$U"
+V=$(sleep 2; curl -s -m 2 http://127.0.0.1:8822/state | python3 -c "import sys,json; print(json.load(sys.stdin).get('voice','ok'))" 2> /dev/null)
+[ -z "$V" ] || [ "$V" = ok ] || echo "VOICE PROBLEM: $V"   # the ElevenLabs key is out of credit or refused: answers would be spoken in the Mac's voice. Tell him before he puts the glasses on.
