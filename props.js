@@ -137,6 +137,14 @@
       { kind: 'path', closed: true, pts: ell(.5 * H, .5 * H, .5 * H, .35, 0), color: 'cream' }, { kind: 'path', closed: true, pts: ell(.42 * H, .42 * H, .5 * H, .35, 0), color: 'cream', ghost: true }],
     top: H => [
       { kind: 'lathe', profile: [[.002, 0], [.08 * H, .2 * H], [.42 * H, .55 * H], [.42 * H, .62 * H], [.1 * H, .72 * H], [.04 * H, H]], smooth: false, rings: 5, ribs: 6, color: 'pink' }],
+    football: H => { const W = .58 * H, R = W / 2, pr = []; for (let i = 0; i <= 12; i++) { const t = i / 12; pr.push([Math.max(.0006, R * Math.pow(Math.sin(Math.PI * t), .8)), (t - .5) * H]); }   /* a pointed ball lying on its side, H long: laces on top, a stripe near each end */
+      const st = x => ({ kind: 'path', pts: [[x, 2 * R + .004 * H, -.028 * H], [x, 2 * R + .004 * H, .028 * H]], color: 'cream', thick: .012 * H });
+      return [{ kind: 'lathe', profile: pr, rings: 5, ribs: 6, rot: [0, 0, 90], pos: [0, R, 0], color: '#d9965a' },
+        { kind: 'path', pts: [[-.17 * H, 2 * R + .004 * H, 0], [.17 * H, 2 * R + .004 * H, 0]], color: 'cream', thick: .014 * H }, st(-.12 * H), st(-.04 * H), st(.04 * H), st(.12 * H),
+        { kind: 'path', closed: true, pts: Array.from({ length: 22 }, (_, i) => { const a = i / 22 * Math.PI * 2, r = R * Math.pow(Math.sin(Math.PI * .18), .8); return [-.32 * H, R + Math.cos(a) * r, Math.sin(a) * r]; }), color: 'cream' },
+        { kind: 'path', closed: true, pts: Array.from({ length: 22 }, (_, i) => { const a = i / 22 * Math.PI * 2, r = R * Math.pow(Math.sin(Math.PI * .18), .8); return [.32 * H, R + Math.cos(a) * r, Math.sin(a) * r]; }), color: 'cream' }]; },
+    ball: H => { const R = H / 2, seam = []; for (let i = 0; i <= 60; i++) { const t = i / 60 * Math.PI * 2, a = .42, x = Math.cos(t) * Math.cos(a * Math.cos(2 * t)), z = Math.sin(t) * Math.cos(a * Math.cos(2 * t)), y = Math.sin(a * Math.cos(2 * t)) * 1.9; const n = Math.hypot(x, y, z); seam.push([x / n * R * 1.01, R + y / n * R * 1.01, z / n * R * 1.01]); }   /* a round ball with the one winding seam of a tennis ball or a baseball */
+      return [{ kind: 'sphere', size: R, pos: [0, R, 0], color: '#e9f27a' }, { kind: 'path', pts: seam, color: 'cream' }]; },
     hourglass: H => [
       { kind: 'lathe', profile: [[.3 * H, 0], [.3 * H, .08 * H], [.26 * H, .2 * H], [.04 * H, .5 * H], [.26 * H, .8 * H], [.3 * H, .92 * H], [.3 * H, H]], rings: 7, ribs: 6, color: 'cream' },
       { kind: 'path', pts: [[0, .5 * H, 0], [0, .12 * H, 0]], smooth: false, flow: .12 * H * 4, beads: 3, flowColor: 'orange', ghost: true }],

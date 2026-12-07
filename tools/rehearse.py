@@ -13,14 +13,15 @@ for arg in sys.argv[1:]:
     while get('/state')['watcher_waiting'] < int(os.environ.get('NEED', '1')):      # NEED=2 waits until two watchers are free
         if time.time() - t > 300: sys.exit('no watcher')
         time.sleep(1)
-    body = {k: old[k] for k in ('pointing', 'size', 'mode', 'depth_m', 'depths') if k in old}
+    body = {k: old[k] for k in ('pointing', 'size', 'mode', 'depth_m', 'depths', 'drawn', 'held_s', 'zoom') if k in old}
     body.update(test=True, why='ask', said=said or None, voice=True, jpeg='data:image/jpeg;base64,' + base64.b64encode(open(os.path.join(R, 'looks', src + '.jpg'), 'rb').read()).decode())
     for kv in more:
         k, _, v = kv.partition('=')
         try: body[k] = json.loads(v)
         except ValueError: body[k] = v
     look = post('/look', body)['look']; print('\n== %s replayed as %s  said=%r' % (src, look, said or None), flush=True)
-    f = os.path.join(R, 'looks', look + '.draws.jsonl'); seen = 0; t = time.time(); last = t
+    f = os.path.join(os.environ.get('TELE_DIR') or R, 'looks', look + '.draws.jsonl');      # with TELE_DIR=stage the replies are read from the staging server's own records
+    seen = 0; t = time.time(); last = t
     while time.time() - t < 150 and time.time() - last < 60:
         rows = [json.loads(l) for l in open(f)] if os.path.exists(f) else []
         for d in rows[seen:]:

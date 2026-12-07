@@ -12,7 +12,7 @@ const req = (method, p, body) => new Promise((res, rej) => { const r = http.requ
   const draw = (look, body) => req('POST', '/draw?look=' + look, JSON.stringify(body)), mark = { say: 'Test line.', items: [{ type: 'callout', at: [.5, .28], r: .05 }] };
   let w = req('GET', '/next?who=P&wait=20'); await W(300); await press(100); const A = await w; await W(500); const n0 = await looks();
   ok('a quick pinch is a look, and it is now thinking', !!A.look && await wf() === A.look, { look: A.look, try: A.try });
-  ok('each look carries a roll of suggestions for variety', !!(A.try && A.try.kind_of_answer && A.try.lean_on && A.try.style && Array.isArray(A.try.tools_nobody_has_used_lately) && A.try.tools_nobody_has_used_lately.length === 3), A.try);
+  ok('each look carries one random idea, offered as take it or leave it, and the tools that have gone unused', !!(A.try && !A.try.kind_of_answer && !A.try.lean_on && !A.try.length && typeof A.try.an_idea === 'string' && /yours/.test(A.try.take_it_or_leave_it || '') && Array.isArray(A.try.tools_nobody_has_used_lately) && A.try.tools_nobody_has_used_lately.length === 3), A.try);
   await press(1600); await W(600); ok('a held pinch with no words while it is thinking is let go by', await looks() === n0 && await wf() === A.look, { looks: await looks(), waiting: await wf() });
   await press(100); await W(400); ok('so is a quick tap while it is thinking', await looks() === n0 && await wf() === A.look);
   await J(() => { T.fakeSaid = 'why is it shaped like that'; }); await press(1600); await W(900); const d1 = await draw(A.look, Object.assign({ more: true }, mark));
