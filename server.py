@@ -530,7 +530,7 @@ KINDS = ['how it works inside, built up and set moving',
 LEANS = ['the pen on the real thing, hardly anything beside it', 'motion in the room, on the thing where it really happens', 'one drawing that grows step by step',
          'hand-lettered words, well laid out, with one small drawing', 'something solid standing in the space that he can walk round', 'small figures and what passes between them',
          'a number made visible', 'what is behind or inside the real thing, drawn through it', 'the floor or a table as the drawing surface',
-         'a small model built close, at arm\'s length, with something turning or flowing in it, for him to lean in and look round', 'the thing happening across the real room at its real size, from the real object to him',
+         'a small model built close, at arm\'s length, with something turning or flowing in it, big and plain enough to read at a glance', 'if trying it is the point, a close-up model with a handle he can pinch and move, the rest following it', 'the thing happening across the real room at its real size, from the real object to him',
          'the everyday objects your words name, standing there ready-made (a bulb, a lamp, a battery, a person) and doing what you say they do', 'soft coloured air, steam or smoke drifting its real way through the room', 'a mechanism whose parts really move, each with its own small sound']
 STYLES = ['tele', 'chalk', 'neon', 'museum', 'blueprint', 'field']
 LENGTHS = ['three beats', 'three or four beats', 'four beats, the last one something he can check for himself', 'four or five short beats, each adding one stroke to the same drawing', 'five or six beats: a small lesson that builds',
@@ -614,6 +614,9 @@ def speak_later(text, name, for_seq, test=False):
 BASIC = {'script', 'glow', 'radiate', 'callout', 'point', 'trace', 'corners', 'underline', 'circle', 'spot', 'x', 'arrow', 'stroke', 'label', 'text', 'card', 'measure', 'area', 'mover', 'model', 'hoop', 'bubble', 'beam', 'tip',
          'sketch', 'svg', 'flow', 'air', 'stream', 'smoke', 'breeze', 'rays', 'currents', 'drops', 'wave', 'count', 'timeline', 'graph', 'figure', 'brace', 'sweep', 'orbit', 'arc', 'ruler', 'loupe'}
 TOPKEYS = {'sfx', 'say', 'style', 'depth', 'items', 'hold', 'keep', 'moving', 'look_style', 'steps', 'skip', 'more', 'subject', 'clear', 'look', 'now', 'erase', 'note', 'offer', 'grace', 'tune', 'motif', 'under', 'zoom', 'act', 'sfx_at', 'ceiling_m', 'guide', 'wish'}
+HABITS = ['lean in', 'look closely', 'take a look', 'have a look', "here's the thing", 'check this out', 'watch this', 'see that', 'right there', 'the trick is', 'the clever bit', 'the neat part']   # turns of phrase that are fine once and a script the fourth time (run 25: "it doesn't need to tell you lean in every time")
+CUR_LOOK = [None]
+SAID = {}   # habit -> the looks whose answers have used it since the server started
 SLOP = ['fascinating', 'essentially', 'basically', 'testament', 'interestingly', 'in a sense', 'the key is', 'beautifully', 'remarkabl', 'incredibl', 'it turns out', 'delve', 'tapestry', 'not just', 'more than just']
 
 
@@ -767,6 +770,15 @@ def prepare(d, vmax=1.0):
             if w in low:
                 W('%s uses "%s": say the plain thing instead' % (where, w))
                 break
+        for h in HABITS:
+            if h in low:
+                seen = SAID.setdefault(h, [])
+                others = [x for x in seen if x != CUR_LOOK[0]]
+                if others:
+                    W('a thought, not a fault: "%s" was said in %s already; he notices a phrase that comes back. Another way round, or leave it out (he can see what is in front of him)' % (h, 'an answer just before this' if len(others) == 1 else '%d recent answers' % len(others)))
+                if CUR_LOOK[0] and CUR_LOOK[0] not in seen:
+                    seen.append(CUR_LOOK[0])
+                    del seen[:-6]
 
     def items(lst, where):
         if not isinstance(lst, list):
@@ -1263,6 +1275,7 @@ class H(SimpleHTTPRequestHandler):
             zoom = dict(zoom, w=size[0]) if isinstance(zoom, dict) else None
             vmax = 1.0 if raw else ((zoom['rect'][1] + zoom['rect'][3]) / float(size[0]) if zoom else 1 / asp)
             try:
+                CUR_LOOK[0] = look
                 warnings = prepare(d, vmax)
             except Exception as e:
                 warnings = []

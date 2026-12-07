@@ -635,6 +635,139 @@ def _(M):
     for t, p, d in ((0.6, 'D5', 1.0), (1.1, 'F5', 1.0), (1.6, 'D5', 1.6)): M.note('celesta', t, d, p, 54, db=-6, pan=-0.3, send=0.5)
 
 
+# ---- atmospheres with more players in them (6 Dec, after run 25: "more atmospheric tracks, very different types of sounds ... some of them could have a little more instrumentation ... a little more musicality can be fine ... not every time"): small bands playing slowly, each a different kind of music
+def chord(M, inst, t, dur, ps, vel=40, db=-10, pan=0.0, send=0.5, roll=0.0, tail=None):
+    for k, p in enumerate(ps): M.note(inst, t + k * roll, dur, p, vel - k, db=db, pan=pan + 0.12 * (k - (len(ps) - 1) / 2), send=send, tail=tail)
+@bed('a-waltz', 42.0, 61)     # a music box waltz: a plucked bass on one, a harp on two and three, the tune taking its time; the last bars are the band alone
+def _(M):
+    b = 0.62; bars = (('D2', ('F#3', 'A3')), ('D2', ('F#3', 'A3')), ('G2', ('G3', 'B3')), ('D2', ('F#3', 'A3')), ('B1', ('F#3', 'B3')), ('E2', ('G3', 'B3')), ('A1', ('G3', 'C#4')), ('D2', ('F#3', 'A3')))
+    for i in range(20):
+        low, dy = bars[i % 8]; t = 0.4 + i * 3 * b; q = 0 if i < 16 else (i - 15) * 4
+        M.note('pizz', t, 0.5, low, 50 - q, db=-9, pan=-0.15, send=0.4)
+        for k in (1, 2): chord(M, 'harp', t + k * b, 0.6, dy, 34 - q, db=-14, pan=0.2, roll=0.03)
+    M.line('musicbox', 0.4, b, 'F#5:2 A5 | D6:3 | B5:2 G5 | A5:3 | F#5 E5 D5 | E5:2 G5 | A5:2 C#5 | D5:3 | A5:2 F#5 | D5:3 | G5 B5 D6 | A5:3 | B5 A5 F#5 | E5:2 G5 | F#5 E5 C#5 | D5:3', vel=46, db=-7, pan=0.1, send=0.6)
+@bed('a-bossa', 40.0, 62)     # a quiet bossa: a nylon guitar's chords off the beat, a soft bass on one and three, a flute that comes in late and leaves early
+def _(M):
+    b = 0.5; CH = {'D': ('D2', 'A2', ('F#3', 'A3', 'C#4')), 'Em': ('E2', 'B2', ('G3', 'B3', 'D4')), 'A': ('A1', 'E2', ('G3', 'C#4', 'E4')), 'Bm': ('B1', 'F#2', ('A3', 'D4', 'F#4')), 'G': ('G2', 'D2', ('F#3', 'B3', 'D4')), 'F#m': ('F#2', 'C#2', ('E3', 'A3', 'C#4'))}
+    for i, c in enumerate('D D Em A D Bm Em A G G F#m Bm Em A D D D D'.split()):
+        lo, fi, ch = CH[c]; t = 0.3 + i * 4 * b; q = 0 if i < 16 else 8
+        M.note('bass', t, 0.8, lo, 52 - q, db=-9, send=0.2, tail=0.4); M.note('bass', t + 2 * b, 0.7, fi, 46 - q, db=-10, send=0.2, tail=0.4)
+        for off in (0.5, 1.5, 3.0): chord(M, 'guitar', t + off * b, 0.35, ch, 40 - q, db=-12, pan=-0.25, send=0.35, roll=0.012, tail=0.5)
+    M.line('flute', 0.3, b, 'r:8 | B4:3 D5 | C#5:4 | A4:2 F#4:2 | r F#4 A4 D5 | B4:3 G4 | E4:4 | F#5:3 D5 | B4:4 | A4:3 C#5 | D5:4 | G4:2 B4:2 | A4:2 E4:2 | F#4:4', vel=44, db=-9, pan=0.25, send=0.6)
+@bed('a-lofi', 42.0, 63)      # late and slow: an electric piano's four soft chords, a bass that leans into each, a vibraphone thinking aloud on top
+def _(M):
+    b = 0.78; prog = (('D2', ('F#3', 'A3', 'C#4', 'E4')), ('B1', ('A3', 'D4', 'F#4', 'C#5')), ('G2', ('F#3', 'B3', 'D4', 'A4')), ('A1', ('G3', 'B3', 'D4', 'E4')))
+    for i in range(12):
+        lo, ch = prog[i % 4]; t = 0.3 + i * 4 * b; q = 0 if i < 11 else 8
+        chord(M, 'epiano', t, 3.6 * b, ch, 40 - q, db=-11, pan=-0.1, send=0.5, roll=0.05)
+        M.note('bass', t, 1.6, lo, 54 - q, db=-8, send=0.2, tail=0.5); M.note('bass', t + 2.5 * b, 0.4, prog[(i + 1) % 4][0], 40 - q, db=-12, send=0.2, tail=0.3)
+    M.line('vibes', 0.3, b, 'r:4 | r:2 A5 F#5 | E5:3 r | r D5 E5 F#5 | A5:4 | r:4 | B5:1.5 A5:1.5 F#5 | E5:2 D5:2 | r:4 | r:2 F#5 A5 | B5:3 A5 | F#5:4', vel=40, db=-9, pan=0.3, send=0.65)
+@bed('a-pastoral', 44.0, 64)  # a field in the morning: a harp rolling slowly through four chords, strings under it, a clarinet with a tune and an oboe that answers
+def _(M):
+    b = 0.36; arps = (('D3', 'A3', 'D4', 'F#4', 'A4', 'F#4', 'D4', 'A3'), ('B2', 'F#3', 'B3', 'D4', 'F#4', 'D4', 'B3', 'F#3'), ('G2', 'D3', 'G3', 'B3', 'D4', 'B3', 'G3', 'D3'), ('A2', 'E3', 'A3', 'C#4', 'E4', 'C#4', 'A3', 'E3'))
+    pads = (('D3', 'A3', 'F#4'), ('B2', 'F#3', 'D4'), ('G2', 'D3', 'B3'), ('A2', 'E3', 'C#4'))
+    for i in range(14):
+        t = 0.3 + i * 8 * b; q = 0 if i < 12 else 10
+        for k, p in enumerate(arps[i % 4]): M.note('harp', t + k * b, 0.8, p, 40 - q - (k % 2) * 4, db=-11, pan=-0.3 + 0.07 * k, send=0.5)
+        chord(M, 'strings', t, 8 * b, pads[i % 4], 30 - q, db=-17, send=0.7, tail=1.2)
+    M.line('clarinet', 0.3 + 16 * b, 2 * b, 'F#4:2 A4 D5 | C#5:3 B4 | A4:2 B4 G4 | A4:4 | r:8 | D5:2 F#5 E5 | D5:3 B4 | G4:2 A4 B4 | A4:4', vel=46, db=-8, pan=0.2, send=0.55)
+    M.line('oboe', 0.3 + 48 * b, 2 * b, 'r:2 E5 F#5 | D5:3 r | r:8 | r:8 | r:2 C#5 E5 | D5:4', vel=38, db=-12, pan=-0.3, send=0.6)
+@bed('a-gamelan', 40.0, 65)   # bronze and wood: a marimba's pattern going round, a vibraphone half as fast against it, a glockenspiel on the turns, a gong under everything
+def _(M):
+    b = 0.3; pat = ('D4', 'E4', 'A4', 'G4', 'E4', 'A4', 'B4', 'G4'); slow = ('D5', 'B4', 'A4', 'B4', 'E5', 'D5', 'B4', 'A4')
+    for i in range(120):
+        t = 0.3 + i * b; q = max(0, i - 104)
+        if i >= 8: M.note('marimba', t, 0.3, pat[i % 8], 42 - q - (0 if i % 4 == 0 else 6), db=-11, pan=-0.3, send=0.4)
+        if i >= 24 and i % 2 == 0 and i < 112: M.note('vibes', t, 0.9, slow[(i // 2) % 8], 36, db=-13, pan=0.3, send=0.6)
+        if i >= 40 and i % 16 == 12 and i < 104: M.note('glock', t, 0.6, ('D6', 'E6', 'A5', 'B5')[(i // 16) % 4], 30, db=-17, pan=0.1, send=0.7)
+    for k in range(4): bowl(M, 0.3 + k * 32 * b, hz('D2'), db=-2 if k else 0, dur=9.0)
+@bed('a-clockwork', 38.0, 66) # a clockmaker's bench: a woodblock ticking, a plucked bass stepping, a glockenspiel and a music box trading a small tune, a bassoon clearing its throat
+def _(M):
+    b = 0.5
+    for i in range(72):
+        t = 0.3 + i * b; q = max(0, i - 62) * 2
+        M.note('woodblock', t, 0.08, 'A5' if i % 2 == 0 else 'E5', 26 - min(q, 14), db=-20, pan=0.35 if i % 2 else -0.35, send=0.3, tail=0.2)
+        if i % 2 == 0 and i >= 4: M.note('pizz', t, 0.4, ('D3', 'A2', 'B2', 'F#2', 'G2', 'D3', 'A2', 'A2')[(i // 2) % 8], 46 - q, db=-10, pan=-0.1, send=0.4)
+    M.line('glock', 0.3 + 8 * b, b, 'D6 r F#6 r | A6:2 r:2 | r:8 | B5 r D6 r | F#6:2 r:2 | r:8 | A5 D6 F#6 A6 | r:4 | r:8 | F#6 r D6 r | A5:2 r:2', vel=34, db=-13, pan=0.25, send=0.6)
+    M.line('musicbox', 0.3 + 16 * b, b, 'A5 F#5 D5 r | r:4 | r:8 | G5 E5 D5 r | r:4 | r:8 | r:8 | F#5 E5 D5:2', vel=42, db=-9, pan=-0.25, send=0.55)
+    for k, p in ((14, 'D2'), (38, 'A1'), (39, 'D2'), (60, 'D2')): M.note('bassoon', 0.3 + k * b, 0.45, p, 50, db=-12, pan=0.1, send=0.4, tail=0.3)
+@bed('a-highland', 44.0, 67)  # an air from the hills: an accordion holding two notes like pipes, a tin whistle in no hurry, a harp marking the bars
+def _(M):
+    b = 0.72
+    for t, d in ((0.3, 20.0), (21.5, 17.0)):
+        for p, v in (('D3', 30), ('A3', 28)): M.note('accordion', t, d, p, v, db=-17, pan=-0.2, send=0.6, tail=1.5)
+    for i in range(13): chord(M, 'harp', 0.3 + i * 4 * b, 1.6, (('D3', 'A3', 'F#4'), ('G2', 'D3', 'B3'), ('D3', 'A3', 'F#4'), ('A2', 'E3', 'C#4'))[i % 4], 36, db=-12, pan=0.25, roll=0.06)
+    M.line('whistle', 0.3 + 4 * b, b, 'A5:1.5 B5:.5 A5 F#5 | D5:3 E5 | F#5:1.5 A5:.5 B5 A5 | F#5:2 E5:2 | r:4 | D6:1.5 B5:.5 A5 F#5 | E5:2 F#5 A5 | B5:1.5 A5:.5 F#5 E5 | D5:4 | r:4 | F#5 A5 D6:2 | A5:4', vel=44, db=-9, pan=0.1, send=0.65)
+@bed('a-caravan', 44.0, 68)   # a long road east: a sitar's low string and its fifth for a drone, a bamboo flute in an old mode, a drum a long way behind
+def _(M):
+    for i in range(11):
+        t = 0.4 + i * 3.8; M.note('sitar', t, 3.0, 'D3', 40 - (i > 8) * 8, db=-11, pan=-0.2, send=0.6, tail=2.5); M.note('sitar', t + 1.9, 2.5, 'A3' if i % 3 else 'D4', 32, db=-14, pan=0.15, send=0.65, tail=2.5)
+        if 1 < i < 10:
+            for k, v in ((0, 34), (0.45, 22), (1.9, 28)): M.note('taiko', t + k, 0.3, 'D2', v, db=-22, pan=0.4, send=0.8, tail=0.6)
+    M.line('shaku', 4.2, 0.8, 'D5:3 Eb5 | F#5:2 G5 A5 | Bb5:1.5 A5:.5 G5 F#5 | G5:4 | r:6 | A5:2 Bb5 C6 | D6:3 C6 | Bb5 A5 G5 F#5 | Eb5:1.5 F#5:.5 Eb5:2 | D5:4', vel=44, db=-9, pan=0.2, send=0.7)
+@bed('a-tide', 44.0, 69)      # slow machines: an old synthesiser breathing four chords, a glassy arpeggio climbing through each, a ping far out
+def _(M):
+    for i, ch in enumerate((('D3', 'A3', 'F#4', 'C#5'), ('B2', 'F#3', 'D4', 'A4'), ('G2', 'D3', 'B3', 'F#4'), ('A2', 'E3', 'C#4', 'G4'))):
+        t = 0.3 + i * 10.0; synth(M, t, ch[:3], 9.0, db=-6, attack=3.0, release=4.0, bright=0.8)
+        for k, p in enumerate(ch + (ch[1], ch[2])):
+            if i > 0 or k > 1: M.note('echoes', t + 2.0 + k * 0.9, 1.4, m(p) + 12, 32, db=-14, pan=-0.35 + 0.14 * k, send=0.75, tail=2.0)
+    ping(M, 16.0, 1174.7, db=-8, pan=0.4, echoes=3, gap=1.3); ping(M, 36.0, 880.0, db=-10, pan=-0.4, echoes=2, gap=1.5)
+@bed('a-club', 40.0, 70)      # the last set of the night: a bass walking, an electric piano on two and four, a vibraphone playing as little as it can
+def _(M):
+    b = 0.66; walk = 'E2 G2 B2 D3 A2 C#3 E3 G2 D2 F#2 A2 B2 B2 A2 F#2 D#2'.split(); comp = (('G3', 'B3', 'D4'), ('G3', 'C#4', 'E4'), ('F#3', 'A3', 'C#4'), ('A3', 'D#4', 'F#4'))
+    for i in range(56):
+        t = 0.3 + i * b + (0.07 if i % 2 else 0); q = max(0, i - 50) * 3
+        M.note('bass', t, 0.5, walk[i % 16], 54 - q, db=-8, send=0.2, tail=0.35)
+        if i % 4 in (1, 3) and i >= 8: chord(M, 'epiano', t, 0.35, comp[(i // 4) % 4], 36 - q, db=-13, pan=-0.3, send=0.45, tail=0.5)
+    M.line('vibes', 0.3 + 16 * b, b, 'r B5:2 A5 | G5:3 r | r:2 F#5 A5 | r:4 | D6:1.5 B5:1.5 G5 | E5:4 | r F#5 E5 D5 | r:4 | r:2 B5 D6 | C#6:3 r', vel=40, db=-9, pan=0.3, send=0.65)
+@bed('a-phase', 40.0, 71)     # two marimbas with the same twelve notes, one a hair slower, sliding apart; a bowed pad holding still under them
+def _(M):
+    pat = ('E4', 'F#4', 'B4', 'C#5', 'D5', 'F#4', 'E4', 'C#5', 'B4', 'F#4', 'D5', 'C#5')
+    for b, pan in ((0.24, -0.4), (0.2424, 0.4)):
+        for i in range(int(35.0 / b)):
+            fade = min(1.0, i / 16.0, (35.0 - i * b) / 4.0); M.note('marimba', 1.0 + i * b, 0.25, pat[i % 12], int(24 + 16 * fade), db=-13, pan=pan, send=0.4)
+    for t, ps in ((0.3, ('E2', 'B2')), (18.0, ('D2', 'A2'))):
+        for p in ps: M.note('bowed', t, 16.0, p, 28, db=-18, send=0.7, tail=3.0)
+@bed('a-adagio', 46.0, 72)    # four strings: three plucking a slow figure, a cello singing over them, all of it leaning toward home
+def _(M):
+    b = 0.8; prog = (('D3', 'A3', 'F#4'), ('B2', 'F#3', 'D4'), ('G2', 'G3', 'B3'), ('A2', 'E3', 'C#4'), ('F#2', 'A3', 'C#4'), ('G2', 'B3', 'D4'), ('A2', 'G3', 'C#4'), ('D3', 'A3', 'F#4'))
+    for i in range(13):
+        t = 0.4 + i * 4 * b; ch = prog[i % 8]; q = 0 if i < 12 else 8
+        for k, p in enumerate((ch[0], ch[1], ch[2], ch[1])): M.note('pizz', t + k * b, 0.5, p, 44 - q - (4 if k else 0), db=-11, pan=(-0.3, 0.0, 0.3, 0.0)[k], send=0.45)
+        if i % 2 == 0: chord(M, 'strings', t, 7.6 * b, (ch[0], ch[2]), 26, db=-19, send=0.7, tail=1.5)
+    M.line('cello', 0.4 + 8 * b, b, 'F#3:3 A3 | D4:4 | B3:2 A3 G3 | A3:4 | C#4:3 A3 | B3:2 D4:2 | C#4:2 E4 A3 | D4:6 r:2 | A3:3 F#3 | D3:4', vel=48, db=-8, pan=0.1, send=0.55)
+@bed('a-toybox', 38.0, 73)    # toys marching very slowly: a celesta with the tune, a xylophone copying the ends of it, plucked strings keeping step, a bassoon bringing up the rear
+def _(M):
+    b = 0.56
+    for i in range(60):
+        t = 0.3 + i * b; q = max(0, i - 52) * 3; dom = (i // 8) % 4 == 3
+        if i % 2 == 0: M.note('pizz', t, 0.35, (('A2', 'E2') if dom else ('D3', 'A2'))[(i // 2) % 2], 44 - q, db=-11, pan=-0.2, send=0.4)
+        elif i >= 8: chord(M, 'pizz', t, 0.25, ('E4', 'G4') if dom else ('F#4', 'A4'), 32 - q, db=-15, pan=0.2, send=0.4)
+    M.line('celesta', 0.3 + 8 * b, b, 'D5 D5 F#5 A5 | B5:2 A5:2 | G5 G5 B5 G5 | A5:4 | r:8 | D5 F#5 A5 D6 | B5:2 G5:2 | A5 G5 F#5 E5 | D5:4', vel=44, db=-8, pan=0.15, send=0.55)
+    M.line('xylo', 0.3 + 14 * b, b, 'A5 F#5 | r:6 A5 A5 | r:22 | G5 E5 | r:6 D5:2', vel=36, db=-14, pan=-0.35, send=0.5)
+    M.line('bassoon', 0.3 + 24 * b, b, 'D3:2 A2:2 | r:20 | A2 A2 D3:2', vel=46, db=-12, pan=0.3, send=0.4, tail=0.3)
+@bed('a-campfire', 42.0, 74)  # a guitar picked by a fire: thumb on the low strings, fingers on the high ones, a harmonica with half a tune, a banjo answering once
+def _(M):
+    b = 0.34; shapes = (('D3', 'A3', 'D4', 'F#4'), ('D3', 'A3', 'D4', 'F#4'), ('G2', 'B3', 'D4', 'G4'), ('D3', 'A3', 'D4', 'F#4'), ('A2', 'A3', 'C#4', 'E4'), ('G2', 'B3', 'D4', 'G4'), ('D3', 'A3', 'D4', 'F#4'), ('D3', 'A3', 'D4', 'F#4'))
+    for i in range(14):
+        lo, a, c, d = shapes[i % 8]; t = 0.3 + i * 8 * b; q = 0 if i < 13 else 8
+        for k, p in enumerate((lo, c, a, d, lo, c, a, d)): M.note('steel', t + k * b, 0.9, p, (44 if k % 4 == 0 else 34) - q, db=-11, pan=-0.2 + 0.1 * (k % 4), send=0.4, tail=1.2)
+    M.line('harmonica', 0.3 + 16 * b, 2 * b, 'A4:1.5 B4:.5 D5:2 | B4:3 A4 | F#4:2 A4:2 | E4:4 | r:8 | D5:1.5 E5:.5 F#5:2 | E5:2 D5 B4 | A4:4', vel=40, db=-12, pan=0.3, send=0.6)
+    M.line('banjo', 0.3 + 48 * b, b, 'r:4 D4 F#4 A4 D5 | F#5:2 D5:2 A4:4', vel=36, db=-14, pan=-0.4, send=0.5)
+@bed('a-andes', 42.0, 75)     # high country: a pan flute in a minor five-note scale, a harp strummed under it, low strings like the valley floor
+def _(M):
+    b = 0.6
+    for i in range(16):
+        t = 0.3 + i * 4 * b; ch = (('B2', 'F#3', 'B3', 'D4'), ('D3', 'A3', 'D4', 'F#4'), ('E3', 'B3', 'E4', 'G4'), ('B2', 'F#3', 'B3', 'D4'))[i % 4]; q = 0 if i < 14 else 8
+        chord(M, 'harp', t, 1.4, ch, 38 - q, db=-12, pan=-0.2, roll=0.07); chord(M, 'harp', t + 2.5 * b, 0.8, ch[2:], 30 - q, db=-15, pan=-0.1, roll=0.05)
+        if i % 4 == 0 and i < 13: chord(M, 'strings', t, 15 * b, ('B2', 'F#3'), 26, db=-19, send=0.7, tail=1.5)
+    M.line('panflute', 0.3 + 8 * b, b, 'B4:2 D5 E5 | F#5:3 E5 | D5:1.5 E5:.5 D5 B4 | A4:4 | r:4 | F#5:2 A5 B5 | A5:3 F#5 | E5:1.5 F#5:.5 E5 D5 | B4:4 | r:4 | D5 E5 F#5:2 | B4:4', vel=46, db=-8, pan=0.2, send=0.65)
+@bed('a-evensong', 46.0, 76)  # a choir with no words a long way down the nave: four slow chords and home again, a bell twice
+def _(M):
+    for i, ch in enumerate((('D3', 'A3', 'D4', 'F#4'), ('G3', 'B3', 'D4', 'G4'), ('B2', 'F#3', 'B3', 'D4'), ('A2', 'E3', 'A3', 'C#4'), ('D3', 'A3', 'D4', 'F#4'))):
+        for k, p in enumerate(ch): M.note('choir', 0.4 + i * 8.2, 7.6, p, 34 - k * 2, db=-12, pan=-0.3 + 0.2 * k, send=0.85, tail=2.5)
+    for t, p in ((12.0, 'A4'), (33.0, 'D5')): ring(M, 'bells', t, p, 30, db=-14, pan=0.3, hold=3.0, echo=1.1)
+
 INSTR = {'kalimba': (60, 96, 0), 'celesta': (60, 96, 0), 'glock': (72, 102, 0), 'musicbox': (60, 96, 0), 'marimba': (48, 84, 0), 'xylo': (60, 96, 0), 'harp': (36, 84, 0), 'pizz': (36, 72, 0), 'piano': (36, 90, 0), 'harpsichord': (48, 84, 0), 'guitar': (40, 76, 0), 'flute': (60, 90, 1), 'clarinet': (50, 80, 1), 'cello': (36, 66, 1), 'strings': (36, 84, 1),
          'vibes': (53, 89, 0), 'epiano': (36, 84, 0), 'bass': (28, 58, 0), 'steel': (40, 76, 0), 'banjo': (48, 78, 0), 'koto': (48, 84, 0), 'steeldrum': (52, 88, 0), 'bells': (48, 78, 0), 'timpani': (36, 54, 0),
          'whistle': (72, 96, 1), 'ocarina': (60, 90, 1), 'accordion': (48, 84, 1), 'trumpet': (55, 85, 1), 'tuba': (28, 58, 1), 'bassoon': (34, 64, 1), 'horn': (41, 71, 1), 'choir': (48, 78, 1)}

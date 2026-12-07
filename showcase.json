@@ -16,7 +16,7 @@
  },
  "steps": [
   {
-   "say": "Say there's a heater over there, and you wonder how it actually warms the room. You just pinch your fingers... and there it is.",
+   "say": "Like, say you're looking at the heater in your room, and you start wondering how it actually warms the place up. You just pinch... and I'll draw it out for you.",
    "pause": 0.3,
    "motif": "warm",
    "sfx_at": 0.3,
@@ -811,7 +811,7 @@
    ]
   },
   {
-   "say": "Or it doesn't have to be in the room at all. Ask me how far away the Moon is, and... [chuckles] yeah. That far.",
+   "say": "Or ask about anything at all. Like, how far away is the Moon? [chuckles] That far.",
    "erase": "all",
    "motif": "vast",
    "sfx_at": 0.6,
