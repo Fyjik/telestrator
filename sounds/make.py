@@ -2,7 +2,7 @@
 # Run with a Python that has numpy, scipy and soundfile, beside the film kit it borrows its synth and room from:
 #   ../middle-aged-earth/.venv/bin/python sounds/make.py
 # Writes sounds/*.mp3: boot, tutorial (a quiet loop), thirty-nine atmospheres (a-NAME: sparse, quiet loops that play by default while it wakes and thinks), thirteen musical loops
-# (w-NAME: fuller, for when music is asked for), forty-three short motifs a watcher can call by name (m-NAME), and one-note samples of thirty-two instruments (i-NAME-MIDI.mp3)
+# (w-NAME: fuller, for when music is asked for), fifty-seven short motifs a watcher can call by name (m-NAME), and one-note samples of thirty-two instruments (i-NAME-MIDI.mp3)
 # from which the page plays any tune a watcher writes. Arguments choose what to render: boot tutorial motifs samples beds atmos, or single pieces by name (m-warm w-loom a-bowl s-tuba).
 import os, sys, math, subprocess, numpy as np, scipy.signal as sg, soundfile as sf
 HERE = os.path.dirname(os.path.abspath(__file__)); KIT = os.path.join(HERE, '..', '..', 'andre-china', 'audio', 'lib'); sys.path.insert(0, KIT)
@@ -179,6 +179,78 @@ def _(M):
     M.note('pizz', 0.0, 0.3, 'D3', 58, db=-7, pan=-0.2); M.note('pizz', 0.6, 0.3, 'A2', 54, db=-7, pan=-0.2)
     M.note('clarinet', 1.5, 0.34, 'Bb3', 56, db=-5, pan=0.1, send=0.35, tail=0.15); M.note('clarinet', 1.88, 0.5, 'A3', 52, db=-6, pan=0.1, send=0.35, tail=0.4)
     M.note('pizz', 2.3, 0.4, 'D3', 60, db=-6, pan=-0.2); M.note('xylo', 2.3, 0.4, 'D6', 46, db=-11, pan=0.35, send=0.45)
+
+# ---- fourteen more (6 Dec 2026), for what the drawing tools now show: things poured, fizzing, sketched out, fluttering, drifting down, breaking as weather, in step, going round, bouncing, conjured, ticking by, meeting, racing, unsteady
+@motif('trickle', 3.4)      # something poured: a marimba running down in quickening drops, pooling on two low harp notes
+def _(M):
+    t = 0.0
+    for i, p in enumerate(['A5', 'F#5', 'E5', 'D5', 'B4', 'A4', 'F#4', 'E4', 'D4', 'B3', 'A3']): M.note('marimba', t, 0.3, p, 62 - i * 2, db=-5, pan=0.3 - 0.05 * i, send=0.35); t += 0.17 - i * 0.008
+    M.note('harp', t + 0.05, 1.6, 'D3', 56, db=-5, pan=-0.2, send=0.45); M.note('harp', t + 0.22, 1.5, 'A3', 48, db=-7, pan=-0.1, send=0.45); M.note('vibes', t + 0.4, 1.2, 'F#4', 36, db=-11, pan=0.2, send=0.55, tail=1.2)
+@motif('bubbly', 2.8)       # fizz: glockenspiel and celesta pops rising in no order, quicker toward the top, one last ping
+def _(M):
+    seq = [(0.0, 'D5'), (0.16, 'A5'), (0.27, 'F#5'), (0.42, 'B5'), (0.5, 'E6'), (0.62, 'A5'), (0.7, 'D6'), (0.8, 'F#6'), (0.88, 'B6'), (0.95, 'A6'), (1.03, 'D7')]
+    for i, (t, p) in enumerate(seq): M.note('glock' if i % 3 == 1 else 'celesta', t, 0.25, p, 48 + (i * 7) % 16, db=-6, pan=-0.4 + 0.8 * ((i * 5) % 7) / 6, send=0.4, tail=0.6)
+    M.note('glock', 1.35, 0.9, 'A7', 40, db=-11, pan=0.3, send=0.55)
+@motif('sketch', 3.0)       # working it out on paper: a woodblock pencil tapping, plucked strokes going up the page, a clarinet flourish to finish
+def _(M):
+    for k in range(6): M.note('woodblock', k * 0.2, 0.08, 'A5' if k % 2 else 'D5', 46 + (8 if k % 3 == 0 else 0), db=-10, pan=0.3, send=0.2)
+    M.line('pizz', 0.0, 0.2, 'D3 A3 D4 F#4 A4 B4', vel=62, db=-4, pan=-0.15, send=0.3)
+    M.line('clarinet', 1.2, 0.1, 'A4 B4 D5 F#5 E5 D5:5', vel=56, db=-7, pan=0.1, send=0.4)
+@motif('flutter', 2.8)      # wings: a flute trilling between two notes, lifting, and gone
+def _(M):
+    t = 0.0
+    for k in range(10): M.note('flute', t, 0.07, 'A5' if k % 2 == 0 else 'B5', 50 + k, db=-6, pan=-0.2 + 0.05 * k, send=0.45, tail=0.1); t += 0.075
+    M.line('flute', t, 0.11, 'D6 E6 F#6 A6:4', vel=54, db=-6, pan=0.3, send=0.55)
+    M.note('harp', 0.0, 1.5, 'D4', 44, db=-9, pan=-0.3, send=0.45); M.note('harp', 0.75, 1.5, 'A4', 40, db=-10, pan=-0.2, send=0.45)
+@motif('snowfall', 4.6)     # things drifting down: single celesta notes far apart, each lower, a soft pad under them
+def _(M):
+    for t, p, v in ((0.0, 'F#6', 46), (0.55, 'D6', 42), (0.95, 'E6', 40), (1.6, 'B5', 42), (2.1, 'A5', 38), (2.9, 'F#5', 40)): M.note('celesta', t, 1.2, p, v, db=-6, pan=0.35 - t * 0.2, send=0.6, tail=1.4)
+    M.note('pad', 0.0, 3.8, 'B3', 30, db=-13, send=0.6); M.note('pad', 0.0, 3.8, 'F#4', 28, db=-14, send=0.6)
+@motif('storm', 3.8)        # weather turning: a timpani roll swelling under dark strings, one crack, the rumble dying away
+def _(M):
+    for k in range(18): M.note('timpani', k * 0.075, 0.2, 'D2', 34 + k * 3, db=-8, send=0.4)
+    for p in ('D3', 'F3', 'Bb3'): M.note('strings', 0.0, 1.5, p, 44, db=-8, send=0.5, tail=0.3)
+    M.note('taiko', 1.4, 0.6, 'D3', 100, db=-2, send=0.5); M.note('timpani', 1.4, 1.2, 'D2', 96, db=-3, send=0.5); M.note('strings', 1.4, 1.9, 'D2', 50, db=-8, send=0.55); M.note('strings', 1.4, 1.9, 'A2', 46, db=-9, send=0.55)
+@motif('march', 3.2)        # in step, in order: a tuba and a woodblock left-right-left-right, a muted trumpet calling over the top
+def _(M):
+    for k, p in enumerate(['D2', 'A2', 'D2', 'A2', 'D2', 'A2', 'D2']): M.note('tuba', k * 0.3, 0.2, p, 66 if k % 2 == 0 else 56, db=-5, pan=-0.2, send=0.25, tail=0.12); M.note('woodblock', k * 0.3 + 0.15, 0.06, 'A5', 44, db=-11, pan=0.3, send=0.2)
+    M.line('trumpet', 0.3, 0.15, 'A4 A4 D5:2 A4 D5 F#5:4', vel=60, db=-7, pan=0.15, send=0.35)
+@motif('carousel', 4.0)     # something going round: a music box turning one six-note figure, quick, then winding down to rest
+def _(M):
+    fig = ['D5', 'F#5', 'A5', 'D6', 'A5', 'F#5']; t = 0.0
+    for k in range(16): M.note('musicbox', t, 0.5, fig[k % 6], 60 - k, db=-4, pan=0.3 * math.sin(k * 1.05), send=0.4); t += 0.11 * (1 + max(0, k - 8) * 0.17)
+    M.note('musicbox', t + 0.1, 1.4, 'D5', 48, db=-5, send=0.5); M.note('accordion', 0.0, 2.2, 'D3', 34, db=-13, send=0.4); M.note('accordion', 0.0, 2.2, 'A3', 32, db=-14, send=0.4)
+@motif('bounce', 2.6)       # a ball dropped: a xylophone note bouncing, each hop shorter and a little lower, to a stop
+def _(M):
+    t, gap = 0.0, 0.42
+    for k, p in enumerate(['D5', 'D5', 'C#5', 'C#5', 'B4', 'B4', 'A4', 'A4', 'A4']):
+        M.note('xylo', t, 0.2, p, 78 - k * 6, db=-4, pan=-0.3 + k * 0.07, send=0.3)
+        if k < 4: M.note('pizz', t, 0.2, 'D3', 60 - k * 8, db=-8, send=0.25)
+        t += gap; gap *= 0.68
+@motif('magic', 3.4)        # conjured: a harp sweeping up a whole-tone scale, crystal notes hanging where it ends
+def _(M):
+    for i, p in enumerate(['D4', 'E4', 'F#4', 'G#4', 'A#4', 'C5', 'D5', 'E5', 'F#5', 'G#5', 'A#5', 'C6']): M.note('harp', i * 0.055, 1.2, p, 46 + i * 2, db=-6, pan=-0.4 + 0.07 * i, send=0.5)
+    for t, p in ((0.72, 'D6'), (0.9, 'F#6'), (1.12, 'A6')): M.note('crystal', t, 1.6, p, 44, db=-10, pan=0.3, send=0.65)
+    M.note('celesta', 1.3, 1.6, 'D7', 44, db=-9, pan=0.2, send=0.6)
+@motif('time', 3.8)         # time going by: a woodblock clock, a vibraphone counting four hours over it, the last left ringing
+def _(M):
+    for k in range(8): M.note('woodblock', k * 0.36, 0.06, 'D6' if k % 2 == 0 else 'A5', 48, db=-9, pan=-0.3 if k % 2 == 0 else 0.3, send=0.25)
+    for k, p in enumerate(['A4', 'D5', 'A4', 'F#5']): M.note('vibes', 0.18 + k * 0.72, 1.6, p, 50, db=-6, pan=0.1, send=0.5, tail=1.8)
+@motif('together', 3.2)     # two things meet: a low line climbing and a high one coming down, landing on the same note and a warm chord
+def _(M):
+    M.line('cello', 0.0, 0.26, 'D3 F#3 A3 D4', vel=54, db=-5, pan=-0.4, send=0.4); M.line('flute', 0.0, 0.26, 'D6 A5 F#5 D5', vel=50, db=-7, pan=0.4, send=0.45)
+    for p, pan in (('D3', -0.2), ('A3', -0.1), ('D4', 0.0), ('F#4', 0.1), ('A4', 0.2)): M.note('piano', 1.08, 1.6, p, 62, db=-5, pan=pan, send=0.4)
+    M.note('glock', 1.1, 1.2, 'D6', 50, db=-10, pan=0.3, send=0.55)
+@motif('rush', 2.4)         # speed: a xylophone tearing up the scale twice over a running bass, and a stop
+def _(M):
+    M.line('xylo', 0.0, 0.075, 'D5 E5 F#5 G5 A5 B5 C#6 D6 A5 B5 C#6 D6 E6 F#6 G6 A6:3', vel=68, db=-5, pan=0.2, send=0.3)
+    for k in range(8): M.note('bass', k * 0.15, 0.12, 'D2' if k % 2 == 0 else 'A2', 70, db=-5, pan=-0.2, send=0.2)
+    M.note('pizz', 1.28, 0.4, 'D3', 80, db=-3, send=0.3); M.note('marimba', 1.28, 0.4, 'D4', 70, db=-5, send=0.3)
+@motif('wobble', 3.6)       # not steady: a bassoon rocking between two notes, slower each time, tipping over onto a low one
+def _(M):
+    t, gap = 0.0, 0.16
+    for k in range(9): M.note('bassoon', t, gap * 0.9, 'E3' if k % 2 == 0 else 'F#3', 58, db=-4, send=0.3, tail=0.1); t += gap; gap *= 1.13
+    M.note('bassoon', t, 0.6, 'A2', 64, db=-3, send=0.35); M.note('pizz', t, 0.4, 'A2', 66, db=-6, send=0.3); M.note('woodblock', t + 0.32, 0.06, 'D5', 40, db=-12, pan=0.3, send=0.3)
 
 # ---- waiting beds: soft loops for the half minute while Claude wakes and the seconds while it thinks. All of them keep to the scale of D, so the theme,
 # the motifs and a note plucked over them sit on any of them. Each is rendered a few seconds over its length and the overhang folded back onto its start, so it loops without a seam.

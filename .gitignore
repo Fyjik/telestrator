@@ -26,3 +26,6 @@ fonts/Lora-Variable.ttf
 __pycache__/
 audition/
 voice/
+
+# Reference pictures fetched for answers
+pictures/

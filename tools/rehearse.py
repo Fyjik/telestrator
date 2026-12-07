@@ -10,7 +10,7 @@ for arg in sys.argv[1:]:
     src, _, said = arg.partition(':')
     old = json.load(open(os.path.join(R, 'looks', src + '.json')))
     t = time.time()
-    while get('/state')['watcher_waiting'] < 1:
+    while get('/state')['watcher_waiting'] < int(os.environ.get('NEED', '1')):      # NEED=2 waits until two watchers are free
         if time.time() - t > 300: sys.exit('no watcher')
         time.sleep(1)
     body = {k: old[k] for k in ('pointing', 'size', 'mode', 'depth_m', 'depths') if k in old}

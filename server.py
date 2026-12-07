@@ -8,7 +8,7 @@ from urllib.parse import urlparse, parse_qs
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 MAXB = 8 * 1024 * 1024
-STATIC = re.compile(r'^/(index\.html|three\.min\.js|kit\.js|props\.js|scribe\.js|fonts/[A-Za-z0-9.-]+\.(woff2|ttf)|audio/[a-z0-9-]+\.(m4a|mp3)|sounds/[a-z0-9-]+\.mp3)?$')
+STATIC = re.compile(r'^/(index\.html|three\.min\.js|kit\.js|props\.js|scribe\.js|fonts/[A-Za-z0-9.-]+\.(woff2|ttf)|audio/[a-z0-9-]+\.(m4a|mp3)|sounds/[a-z0-9-]+\.mp3|pictures/p-[a-f0-9]{10}\.(jpg|png))?$')
 VOICE = os.environ.get('TELE_VOICE', 'Daniel')
 cv = threading.Condition()
 looks = []          # queue of look ids not yet handed to a watcher
@@ -348,6 +348,76 @@ def jpeg_size(path):
     return None
 
 
+def img_size(path):
+    """Width and height of a JPEG or PNG file."""
+    try:
+        b = open(path, 'rb').read(32)
+        if b[:8] == b'\x89PNG\r\n\x1a\n':
+            return int.from_bytes(b[16:20], 'big'), int.from_bytes(b[20:24], 'big')
+    except OSError:
+        return None
+    return jpeg_size(path)
+
+
+PICS = os.path.join(ROOT, 'pictures')
+
+
+def pictures(query, n=2):
+    """Reference pictures of a thing, for a watcher to look at or to show: the lead picture of the Wikipedia articles that best match (free licences only, which is
+    Wikipedia's own default for these), fetched small and kept in pictures/. Only the search words leave the Mac."""
+    import urllib.parse
+    UA = {'User-Agent': 'telestrator-reference/1.0'}
+    def get(url, cap=4000000):
+        if urlparse(url).scheme != 'https' or not re.search(r'(^|\.)(wikipedia|wikimedia)\.org$', urlparse(url).hostname or ''):
+            raise ValueError('not a Wikimedia address')
+        with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=6) as r:
+            b = r.read(cap + 1)
+        if len(b) > cap:
+            raise ValueError('too large')
+        return b
+    api = 'https://en.wikipedia.org/w/api.php?format=json&action=query&'
+    d = json.loads(get(api + urllib.parse.urlencode({'generator': 'search', 'gsrsearch': query, 'gsrlimit': 6, 'prop': 'pageimages|description', 'pithumbsize': 640, 'piprop': 'thumbnail|name'})))
+    pages = sorted((d.get('query') or {}).get('pages', {}).values(), key=lambda q: q.get('index', 99))
+    pages = [q for q in pages if (q.get('thumbnail') or {}).get('source') and q.get('pageimage')][:max(1, min(3, n))]
+    if not pages:
+        return []
+    credit = {}
+    try:
+        d2 = json.loads(get(api + urllib.parse.urlencode({'titles': '|'.join('File:' + q['pageimage'] for q in pages), 'prop': 'imageinfo', 'iiprop': 'extmetadata', 'iiextmetadatafilter': 'Artist|LicenseShortName'})))
+        for q in (d2.get('query') or {}).get('pages', {}).values():
+            em = ((q.get('imageinfo') or [{}])[0].get('extmetadata') or {})
+            who = re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', '', (em.get('Artist') or {}).get('value', ''))).strip()[:40]
+            credit[q.get('title', '').replace('File:', '').replace(' ', '_')] = ', '.join(x for x in (who, (em.get('LicenseShortName') or {}).get('value', '')[:20]) if x)
+    except Exception:
+        pass
+    os.makedirs(PICS, exist_ok=True)
+    out = []
+    def one(q):
+        try:
+            b = get(q['thumbnail']['source'])
+            ext = 'jpg' if b[:2] == b'\xff\xd8' else 'png' if b[:8] == b'\x89PNG\r\n\x1a\n' else None
+            if not ext:
+                return None
+            pid = 'p-' + hashlib.sha1(q['pageimage'].encode()).hexdigest()[:10]
+            f = os.path.join(PICS, pid + '.' + ext)
+            open(f, 'wb').write(b)
+            wh = img_size(f) or (4, 3)
+            info = {'pic': pid, 'file': f, 'title': q.get('title', ''), 'about': q.get('description', ''), 'credit': ('Wikipedia · ' + credit.get(q['pageimage'].replace(' ', '_'), '')).rstrip(' ·'), 'src': 'pictures/%s.%s' % (pid, ext), 'ratio': round(wh[1] / float(wh[0]), 3)}
+            json.dump(info, open(os.path.join(PICS, pid + '.json'), 'w'))
+            return info
+        except Exception:
+            return None
+    ths = []
+    res = [None] * len(pages)
+    def run(i, q):
+        res[i] = one(q)
+    for i, q in enumerate(pages):
+        t = threading.Thread(target=run, args=(i, q)); t.start(); ths.append(t)
+    for t in ths:
+        t.join(8)
+    return [r for r in res if r]
+
+
 def for_claude(text, recent):
     """A first, generous guess at whether something said aloud was meant for Claude; the watcher makes the real judgement and may still let it go by."""
     w = text.split()
@@ -611,9 +681,10 @@ def speak_later(text, name, for_seq, test=False):
 
 
 # ---------- checking an answer before it goes out, and drawings the watcher has saved for reuse
-BASIC = {'script', 'glow', 'radiate', 'callout', 'point', 'trace', 'corners', 'underline', 'circle', 'spot', 'x', 'arrow', 'stroke', 'label', 'text', 'card', 'measure', 'area', 'mover', 'model', 'hoop', 'bubble', 'beam', 'tip',
-         'sketch', 'svg', 'flow', 'air', 'stream', 'smoke', 'breeze', 'rays', 'currents', 'drops', 'wave', 'count', 'timeline', 'graph', 'figure', 'brace', 'sweep', 'orbit', 'arc', 'ruler', 'loupe'}
-TOPKEYS = {'sfx', 'say', 'style', 'depth', 'items', 'hold', 'keep', 'moving', 'look_style', 'steps', 'skip', 'more', 'subject', 'clear', 'look', 'now', 'erase', 'note', 'offer', 'grace', 'tune', 'motif', 'under', 'zoom', 'act', 'sfx_at', 'ceiling_m', 'guide', 'wish'}
+BASIC = {'plot', 'readout', 'script', 'glow', 'radiate', 'callout', 'point', 'trace', 'corners', 'underline', 'circle', 'spot', 'x', 'arrow', 'stroke', 'label', 'text', 'card', 'measure', 'area', 'mover', 'model', 'hoop', 'bubble', 'beam', 'tip',
+         'sketch', 'svg', 'flow', 'air', 'stream', 'smoke', 'breeze', 'rays', 'currents', 'drops', 'wave', 'count', 'timeline', 'graph', 'figure', 'brace', 'sweep', 'orbit', 'arc', 'ruler', 'loupe',
+         'particles', 'hearts', 'notes', 'pour', 'spray', 'fountain', 'rain', 'snow', 'leaves', 'petals', 'steam', 'puffs', 'mist', 'flames', 'sparks', 'embers', 'bubbles', 'fizz', 'sand', 'dust', 'fireflies', 'twinkles', 'confetti', 'jet', 'picture'}
+TOPKEYS = {'sfx', 'say', 'style', 'depth', 'items', 'hold', 'keep', 'moving', 'look_style', 'steps', 'skip', 'more', 'subject', 'clear', 'look', 'now', 'erase', 'note', 'offer', 'grace', 'tune', 'motif', 'under', 'zoom', 'act', 'sfx_at', 'ceiling_m', 'guide', 'wish', 'point', 'finale'}
 HABITS = ['lean in', 'look closely', 'take a look', 'have a look', "here's the thing", 'check this out', 'watch this', 'see that', 'right there', 'the trick is', 'the clever bit', 'the neat part']   # turns of phrase that are fine once and a script the fourth time (run 25: "it doesn't need to tell you lean in every time")
 CUR_LOOK = [None]
 SAID = {}   # habit -> the looks whose answers have used it since the server started
@@ -745,7 +816,7 @@ def prepare(d, vmax=1.0):
             warn.append(m)
 
     def point(v, name):
-        if v is None or (isinstance(v, str) and v.lower() in ROOM_WORDS):   # room words: the floor in front of him, the wearer himself
+        if v is None or isinstance(v, (str, dict)):   # room words (the floor in front of him, the wearer himself), or the name of an earlier thing: a name is a place
             return
         if not (isinstance(v, list) and len(v) >= 2 and all(isinstance(q, (int, float)) for q in v[:2])):
             return W('%s should be [u, v]' % name)
@@ -804,6 +875,22 @@ def prepare(d, vmax=1.0):
             for q in (it.get('pts') or []) if isinstance(it.get('pts'), list) else []:
                 if isinstance(q, list) and len(q) >= 2 and all(isinstance(z, (int, float)) for z in q[:2]) and t != 'graph':
                     point(q, '%s point' % t)
+            if t == 'picture':
+                pid = str(it.get('pic') or '')
+                try:
+                    info = json.load(open(os.path.join(PICS, pid + '.json'))) if re.fullmatch(r'p-[a-f0-9]{10}', pid) else None
+                except (OSError, ValueError):
+                    info = None
+                if not info:
+                    W('no picture "%s": fetch one with tools/picture.sh and use the "pic" it prints; this item is left out' % pid[:20])
+                    continue
+                it['src'], it['ratio'] = info['src'], info['ratio']
+                if it.get('credit') is not False:
+                    it['credit'] = info.get('credit') or 'Wikipedia'
+            if t == 'model' and isinstance(it.get('parts'), list):
+                for q in it['parts']:
+                    if isinstance(q, dict) and isinstance(q.get('profile'), list) and any(not (isinstance(z, list) and len(z) >= 2 and all(isinstance(n, (int, float)) for n in z[:2])) for z in q['profile']):
+                        W('a lathe profile has a point that is not [radius, height]; that point is dropped')
             if isinstance(it.get('r'), (int, float)) and it['r'] > 0.5:
                 W('%s r is %.2f: r is a fraction of the picture width, usually under 0.2' % (t, it['r']))
             if t in ('label', 'callout', 'point') and isinstance(it.get('text'), str) and len(it['text'].split()) > 6:
@@ -1011,6 +1098,21 @@ class H(SimpleHTTPRequestHandler):
                 return self.js({'said': text, 'covers_s': round(-min(sg.get('t0', 0) for sg in segs)), 'ok': ok, 'already_written_down': talk_between(time.time() - float(q.get('secs', 20)), time.time())[-900:] or None})
             except Exception as e:
                 return self.js({'none': True, 'why': 'could not be written down: ' + str(e)[:80]})
+        if u.path == '/picture':         # watcher: a reference picture of a thing, to look at or to show
+            if not self.local():
+                return self.send_error(403)
+            words = re.sub(r'[^A-Za-z0-9 \'-]', ' ', q.get('q', ''))[:80].strip()
+            if not words:
+                return self.js({'error': 'picture.sh "a thing in a few words" [how many, up to 3]'}, 400)
+            try:
+                found = pictures(words, int(q.get('n') or 2))
+            except Exception as e:
+                log('picture-failed', q=words, why=str(e)[:120])
+                return self.js({'none': True, 'why': 'no picture could be fetched just now; carry on without one'})
+            log('picture', q=words, got=[f['pic'] for f in found])
+            if not found:
+                return self.js({'none': True, 'why': 'nothing found for those words; try the plain name of the thing'})
+            return self.js({'pictures': [{k: f[k] for k in ('pic', 'file', 'title', 'about', 'credit')} for f in found], 'use': 'Read a file to see it. To show one: {"type":"picture","pic":"%s","at":[u,v]} (also "near", room words, "w", "metres", "caption").' % found[0]['pic']})
         if u.path == '/zoom':            # watcher: the same picture again, closer, round one spot
             if not self.local():
                 return self.send_error(403)
@@ -1329,7 +1431,7 @@ class H(SimpleHTTPRequestHandler):
                 meta[look]['parts_spoken'] = meta[look].get('parts_spoken', 0) + 1
                 late = time.time() - taken_at.get(look, time.time())
                 if meta[look]['parts_spoken'] == 1 and not raw and meta[look].get('why') == 'ask' and late > (30 if meta[look].get('sent_before') else 19):
-                    warnings = list(warnings or []) + ['his first words came %d s after you were shown this (the aim is about thirteen): next time send the opening, or a note saying what you are doing, before composing the rest' % late]
+                    warnings = list(warnings or []) + [('his first words came %d s after you were shown this. Your note went first, which is right when you need a closer look; the words themselves still want to come by about twenty: say what you can see and are going with, then go on' if meta[look].get('sent_before') else 'his first words came %d s after you were shown this (the aim is about thirteen): next time send the opening, or a note saying what you are doing, before composing the rest') % late]
             elif look in meta:
                 meta[look]['sent_before'] = True
             if lines and vok:
