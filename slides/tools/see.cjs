@@ -1,0 +1,11 @@
+// node tools/see.cjs [name] -> a picture of the board as the room sees it right now (every stroke finished), saved as shots/see-NAME.jpg; prints the path.
+// For the hands at the board: draw, then look, then fix what came out wrong. It opens its own quiet copy of the page; nothing on the real one changes.
+const { chromium } = require('/Users/hemanthasirvatham/Claude/middle-aged-earth/node_modules/playwright'); const path = require('path'), fs = require('fs');
+(async () => {
+  const PORT = +(process.env.SLIDES_PORT || 8830), name = (process.argv[2] || 'now').replace(/[^\w-]/g, ''), out = path.join(__dirname, '..', 'shots'); fs.mkdirSync(out, { recursive: true });
+  const b = await chromium.launch(); try { const p = await (await b.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 })).newPage();
+    await p.goto('http://127.0.0.1:' + PORT + '/?mic=0&go=1&see=1&cap=0' + (process.env.LOOK ? '&look=' + process.env.LOOK : '')); await p.waitForFunction(() => window.LIVE && LIVE.L.sid, null, { timeout: 8000 }).catch(() => {}); await p.waitForTimeout(900);
+    /* things stand where they stand on the real page (which reports its positions to the server), not where a fresh replay would happen to settle them */
+    try { const st = await (await fetch('http://127.0.0.1:' + PORT + '/state')).json(); if (st.boxes) { await p.evaluate(bx => BOARD.place(bx), st.boxes); await p.waitForTimeout(250); } } catch (e) {}
+    const f = path.join(out, 'see-' + name + '.jpg'); await p.screenshot({ path: f, type: 'jpeg', quality: 82 }); console.log(f); } finally { await b.close(); }
+})();

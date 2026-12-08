@@ -6,7 +6,7 @@ A telestrator for everyday life. You wear AR glasses, pinch at something, and Cl
 
 After the first pinch you can simply keep talking: follow-up questions need no gesture. Now and then, when you rest your eyes on something, a question appears beside it in handwriting ("why doesn't a paper cup go soggy?"); pinch if you want the answer, or let it drift away.
 
-A tutorial of under a minute opens with a spoken line and two quick pre-made questions, answered in drawing and voice exactly as a live one is: how does a heater warm a room (the air it warms rises, crosses the room toward you, cools and goes back along the floor), how far away is the Moon (at true scale: a crayon-coloured Earth 8 cm across at arm's length, thirty of its own widths strung away across the room to a Moon the size of a marble), and then the whole of that shrinks to a speck as the Sun comes into the picture, four hundred times further. Then you practise the three gestures, and it moves on only when each is done right.
+A tutorial of under a minute opens with a spoken line and two quick pre-made questions, answered in drawing and voice exactly as a live one is: how does a heater warm a room (the air it warms rises, crosses the room toward you, cools and goes back along the floor), how far away is the Moon (at true scale: a crayon-coloured Earth 8 cm across at arm's length, thirty of its own widths strung away across the room to a Moon the size of a marble). Then you practise the three gestures, and it moves on only when each is done right.
 
 Watchers are asked to draw in the room itself before drawing a picture of it: a path can run in metres from a real object up to the ceiling and down to you, and a plan can be laid on the floor in front of you at its real size. Any drawn thing can be placed in metres (on the floor ahead, at the ceiling, beside you, or offset from a real object), and a small wire model can travel along a path through the room. The kit opens with one page on this, and the server adds a gentle note when an answer comes out flat. A small thing worth looking round (a lock, a molecule, a bottle) can be built at arm's length (`"at":"near"`) from free parts: any curve through the air, any outline turned about its axis, arrows, and beads of light flowing along a curve. Whether an answer goes across the room, on the object, close up or flat is the watcher's own choice each time.
 
@@ -21,6 +21,47 @@ Every answer is drawn as lines of light, in one of six pens:
 ![The six pens](docs/pens.png)
 
 This is a personal prototype, built in a few days of conversation between Hemanth and Claude Code. It runs on one person's Mac and one pair of glasses (XReal Aura, Android XR, Chrome). It is shared as it is.
+
+There is a second piece in `slides/`, for a screen instead of a room: **Telestrator Slides**, described below. And `AGENTS.md` is written for any other AI agent (Codex, ChatGPT, another Claude) that is asked to run or adapt either piece.
+
+## Telestrator Slides: a board that draws itself while you talk
+
+You talk to a room with no slides prepared. On the screen behind you a board listens and sketches itself into existence as you go: a heading, a drawing that starts rough and gains detail, a number, a little figure, a real chart with its source, a photograph taped up. When you move on, what was there is tucked small into a corner, rubbed out, or swapped for something better. When you correct yourself, the board corrects itself in front of everyone. Say "keep this one loose and fun" or "now a bit more formal" at any point, in plain words, and it changes manner.
+
+![A worked lesson, handwritten: completing the square](docs/slides-tablet.jpg)
+
+![One hand-drawn picture that builds: the nerve impulse](docs/slides-spike.jpg)
+
+![A chalk board that grew for five minutes: a cardiology lecture](docs/slides-avnrt.jpg)
+
+*Three boards from rehearsals (written talks played at speaking pace to the two agents): a tablet-style lesson with the working really handwritten, a two-minute-science sketch, and a lecture on chalk. They are unretouched, faults included.*
+
+It is a board and not a slide deck: one free surface on which things are written, drawn, moved, shrunk, linked, ringed and wiped, with a camera that can move in on a detail. It has ten looks to start from (a night board in lines of light, chalk, blueprint, a paper notebook, a whiteboard, neon, a storybook, crayon on brown paper, a formal typeset one, and a plain black tablet for a worked lesson), each with its own surface, pen, lettering, colours and way of showing things; a look can be bent, mixed, and over a long talk slowly leaned into another. In any look the writing can arrive three ways: lettered quickly, inked in at a person's writing speed as if someone were sharing their tablet, or truly handwritten, every letter and figure drawn by the pen stroke by stroke. Nothing is written smaller than the back of a room can read.
+
+How it works, in `slides/`:
+
+- `index.html` and `board.js` are the page. It listens with the browser's own speech recognition (Chrome) and draws. The page is strict about mechanics so that the agents need not be: nothing lands on top of anything else unless it is meant to, a thing that grows makes its neighbours step aside, a wipe by one agent never destroys what the other has only just drawn.
+- `server.py` (port 8830, no dependencies) keeps the talk and a model of the board and hands new words to two agents.
+- **The scribe** (a fast model; about two seconds a turn) keeps up with the voice: words, marks, quick strokes, moving and tucking things. **The artist** (a careful one) draws the real pictures stroke by stroke, looks things up, checks a photograph before showing it, chooses the look and tends the composition, and can look at a picture of its own board and fix what it sees. Their briefs are `SCRIBE.md` and `ARTIST.md`; `BOARD.md` lists everything the board can do and `LOOKS.md` describes the ten looks and the ways writing can arrive.
+- `tools/rehearse.sh` plays a written talk to the board at speaking pace, as raw as speech recognition delivers it, films the result and counts overlaps; that is how the briefs and the board were improved. `demos/` holds a recorded board the opening page can replay ("watch a demo").
+
+To run it: `slides/start.sh`, open `http://127.0.0.1:8830` in Chrome, start a scribe and an artist (the prompts are in `CLAUDE.md`, and `AGENTS.md` explains the loop for any agent), press start and talk.
+
+### Presenting with it
+
+One computer runs the server and the two agents. Any number of screens can show the board; exactly one of them listens.
+
+- **A laptop on its own.** Open `http://127.0.0.1:8830` in Chrome, allow the microphone, press start, talk. `f` is full screen; the screen is kept awake; the pointer and the controls hide when you stop moving.
+- **A projector or a television (HDMI, AirPlay).** Mirror the display, or drag the Chrome window to the second display and press `f`. The board is 16:9 and is letterboxed on anything else. The laptop's microphone hears you from a lectern; if you walk about, use a clip-on or Bluetooth microphone (choose it as the system input: the status view names the one in use), or use your phone as the microphone (below).
+- **A video call (Zoom, Meet, Teams).** Share the Chrome window (or the tab), not the whole screen. The board listens through the same microphone as the call, so it hears only you if you wear headphones; on loudspeakers it will also hear the others. Space pauses listening while someone else talks. In Zoom's companion or dual-monitor mode, put the board on the screen you are sharing.
+- **Your phone as microphone and remote.** `slides/start.sh link` prints a public link. Open it on the phone (Chrome on Android; Safari has no speech recognition, see below) and press start there; open the same link or the local address on the screen that shows the board and choose "just show the board". Whichever screen you last told to listen is the only one that listens; the others say so and show the words they are being sent. Held upright, the phone shows the board small with the status and the controls beneath it.
+- **Steering it.** Say how you want it before you start (the box on the opening page) or at any moment by pressing `t` and typing ("more formal", "handwritten, like a tablet lesson", "bigger drawings", "less text"). Left and right arrows (or a presenter's clicker) look back at earlier boards.
+
+**When something is not working**, press `s` (or tap the small light in the corner). The status view says, in plain words: whether this screen is listening or another is; which microphone; the last words heard and how long ago; whether the scribe and the artist are at the board; when the board last drew and how far it runs behind your words; the connection; how many screens are open. The light itself is green when all is well, amber when something needs a look, red when nothing can work, and the board writes the reason across itself only when it is serious and nothing has been drawn yet. The cases it names: microphone blocked for the page; no microphone; a microphone that is open but silent; sound but no words (the browser's speech service is not answering, or the language is wrong: add `?lang=en-GB` or another code to the address); nobody listening; no scribe yet; connection lost.
+
+**Browsers.** Chrome and Edge on a computer and Chrome on Android recognise speech as you talk, at no cost; the sound goes to the browser's maker for that. Safari and Firefox do not: there the page says so and can still show the board while another screen listens. On the computer that runs the server, pressing `r` in that case switches to recording and transcribing through ElevenLabs, which needs a key and spends its credits; it never starts by itself.
+
+All of the above has been tested with stand-in microphones and several headless browser windows at once (a laptop, a second screen, a phone upright). It has not yet been tried with a real voice in a real room, on a real projector, or in a real call.
 
 ## How it works
 
