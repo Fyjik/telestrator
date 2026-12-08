@@ -21,7 +21,7 @@ const req = (method, p, body) => new Promise((res, rej) => { const r = http.requ
     { type: 'label', name: 'ceil', at: 'ceiling', ahead: 1.5, text: 'ceiling' },
     { type: 'stroke', name: 'throw', at: 'me', local: [[0.3, 0, 0], [0.3, 0.8, -2], [0.3, 'floor', -4]] },
     { type: 'model', name: 'stack', light: true, at: 'floor', ahead: 1.6, off: [1, 0, 0], build: 1.5, parts: [{ kind: 'box', size: [0.3, 0.2, 0.2], pos: [0, 0.1, 0] }, { kind: 'box', size: [0.3, 0.2, 0.2], pos: [0, 0.3, 0] }, { kind: 'box', size: [0.3, 0.2, 0.2], pos: [0, 0.5, 0] }] } ] }] };
-  const r = await req('POST', '/draw?look=' + A.look, JSON.stringify(ans)); const rw = (r.warnings || []).filter(x => !/a step reads best/.test(x)); ok('the checker has no complaint about room words', !rw.length, rw); await W(4500);
+  const r = await req('POST', '/draw?look=' + A.look, JSON.stringify(ans)); const rw = (r.warnings || []).filter(x => !/a step reads best|all one colour/.test(x)); ok('the checker has no complaint about room words', !rw.length, rw); await W(4500);
   const G = await p.evaluate(() => { const P = [...T.S.pending.values()].pop(), H = T.roomY(P), V = T.THREE.Vector3, box = o => { const bx = new T.THREE.Box3().setFromObject(o); return { min: bx.min.toArray(), max: bx.max.toArray(), c: bx.getCenter(new V()).toArray() }; }, by = {};
     for (const g of T.S.groups) for (const it of (g.items || [])) if (it.name && it.obj) by[it.name] = box(it.obj); const thing = T.pt(P, [0.5, 0.3 * 16 / 9], 2.5).w.toArray(); return { H, by, names: Object.keys(by), thing, me: T.mePoint(P).toArray(), groups: T.S.groups.length }; });
   const B = G.by, near = (a, b, e) => Math.abs(a - b) <= e;

@@ -1669,23 +1669,23 @@ const TUTP = { // step: [title, written out in the joined-up hand; a few words u
   still:       ['stay put', 'no need to reach', 'pinch', 'pinch'],
   handdown:    ['hand down', 'so I can see past it', 'drop'],   /* not a correction: the tap was right, it only waits for the hand to go */
   right1:      ['nice', "that's how I take a look", null],   /* the first gesture gets its full why; the later two are kept to a word (run 22: the whole thing ran eighty seconds and felt long) */
-  hold:        ['hold to ask', 'hold, say hi, let go', 'speak'],
-  hearing:     ['listening', 'let go when you are done', 'speak', 'hold'],
+  hold:        ['sound check', 'keep pinching, say hi, then let go', 'speak'],   /* run 28: newcomers let go at once, or took this for the real thing starting; it is named as a test of whether they can be heard, and the why comes after it works */
+  hearing:     ['listening', 'say hi, then let go', 'speak', 'hold'],
   unheard:     ["didn't catch that", 'speak while you hold', 'speak', 'hold'],
   louder:      ['a little louder', '', 'speak', 'hold'],
-  keepholding: ['keep holding', 'while you talk', 'speak', 'hold'],
-  right2:      ['heard you', "that's how you ask", null],
-  loop:        ['circle it', 'hold the pinch, circle the apple', 'loop'],
+  keepholding: ['keep it pinched', 'while you say hi', 'speak', 'hold'],
+  right2:      ['heard you', 'hold like that to ask me anything', null],
+  loop:        ['circle it', 'hold the pinch, draw a ring round the apple', 'loop'],
   drawloop:    ['keep it pinched', 'and move round the apple', 'loop', 'loop'],
-  round:       ['round the apple', '', 'loop', 'loop'],
+  round:       ['all the way round', 'a ring round the apple', 'loop', 'loop'],
   right3:      ['perfect', 'a circle picks one thing', null],
   offer:       ['now and then', "I'll offer a question: pinch to hear it", null],
   done:        ['over to you', 'pinch at anything', null],   /* no hand here: one that came up only to sink away showed for half a second and read as a glitch (run 26) */
 };
-const TUT_VO = ['pinch', 'right1', 'hold', 'right2', 'loop', 'right3', 'done'];
+const TUT_VO = ['pinch', 'right1', 'hold', 'keepholding', 'right2', 'loop', 'right3', 'done'];
 function lineSay(id, ok) { /* one of the page's own spoken lines (showcase.json, "lines"): the tutorial's, and the line-up's */ if (!PREF.voice) return Promise.resolve(); return fetch('tutvoice', { method: 'POST', body: JSON.stringify({ id, test: Q.get('test') ? true : undefined }) }).then(r => r.json()).then(r => { if (r && r.audio && (!ok || ok())) { S.audEst[r.audio] = r.est; return playAudio(r.audio); } }).catch(() => {}); }
 function tutSay(id) { /* one of the tutorial's spoken lines, each said once */ if (!PREF.voice || (TUT.said || (TUT.said = {}))[id]) return Promise.resolve(); TUT.said[id] = true; return fetch('tutvoice', { method: 'POST', body: JSON.stringify({ id, test: Q.get('test') ? true : undefined }) }).then(r => r.json()).then(r => { if (r && r.audio && TUT.on) { S.audEst[r.audio] = r.est; return playAudio(r.audio); } }).catch(() => {}); }
-const TUT_HIGH = ['intro1', 'demo', 'how'];   // the opening sits nearer the middle of his view; the practice sits low, out of the way of his hand
+const TUT_HIGH = ['intro1', 'demo', 'how', 'loop', 'drawloop', 'round'];   /* run 28: the apple sat low with the practice and a newcomer asked "what apple?"; the circling step now sits up in his view */   // the opening sits nearer the middle of his view; the practice sits low, out of the way of his hand
 const TU = .115;   // the size of the small drawings, in metres per unit
 const tutBase = () => TUT.step === 'handdown' ? 'pinch' : (TUTP[TUT.step] && TUTP[TUT.step][3]) || TUT.step;
 function tutLine(g, pts, col, wide, op, even) { // a line of light for the tutorial's pictures: a bright tube and a soft halo that follows it (how much is drawn, how visible)
@@ -1785,12 +1785,13 @@ function tutSeat(snap) { // low in front of him, still in the room; it takes one
   if (S.mode === 'win') g.quaternion.identity(); else g.lookAt(S.headPos); }
 function tutTarget(on) { // the thing to draw a ring round in the last practice: a small apple of light, where the example hand draws its ring
   if (!on) { const o = TUT.target; TUT.target = null; if (o) { scene.remove(o.g); dispose(o.g); } return; } if (TUT.target || !window.SCRIBE) return;
-  const o = scriptObj({ doodle: 'apple' }, .04, { pal: PALS[2], order: 9, delay: .3 }); o.t0 = S.now; o.k = 0; scene.add(o.g); TUT.target = o; tutTargetSeat(true); }
+  const o = scriptObj({ doodle: 'apple' }, .058, { pal: PALS[2], order: 9, delay: .3 }); o.t0 = S.now; o.k = 0; scene.add(o.g); TUT.target = o; tutTargetSeat(true); }
 function tutTargetSeat(snap) { const o = TUT.target, a = TUT.art; if (!o || !TUT.g) return; if (a && a.centre) { if (snap) TUT.g.updateMatrixWorld(true); const want = a.obj.localToWorld(a.centre.clone()); if (snap) o.g.position.copy(want); else o.g.position.lerp(want, .25); } if (S.mode === 'win') o.g.quaternion.identity(); else o.g.lookAt(S.headPos); o.g.rotateY(Math.sin(S.now * .9) * .5); o.k += (1 - o.k) * .08; o.update(S.now - o.t0); o.opacity(o.k); }
 function tutRound(k) { // did his stroke go round the apple, as he sees it? the angle the stroke sweeps about the direction of the apple
   const o = TUT.target; if (!o || !k || !k.dirs || k.dirs.length < 6) return false; const c = o.g.position.clone().sub(S.headPos).normalize(), rt = new V3().crossVectors(c, new V3(0, 1, 0)).normalize(), upv = new V3().crossVectors(rt, c); let sweep = 0, prev = null, far = 0;
   for (const d of k.dirs) { const x = d.dot(rt), y = d.dot(upv), a = Math.atan2(y, x); far = Math.max(far, Math.hypot(x, y)); if (prev !== null) { let da = a - prev; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; sweep += da; } prev = a; }
-  crumb('tutorial: his ring', { sweep_deg: Math.round(sweep * 57.3), widest_deg: Math.round(far * 57.3), points: k.dirs.length }); return Math.abs(sweep) > 4 && far < .8; }
+  let own = 0; { const m = new V3(); for (const d of k.dirs) m.add(d); m.normalize(); const r2 = new V3().crossVectors(m, new V3(0, 1, 0)).normalize(), u2 = new V3().crossVectors(r2, m); let pv = null; for (const d of k.dirs) { const a = Math.atan2(d.dot(u2), d.dot(r2)); if (pv !== null) { let da = a - pv; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; own += da; } pv = a; } }   /* run 28: two tries that were rings round something else in the room were turned down for not being round the apple; a ring round anything is the move */
+  crumb('tutorial: his ring', { sweep_deg: Math.round(sweep * 57.3), own_deg: Math.round(own * 57.3), widest_deg: Math.round(far * 57.3), points: k.dirs.length }); return (Math.abs(sweep) > 4 && far < .8) || Math.abs(own) > 4.6; }
 function tutStep(name) { if (TUT_VO.includes(name)) tutSay(name); if (name.startsWith('right')) motif('yes'); if (name === 'done') { motif('done'); sndStop('music', 2.5); }
   const was = tutBase(), wasHigh = TUT_HIGH.includes(TUT.step); TUT.step = name; TUT.since = S.now; if (name !== 'handdown') TUT.tapAt = 0; if (wasHigh !== TUT_HIGH.includes(name)) TUT.seat = null; const P = TUTP[name], fix = !!(P && P[3]);
   if (!P) tutClear(); else tutPanel(P[0], P[1], P[2], name.startsWith('right') || name === 'done' ? PALS[3] : (fix && name !== 'hearing' ? PALS[2] : PALS[0]), tutBase() === was);

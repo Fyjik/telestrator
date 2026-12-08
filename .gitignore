@@ -29,3 +29,9 @@ voice/
 
 # Reference pictures fetched for answers
 pictures/
+
+# Telestrator Slides: talks, decks and records hold the speaker's own words
+slides/sessions/
+slides/talks/
+slides/refs/
+slides/demos/private-*

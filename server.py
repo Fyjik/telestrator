@@ -2,6 +2,7 @@
 # Telestrator server. The glasses page posts a picture ("look"); a watcher (Claude) takes it with /next and answers with /draw;
 # the page collects the drawing from /feed. /next, /draw and /state answer only on this Mac, never through the tunnel.
 # python3 server.py [port]   (default 8822)
+import colorsys
 import base64, hashlib, json, os, random, re, shutil, subprocess, sys, threading, time, urllib.request
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
@@ -636,7 +637,7 @@ KINDS = ['how it works inside, built up and set moving',
          'how it was made, in the order the maker did it',
          'one sharp observation, one mark, and stop',
          'the same thing at another scale: far smaller than he can see, or its place in something far bigger']
-LEANS = ['the pen on the real thing, hardly anything beside it', 'motion in the room, on the thing where it really happens', 'one drawing that grows step by step',
+LEANS = ['more colour than usual: each part of the drawing in its own clear, different hue', 'the pen on the real thing, hardly anything beside it', 'motion in the room, on the thing where it really happens', 'one drawing that grows step by step',
          'hand-lettered words, well laid out, with one small drawing', 'something solid standing in the space that he can walk round', 'small figures and what passes between them',
          'a number made visible', 'what is behind or inside the real thing, drawn through it', 'the floor or a table as the drawing surface',
          'a small model built close, at arm\'s length, with something turning or flowing in it, big and plain enough to read at a glance', 'if trying it is the point, a close-up model with a handle he can pinch and move, the rest following it', 'the thing happening across the real room at its real size, from the real object to him',
@@ -862,7 +863,64 @@ def for_watcher(m):
 
 
 flat_told = set()
+hue_told = set()
 ROOM_WORDS = ('floor', 'ground', 'ceiling', 'me', 'you', 'near', 'close', 'hand', 'table', 'tabletop')
+
+
+NAMED_HUES = {'red': 0, 'orange': 30, 'gold': 45, 'amber': 40, 'yellow': 60, 'lime': 90, 'green': 120, 'teal': 170, 'cyan': 185, 'aqua': 185, 'sky': 200, 'blue': 220, 'indigo': 250, 'violet': 270, 'purple': 280, 'magenta': 300, 'pink': 330, 'rose': 340, 'coral': 15, 'salmon': 10, 'turquoise': 175, 'crimson': 350, 'tomato': 9, 'skyblue': 200}
+
+
+def hues_of(d):
+    """The distinct hues an answer asks for, in twelfths of the colour wheel (greys and whites left out), and whether it names a range of colours. For one_colour()."""
+    found, ranged = set(), [False]
+
+    def colour(v):
+        v = v.strip().lower()
+        if v in NAMED_HUES:
+            found.add(int(((NAMED_HUES[v] + 15) % 360) // 30))
+            return
+        m = re.fullmatch(r'#([0-9a-f]{6}|[0-9a-f]{3})', v)
+        if not m:
+            return
+        h = m.group(1)
+        if len(h) == 3:
+            h = ''.join(c * 2 for c in h)
+        r, g, b = (int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
+        hh, ss, vv = colorsys.rgb_to_hsv(r, g, b)
+        if ss >= .22 and vv >= .3:
+            found.add(int(((hh * 360 + 15) % 360) // 30))
+
+    def walk(o, key=''):
+        if isinstance(o, dict):
+            for k, v in o.items():
+                walk(v, k)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v, key)
+        elif isinstance(o, str):
+            k = key.lower()
+            if k in ('ramp', 'range') or (k in ('colors', 'color', 'shade') and o.lower() in ('heat', 'fire', 'water', 'rainbow', 'sunset', 'ice', 'leaf', 'sky', 'vivid')):
+                ranged[0] = True
+            elif 'color' in k or 'colour' in k or k in ('stroke', 'fill', 'tint', 'ink'):
+                colour(o)
+            elif k in ('svg', 'draw', 'd') or '<' in o:
+                for c in re.findall(r'(?:stroke|fill|stop-color|color)\s*[=:]\s*["\']?\s*(#[0-9a-fA-F]{3,6}|[a-zA-Z]+)', o):
+                    colour(c)
+    walk(d)
+    return found, ranged[0]
+
+
+def one_colour(d):
+    """True when an answer draws three or more things and they are all one hue (or all left in the pen's own colour). A friend who tried it on 7 Dec found it did not use different colours enough."""
+    items = [it for it in (d.get('items') or []) if isinstance(it, dict)]
+    for st in (d.get('steps') if isinstance(d.get('steps'), list) else []):
+        if isinstance(st, dict):
+            items += [it for it in (st.get('items') or []) if isinstance(it, dict)]
+    drawn = [it for it in items if it.get('type') not in ('sfx', 'erase', 'motif', 'tune', 'dim', 'tip')]
+    if len(drawn) < 3:
+        return False
+    found, ranged = hues_of(drawn)
+    return not ranged and len(found) <= 1
 
 
 def is_flat(d):
@@ -1495,6 +1553,12 @@ class H(SimpleHTTPRequestHandler):
                     warnings = list(warnings or []) + ['a thought, not a fault: everything in this piece sits flat on one plane. If the idea has travel, a real size or a structure, the kit\'s first section ("In the room") puts it in the room in metres: "local" paths, "at":"floor"/"ceiling"/"me", "off":[x,y,z], a model that travels, or a small model held close at "near". Leave it flat if flat is the point']
             except Exception as e:
                 log('flat-check-failed', why=str(e)[:200])
+            try:                                 # the same kind of nudge for colour, once for each look
+                if not raw and look not in hue_told and one_colour(d):
+                    hue_told.add(look)
+                    warnings = list(warnings or []) + ['a thought, not a fault: this piece is all one colour. He was told on 7 Dec that it "wasn\'t using different colors enough": give the parts of a drawing clearly different hues (the hot part orange, the cold part blue, the second thing pink, a label in another), unless one colour is the point']
+            except Exception as e:
+                log('hue-check-failed', why=str(e)[:200])
             if not raw:
                 try:
                     asked = d

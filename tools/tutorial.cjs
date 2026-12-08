@@ -27,11 +27,12 @@ const req = (method, p, body) => new Promise((res, rej) => { const r = http.requ
   await fake(1.2, 0); await press(1000); await W(500); ok('talking just before a held pinch counts too: "that is right"', await step() === 'right2', await step()); await shot('6right'); await W(2000);
   ok('then it teaches the loop', await step() === 'loop', await step()); await at(2.9, 5.6); await shot('7loop');
   await press(90); await W(700); ok('a plain pinch here says "Draw while pinched"', await step() === 'drawloop', await step()); await W(2400);
-  const ring = async (cx, cy, rx, ry) => { await p.mouse.move(cx - rx, cy); await p.mouse.down(); await W(650); for (let i = 0; i <= 24; i++) { const a = i / 24 * Math.PI * 2; await p.mouse.move(cx + Math.cos(a + Math.PI) * rx, cy + Math.sin(a + Math.PI) * ry); await W(40); } await p.mouse.up(); await W(500); };
+  const ring = async (cx, cy, rx, ry, upto = 24) => { await p.mouse.move(cx - rx, cy); await p.mouse.down(); await W(650); for (let i = 0; i <= upto; i++) { const a = i / 24 * Math.PI * 2; await p.mouse.move(cx + Math.cos(a + Math.PI) * rx, cy + Math.sin(a + Math.PI) * ry); await W(40); } await p.mouse.up(); await W(500); };
   const ap = await p.evaluate(() => { const v = T.TUT.target.g.position.clone().project(T.camera), r = T.S.winRect; return [r[0] + (v.x + 1) / 2 * r[2], r[1] + (1 - v.y) / 2 * r[3]]; }); ok('an apple hangs there to be circled', ap[0] > 100 && ap[0] < 1180 && ap[1] > 40 && ap[1] < 680, ap.map(Math.round));
-  await ring(ap[0] + 330, ap[1] + 60, 90, 60); ok('a ring drawn somewhere else says "Round the apple"', await step() === 'round', await step()); await shot('7round'); await W(3300); ok('and it asks again', await step() === 'loop', await step());
-  await ring(ap[0], ap[1], 110, 90);
-  ok('a ring round the apple is cheered', await step() === 'right3', await step()); await shot('7right'); await W(2700); ok('and the closing line shows', await step() === 'done', await step()); await shot('8done');
+  await ring(ap[0], ap[1], 110, 90, 10); ok('half a ring says "all the way round"', await step() === 'round', await step()); await shot('7round'); await W(3300); ok('and it asks again', await step() === 'loop', await step());
+  /* since run 28 (7 Dec): a whole ring anywhere is the gesture done right; two newcomers had rings refused for not being round an apple one of them had not seen */
+  await ring(ap[0] + 330, ap[1] + 60, 90, 60);
+  ok('a whole ring is cheered, wherever it is drawn', await step() === 'right3', await step()); await shot('7right'); await W(2700); ok('and the closing line shows', await step() === 'done', await step()); await shot('8done');
   ok('nothing at all was sent during the tutorial', await looks() === n0, { before: n0, after: await looks() });
   await p.evaluate(() => { T.EAR.fake = null; }); const w = req('GET', '/next?who=Z&wait=20'); await W(300); await press(90); const lk = await w; await W(400);
   ok('the first pinch after it is a real look, marked as a beginner\'s', !!lk.look && lk.beginner === true && await p.evaluate(() => !T.TUT.on), { look: lk.look, beginner: lk.beginner });
