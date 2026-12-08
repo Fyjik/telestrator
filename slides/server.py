@@ -744,6 +744,7 @@ def turn(b):
         lock.notify_all()
         # ---- now wait for something to say back
         end = time.time() + float(b.get('wait', 50))
+        if time.time() - (S['t0'] + (S['heard'][-1]['t'] if S['heard'] else 0)) > 150 and not S['interim']: end = max(end, time.time() + 240)   # a silent room: nobody has spoken for a while, so a turn waits four minutes instead of one (words still wake it at once), and an idle pair costs a quarter as much
         why = 'quiet'
         while True:
             now = time.time()
