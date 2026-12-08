@@ -1,0 +1,21 @@
+#!/bin/sh
+# tools/codex.sh NAME [artist] : puts an OpenAI Codex CLI agent at the board as the scribe (or, with "artist", the artist).
+# The server must be running (./start.sh). Run one for the scribe and, in another terminal, one for the artist.
+#   CODEX=/path/to/codex   the binary, if it is not on the PATH      CODEX_MODEL=...   a model other than your default
+#   CODEX_EFFORT=low|medium|high   (low unless said: the talk does not wait)      SLIDES_PORT=8831   a second board
+# The sandbox is given network access because tools/turn.sh talks to the server on 127.0.0.1. Nothing is edited.
+D="$(cd "$(dirname "$0")/.." && pwd)"; N="${1:-CX}"; ROLE="${2:-scribe}"; PORT="${SLIDES_PORT:-8830}"
+if [ "$ROLE" = artist ]; then
+  READ="$D/ARTIST.md, $D/SCRIBE.md, $D/BOARD.md and $D/LOOKS.md"; BRIEF="ARTIST.md"; ARG=" artist"
+  EXTRA="To look at the board you have drawn, run SLIDES_PORT=$PORT $D/tools/see.sh $N and open the picture it names with your image viewer."
+else
+  READ="$D/SCRIBE.md, $D/BOARD.md and $D/LOOKS.md"; BRIEF="SCRIBE.md"; ARG=""; EXTRA=""
+fi
+P="Your NAME is $N. You are the $ROLE for a live talk. First read these files in full: $READ. Then do exactly what $BRIEF says, starting its loop at once with an empty list. Run this shell command over and over, with your operations as a JSON list on stdin (a heredoc), allowing each call up to 300 seconds:
+
+SLIDES_PORT=$PORT $D/tools/turn.sh $N$ARG <<'J'
+[]
+J
+
+Each turn: read the JSON reply, decide quickly, send the next command. An empty list only when there is truly nothing to add. Write nothing between turns; speed matters. Do not edit any files. $EXTRA Stop when a reply has \"stop\": true, then give the three-line report $BRIEF asks for."
+exec "${CODEX:-codex}" exec --skip-git-repo-check -s workspace-write ${CODEX_MODEL:+-m "$CODEX_MODEL"} -c model_reasoning_effort="\"${CODEX_EFFORT:-low}\"" -c sandbox_workspace_write.network_access=true -C "$D" "$P" < /dev/null

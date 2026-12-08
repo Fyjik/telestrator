@@ -76,12 +76,18 @@ The project was built with Claude Code, whose sessions start the operatives as b
 
 ## Tested with Codex
 
-8 Dec 2026, on a Mac: the Codex CLI as the Slides scribe, alone at the board, for a three-minute written talk played at speaking pace.
+8 Dec 2026, on a Mac, with the Codex CLI at low reasoning effort. Two helper scripts put a Codex agent in an operative's seat with one command (set `CODEX=/path/to/codex` if it is not on the PATH):
 
 ```
-codex exec --skip-git-repo-check -s workspace-write -c model_reasoning_effort='"low"' \
-  -c sandbox_workspace_write.network_access=true -C slides "Your NAME is CX. You are the scribe for a live talk ... (the prompt in CLAUDE.md, with the turn command spelled out)" < /dev/null
+slides/tools/codex.sh CS            # the Slides scribe        (SLIDES_PORT=8831 for a second board)
+slides/tools/codex.sh CA artist     # the Slides artist, in another terminal
+tools/codex-watcher.sh CW           # a watcher for the glasses (TELE_PORT, TELE_DIR for the staging copy)
 ```
 
-It read the briefs, took 41 turns at a median of 3.5 s a turn, sent 30 operations (a look, a heading, formulas, a sketch drawn onto six times, marks, a `lead`) and stopped when told. About 63,000 tokens. The sandbox needs network access switched on, since `turn.sh` talks to the server on 127.0.0.1. Not tested: Codex as the artist, or as a watcher for the glasses (same loop, `tools/wait.sh` and `tools/draw.sh`, but it must be able to read the look's picture).
+What happened in three runs, each with a written talk or stored looks replayed at real pace:
 
+- **Scribe alone** (a three-minute lesson on completing the square): 41 turns, median 3.5 s a turn, 30 operations, a clean and correct board with no overlaps. About 63,000 tokens.
+- **Scribe and artist together** (a three-minute talk on the nerve impulse): the scribe took 51 turns at a median of 2.1 s, the artist 12 turns at 5.3 s; between them a labelled voltage trace, an animated axon with channels and a travelling impulse, and two spike trains. About 47,000 and 59,000 tokens. One pair of the scribe's own labels sat on each other; nothing else did.
+- **Watcher** (two stored looks, each a photograph with a spoken question): first words went out 6.9 s and 4.9 s after the look, the rest by 19 s, three things drawn for each, no warnings from `draw.sh`. About 84,000 tokens, most of it reading the kit.
+
+Things a Codex operative should know: the sandbox must have network access (the scripts switch it on), because the tools talk to the server on 127.0.0.1; `slides/tools/see.sh` (a screenshot of the board) starts a browser and does not run inside the default sandbox, so the artist works without it unless you run with a looser sandbox; write powers as `x^2` or `x²`, both are set properly; a look's picture has to be opened with the agent's image viewer before answering.

@@ -1,0 +1,6 @@
+#!/bin/sh
+# tools/codex-watcher.sh NAME : an OpenAI Codex CLI agent as a watcher for the glasses (see WATCHER.md). The look's picture is sent to OpenAI.
+#   CODEX=/path/to/codex   CODEX_MODEL=...   CODEX_EFFORT=low|medium|high   TELE_PORT=8824 and TELE_DIR=.../stage for the staging copy
+D="${TELE_DIR:-$(cd "$(dirname "$0")/.." && pwd)}"; T="$(cd "$(dirname "$0")" && pwd)"; N="${1:-CW}"; PORT="${TELE_PORT:-8822}"
+P="Your NAME is $N. First read $D/WATCHER.md and $D/KIT.md in full (KIT.md is long: read all of it, in parts if you must). Then do exactly what WATCHER.md says, starting the loop at once. Wherever the brief names tools/wait.sh and tools/draw.sh, run them as TELE_PORT=$PORT $T/wait.sh $N and TELE_PORT=$PORT $T/draw.sh LOOK_ID, allowing each wait up to 600 seconds. Each look names a picture file: open it with your image viewer before you answer, since the answer is drawn on what the picture shows. Do not edit any files. Stop when the brief's Ending section says to, then report in two lines: how many looks you answered, any warnings draw.sh printed, and anything in the brief or kit that was unclear."
+exec "${CODEX:-codex}" exec --skip-git-repo-check -s workspace-write ${CODEX_MODEL:+-m "$CODEX_MODEL"} -c model_reasoning_effort="\"${CODEX_EFFORT:-low}\"" -c sandbox_workspace_write.network_access=true -C "$D" "$P" < /dev/null

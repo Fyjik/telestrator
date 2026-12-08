@@ -60,7 +60,7 @@ This is what makes it a board and not a slide. Use all of it.
                                                             a ring, a stick figure, a quick doodle. Give a stroke an "id" to rub it out or point at it later.
 {"op":"draw","id":"sk","shapes":[ ... ]}                    more strokes into a sketch already there      {"op":"draw","id":"heart","svg":"<svg ...>"}  more into a piece of art
 {"op":"edit","id":"t2","text":"costs pushed up"}            change the words (or any field). "keep_old":true leaves the old words struck through beside the new
-{"op":"erase","id":"t3"}    {"op":"erase","ids":["a","b"]}  the cloth: things, or named strokes and parts of a drawing
+{"op":"erase","id":"t3"}    {"op":"erase","ids":["a","b"]}  the cloth: things, or named strokes and parts of a drawing (a shape in a sketch that was given an `"id"` is erased as `"SKETCH.SHAPE"`, e.g. `{"op":"erase","id":"sq.corner"}`; a named group in an art the same way)
 {"op":"move","id":"sk","at":"left","w":50}                  somewhere else, larger or smaller: it glides there. Any of "at", "w", "size"
 {"op":"tuck","id":"sk"}     {"op":"tuck","ids":[...],"to":"left"}         finished with for now: shrunk and stood on the shelf, a neat line down the right-hand edge (or "to": left | top | bottom)
                                                             in the order things were put away: small pictures of where the talk has been. The shelf holds four; a fifth
@@ -127,7 +127,7 @@ A sketch is its own box, 100 wide and 60 tall (`"box":[100,40]` for another shap
                                                   More beats in the same box is a faster heart: "beats":9 with "p_wave":false,"retro":true is a regular narrow tachycardia.
 ```
 
-On any shape: `"c"` colour, `"w"` weight 0 to 3 (2 unless said), `"dash":true`, `"fill":"hatch"` or `"solid"` for closed shapes, `"label"` (words set beside the middle of a line or curve, inside a circle or box, under an outline), `"id"` so that it can be erased, marked, linked or redrawn later.
+Words written as shapes inside a sketch (`"s":"text"`) stay exactly where you put them, so leave a line's height between two of them; in an `art` the page moves a label off lines and off other labels for you. On any shape: `"c"` colour, `"w"` weight 0 to 3 (2 unless said), `"dash":true`, `"fill":"hatch"` or `"solid"` for closed shapes, `"label"` (words set beside the middle of a line or curve, inside a circle or box, under an outline), `"id"` so that it can be erased, marked, linked or redrawn later.
 
 **Things that keep moving once drawn** (on any shape; a slide cannot do these):
 
