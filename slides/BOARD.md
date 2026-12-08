@@ -59,34 +59,56 @@ This is what makes it a board and not a slide. Use all of it.
 {"op":"draw","shapes":[ ... ]}                              strokes straight onto the board itself, in board units: an arrow from one thing to another, a line down the middle,
                                                             a ring, a stick figure, a quick doodle. Give a stroke an "id" to rub it out or point at it later.
 {"op":"draw","id":"sk","shapes":[ ... ]}                    more strokes into a sketch already there      {"op":"draw","id":"heart","svg":"<svg ...>"}  more into a piece of art
-{"op":"edit","id":"t2","text":"costs pushed up"}            change the words (or any field). "keep_old":true leaves the old words struck through beside the new
-{"op":"erase","id":"t3"}    {"op":"erase","ids":["a","b"]}  the cloth: things, or named strokes and parts of a drawing (a shape in a sketch that was given an `"id"` is erased as `"SKETCH.SHAPE"`, e.g. `{"op":"erase","id":"sq.corner"}`; a named group in an art the same way)
-{"op":"move","id":"sk","at":"left","w":50}                  somewhere else, larger or smaller: it glides there. Any of "at", "w", "size"
+{"op":"edit","id":"t2","text":"costs pushed up"}            change the words (or any field). "keep_old":true leaves the old words struck through beside the new.
+                                                            On a part, "text" rewords it and "color" recolours it where it stands: {"op":"edit","id":"heart.lbl","text":"septal leaflet"}
+{"op":"erase","id":"t3"}    {"op":"erase","ids":["a","b"]}  the cloth: things, or named strokes and parts of a drawing. Of the other hand's things, what it put up or changed in
+                                                            the last half minute, and the picture it has leading the board, are spared by an erase, tuck or move from you, and
+                                                            the reply says so; add "sure":true when you mean it
+{"op":"move","id":"sk","at":"left","w":50}                  somewhere else, larger or smaller: it glides there. Any of "at", "w", "size"; "scale":0.7 grows or shrinks it, "turn":8 tilts it (degrees)
+{"op":"move","parts":[{"id":"chart.uk","to":[210,40]},{"id":"chart.us","by":[30,-12]}],"dur":3}     named parts glide together, in their drawing's own units: "to" puts
+                                                            a part's middle there, "by" shifts it, both in the numbers of the drawing's own viewBox (not the board's 160 by 90:
+                                                            in a 400 by 240 chart, "by":[0,30] is an eighth of its height down); "turn" (degrees) and "scale" too, about its own middle or "about":[x,y].
+                                                            {"op":"move","id":"story.fox","by":[60,0],"turn":-10} for one. Moves add up; "to" is where it ends
+{"op":"shed","older":60}    {"op":"shed","keep":["t1"]}     rubs out your own writing and strokes on this board that have stood that many seconds, or all of it but what you keep.
+                                                            Pictures stay unless "all":true. The other hand's things are never touched
 {"op":"tuck","id":"sk"}     {"op":"tuck","ids":[...],"to":"left"}         finished with for now: shrunk and stood on the shelf, a neat line down the right-hand edge (or "to": left | top | bottom)
-                                                            in the order things were put away: small pictures of where the talk has been. The shelf holds four; a fifth
-                                                            pushes the oldest off. Strokes drawn straight on the board that touched a thing (an arrow into it, a ring
+                                                            in the order things were put away: small pictures of where the talk has been. What you tuck stays there until
+                                                            it is rubbed out, brought back ("lead") or wiped by name. Strokes drawn straight on the board that touched a thing (an arrow into it, a ring
                                                             round it, a caption right under it) go when it is tucked, moved or rubbed out: nothing is left pointing at air
 {"op":"swap","id":"sk","kind":"image","q":"..."}            one thing gives way to another in the same place: a rough sketch to the real photograph, a guess to the measured figure.
                                                             "old":"tuck" keeps the first one, small, in a corner (its id becomes sk_was)
-{"op":"wipe","keep":["f1"],"title":"what happens at sunset"}   the whole board wiped clean, except what you name, which goes on the shelf. For a turn in the talk.
-                                                            What the other hand put up or was drawing in the last twenty seconds is left where it is (you are told which); arrows go with the board that was
+{"op":"wipe","keep":["f1"],"title":"what happens at sunset"}   the whole board wiped clean, except what you name in "keep", which stays where it is. For a turn in the talk.
+                                                            What the other hand put up or changed in the last half minute is left where it is; its older pictures, and anything
+                                                            brought back with "lead", go small onto the shelf (you are told which). What a wipe shelved by itself goes at the next
+                                                            wipe; what a hand tucked stays. Anything else of the other hand's goes only if named in "drop". Arrows go with the board that was
 {"op":"slide","title":"..."}                                a fresh board; the old one slides away and is kept.   {"op":"show","slide":2} brings an old board back to draw on
 {"op":"title","text":"what money is for"}                   a heading in the pen's joined-up script, top left. Many boards want none
 {"op":"mark","on":"t1","how":"ring","color":"pink"}         how: ring | underline | double | box | bracket | star | check | cross | arrow | highlight | strike.  "on": a thing, or a named part of a drawing
 {"op":"unmark","on":"t1"}
 {"op":"link","from":"t1","to":"heart","label":"so","color":"gold"}    an arrow from one thing (or named part) to another; it follows them if they move, and bows round what lies between when it can. Best between neighbours: an arrow across half the board crosses whatever is in the way (for far-apart things, the same colour or the same mark on both says it better)
 {"op":"lead","id":"heart"}                                  one thing takes the board: it grows and glides to the middle (or "at"), and whatever it would cover steps aside to the nearest clear place.
-                                                            The one-move way to change what the room is looking at; "w" or "size" says how big. Works on a tucked thing too (it comes back out)
+                                                            The one-move way to change what the room is looking at; "w" or "size" says how big. Works on a tucked thing too (it comes back out):
+                                                            a structure the talk returns to comes back in one call, and {"op":"mark","on":"stair.s3","how":"ring"} says "we are here".
+                                                            While a large picture leads, later things take free room round it; they never land on it or shrink it
 {"op":"focus","id":"left"}   {"op":"focus"}                 dim everything but one thing; without an id, undo it
 {"op":"camera","to":"heart"}   {"op":"camera"}              the room's eye moves in on one thing (or a region "to":[x,y,w,h]) so that its detail fills the screen; with no "to", back out to the whole board
+{"op":"view","go":"down"}   {"op":"view","go":"right","by":0.5}    the board is a broad canvas and the room sees one board-sized frame of it: the frame glides a board (or "by" part of one)
+{"op":"view","to":"below right"}   {"op":"view","to":"a2"}     down, up, left or right, or "to" a region by its name, to the region a thing is in ("centre": true puts the thing in the middle),
+{"op":"view","to":"home"}   {"op":"view","to":"all"}       back "home", or pulls back to show every region in use at once ("dur" seconds for the glide). Regions are named from where the board began:
+                                                            home, below, right, below right, right 2, above, left. Everything works on the frame in view: where things go, free_room, the shelf, wipe,
+                                                            shed, tuck and lead; the other regions are left as they are. Each region keeps its own heading, which slides away with it. Arrows and marks
+                                                            reach across regions ({"op":"link",...,"follow":true} takes the view along the arrow). Pulled back, writing is drawn smaller in proportion
+                                                            (four regions: half size), so "all" is for seeing the shape of the whole, not for reading it. Replies say where the view is ("view")
 {"op":"look","name":"chalk"}                                the whole manner of the board: night | chalk | blueprint | paper | whiteboard | neon | storybook | kraft | lecture | tablet.
                                                             Each is a surface, a pen, a lettering, a box of colours and an attitude; LOOKS.md describes them and how to bend and mix them
                                                             ("surface":"#16181c", "ink", "font", "title_font"). Everything already drawn changes with it, in a slow dissolve
                                                             ("over": seconds; 0 is a cut).
 {"op":"look","toward":"chalk","mix":0.3}                    a lean: the look stays, and its surface, ink and colours go part of the way (0 to 1) to another look's. For a long talk
                                                             that travels from one manner to another without a join (LOOKS.md, "Let a long talk travel"). 1 is simply the other look
-{"op":"next","what":"the heart in section, large on the right, chambers named"}          (artist only) says what you are about to draw. Nothing is drawn; the scribe is told at once
-                                                            ("the_artist_is_drawing"), keeps that room clear and does not write your labels in the meantime
+{"op":"next","what":"the heart in section","at":"right","w":70,"labels":["SA node","AV node"]}     says what you are about to draw. Nothing is drawn. With "at" and "w" (and "h"),
+                                                            the board holds that room for about forty seconds: the other hand's things keep off it, and your next picture
+                                                            sent without "at" goes into it. The other hand is told what, where and which labels ("the_artist_is_drawing",
+                                                            or "the_scribe_is_drawing" when the scribe sends it)
 {"op":"ask","id":"w1","want":"US inflation 2019 to 2024 as a line chart, with the source","at":"right"}    a pencilled frame for the artist to fill (scribe only); rubbed out again if nothing has filled it in 45 s
 ```
 
@@ -119,12 +141,17 @@ A sketch is its own box, 100 wide and 60 tall (`"box":[100,40]` for another shap
         pose: stand | wave | point | cheer | shrug | think | walk | run | sit | carry | slump.  face: happy | sad | surprised | angry | flat | none.  "flip":true faces it left
 {"s":"bubble","p":[x, y, width],"t":"but who pays for it?","tail":[x,y]}           words in a balloon whose tail runs to the mouth at "tail".  "thought":true for a cloud of thought
 {"s":"plot","fn":"sin(x)*exp(-x/6)","x":[0,20],"p":[8,6,84,44],"axes":true}        a function of x drawn exactly, inside the rectangle p = [x,y,w,h].
-        fn uses x, numbers, + - * / ^ and sin cos tan exp log sqrt abs pow min max floor PI; "y":[low,high] fixes the range. A bell curve, decay, a wave, supply = 2x
-{"s":"ecg","p":[4,8,92,30],"beats":3}             a heart trace, beat by beat, inside p = [x,y,w,h].  "st": 0.6 (raised) or -0.5 (sunk),  "wide":true (broad QRS),  "t": -1 (T upside down) or 2 (tall),
-                                                  "p_wave":false (no P: a flat line between beats),  "p_wave":"inverted",  "retro":true (a small notch at the tail of each QRS: the P thrown backwards, pseudo r'),
-                                                  "fib":true (a wavering baseline, no P),  "irregular":true,  "flat":true (ends in a flat line),
-                                                  "pause_after":5 (after that many beats a pause),  "then":{"p_wave":true,"retro":false} (how the beats after the pause look).
-                                                  More beats in the same box is a faster heart: "beats":9 with "p_wave":false,"retro":true is a regular narrow tachycardia.
+        fn uses x, numbers, + - * / ^ and sin cos tan exp log sqrt abs pow min max floor PI; "y":[low,high] fixes the range. A bell curve, decay, a wave, supply = 2x.
+        "fill":"solid" (or "hatch") shades under the curve: the overlap of two bell curves is "min(exp(-(x-1)^2), exp(-(x+1)^2))" with a fill
+{"s":"ecg","p":[4,8,92,30],"beats":3}             a heart trace, beat by beat, inside p = [x,y,w,h], as a cardiologist would argue about it:
+        which lead: "lead":"V1"; several stacked: "leads":["II","III","aVF"]; the whole twelve: "leads":"12" (3 by 4, with "rhythm":"II" for the long strip beneath).
+        Each lead points the way the heart's "axis" makes it: normal | left | right | inferior | superior, or degrees.  "wide":true (broad QRS), "bbb":"left" | "right"
+        (the bundle-branch shapes: rsR' in V1 for right, a broad notched R in V6 for left, T waves against them).  "pvc":[3] makes the third beat ectopic: wide, no P,
+        T the other way, a pause after; "coupling":"short" | "long", "pvc_axis".  "st": 0.6 or -0.5,  "t": -1 or 2,  "p_wave":false | "inverted",  "retro":true,
+        "fib":true,  "irregular":true,  "flat":true.  A rhythm that changes part way: "change_after":4 (or "pause_after":5 for a pause first) with "then":{...} for the beats
+        after it ("then":{"fib":true,"irregular":true}, {"bbb":"left"}, {"rate":3}).  "rate": 1 is about 60 a minute, or give beats a minute ("rate":180);
+        a faster heart shows more beats in the same box. A complex keeps its real width whatever the rate, so "wide" at 180 fills half of each beat, as VT does,
+        with no P wave unless "p_wave" says so. In the twelve leads each column is the next stretch of the same rhythm, so ectopic beats and a change fall where they fall.
 ```
 
 Words written as shapes inside a sketch (`"s":"text"`) stay exactly where you put them, so leave a line's height between two of them; in an `art` the page moves a label off lines and off other labels for you. On any shape: `"c"` colour, `"w"` weight 0 to 3 (2 unless said), `"dash":true`, `"fill":"hatch"` or `"solid"` for closed shapes, `"label"` (words set beside the middle of a line or curve, inside a circle or box, under an outline), `"id"` so that it can be erased, marked, linked or redrawn later.
@@ -144,13 +171,13 @@ What makes a sketch read from the back of a room: a few big shapes that use the 
 Write the drawing as SVG and the pen draws it: every `path`, `line`, `polyline`, `polygon`, `rect`, `circle` and `ellipse` stroke by stroke **in the order you wrote it**, a little unevenly as a hand's line is, glowing as everything on the board does; `text` is lettered by hand. This is where the board can be beautiful: an organ with its vessels, a cell, a face, a ship under sail, a landscape, a machine in section, a scene from a story.
 
 - **Keep inside your own frame.** Anything drawn outside the `viewBox` hangs off the drawing where the page cannot keep it clear of other things: give the frame room for its labels.
-- **Name the parts and they stay yours to work with.** A group with an id (`<g id='av'> ... </g>`) is a part either hand can point at afterwards as `"heart.av"`: `mark` it (ring, underline, star), `link` an arrow or a label to it, `erase` it, or send a group with the same id again in a later `draw` and the new one takes the old one's place, redrawn where it was (a valve that closes, a wrong outline corrected, a number updated). An arrow is removed by `erase` with the link's own `id`.
+- **Name the parts and they stay yours to work with.** Anything with an id (`<g id='av'> ... </g>`, with or without words in it, `<text id='lbl'>`; in a sketch, a shape's `"id"`) is a part either hand can handle afterwards as `"heart.av"`: `mark` it, `link` to it, `move` it (glide, turn, grow), `edit` its words or colour, `erase` it, or send a group with the same id again in a later `draw` and the new one takes the old one's place. A part belongs to its drawing: two drawings may both have a `yr`, and a bare `"yr"` works only when one drawing has it (otherwise the reply asks which, and a name it does not know is answered with that drawing's parts). A group's `stroke` and `fill`, palette names included, reach everything inside it. The words in your drawing are listed to the other hand as its `labels`. An arrow is removed by `erase` with the link's own `id`.
 - **Simple first, then richer, in front of the room.** Send the outline in a few strokes now. On your next turns, `{"op":"draw","id":"heart","svg":"<svg viewBox='0 0 300 200'>...</svg>"}` adds to the same drawing in the same coordinates: the chambers, then the vessels, then shading, then what flows. A drawing that grows for a minute while the speaker talks is the best thing this board does.
 - Lines are the thing's colour unless you give `stroke`: any palette name, `ink`, `accent` (gold), `second` (sky), or a hex colour. `stroke-width` 3 is normal in a 300-wide drawing, 1.5 for fine detail, 5 for a bold outline; `stroke-dasharray='5 5'` for a hidden edge or a path not taken; `fill` tints a closed shape (it washes in after its outline; `fill-opacity` sets how strongly; `fill='bg'` hides what is behind). Text at `font-size` 13 to 18, a word or two.
 - Curves are what make it look drawn and not diagrammed: use `C` and `Q` in paths for anything organic. Hatching (a few short parallel strokes) shades a form. Overlap and scale give depth.
 - Well-formed: every tag closed, single quotes round attribute values, `and` not `&`. Up to 60,000 characters, though a turn that long arrives late; a drawing in three sends of 2,000 beats one of 6,000.
 - `data-t='1.5'` on an element sets when it starts, in seconds from the drawing's start (otherwise each waits for the one before). `data-quick='1'` on a group draws its shapes all at once. `data-end='6'` takes an element away after six seconds (a flash, a thought).
-- **Moving parts:** wrap them in `<g id='arm'>` and add `"animate":[{"id":"arm","rotate":[0,40],"about":[150,120],"dur":1.2}]`; also `"move":[dx,dy]` and `"scale":[1,1.4]`, in drawing units. It goes there and back unless `"loop":false` (once, and it stays where it ended: a strip sliding round to its new place) or `true` (round and round). A later `draw` into the same drawing can carry `animate` too. `"snap":true` hesitates then jumps. Or on the group itself, `<g data-swing='15' data-about='150,40' data-dur='0.8'>` rocks it fifteen degrees each way about that point: a pendulum, a tail, a flag, a valve.
+- **Moving parts:** wrap them in `<g id='arm'>` and add `"animate":[{"id":"arm","rotate":[0,40],"about":[150,120],"dur":1.2}]`; also `"move":[dx,dy]` and `"scale":[1,1.4]`, in drawing units. It goes there and back unless `"loop":false` (once, and it stays where it ended: a strip sliding round to its new place) or `true` (round and round). A later `draw` into the same drawing can carry `animate` alone, to set a part going. `"snap":true` hesitates then jumps. Or on the group itself, `<g data-swing='15' data-about='150,40' data-dur='0.8'>` rocks it fifteen degrees each way about that point: a pendulum, a tail, a flag, a valve.
 - **Ready-made components**, written inside the SVG as `<part name='spring' from='160,150' to='160,196'/>` (points are `'x,y'`; all take `color`; give one an `id` to animate it):
 
 | Part | Attributes |
@@ -188,6 +215,20 @@ On the model: `"spin"` seconds for a whole turn (16; `0` holds it still), `"rock
 
 `{"kind":"image","q":"..."}` shows the lead picture of the Wikipedia article that best matches, without anyone having seen it; that is right for a named place, building, person long dead, object, animal, painting. When what is wanted is specific (a labelled diagram, one particular view), fetch it first and look: `tools/picture.sh "Electrical conduction system of the heart"` prints `{"found":true,"file":"/…/pictures/p-….png","src":"pic/p-….png","what":"article title","credit":"…","others":[…]}`; Read the `file`, and if it is the right thing, show it with `"src"` and `"credit"` as given (a second argument `1`, `2` tries the next best article). Pictures come only from Wikipedia and Wikimedia.
 
-## References
+## References: the speaker's own material
 
-If the first reply has `references`, the speaker left material for this talk: decks (each page with a line of what it says) and notes. A page can be shown as it is (`{"kind":"image","ref":"deck","page":4}`) when the speaker reaches what it shows; what the notes and pages say may be used as fact, with the deck's name as the source. A page is not shown merely because it exists.
+His words: "it also should be able to draw on existing resources. So like if somebody could have their slide deck, they'd give it to it in some way, or it could be made available in some folders ... here are some slide decks which have some relevant thing, maybe some relevant images, maybe some relevant diagrams, and or a paper or whatever, and that way ... if it deems relevant, it could pull something from them, like, oh, we need to pull this case slide, I'm going to pull this one, and oh, this one for me needs to be like very similar to how it was in the slide deck, or it could be refactored in a different way ... or I can just take this image and use it in my style".
+
+If the first reply has `references`, the speaker left material for this talk: decks, papers, pictures, notes. Each page comes with what it says, how it `looks` (`words`, `words and a picture`, `mostly a picture`: a rough guess from the page, not a reading of it) and its picture on disk (the deck's `page_images` folder and the page's `img`), which you can Read to see it before deciding anything. The list comes once; `{"op":"refs"}` in a turn (or `turn.sh NAME ROLE refs`) brings it again, and `"deck"` on that op brings one deck. Material put in while the talk runs arrives once as `references_new`. A file that could not be turned into pages (a Keynote or PowerPoint file with no converter on the Mac) is listed with `unread` and whatever words could be read from it.
+
+Three ways to use a page, all yours to choose or not:
+
+```
+{"op":"add","kind":"image","id":"r1","ref":"avnrt-rounds","page":4}                              the page as it is, framed, its deck's name and page beneath
+{"op":"add","kind":"image","id":"r2","ref":"avnrt-rounds","page":4,"crop":[0.47,0.18,0.47,0.75]}  one region of it: [x, y, w, h] as fractions of the page (0 to 1, from its top left),
+                                                                                                 for one photograph, one figure, one table out of a busy slide. Read the page first to see where it lies
+(no op)                                                                                          look at it (Read the page image) and draw it again yourself, in the board's look: the same diagram
+                                                                                                 made simpler, larger, labelled for this room, moving; with the deck's name as a `cite` if it is theirs
+```
+
+`swap` works with `ref` too (a rough sketch giving way to the speaker's own figure). What the notes and pages say may be used as fact, with the deck's name as the source. A page is not shown merely because it exists: it is there for the moment it is the best thing to show, and a slide put up whole is a slide again, which this board is not, unless the speaker is plainly talking to it ("this is the case I mentioned").

@@ -7,7 +7,7 @@
 D="$(cd "$(dirname "$0")/.." && pwd)"; N="${1:-CX}"; ROLE="${2:-scribe}"; PORT="${SLIDES_PORT:-8830}"
 if [ "$ROLE" = artist ]; then
   READ="$D/ARTIST.md, $D/SCRIBE.md, $D/BOARD.md and $D/LOOKS.md"; BRIEF="ARTIST.md"; ARG=" artist"
-  EXTRA="To look at the board you have drawn, run SLIDES_PORT=$PORT $D/tools/see.sh $N and open the picture it names with your image viewer."
+  EXTRA="tools/see.sh cannot run in your sandbox: skip it, and judge the board from board, free_room and look_again in the replies."
 else
   READ="$D/SCRIBE.md, $D/BOARD.md and $D/LOOKS.md"; BRIEF="SCRIBE.md"; ARG=""; EXTRA=""
 fi
@@ -18,4 +18,8 @@ SLIDES_PORT=$PORT $D/tools/turn.sh $N$ARG <<'J'
 J
 
 Each turn: read the JSON reply, decide quickly, send the next command. An empty list only when there is truly nothing to add. Write nothing between turns; speed matters. Do not edit any files. $EXTRA Stop when a reply has \"stop\": true, then give the three-line report $BRIEF asks for."
-exec "${CODEX:-codex}" exec --skip-git-repo-check -s workspace-write ${CODEX_MODEL:+-m "$CODEX_MODEL"} -c model_reasoning_effort="\"${CODEX_EFFORT:-low}\"" -c sandbox_workspace_write.network_access=true -C "$D" "$P" < /dev/null
+APP=/Applications/Codex.app/Contents/Resources/codex-cli/bin/codex   # the Codex app's own copy, used when codex is not on the PATH
+CX="${CODEX:-codex}"; [ -z "$CODEX" ] && ! command -v codex >/dev/null 2>&1 && [ -x "$APP" ] && CX="$APP"
+command -v "$CX" >/dev/null 2>&1 || { echo "codex.sh: the Codex command-line tool is not on this Mac ($CX). Install it (npm install -g @openai/codex), sign in with: codex login, or set CODEX=/path/to/codex" >&2; exit 1; }
+curl -s -m 3 127.0.0.1:$PORT/state >/dev/null || { echo "codex.sh: no board on port $PORT: start the server first (./start.sh, or python3 server.py $PORT)" >&2; exit 1; }
+exec "$CX" exec --skip-git-repo-check -s workspace-write ${CODEX_MODEL:+-m "$CODEX_MODEL"} -c model_reasoning_effort="\"${CODEX_EFFORT:-low}\"" -c sandbox_workspace_write.network_access=true -C "$D" "$P" < /dev/null

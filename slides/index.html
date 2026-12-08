@@ -147,12 +147,14 @@ body { background: radial-gradient(120% 90% at 50% 40%, var(--bg2), var(--bg) 70
 .slide.free .flow { container-type: size; display: block; position: relative; }
 .slide.free .col { display: none !important; }
 .canvas { position: absolute; inset: 0; margin: auto; width: min(100cqw, 100cqh * 16 / 9); height: min(100cqh, 100cqw * 9 / 16); container-type: size; transform-origin: 0 0; transition: transform 1.2s cubic-bezier(.45, 0, .2, 1); }
-.canvas > .thing { position: absolute; font-size: calc(2.18cqw * var(--tk, 1) * var(--fk, 1)); color: var(--ink); transition: left .7s cubic-bezier(.3, .1, .2, 1), top .7s cubic-bezier(.3, .1, .2, 1), width .7s cubic-bezier(.3, .1, .2, 1), --tk .7s cubic-bezier(.3, .1, .2, 1), opacity .4s, filter .4s; }
+.canvas > .thing { position: absolute; font-size: calc(2.18cqw * var(--tk, 1) * var(--fk, 1)); color: var(--ink); transition: left .7s cubic-bezier(.3, .1, .2, 1), top .7s cubic-bezier(.3, .1, .2, 1), width .7s cubic-bezier(.3, .1, .2, 1), --tk .7s cubic-bezier(.3, .1, .2, 1), rotate .9s cubic-bezier(.3, .1, .2, 1), opacity .4s, filter .4s; }
 .canvas > .thing.still, .canvas.still { transition: none !important; }
 .canvas > .text, .canvas > .formula, .canvas > .quote { color: var(--c); }
 .canvas > .thing.tucked { opacity: .85; }
 .canvas > .ink { left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
 .canvas > .ink figure, .canvas > .ink svg.sk { width: 100%; height: 100%; }
+.canvas > .ink svg.sk { overflow: visible; }
+.slide.wide header { opacity: 0; transition: opacity .6s; }
 .canvas > .ink figcaption { display: none; }
 .canvas svg.sk { width: 100%; max-height: none; }
 .canvas .image { align-self: auto; } .canvas .image figure { align-items: stretch; } .canvas .image .frame { box-sizing: border-box; aspect-ratio: 1.4; } .canvas .image img { width: 100%; height: 100%; object-fit: cover; }
@@ -316,7 +318,7 @@ body.paper #go { color: #b07d0a; }
   <button id="go">start<svg id="ring"></svg></button>
   <input id="brief" placeholder="a word to the scribe, if you like: who is listening, how formal" autocomplete="off" maxlength="300">
   <div id="more"><a id="show">just show the board</a><a id="demo">watch a demo</a><a id="paper">look: night</a><a id="capt">words shown: on</a></div>
-  <div id="keys">space pauses listening · t types a line · s shows the status · m turns small sounds on · ← → looks back · f full screen · p changes the look · n starts a new talk</div>
+  <div id="keys">space pauses listening · l listens live (spends credits) · t types a line · s shows the status · m turns small sounds on · ← → looks back · f full screen · p changes the look · n starts a new talk</div>
 </div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <filter id="hand-night" x="-8%" y="-8%" width="116%" height="116%"><feTurbulence type="fractalNoise" baseFrequency=".03" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3.2" xChannelSelector="R" yChannelSelector="G" result="d"/><feGaussianBlur in="d" stdDeviation="2.6" result="b"/><feComponentTransfer in="b" result="g"><feFuncA type="linear" slope=".45"/></feComponentTransfer><feMerge><feMergeNode in="g"/><feMergeNode in="d"/></feMerge></filter>
@@ -341,7 +343,9 @@ body.paper #go { color: #b07d0a; }
   const Q = new URLSearchParams(location.search), $ = id => document.getElementById(id);
   const L = { on: false, sid: '', seq: 0, rec: null, how: '', last: '', lastSent: 0, capOn: Q.get('cap') !== '0', demo: false, hearingAt: 0, lastOp: 0, t0: 0, pid: Math.random().toString(36).slice(2, 12), small: Math.min(innerWidth, innerHeight) < 520, st: {}, cap: -1, heardAt: 0, heardText: '', audioAt: 0, soundAt: 0, micLabel: '', connBad: 0, finalAt: 0, lag: 0, trouble: '', started: false, wantMic: Q.get('mic') !== '0', auto: Q.get('go') === '1' || Q.get('see') === '1', noteWas: '' };
   const LOCAL = ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname), SEE = Q.get('see') === '1';
-  const post = (path, body) => fetch(path, { method: 'POST', body: JSON.stringify(body) }).then(r => r.json()).catch(() => ({})).then(r => { if (path === 'ear' && r && 'ear' in r) { L.st = r; hud(); } return r; });
+  const post = (path, body) => { if (path === 'ear' && !body.off) L.claimed = false; return fetch(path, { method: 'POST', body: JSON.stringify(body) }).then(r => r.json()).catch(() => ({})).then(r => { if (path === 'ear' && r && 'ear' in r) { L.st = r; if (r.ear === 'here') L.claimed = true; hud(); } return r; }); };
+  const other = st => st && st.ear === 'other' && L.claimed !== false;
+  addEventListener('pagehide', () => { if (L.on && navigator.sendBeacon) navigator.sendBeacon('ear', JSON.stringify({ pid: L.pid, off: true })); });
   const look0 = Q.get('look') || (Q.get('paper') === '1' ? 'paper' : null); L.pinned = !!look0 && BOARD.LOOKS.includes(look0); if (L.pinned) BOARD.setTheme(look0);   /* a look he chose stays; otherwise the scribe may choose one for the talk */
   const HEX = /^#[0-9a-f]{6}$/i, shade = (h, k) => '#' + [1, 3, 5].map(i => Math.max(0, Math.min(255, Math.round(parseInt(h.substr(i, 2), 16) * k + (k > 1 ? 18 : 0)))).toString(16).padStart(2, '0')).join('');
   const LVARS = ['--bg', '--bg2', '--ink', '--soft', '--faint'], lookVars = k => { const b = document.body, was = b.className; for (const q of BOARD.LOOKS) b.classList.toggle(q, q === k); const cs = getComputedStyle(b), r = LVARS.map(v => cs.getPropertyValue(v).trim()); b.className = was; return r; };
@@ -370,14 +374,15 @@ body.paper #go { color: #b07d0a; }
 
   // ---- words to the server
   /* one page is the talk's ear: the server drops speech from any other, and says so, and then this page stops listening by itself */
-  function say(text, final, typed) { text = text.trim(); if (!text && !final) return; caption(text); const t = performance.now(); if (text) { L.heardAt = t; L.heardText = text; } const send = b => post('say', Object.assign({ pid: L.pid, how: L.how, typed: !!typed }, b)).then(r => { if (r.ear === 'other' && !typed) hush(); });
+  function say(text, final, typed) { text = text.trim(); if (!text && !final) return; caption(text); const t = performance.now(); if (text) { L.heardAt = t; L.heardText = text; } const send = b => post('say', Object.assign({ pid: L.pid, how: L.how, typed: !!typed, claim: L.on && L.claimed === false }, b)).then(r => { if (other(r) && !typed) hush(); });
     if (final) { L.last = ''; if (text) L.finalAt = t; send({ text, final: true }); return; } if (text !== L.last && t - L.lastSent > 650) { L.last = text; L.lastSent = t; send({ text, final: false }); } }
-  function hush() { if (!L.on) return; L.on = false; if (L.how === 'browser' && L.rec) { try { L.rec.stop(); } catch (e) {} } hud(); }
+  function hush() { if (!L.on) return; L.on = false; if ((L.how === 'browser' || L.how === 'live') && L.rec) { try { L.rec.stop(); } catch (e) {} } hud(); }
   function micName() { try { navigator.mediaDevices.enumerateDevices().then(ds => { const a = ds.filter(d => d.kind === 'audioinput' && d.label), d = a.find(d => d.deviceId === 'default') || a[0]; if (d) L.micLabel = d.label.replace(/^Default - /, ''); }).catch(() => {}); } catch (e) {} }
 
   // ---- listening: the browser's own speech recognition where it has one (words arrive as they are spoken); else short recordings sent to be written down
   function listen() {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!L.noLive && (Q.get('stt') === 'live' || L.wantLive)) return live();
     if (Q.get('stt') === 'record') return record();
     if (!SR) { L.on = false; L.trouble = 'nosr'; return hud(); }     /* the other way (record) spends credits, so it is never begun unasked: r asks for it */
     const rec = new SR(); L.rec = rec; L.how = 'browser'; L.trouble = ''; rec.continuous = true; rec.interimResults = true; rec.lang = Q.get('lang') || navigator.language || 'en-US'; let fails = 0, began = 0;
@@ -388,6 +393,12 @@ body.paper #go { color: #b07d0a; }
     rec.onend = () => { if (!L.on || L.rec !== rec) return; if (performance.now() - began < 700) fails++; if (fails > 8) L.trouble = L.trouble || 'net'; setTimeout(() => { if (L.on && L.rec === rec) { try { rec.start(); } catch (e) {} } }, fails > 8 ? 3000 : 180); hud(); };
     try { rec.start(); } catch (e) { L.trouble = 'nosr'; L.on = false; } hud();
   }
+  /* live transcription (ElevenLabs, or OpenAI with ?engine=openai): only when asked, ?stt=live or the l key, since it spends credits. The code is in stt.js, loaded only then; words still go through say(), how 'live'. It falls back to the browser's own recogniser by itself */
+  const liveLoad = () => window.STT ? Promise.resolve(window.STT) : new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'stt.js'; sc.onload = () => res(window.STT); sc.onerror = rej; document.head.appendChild(sc); });
+  function live() { L.how = 'live'; if (['nosr', 'net', 'lang'].includes(L.trouble)) L.trouble = ''; const back = () => { L.rec = null; L.how = ''; L.noLive = true; L.wantLive = false; if (L.on) listen(); hud(); };
+    liveLoad().then(S => S.start({ L, say, hud, Q, $, fallback: back })).catch(back); hud(); }
+  function liveToggle() { const was = L.rec; L.rec = null; if (L.how === 'live') { if (window.STT) STT.stop(); L.how = ''; L.wantLive = false; L.noLive = true; } else { L.wantLive = true; L.noLive = false; try { was && (was.abort ? was.abort() : was.stop()); } catch (e) {} }
+    L.how = L.wantLive ? 'live' : ''; L.on = true; post('ear', { pid: L.pid, how: L.wantLive ? 'live' : 'browser' }); listen(); hud(); }
   async function record() {   // the other way: the microphone recorded in pieces that end when he pauses, each sent to be written down (ElevenLabs, a few credits a minute)
     L.how = 'record'; L.trouble = ''; if (L.rec && L.rec.stop) { try { L.rec.stop(); } catch (e) {} } L.rec = null;
     try {
@@ -402,7 +413,7 @@ body.paper #go { color: #b07d0a; }
     } catch (e) { L.on = false; L.trouble = (e && e.name === 'NotAllowedError') ? 'blocked' : 'nomic'; hud(); }
   }
   /* to listen here is to become the talk's ear: whichever screen was listening before stops by itself */
-  function pause(on) { L.on = on; if (on) { if (!['nosr', 'nostt'].includes(L.trouble)) L.trouble = ''; post('ear', { pid: L.pid, how: L.how || 'browser' }); if (L.how === 'browser' && L.rec) { try { L.rec.start(); } catch (e) {} } else if (!L.rec) listen(); } else { if (L.rec && L.how === 'browser') { try { L.rec.stop(); } catch (e) {} } post('ear', { pid: L.pid, off: true }); } hud(); }
+  function pause(on) { L.on = on; if (on) { if (!['nosr', 'nostt'].includes(L.trouble)) L.trouble = ''; post('ear', { pid: L.pid, how: L.how || 'browser' }); if ((L.how === 'browser' || L.how === 'live') && L.rec) { try { L.rec.start(); } catch (e) {} } else if (!L.rec) listen(); } else { if (L.rec && (L.how === 'browser' || L.how === 'live')) { try { L.rec.stop(); } catch (e) {} } post('ear', { pid: L.pid, off: true }); } hud(); }
 
   // ---- is it working? One small light, and plain words for what is wrong and what to do about it
   function trouble() { const now = performance.now(), st = L.st, T = L.trouble;
@@ -422,7 +433,7 @@ body.paper #go { color: #b07d0a; }
     if (tr || $('who').textContent) $('hud').style.opacity = 1; const big = tr && !L.auto && (tr[2] || !L.lastOp) ? tr[1] : ''; if (big !== L.noteWas) { note(big); L.noteWas = big; }
     const b = $('bar').firstChild; b.textContent = L.on ? 'pause listening' : 'listen here'; return tr; }
   function panel() { const tr = hud(), p = $('panel'); if (getComputedStyle(p).display === 'none') return; const now = performance.now(), st = L.st, ago = t => Math.max(0, Math.round((now - t) / 1000)) + ' s ago';
-    const rows = [['listening', L.on ? (L.how === 'record' ? 'here, written down by the Mac (ElevenLabs)' : 'here, written down by the browser as you speak') : st.ear === 'other' ? 'on another screen' : L.started ? 'paused' : 'not started yet'],
+    const rows = [['listening', L.on ? (L.how === 'record' ? 'here, written down by the Mac (ElevenLabs)' : L.how === 'live' ? 'here, written down live by ' + ((window.STT && STT.name()) || 'the service') + ' (spends credits; l goes back to the browser)' : 'here, written down by the browser as you speak') : st.ear === 'other' ? 'on another screen' : L.started ? 'paused' : 'not started yet'],
       ['microphone', L.on ? (L.micLabel || "the browser's own choice") : st.ear === 'other' ? "the other screen's" : 'not in use here'],
       ['last heard', L.heardText ? '\u201c' + L.heardText.split(/\s+/).slice(-9).join(' ') + '\u201d  ' + ago(L.heardAt) : 'nothing yet'],
       ['the scribe', st.scribe ? 'at the board' : 'not here yet'], ['the artist', st.artist ? 'at the board' : 'not here yet'],
@@ -436,9 +447,9 @@ body.paper #go { color: #b07d0a; }
     while (!L.demo) {
       try {
         const r = await (await fetch('feed?after=' + L.seq + '&sid=' + encodeURIComponent(L.sid) + (SEE ? '' : '&pid=' + L.pid + '&cap=' + L.cap + (L.small ? '&small=1' : '')))).json(); L.connBad = 0;
-        if (r.status) { L.st = r.status; L.cap = r.cap; if (r.status.ear === 'other' && L.on) hush(); if (r.hearing && r.hearing !== L.heardText && r.status.ear !== 'here') { caption(r.hearing); L.heardAt = performance.now(); L.heardText = r.hearing; } }
-        if (r.sid !== L.sid) { L.sid = r.sid; L.seq = 0; BOARD.reset(); BOARD.quickly(() => { for (const f of r.ops) BOARD.apply(f.op); }); BOARD.fit(); }
-        else for (const f of r.ops) { BOARD.apply(f.op); L.lastOp = performance.now(); if (L.finalAt) { L.lag = L.lag ? L.lag * .6 + (L.lastOp - L.finalAt) * .4 : L.lastOp - L.finalAt; L.finalAt = 0; } }
+        if (r.status) { L.st = r.status; L.cap = r.cap; if (other(r.status) && L.on) hush(); if (r.hearing && r.hearing !== L.heardText && r.status.ear !== 'here') { caption(r.hearing); L.heardAt = performance.now(); L.heardText = r.hearing; } }
+        if (r.sid !== L.sid) { L.sid = r.sid; L.seq = 0; BOARD.reset(); BOARD.quickly(() => { for (const f of r.ops) BOARD.apply(f.op, f.by); }); BOARD.fit(); }
+        else for (const f of r.ops) { BOARD.apply(f.op, f.by); L.lastOp = performance.now(); if (L.finalAt) { L.lag = L.lag ? L.lag * .6 + (L.lastOp - L.finalAt) * .4 : L.lastOp - L.finalAt; L.finalAt = 0; } }
         L.seq = r.seq; if (!r.status) L.st = { scribe: r.scribe };
       } catch (e) { L.connBad = L.connBad || performance.now(); await new Promise(r => setTimeout(r, 1200)); }
     }
@@ -472,6 +483,7 @@ body.paper #go { color: #b07d0a; }
     if (e.key === ' ') { e.preventDefault(); pause(!L.on); } else if (e.key === 't' || e.key === '/') { e.preventDefault(); type.style.display = 'block'; type.focus(); }
     else if (e.key === 'ArrowLeft' || e.key === 'PageUp') BOARD.peek(-1); else if (e.key === 'ArrowRight' || e.key === 'PageDown') BOARD.peek(1); else if (e.key === 'f') full();
     else if (e.key === 's' || e.key === '?') { $('panel').classList.toggle('open'); panel(); } else if (e.key === 'r' && LOCAL && !L.demo && ['nosr', 'net', 'lang'].includes(L.trouble)) { L.on = true; post('ear', { pid: L.pid, how: 'record' }); record(); }
+    else if (e.key === 'l' && !L.demo) liveToggle();
     else if (e.key === 'm') { L.sound = !L.sound; BOARD.sound(L.sound); note(L.sound ? 'sound on' : 'sound off'); setTimeout(() => { note(L.noteWas || ''); }, 1400); }
     else if (e.key === 'c') { L.capOn = !L.capOn; if (!L.capOn) $('cap').classList.add('off'); } else if (e.key === 'n' && !L.demo) post('new', {});
     else if (e.key === 'p') lookNext();

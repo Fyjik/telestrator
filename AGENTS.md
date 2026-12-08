@@ -35,11 +35,11 @@ The command waits until the speaker has said something new, then prints JSON: th
 echo '[{"op":"add","kind":"text","id":"t1","text":"longitude is time","at":"centre","size":"large"}]' | slides/tools/turn.sh NAME
 ```
 
-Stop when a reply contains `"stop": true`.
+Stop when a reply contains `"stop": true`. Besides the words, a reply may carry thoughts to weigh: what the other agent has just drawn (`drawn_by_others`, compact: a drawing's named parts and labels, not its SVG), what it is about to draw and the room it is keeping (`the_artist_is_drawing`, `the_scribe_has_begun`), what of yours has stood longest (`yours_standing_longest`), free room, overlaps the page can see (`look_again`), and, before anyone speaks, `no_talk_yet`. Warnings say plainly when an operation could not be drawn and why.
 
-**The artist** (slower and more careful: free-hand drawings, accurate diagrams, real figures and photographs, the look and composition of the whole board). Read `slides/ARTIST.md` and the same three files, then loop on `slides/tools/turn.sh NAME artist` in the same way. It can look at its own board (`slides/tools/see.sh NAME` saves a picture and prints its path) and fetch a real photograph (`slides/tools/picture.sh`).
+**The artist** (slower and more careful: free-hand drawings, accurate diagrams, real figures and photographs, the look and composition of the whole board). Read `slides/ARTIST.md` and the same three files, then loop on `slides/tools/turn.sh NAME artist` in the same way. It can look at its own board (`slides/tools/see.sh NAME` saves a picture and prints its path) and fetch a real photograph (`slides/tools/picture.sh`). Before a big drawing it can say what is coming and where (`{"op":"next","what":...,"at":"right","w":70,"labels":[...]}`): the board keeps that room clear for about forty seconds and the scribe is told.
 
-The server does not restrict operations by role, so a single operative can run a short talk alone as the scribe, using every operation in `BOARD.md`; two are better because the fast one keeps up with the voice while the careful one draws.
+The server does not restrict operations by role, so a single operative can run a short talk alone as the scribe, using every operation in `BOARD.md`; two are better because the fast one keeps up with the voice while the careful one draws. Three things in `BOARD.md` are worth knowing early: a named part of a drawing is addressed as `"DRAWING.PART"` and can be moved, turned, reworded or erased on its own; `{"op":"shed","older":60}` rubs out your own writing that has stood a minute; and if the speaker left material in `slides/refs/`, the first reply lists it (`references`), each page with its text and the path of its picture, and `turn.sh NAME ROLE refs` lists it again.
 
 ## Being an operative for Telestrator (the glasses)
 
@@ -54,7 +54,7 @@ A watcher must be able to **look at an image file**; everything else is text.
 
 ## Practising without a person
 
-- Slides: `slides/tools/rehearse.sh TALK NAME [seconds]` plays `slides/talks/TALK.txt` to the board at speaking pace, lower-cased and unpunctuated as speech recognition delivers it, films the board (`slides/shots/NAME-sheet-N.png`) and counts overlaps. Write your own talk into `slides/talks/` (that folder is not in the repository: talks are the speaker's words).
+- Slides: start a fresh server for each talk, then `slides/tools/rehearse.sh TALK NAME [seconds]`: it waits for both operatives, clears the board, plays `slides/talks/TALK.txt` at speaking pace, lower-cased and unpunctuated as speech recognition delivers it, films the board until the talk is stopped (`slides/shots/NAME-sheet-N.png`; `SHOTS=12,40` keeps full frames) and counts overlaps and writing too small for a room. Start it in the background before the operatives, so that neither waits on the other. Write your own talk into `slides/talks/` (that folder is not in the repository: talks are the speaker's words).
 - Glasses: `tools/rehearse.py LOOK ...` replays stored looks to a watcher on a staging server; `tools/see.cjs LOOK` films the answer. Stored looks are private pictures and are not in the repository, so you will need to make your own by using the page once (it also runs in an ordinary browser window with a webcam).
 
 ## Running the operatives from a command line
@@ -64,9 +64,9 @@ The project was built with Claude Code, whose sessions start the operatives as b
 ## Things to change when you move it
 
 - The briefs and a few tools contain the absolute path of the machine this was built on (`/Users/hemanthasirvatham/Claude/telestrator`). Replace it with your own.
-- Voices need an ElevenLabs key in `elevenlabs.key` (never commit it). Without one the Mac's `say` is used. Slides needs no key: the browser does the listening.
-- `/turn`, `/next`, `/draw`, `/state`, `/stop` and the other operative endpoints answer only to the machine the server runs on. Keep it that way: they are how the board and the room are drawn on.
-- What is deliberately not in the repository: pictures, recordings, transcripts, talks, session records, the journal, the key and the live link.
+- Voices need an ElevenLabs key in `elevenlabs.key` (never commit it). Without one the Mac's `say` is used. Slides needs no key: the browser does the listening. Its optional live transcription uses the same ElevenLabs key, or an OpenAI key in `openai.key` (both git-ignored); the server mints a short-lived token per session and never hands out a key.
+- `/turn`, `/next`, `/draw`, `/state`, `/stop` and the other operative endpoints answer only to the machine the server runs on. Keep it that way: they are how the board and the room are drawn on. The two endpoints that spend credits (`/stt`, `/sttlive`) are local too unless switched on (`SLIDES_STT_ANYWHERE`, `SLIDES_STT_PUBLIC=1`).
+- What is deliberately not in the repository: pictures, recordings, transcripts, talks, reference material, session records, the journal, the keys and the live link.
 
 ## Where to read next
 
@@ -76,7 +76,7 @@ The project was built with Claude Code, whose sessions start the operatives as b
 
 ## Tested with Codex
 
-8 Dec 2026, on a Mac, with the Codex CLI at low reasoning effort. Two helper scripts put a Codex agent in an operative's seat with one command (set `CODEX=/path/to/codex` if it is not on the PATH):
+8 Dec 2026, on a Mac, with the Codex CLI at low reasoning effort. Two helper scripts put a Codex agent in an operative's seat with one command. They use `codex` from the PATH, or else the copy inside the Codex app (`/Applications/Codex.app/Contents/Resources/codex-cli/bin/codex`); `CODEX=/path/to/codex` overrides both, `CODEX_MODEL` and `CODEX_EFFORT` choose the model and effort, and each script stops with a plain message if the tool or the server is missing:
 
 ```
 slides/tools/codex.sh CS            # the Slides scribe        (SLIDES_PORT=8831 for a second board)
@@ -84,10 +84,10 @@ slides/tools/codex.sh CA artist     # the Slides artist, in another terminal
 tools/codex-watcher.sh CW           # a watcher for the glasses (TELE_PORT, TELE_DIR for the staging copy)
 ```
 
-What happened in three runs, each with a written talk or stored looks replayed at real pace:
+What happened in three runs, each with a written talk or stored looks replayed at real pace (these were before the changes of 8 Dec afternoon; a fresh check of both Slides seats on the current code is under way):
 
 - **Scribe alone** (a three-minute lesson on completing the square): 41 turns, median 3.5 s a turn, 30 operations, a clean and correct board with no overlaps. About 63,000 tokens.
 - **Scribe and artist together** (a three-minute talk on the nerve impulse): the scribe took 51 turns at a median of 2.1 s, the artist 12 turns at 5.3 s; between them a labelled voltage trace, an animated axon with channels and a travelling impulse, and two spike trains. About 47,000 and 59,000 tokens. One pair of the scribe's own labels sat on each other; nothing else did.
 - **Watcher** (two stored looks, each a photograph with a spoken question): first words went out 6.9 s and 4.9 s after the look, the rest by 19 s, three things drawn for each, no warnings from `draw.sh`. About 84,000 tokens, most of it reading the kit.
 
-Things a Codex operative should know: the sandbox must have network access (the scripts switch it on), because the tools talk to the server on 127.0.0.1; `slides/tools/see.sh` (a screenshot of the board) starts a browser and does not run inside the default sandbox, so the artist works without it unless you run with a looser sandbox; write powers as `x^2` or `x²`, both are set properly; a look's picture has to be opened with the agent's image viewer before answering.
+Things a Codex operative should know: the sandbox must have network access (the scripts switch it on), because the tools talk to the server on 127.0.0.1; `slides/tools/see.sh` (a screenshot of the board) starts a browser and does not run inside the default sandbox, so a Codex artist is told to skip it and judge the board from the replies (`board`, `free_room`, `look_again`), which carry everything a hand needs; write powers as `x^2` or `x²`, both are set properly; a look's picture, or a page of the speaker's material, has to be opened with the agent's image viewer before it is used.

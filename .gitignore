@@ -36,3 +36,6 @@ slides/talks/
 slides/refs/
 slides/demos/private-*
 docs/send/
+
+# a key for OpenAI realtime transcription, if one is ever put here
+openai.key

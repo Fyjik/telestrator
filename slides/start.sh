@@ -2,7 +2,7 @@
 # Starts the live slides: the server on this Mac (http://127.0.0.1:8830, the address to open on the laptop that presents).
 #   ./start.sh          the server only
 #   ./start.sh link     also a public link (for a phone, or a screen that is not this Mac); printed and kept in link.txt
-# The scribe is not started here: a Claude session starts it (see CLAUDE.md in the folder above, "Live slides").
+# The hands are not started here: a Claude session starts them (see CLAUDE.md in the folder above, "Telestrator Slides").
 cd "$(dirname "$0")" || exit 1
 pgrep -f "slides/server.py" > /dev/null || (nohup python3 "$PWD/server.py" > server.log 2>&1 &)
 n=0; while [ $n -lt 20 ] && ! curl -s -m 2 http://127.0.0.1:8830/state > /dev/null; do sleep 0.5; n=$((n + 1)); done
