@@ -845,7 +845,7 @@ def turn(b):
             if sl1.get('fresh_words') is None: sl1['fresh_at'], sl1['fresh_words'] = sl1.get('fresh_at') or time.time(), S['heard_words']
             if not sl1.get('said_stood') and time.time() - sl1['fresh_at'] > 140 and S['heard_words'] - sl1['fresh_words'] > 240:
                 sl1['said_stood'] = True
-                out['this_board_has_stood'] = 'this board has stood for %d minutes and about %d words. If the talk has turned (a digression, a new part), it may deserve a board of its own: {"op":"slide","title":...} keeps this one whole and {"op":"show","slide":%d} brings it back when the speaker returns to it; or redraw the picture that has led for so long. If the talk is still on this board\'s subject, leave it. Yours to judge' % (round((time.time() - sl1['fresh_at']) / 60), S['heard_words'] - sl1['fresh_words'], S['cur'] + 1)
+                out['this_board_has_stood'] = 'this board has stood for %d minutes and about %d words. If the talk has turned (a digression, a new part), you might give it a board of its own: {"op":"slide","title":...} keeps this one whole and {"op":"show","slide":%d} brings it back when the speaker returns to it; or redraw the picture that has led for so long. If the talk is still on this board\'s subject, leave it. Only a thought; you are the one listening' % (round((time.time() - sl1['fresh_at']) / 60), S['heard_words'] - sl1['fresh_words'], S['cur'] + 1)
         idea = idea_for(S['slides'][S['cur']], a['role']) if a['role'] in ('scribe', 'aide') else None
         if idea:
             out['an_idea_for_this_board'] = idea + '  (one thought at random, to take or leave)'
