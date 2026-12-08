@@ -358,6 +358,7 @@ def tidy(op, by):
         sl['title'] = clip(o.get('title', ''), 80)
         sl['gen'] += 1
         sl['idea'] = {}
+        sl['fresh_at'], sl['fresh_words'], sl['said_stood'] = time.time(), None, False
         o['keep'] = keep
         o.pop('drop', None)
         S['page']['used'] = 0
@@ -394,6 +395,7 @@ def tidy(op, by):
         if not isinstance(n, int) or not 1 <= n <= len(S['slides']):
             return None, 'show needs a slide number from 1 to %d' % len(S['slides'])
         S['cur'] = n - 1
+        S['slides'][S['cur']].update(fresh_at=time.time(), fresh_words=None, said_stood=False)
         return o, None
     if k == 'look':
         lk = S.setdefault('look', {})
@@ -838,6 +840,12 @@ def turn(b):
             if pics and max(pics)[0] < 2900 and not sl0.get('said_room') and time.time() - TOUCH.get(max(pics)[1], ('', 0))[1] > 6:
                 sl0['said_room'] = True
                 out['room_to_grow'] = 'most of the board is empty and its biggest picture, "%s", covers under a fifth of it. If it is the heart of this board, it could be far larger ({"op":"move","id":"%s","w":90}); a thought, yours to take or leave' % (max(pics)[1], max(pics)[1])
+        if a['role'] == 'aide':      # a nudge, once a board: a board that has stood through a lot of talk may no longer be about what is being said
+            sl1 = S['slides'][S['cur']]
+            if sl1.get('fresh_words') is None: sl1['fresh_at'], sl1['fresh_words'] = sl1.get('fresh_at') or time.time(), S['heard_words']
+            if not sl1.get('said_stood') and time.time() - sl1['fresh_at'] > 140 and S['heard_words'] - sl1['fresh_words'] > 240:
+                sl1['said_stood'] = True
+                out['this_board_has_stood'] = 'this board has stood for %d minutes and about %d words. If the talk has turned (a digression, a new part), it may deserve a board of its own: {"op":"slide","title":...} keeps this one whole and {"op":"show","slide":%d} brings it back when the speaker returns to it; or redraw the picture that has led for so long. If the talk is still on this board\'s subject, leave it. Yours to judge' % (round((time.time() - sl1['fresh_at']) / 60), S['heard_words'] - sl1['fresh_words'], S['cur'] + 1)
         idea = idea_for(S['slides'][S['cur']], a['role']) if a['role'] in ('scribe', 'aide') else None
         if idea:
             out['an_idea_for_this_board'] = idea + '  (one thought at random, to take or leave)'
