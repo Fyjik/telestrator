@@ -32,7 +32,7 @@ COLOURS = ['gold', 'coral', 'sky', 'mint', 'pink', 'violet', 'amber', 'white', '
 KINDS = ['text', 'point', 'big', 'formula', 'quote', 'sketch', 'art', 'model', 'chart', 'image', 'group', 'steps', 'cycle', 'timeline', 'cite', 'wait']
 LOOKS = ['night', 'chalk', 'blueprint', 'paper', 'whiteboard', 'neon', 'storybook', 'kraft', 'lecture', 'tablet']
 NOTE = {'text': ''}   # a word from the speaker to the scribe, typed on the opening page; kept across talks until changed
-OPS = ['add', 'draw', 'edit', 'erase', 'move', 'tuck', 'swap', 'wipe', 'camera', 'mark', 'unmark', 'link', 'focus', 'lead', 'title', 'slide', 'show', 'ask', 'fill', 'clear', 'look', 'next', 'shed', 'view', 'labels', 'calm']
+OPS = ['add', 'draw', 'edit', 'erase', 'move', 'tuck', 'swap', 'wipe', 'camera', 'mark', 'unmark', 'link', 'focus', 'lead', 'title', 'slide', 'show', 'ask', 'fill', 'clear', 'look', 'next', 'shed', 'view', 'labels', 'calm', 'fade']
 
 lock = threading.Condition()
 S = {}
@@ -654,6 +654,15 @@ def tidy(op, by):
                 sl['things'][g]['pinned'] = True
         sl['lead'] = {'id': got[0], 'by': by}
         return o, None
+    if k == 'fade':     # a layer comes and goes: things or parts fade to "to" (0 to 1) over "dur" s, and come back after "for" s if given
+        ids, ok = (o.get('ids') if isinstance(o.get('ids'), list) else [o.get('id')]), []
+        for i in ids[:24]:
+            full, amb = resolve(sl, i, by)
+            if full: ok.append(full)
+        if not ok:
+            return None, 'fade: nothing called %s on this board' % ', '.join(map(str, ids[:6]))
+        num = lambda v, d, lo, hi: max(lo, min(hi, float(v))) if isinstance(v, (int, float)) else d
+        return {'op': 'fade', 'ids': ok, 'to': num(o.get('to'), 0.0, 0, 1), 'dur': num(o.get('dur'), .6, .1, 4), 'for': num(o.get('for'), 0, 0, 120)}, None
     if k in ('edit', 'fill', 'draw', 'move', 'mark', 'unmark', 'focus', 'lead', 'calm'):
         key = 'id' if o.get('id') else ('on' if o.get('on') else 'in')
         tid = o.get(key)
@@ -1722,6 +1731,142 @@ def loose_json(raw):
     return [], 'your operations could not be read as JSON (%s, near: %s): nothing was drawn; send them again' % (str(err).split(':')[0][:60], clip(raw[max(0, at - 30):at + 30].replace('\n', ' '), 60))
 
 
+# ---- icons and small illustrations in each look's own style (packs/): one op, {"op":"add","kind":"icon","name":"rocket"}, becomes a drawing the pen draws
+PACKS = {      # per look: the icon sets that suit it, first choice first; any look may borrow another's with "pack"
+    'whiteboard': ['streamline-freehand', 'doodle-icons', 'ph', 'streamline-freehand-color'],
+    'chalk': ['streamline-freehand', 'doodle-icons', 'ph', 'game-icons'],
+    'blueprint': ['tabler', 'carbon', 'icon-park-outline'],
+    'paper': ['streamline-freehand-color', 'streamline-freehand', 'doodle-icons', 'fluent-emoji-flat'],
+    'storybook': ['fluent-emoji-flat', 'streamline-plump-color', 'streamline-freehand-color'],
+    'kraft': ['game-icons', 'doodle-icons', 'streamline-freehand'],
+    'neon': ['ph', 'tabler', 'streamline-freehand'],
+    'lecture': ['icon-park-outline', 'healthicons', 'tabler'],
+    'night': ['ph', 'streamline-freehand', 'tabler'],
+    'tablet': ['tabler', 'ph', 'streamline-freehand'],
+}
+PACK_SETS = sorted({x for v in PACKS.values() for x in v})
+PACK_FILE = os.path.join(ROOT, 'packs', 'icons.json')
+try:
+    ICONS = json.load(open(PACK_FILE))
+except Exception:
+    ICONS = {}
+ICON_LOCK = threading.Lock()
+
+
+def icon_rank(q, names):
+    """Icons whose name is the word itself first, then the word as one part of a short name, then the word inside a part; others not at all."""
+    out = []
+    for i, n in enumerate(names):
+        nm = n.split(':', 1)[1]
+        parts = nm.split('-')
+        score = None
+        for t in [x for x in q.split() if len(x) > 2] or [q]:
+            if nm == t or nm in (t + 's', t + '-line', t + '-outline', t + '-1', t + '-alt'): score = 0
+            elif t in parts or t + 's' in parts: score = min(score if score is not None else 9, 1 + len(parts) * .5)
+            elif any(p.startswith(t[:5]) for p in parts): score = min(score if score is not None else 9, 4 + len(parts) * .5)
+        if score is not None and (score == 0 or len(parts) <= 2): out.append((score, i, n))     # an icon of several things at once (a house with a wifi sign) is not the thing
+    return [n for _, _, n in sorted(out)]
+
+
+def icon_find(query, sets, timeout=4.0):
+    """The best icon for a word, from the first of these sets that has one: from packs/icons.json, else from Iconify (kept for next time). (name, body, w, h, style) or None."""
+    q = re.sub(r'[^a-z0-9 -]', '', str(query).lower()).strip()[:40]
+    if not q:
+        return None
+    for st in sets:
+        hit = ICONS.get(st + '|' + q)
+        if hit and hit != 'none':
+            return hit
+    for st in sets:
+        if ICONS.get(st + '|' + q):
+            continue      # known to have none
+        try:
+            names = json.loads(urllib.request.urlopen(urllib.request.Request('https://api.iconify.design/search?' + urllib.parse.urlencode({'query': q, 'limit': 24, 'prefix': st}), headers={'User-Agent': 'slides-board/1'}), timeout=timeout).read()).get('icons', [])
+            for nm in icon_rank(q, names)[:3]:
+                pre, ic = nm.split(':', 1)
+                d = json.loads(urllib.request.urlopen(urllib.request.Request('https://api.iconify.design/%s.json?icons=%s' % (pre, ic), headers={'User-Agent': 'slides-board/1'}), timeout=timeout).read())
+                v = (d.get('icons') or {}).get(ic)
+                if not v or '<defs' in v['body'] or 'url(#' in v['body'] or '<image' in v['body'] or len(v['body']) > 9000:
+                    continue
+                body = v['body']
+                style = 'colour' if re.search(r'(fill|stroke)="#', body) else ('line' if 'stroke' in body and 'fill="none"' in body or 'stroke-width' in body else 'solid')
+                hit = [nm, body, v.get('width', d.get('width', 24)), v.get('height', d.get('height', 24)), style]
+                with ICON_LOCK:
+                    ICONS[st + '|' + q] = hit
+                return hit
+            with ICON_LOCK:
+                ICONS[st + '|' + q] = 'none'
+        except Exception:
+            continue
+    return None
+
+
+def icon_art(op, look=None):
+    """An icon op made into an art op: the icon's shapes in a group the pen draws in the look's own line, with a ready motion if asked ("anim")."""
+    look = look or (S.get('look') or {}).get('name') or 'whiteboard'
+    pk = op.get('pack')
+    sets = PACKS.get(pk) if pk in PACKS else ([pk] if isinstance(pk, str) and pk in PACK_SETS else PACKS.get(look, PACKS['whiteboard']))
+    names = op.get('names') if isinstance(op.get('names'), list) else [op.get('name') or op.get('q') or op.get('text')]
+    lab0 = op.get('labels') if isinstance(op.get('labels'), list) else []
+    got = [(n, icon_find(n, sets), lab0[j] if j < len(lab0) else '') for j, n in enumerate(names[:8]) if n]
+    miss = [n for n, h, _ in got if not h]
+    got = [(n, h, l) for n, h, l in got if h]
+    if not got:
+        return None, 'no icon found for %s in %s' % (', '.join(map(str, names[:4])), ', '.join(sets))
+    col = op.get('color') or 'ink'
+    gap, parts, x = 6, [], 0
+    lab = [l for _, _, l in got] if any(l for _, _, l in got) else []
+    for j, (n, (nm, body, w, h, style), _) in enumerate(got):
+        k = 24.0 / max(w, h)
+        body = re.sub(r'\s(fill|stroke)="currentColor"', '', body).replace('"', "'")
+        paint = "stroke='%s' fill='none'" % col if style == 'line' else ("fill='%s'" % col if style == 'solid' else '')
+        pid = re.sub(r'[^a-z0-9]', '', str(n).lower())[:14] or 'ic%d' % j
+        lb = ("<text x='%.1f' y='%.1f' font-size='4.2' text-anchor='middle'>%s</text>" % (x + 12, 30.5, html_esc(str(lab[j])[:24]))) if j < len(lab) and lab[j] else ''
+        parts.append("<g id='%s'><g transform='translate(%.1f 0) scale(%.4f)' %s>%s</g>%s</g>" % (pid, x, k, paint, body, lb))
+        x += 24 + gap
+    vw, vh = x - gap, (32 if lab else 24)
+    anim = str(op.get('anim') or '')
+    out = {k: v for k, v in op.items() if k not in ('kind', 'name', 'names', 'pack', 'anim', 'labels', 'q')}
+    out.update(kind='art', svg="<svg viewBox='-2 -2 %d %d'>%s</svg>" % (vw + 4, vh + 4, ''.join(parts)))
+    ids = [re.sub(r'[^a-z0-9]', '', str(n).lower())[:14] or 'ic%d' % j for j, (n, _, _) in enumerate(got)]
+    A = {'bob': dict(move=[0, -3], dur=1.2, loop=True), 'sway': dict(rotate=[-10, 10], dur=1.6, loop=True), 'spin': dict(rotate=[0, 360], dur=4, loop=True),
+         'pulse': dict(scale=[1, 1.18], dur=.7, times=2), 'beat': dict(scale=[1, 1.25], dur=.5, times=3), 'hop': dict(move=[0, -5], dur=.45, times=3),
+         'shake': dict(rotate=[-6, 6], dur=.25, times=4), 'grow': dict(scale=[.4, 1], dur=.8, loop=False)}
+    if anim in A:
+        out['animate'] = [dict(A[anim], id=i) for i in ids]
+    elif anim in ('pop', 'fade', 'settle', 'spread'):
+        out['svg'] = out['svg'].replace("<g id='", "<g in='%s' id='" % anim)
+    out.setdefault('w', max(8, min(60, 9 * len(got))))
+    return out, ('no icon for %s in %s: draw it, or try another word' % (', '.join(map(str, miss)), ', '.join(sets)) if miss else None)
+
+
+def html_esc(t):
+    return t.replace('&', 'and').replace('<', '').replace('>', '')
+
+
+def icons_in(b):
+    """Before the lock: icon ops in a turn are made into drawings (a miss may ask Iconify, which can take a moment)."""
+    ops = b.get('ops')
+    if not isinstance(ops, list):
+        return []
+    warn, n0, look = [], len(ICONS), None
+    for i, op in enumerate(ops):
+        if isinstance(op, dict) and op.get('op') == 'look' and op.get('name') in PACKS:
+            look = op['name']     # a look sent in the same turn: its icons come from its pack
+        if isinstance(op, dict) and op.get('op') in ('add', 'swap', 'fill') and op.get('kind') == 'icon':
+            art, w = icon_art(op, look)
+            if w: warn.append(w)
+            ops[i] = art
+    b['ops'] = [o for o in ops if o is not None]
+    if len(ICONS) != n0:
+        try:
+            with ICON_LOCK:
+                json.dump(ICONS, open(PACK_FILE + '.tmp', 'w')); os.replace(PACK_FILE + '.tmp', PACK_FILE)
+        except Exception:
+            pass
+    return warn
+
+
 def turn(b):
     name = clip(b.get('name') or 'A', 12)
     role = {'artist': 'aide', 'illustrator': 'aide', 'solo': 'author'}.get(b.get('role'), b.get('role'))
@@ -1729,10 +1874,10 @@ def turn(b):
     warnings = []
     with lock:
         a = S['agents'].setdefault(name, dict(role=role, seen=0, seen_ops=S['seq'], given='', turns=0, first=True, born=time.time()))
-        if a.get('gave_at'):
+        if a.get('gave_at') and not b.get('post_only'):
             log('turn', by=name, think_s=round(time.time() - a['gave_at'], 1), ops=len(b.get('ops') or []), had=a.get('gave_words', 0))
         a['last'] = time.time()
-        a['turns'] += 1
+        a['turns'] += 0 if b.get('post_only') else 1
         if role == 'scribe' and S['scribe'] in (None, name):
             S['scribe'] = name
         elif role == 'scribe' and S['scribe'] != name:
@@ -1750,26 +1895,65 @@ def turn(b):
             if bad:
                 warnings.append(bad)
                 b['wait'] = 1.5      # back at once with whatever has been said, so the hand can send again
-        held, exp = S.setdefault('held_ops', {}), []     # prepared off the board: an add or draw with "hold": true waits here until {"op":"reveal","id":...} puts it up
+        held, exp = S.setdefault('held_ops', {}), []     # prepared off the board: ops with "hold" wait here (by id, or by a group name) until {"op":"reveal"} puts them up
+        def held_key(op):
+            h = op.get('hold')
+            return str(h) if isinstance(h, str) and h.strip() else (str(op.get('id')) if op.get('id') else None)
         for op in ops:
-            if isinstance(op, dict) and op.get('op') == 'add' and op.get('kind') in ('point', 'text') and op.get('id') and not str(op.get('text', '')).strip():
-                held[str(op['id'])] = dict(op)     # an empty place (a numbered point with no words yet) waits off the board and goes up with its words: an empty frame on the board read as a fault
+            if not isinstance(op, dict):
+                exp.append(op); continue
+            if op.get('op') == 'add' and op.get('kind') in ('point', 'text') and op.get('id') and not str(op.get('text', '')).strip() and not op.get('hold'):
+                held[str(op['id'])] = [dict(op)]     # an empty place (a numbered point with no words yet) waits off the board and goes up with its words: an empty frame on the board read as a fault
                 continue
-            if isinstance(op, dict) and op.get('op') == 'edit' and str(op.get('id')) in held and str(op.get('text', '')).strip():
-                exp.append(dict(held.pop(str(op['id'])), text=op['text']))
+            if op.get('op') == 'edit' and str(op.get('id')) in held and str(op.get('text', '')).strip() and len(held[str(op['id'])]) == 1 and held[str(op['id'])][0].get('kind') in ('point', 'text') and not str(held[str(op['id'])][0].get('text', '')).strip():
+                exp.append(dict(held.pop(str(op['id']))[0], text=op['text']))
                 continue
-            if isinstance(op, dict) and op.get('hold') and op.get('op') in ('add', 'draw') and op.get('id'):
-                held[str(op['id'])] = {k: v for k, v in op.items() if k != 'hold'}
+            hk = held_key(op) if op.get('hold') else None
+            if not hk and op.get('op') in ('draw', 'edit', 'move', 'mark') and any(str(op.get(f)) in held or any(str(op.get(f)) == str(x.get('id')) for v in held.values() for x in v) for f in ('id', 'on')):
+                tgt = next((str(op.get(f)) for f in ('id', 'on') if str(op.get(f)) in held), None) or next(k for k, v in held.items() for f in ('id', 'on') for x in v if str(op.get(f)) == str(x.get('id')))
+                held[tgt].append(dict(op)); continue     # more for a held drawing: kept with it
+            if hk and op.get('op') in OPS:
+                held.setdefault(hk, []).append({k: v for k, v in op.items() if k != 'hold'})
                 continue
-            if isinstance(op, dict) and op.get('op') in ('reveal', 'unhold'):
-                for i in (op.get('ids') if isinstance(op.get('ids'), list) else [op.get('id')]):
+            if op.get('op') in ('reveal', 'unhold'):
+                names = op.get('ids') if isinstance(op.get('ids'), list) else [op.get('id') or op.get('group')]
+                got = []
+                for i in names:
                     h = held.pop(str(i), None)
                     if h is None:
-                        warnings.append('nothing is held as "%s"' % i)
-                    elif op['op'] == 'reveal':
-                        exp.append(dict(h, **{k: v for k, v in op.items() if k in ('at', 'w', 'size', 'enter', 'pace', 'in')}))
+                        warnings.append('nothing is held as "%s" (held: %s)' % (i, ', '.join(held) or 'nothing'))
+                    else:
+                        got += h
+                if op['op'] == 'reveal' and got:
+                    if op.get('slide') or op.get('title_board'):     # the next board, built off the board, comes in as a new board
+                        exp.append({'op': 'slide', **({'title': op['slide']} if isinstance(op.get('slide'), str) else {})})
+                    elif op.get('wipe'):      # crossfade: what is there fades as the held board fades in
+                        exp.append({'op': 'wipe', **({'keep': op['wipe']} if isinstance(op.get('wipe'), list) else {})})
+                    elif isinstance(op.get('replace'), list):
+                        exp.append({'op': 'erase', 'ids': op['replace']})
+                    over = {k: v for k, v in op.items() if k in ('at', 'w', 'size', 'pace', 'in')}
+                    for j, h in enumerate(got):
+                        h = dict(h)
+                        if j == 0 and h.get('op') == 'add': h.update(over)
+                        if h.get('op') == 'add' and not h.get('enter') and op.get('enter', 'fade'): h['enter'] = op.get('enter', 'fade')
+                        exp.append(h)
                 continue
-            if isinstance(op, dict) and op.get('kind') == 'cite' and len(str(op.get('text', ''))) > 70 and not re.search(r'(19|20)\d\d|et al|\.(org|com|gov)|journal|press|survey|data|census', str(op.get('text', '')), re.I):
+            if op.get('op') == 'mark' and isinstance(op.get('on'), str) and op['on'] not in S['slides'][S['cur']]['things'] and not resolve(S['slides'][S['cur']], op['on'], name)[0]:     # a mark aimed at words: the thing on the board that says them
+                want = op['on'].lower().strip()
+                slm = S['slides'][S['cur']]
+                hit = next((i for i in reversed(slm['order']) if want in ' '.join([str((slm['things'].get(i) or {}).get('text', ''))] + [str(x) for x in ((slm['things'].get(i) or {}).get('labels') or [])]).lower()), None)
+                if hit: op = dict(op, on=hit)
+            if op.get('op') == 'add' and isinstance(op.get('at'), str):     # "right of WORDS": beside whatever on the board says them
+                m5 = re.match(r'(right of|left of|under|above|beside)\s+(.+)$', op['at'].strip(), re.I)
+                slm = S['slides'][S['cur']]
+                if m5 and not resolve(slm, m5.group(2), name)[0]:
+                    want = m5.group(2).lower().strip()
+                    hit = next((i for i in reversed(slm['order']) if want in ' '.join([str((slm['things'].get(i) or {}).get('text', ''))] + [str(x) for x in ((slm['things'].get(i) or {}).get('labels') or [])]).lower()), None)
+                    if hit: op = dict(op, at='%s %s' % ('right of' if m5.group(1).lower() == 'beside' else m5.group(1).lower(), hit))
+            if op.get('op') == 'add' and op.get('life') and op.get('id'):
+                try: S.setdefault('lives', []).append((time.time() + float(op['life']) + .5, S['slides'][S['cur']]['n'], str(op['id'])))
+                except (TypeError, ValueError): pass
+            if op.get('kind') == 'cite' and len(str(op.get('text', ''))) > 70 and not re.search(r'(19|20)\d\d|et al|\.(org|com|gov)|journal|press|survey|data|census', str(op.get('text', '')), re.I):
                 warnings.append('%s went up as a cite: a cite is a source line in small print along the foot of the board, and this reads like a caption. If it explains the picture, say it with a large label in the picture, or let the picture say it' % op.get('id', 'a cite'))
             exp.append(op)
         ops = exp
@@ -1824,6 +2008,10 @@ def turn(b):
                         a['seen_off'] = (S['slides'][S['cur']]['n'], v['to'])
                 if clean['op'] in ('add', 'fill', 'swap') and clean.get('kind') == 'image' and not clean.get('src'):
                     threading.Thread(target=find_picture, args=(clean['id'], dict(clean, _by=name), S['slides'][S['cur']]['n']), daemon=True).start()
+        if b.get('post_only'):     # tools/quick.sh: ops put up at once, no waiting and no words handed back (the hand's turns are unchanged)
+            lock.notify_all()
+            log('quick', by=name, n=len(ops))
+            return dict({'posted': len(ops)}, **({'warnings': warnings} if warnings else {}))
         if b.get('bye'):
             if S['scribe'] == name:
                 S['scribe'] = None
@@ -2183,8 +2371,18 @@ def turn(b):
         if a['role'] == 'author' and not AUTHOR_NUDGES:     # facts only: the author judges pace, staleness, crowding and ideas for itself
             for k in AUTHOR_QUIET:
                 out.pop(k, None)
+        if S.get('lives'):     # things sent with "life" have faded on the page by now: out of the listing too
+            keep_l = []
+            for until, sn, i in S['lives']:
+                if time.time() < until:
+                    keep_l.append((until, sn, i)); continue
+                for sl5 in S['slides']:
+                    if sl5['n'] == sn and i in sl5['things']:
+                        sl5['things'].pop(i, None)
+                        if i in sl5['order']: sl5['order'].remove(i)
+            S['lives'] = keep_l
         if S.get('held_ops') and a['role'] in ('author', 'aide'):
-            out['held'] = sorted(S['held_ops'])     # prepared off the board, not yet shown
+            out['held'] = {k: [x.get('id') or x.get('op') for x in v][:8] for k, v in S['held_ops'].items()}     # prepared off the board, not yet shown
         if a['role'] == 'author':     # a frame opened and never filled: a numbered point or a step still empty after half a minute is said once, as a plain fact
             slE = S['slides'][S['cur']]
             for i in slE['order']:
@@ -2342,6 +2540,14 @@ class H(BaseHTTPRequestHandler):
             if n > 12000000:
                 return self.send(413, {'error': 'too large'})
             raw = self.rfile.read(n) if n else b''
+            if p == '/audio':     # the talk's own sound, kept on the Mac for a hand that chooses to listen (the page sends it only with ?keep=1): sessions/audio/REC.webm
+                r = re.sub(r'[^A-Za-z0-9]', '', parse_qs(u.query).get('r', [''])[0])[:16]
+                if not r or n > 3000000:
+                    return self.send(400, {'error': 'no recorder named'})
+                os.makedirs(os.path.join(SESS, 'audio'), exist_ok=True)
+                with open(os.path.join(SESS, 'audio', r + '.webm'), 'ab') as f:
+                    f.write(raw)
+                return self.send(200, {'ok': True})
             if p == '/sttlive':      # a token for one live-transcription session (stt.js): the Mac only, unless SLIDES_STT_PUBLIC=1
                 qq = parse_qs(u.query)
                 pid = clip(qq.get('pid', [''])[0], 16)
@@ -2426,7 +2632,10 @@ class H(BaseHTTPRequestHandler):
             if p == '/turn':
                 if not self.local():
                     return self.send(403, {'error': 'only on the Mac'})
-                return self.send(200, turn(b))
+                iw = icons_in(b)
+                r = turn(b)
+                if iw: r.setdefault('warnings', []).extend(iw)
+                return self.send(200, r)
             return self.send(404, {'error': 'not found'})
         except (BrokenPipeError, ConnectionResetError):
             pass

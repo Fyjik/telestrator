@@ -68,6 +68,12 @@ def main():
     if os.environ.get('T0FILE'):
         open(os.environ['T0FILE'], 'w').write('%.3f' % t0)
     print('hands here; t=0 at %.3f (%s)' % (t0, time.strftime('%H:%M:%S', time.localtime(t0))), flush=True)
+    try:     # the recording's own sound, for a hand that chooses to listen: tools/audio.sh cuts what has been played so far
+        au = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'sessions', 'audio'); os.makedirs(au, exist_ok=True)
+        src = re.sub(r'\.words\.json$', '.m4a', WORDS)
+        if os.path.exists(src): json.dump({'src': os.path.abspath(src), 't0': t0, 'port': PORT}, open(os.path.join(au, 'sample-%s.json' % PORT), 'w'))
+    except Exception:
+        pass
     for final_at, ph in plan:
         said, last = [], 0
         for t, w in ph:

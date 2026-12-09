@@ -496,6 +496,9 @@ body.paper #go { color: #b07d0a; }
   if (Q.get('demo')) demo(Q.get('demo')); else if (Q.get('go') === '1') start();
   window.LIVE = { L, say, demo, start, pause, trouble, panel };
 })();
+
+/* 9 Dec: the talk's sound kept on the Mac for a hand that chooses to listen (tools/audio.sh). Off unless the address has ?keep=1: a second user of the microphone. */
+(function () { const q = new URLSearchParams(location.search); if (!q.get('keep')) return; const r = Math.random().toString(36).slice(2, 12); let on = false; async function go() { if (on) return; on = true; try { const st = await navigator.mediaDevices.getUserMedia({ audio: true }); const rec = new MediaRecorder(st, { mimeType: 'audio/webm' }); rec.ondataavailable = e => { if (e.data && e.data.size) fetch('/audio?r=' + r, { method: 'POST', body: e.data, headers: { 'Content-Type': 'audio/webm' } }).catch(() => {}); }; rec.start(4000); } catch (e) { on = false; } } addEventListener('click', go, { once: true }); addEventListener('keydown', go, { once: true }); if (q.get('go')) setTimeout(go, 800); })();
 </script>
 </body>
 </html>
