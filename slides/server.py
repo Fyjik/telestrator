@@ -23,7 +23,8 @@ SESS = os.path.join(ROOT, 'sessions')
 RELAY_AFTER = int(os.environ.get('SLIDES_RELAY', '140'))
 FFMPEG = '/opt/homebrew/bin/ffmpeg' if os.path.exists('/opt/homebrew/bin/ffmpeg') else 'ffmpeg'
 AUTHOR_NUDGES = os.environ.get('SLIDES_AUTHOR_NUDGES') == '1'     # 9 Dec, first principles: an author is given facts, not thoughts about pace or content (set to 1 for the old nudges)
-AUTHOR_WORDS = int(os.environ.get('SLIDES_AUTHOR_WORDS', '14'))     # an author is woken on about a sentence of new talk unless it asks otherwise ("words" or "listen" on a turn)
+AUTHOR_WORDS = int(os.environ.get('SLIDES_AUTHOR_WORDS', '14'))
+AUTHOR_PULL = os.environ.get('SLIDES_AUTHOR_WAKE') != 'server'     # 9 Dec: the author decides when it comes back (turn.sh: now, wait N, words N, pause, until PHRASE); SLIDES_AUTHOR_WAKE=server brings back the server's wake rule     # an author is woken on about a sentence of new talk unless it asks otherwise ("words" or "listen" on a turn)
 AUTHOR_QUIET = ('still_moving', 'the_board_is_still_empty', 'room_to_grow', 'this_board_has_stood', 'the_heading_has_stood', 'yours_standing_longest', 'an_idea_for_this_board',
                 'a_thought_for_a_long_talk', 'many_loose_lines', 'this_drawing_is_crowded', 'the_talk_names_something_on_the_shelf', 'a_look_for_this_talk', 'full', 'one_colour', 'seeing_the_board')     # turns before a scribe hands over to the one standing by
 
@@ -52,7 +53,7 @@ def fresh(keep_agents=False):
     S.clear()
     TOUCH.clear()
     S.update(t0=time.time(), heard=[], interim='', interim_t=0, feed=[], seq=0, slides=[new_slide(1)], cur=0, agents=old, scribe=None,
-             page={'used': 0, 'overflow': False, 'seen': 0}, asks={}, nid=0, sid=time.strftime('%m%d-%H%M%S') + ('' if PORT == 8830 else '-%d' % PORT), stop=False, heard_words=0, voices={})
+             page={'used': 0, 'overflow': False, 'seen': 0}, asks={}, held_ops={}, nid=0, sid=time.strftime('%m%d-%H%M%S') + ('' if PORT == 8830 else '-%d' % PORT), stop=False, heard_words=0, voices={})
     for a in old.values():
         a.update(seen=0, seen_ops=0, given='', first=True)
     opening_look()
@@ -1749,6 +1750,29 @@ def turn(b):
             if bad:
                 warnings.append(bad)
                 b['wait'] = 1.5      # back at once with whatever has been said, so the hand can send again
+        held, exp = S.setdefault('held_ops', {}), []     # prepared off the board: an add or draw with "hold": true waits here until {"op":"reveal","id":...} puts it up
+        for op in ops:
+            if isinstance(op, dict) and op.get('op') == 'add' and op.get('kind') in ('point', 'text') and op.get('id') and not str(op.get('text', '')).strip():
+                held[str(op['id'])] = dict(op)     # an empty place (a numbered point with no words yet) waits off the board and goes up with its words: an empty frame on the board read as a fault
+                continue
+            if isinstance(op, dict) and op.get('op') == 'edit' and str(op.get('id')) in held and str(op.get('text', '')).strip():
+                exp.append(dict(held.pop(str(op['id'])), text=op['text']))
+                continue
+            if isinstance(op, dict) and op.get('hold') and op.get('op') in ('add', 'draw') and op.get('id'):
+                held[str(op['id'])] = {k: v for k, v in op.items() if k != 'hold'}
+                continue
+            if isinstance(op, dict) and op.get('op') in ('reveal', 'unhold'):
+                for i in (op.get('ids') if isinstance(op.get('ids'), list) else [op.get('id')]):
+                    h = held.pop(str(i), None)
+                    if h is None:
+                        warnings.append('nothing is held as "%s"' % i)
+                    elif op['op'] == 'reveal':
+                        exp.append(dict(h, **{k: v for k, v in op.items() if k in ('at', 'w', 'size', 'enter', 'pace', 'in')}))
+                continue
+            if isinstance(op, dict) and op.get('kind') == 'cite' and len(str(op.get('text', ''))) > 70 and not re.search(r'(19|20)\d\d|et al|\.(org|com|gov)|journal|press|survey|data|census', str(op.get('text', '')), re.I):
+                warnings.append('%s went up as a cite: a cite is a source line in small print along the foot of the board, and this reads like a caption. If it explains the picture, say it with a large label in the picture, or let the picture say it' % op.get('id', 'a cite'))
+            exp.append(op)
+        ops = exp
         if role != 'aide' and ops and a.get('saw_slide') and a['saw_slide'] != (S['slides'][S['cur']]['n'], S['slides'][S['cur']]['gen']) and any(isinstance(op, dict) and op.get('op') == 'view' and not op.get('sure') for op in ops):
             ops = [op for op in ops if not (isinstance(op, dict) and op.get('op') == 'view' and not op.get('sure'))]
             warnings.append('view held: it was meant for the board before this one; the room sees the new board, and what you send now lands there')
@@ -1813,6 +1837,18 @@ def turn(b):
         listen_until = time.time() + max(0.0, min(120.0, float(b.get('listen') or 0))) if b.get('listen') else 0     # an author may ask to hear more before it is woken: this many seconds of talk
         if listen_until: end = max(end, listen_until + 30)
         want_words = max(1, int(b.get('words') or AUTHOR_WORDS))
+        pull = a['role'] == 'author' and AUTHOR_PULL and not ask_refs
+        if pull:      # the author's own condition for coming back; the server only keeps an empty pull in a silent room from spinning
+            kind, parg, h0 = str(b.get('pull') or 'now'), b.get('parg'), len(S['heard'])
+            last_said = S['t0'] + S['heard'][-1]['t'] if S['heard'] else 0
+            try: parg_f = float(parg)
+            except (TypeError, ValueError): parg_f = 0.0
+            if kind == 'wait':
+                end = time.time() + max(0.5, min(180.0, parg_f or 10.0))
+            elif kind == 'now':
+                end = time.time() + (2.0 if S['heard'] and time.time() - last_said < 150 else 40.0)
+            else:
+                end = time.time() + max(5.0, min(180.0, float(b.get('cap') or 90)))
         why = 'quiet'
         while True:
             now = time.time()
@@ -1844,6 +1880,19 @@ def turn(b):
                 if it and it != a['given'] and ((now - S['interim_t'] > 1.2 and (grown >= 9 or (grown >= 3 and now - max(S['interim_t'], a.get('given_at', 0)) > 5))) or (a.get('marked_sid') != S['sid'] and not a['given'] and len(it.split()) >= 5)):      # the first mark of a talk does not wait for a pause in the opening sentence: five words of it are enough to begin
                     why = 'words'
                     break
+            elif pull:
+                fresh_words = sum(len(h['text'].split()) for h in S['heard'][a['seen']:])
+                it = S['interim']; gi = a.get('given', '')
+                fresh_words -= len(gi.split()) if fresh_words else 0
+                grown = len(it.split()) - len(gi.split()) if it and it != gi else 0
+                if kind == 'now' and (fresh_words > 0 or grown > 0):
+                    why = 'pulled'; break
+                if kind == 'words' and fresh_words + max(grown, 0) >= max(1, int(parg_f or 30)):
+                    why = 'words'; break
+                if kind == 'pause' and len(S['heard']) > h0:
+                    why = 'a pause'; break
+                if kind == 'until' and parg and str(parg).lower().strip() in (' '.join(h['text'] for h in S['heard'][a['seen']:]) + ' ' + it).lower():
+                    why = 'heard "%s"' % str(parg)[:40]; break
             elif a['role'] == 'author' and not AUTHOR_NUDGES:   # the author: woken on about a sentence of new talk, or when the time it asked to listen for has passed
                 fresh_words = sum(len(h['text'].split()) for h in S['heard'][a['seen']:])
                 it = S['interim']; gi = a.get('given', '')
@@ -1893,6 +1942,8 @@ def turn(b):
             out['done'] = a.pop('done')
         if why == 'stop':
             return dict(out, stop=True)
+        if a.get('streamed', 0) > a['seen']:     # words the stream (tools/words.sh) already delivered are not handed again
+            a['seen'], a['given'] = min(a['streamed'], len(S['heard'])), ''
         new = S['heard'][a['seen']:]
         if a['role'] == 'scribe':
             if new:
@@ -1939,6 +1990,7 @@ def turn(b):
             out['board'] = listing(None if a['role'] == 'author' else name)     # the one hand owns everything: every part listed
             a['saw_slide'] = (S['slides'][S['cur']]['n'], S['slides'][S['cur']]['gen'])
             a['seen'] = len(S['heard'])
+            if a['role'] == 'author': log('reply', to=name, upto=len(S['heard']), why=why)
         others = [f for f in S['feed'] if f['seq'] > a['seen_ops'] and f['by'] != name]
         a['seen_ops'] = S['seq']
         if others and a['role'] == 'author':     # alone at the board, what else changed it is the page's own housekeeping
@@ -2131,6 +2183,18 @@ def turn(b):
         if a['role'] == 'author' and not AUTHOR_NUDGES:     # facts only: the author judges pace, staleness, crowding and ideas for itself
             for k in AUTHOR_QUIET:
                 out.pop(k, None)
+        if S.get('held_ops') and a['role'] in ('author', 'aide'):
+            out['held'] = sorted(S['held_ops'])     # prepared off the board, not yet shown
+        if a['role'] == 'author':     # a frame opened and never filled: a numbered point or a step still empty after half a minute is said once, as a plain fact
+            slE = S['slides'][S['cur']]
+            for i in slE['order']:
+                th = slE['things'].get(i) or {}
+                empty = (th.get('kind') in ('point', 'text') and not str(th.get('text', '')).strip()) or (th.get('kind') in ('steps', 'cycle') and any(not str(x).strip() for x in (th.get('items') or [])))
+                if empty and not th.get('tucked') and time.time() - TOUCH.get(i, ('', time.time()))[1] > 30 and i not in slE.setdefault('said_empty', []):
+                    slE['said_empty'].append(i)
+                    out.setdefault('look_again', [])
+                    if isinstance(out['look_again'], list):
+                        out['look_again'].append('%s is an empty place you opened %d s ago and has not been filled: fill it, or rub it out' % (i, time.time() - TOUCH[i][1]))
         told = [k for k in out if k in NUDGES or k in ('references', 'what_a_viewer_sees', 'a_picture_of_the_board')]     # the speaker's material offered is logged too, so a review can see whether it was ever on the table
         if told:     # for reviews: which thoughts each hand was given, and when (the words themselves are the server's; one line per turn)
             log('told', to=name, said=told, **({'door': True} if any('empty ground next door' in str(out[k]) for k in told) else {}))
@@ -2235,6 +2299,22 @@ class H(BaseHTTPRequestHandler):
                 if not got:
                     return self.send(200, {'found': False})
                 return self.send(200, dict(got, found=True, file=os.path.join(PICS, got['src'][4:])))
+            if p == '/words':     # the talk as a stream any agent can read: settled phrases after index `after`, held up to `wait` s until there is one (tools/words.sh)
+                if not self.local():
+                    return self.send(403, {'error': 'only on the Mac'})
+                after, wait_s, who = int((q.get('after') or ['0'])[0]), min(60.0, float((q.get('wait') or ['25'])[0])), (q.get('name') or [''])[0]
+                end = time.time() + wait_s
+                with lock:
+                    sid = S['sid']
+                    while len(S['heard']) <= after and time.time() < end and not S['stop'] and S['sid'] == sid:
+                        lock.wait(min(5, end - time.time()))
+                    if S['sid'] != sid or after > len(S['heard']):
+                        after = 0
+                    got = S['heard'][after:]
+                    if who and who in S['agents']:
+                        if got: log('streamed', to=who, upto=len(S['heard']))
+                        S['agents'][who]['streamed'] = len(S['heard'])     # its turns then carry only words the stream has not yet given it
+                    return self.send(200, {'next': len(S['heard']), 'phrases': [{'t': round(h['t'], 1), 'text': h['text']} for h in got], 'talk': S['sid'], 'stop': bool(S['stop'])})
             if p == '/state':
                 if not self.local():
                     return self.send(403, {'error': 'only on the Mac'})
