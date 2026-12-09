@@ -1,6 +1,6 @@
 #!/bin/bash
 # One turn of a scribe: hands in the operations given on standard input (a JSON list; may be empty) and waits for the next words.
-#   tools/turn.sh NAME [scribe|aide|standby] <<'J'
+#   tools/turn.sh NAME [scribe|aide|standby|author] <<'J'     (author: the one hand, words and pictures alike)
 #   [{"op":"add","kind":"point","id":"p1","text":"..."}]
 #   J
 # A third argument: "bye" on the last turn, "board" to be given the whole board again, "refs" to have the reference material listed again, or "more" (come back within two seconds: for adding to a drawing over several turns). Prints what the server says: the new words, what else changed, any warnings.

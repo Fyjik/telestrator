@@ -3,7 +3,7 @@
 phrase by phrase, made final at each pause, every word at its true moment in the recording.
 
     tools/timed.py PORT NAME        plays voice/samples/NAME.words.json ([{"t": seconds, "w": word}, ...]); or give a .json path
-Waits until both hands are at the board (/state; NEED=1 for a scribe alone), starts a fresh talk, then plays. Prints and, with
+Waits until both hands are at the board (/state; NEED=1 for a scribe alone; one author is enough by itself), starts a fresh talk, then plays. Prints and, with
 T0FILE=path, writes the wall-clock instant (epoch seconds) of t=0, so a recording of the board can be lined up with the audio.
 At the end it waits TAIL seconds (8) and stops the hands. PAUSE (0.7 s) is the silence that ends a phrase. DELAY (0.5 s) is added to
 every word: a live recogniser does not deliver a word the instant it begins (DELAY=0 sends each at its first sound).
@@ -54,11 +54,11 @@ def phrases(words):
 def main():
     words = json.load(open(WORDS))
     plan = phrases(words)
-    print('waiting for %d hand%s at the board on port %s ...' % (NEED, 's' if NEED > 1 else '', PORT), flush=True)
+    print('waiting for %d hand%s (or one author) at the board on port %s ...' % (NEED, 's' if NEED > 1 else '', PORT), flush=True)
     while True:
         try:
             s = get('state')
-            if s.get('scribe') and len(s.get('agents') or {}) >= NEED:
+            if (s.get('scribe') and len(s.get('agents') or {}) >= NEED) or s.get('author'):     # an author is the one hand: nobody else is coming
                 break
         except Exception:
             pass

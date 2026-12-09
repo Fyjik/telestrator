@@ -4,7 +4,7 @@
 # records the board (tools/record.cjs) while tools/timed.py plays the words in real time, then lays the recording's own audio
 # under it, t=0 on t=0, into voice/samples/out/NAME.mp4 (H.264, AAC, 1080p, faststart). The board trails the voice by the hands'
 # thinking time, as it does live; nothing is shifted to hide that. CAPTION=1 adds a quiet line for the last second.
-# The two hands are started by whoever runs this (see CLAUDE.md, "Starting it", with SLIDES_PORT=PORT); it waits for both.
+# The two hands are started by whoever runs this (see CLAUDE.md, "Starting it", with SLIDES_PORT=PORT); it waits for both, or for one author alone.
 cd "$(dirname "$0")/.." || exit 1
 NAME="$1"; PORT="${2:-8836}"; S=../voice/samples; OUT=$S/out
 [ -n "$NAME" ] && [ -f "$S/$NAME.m4a" ] && [ -f "$S/$NAME.words.json" ] || { echo "usage: tools/sample.sh NAME [PORT]  (needs $S/NAME.m4a and NAME.words.json)"; exit 1; }
@@ -13,7 +13,7 @@ lsof -ti tcp:"$PORT" -sTCP:LISTEN | xargs kill 2>/dev/null; perl -e 'select(unde
 SLIDES_PORT=$PORT nohup python3 server.py "$PORT" > "$OUT/$NAME.server.log" 2>&1 &
 SERVER=$!
 for i in $(seq 1 40); do curl -s "127.0.0.1:$PORT/state" >/dev/null && break; perl -e 'select(undef,undef,undef,.25)'; done
-echo "board up on port $PORT. WAITING FOR THE TWO HANDS: start the scribe and the artist now, with SLIDES_PORT=$PORT in their turn.sh commands."
+echo "board up on port $PORT. WAITING FOR THE HANDS: start the scribe and the artist (or one author) now, with SLIDES_PORT=$PORT in their turn.sh commands."
 T0FILE="$T0" node tools/record.cjs "$PORT" "$VID" > "$OUT/$NAME.record.log" 2>&1 &
 REC=$!
 T0FILE="$T0" python3 tools/timed.py "$PORT" "$NAME" || { kill $REC $SERVER 2>/dev/null; exit 1; }

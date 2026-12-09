@@ -2,9 +2,11 @@
 
 A look is more than colours. It is a surface, a pen, a way of lettering, a way of setting a heading, a box of colours, and behind those an attitude: what this kind of board is good at, what it would never do. `{"op":"look","name":"chalk"}` changes all of it at once, and everything already drawn changes with it.
 
-These ten are seeds. Take one whole, bend one, mix two, or build a manner of your own from the parts at the end of this file. The only test is whether the board suits the talk and whether this talk looks different from the last one. If the speaker says how they want it ("keep this one formal", "make it fun", "like a blueprint", "more pictures"), at the start or halfway through, that is the brief from then on.
+These ten are seeds. Take one whole, bend one, mix two, or build a manner of your own from the parts at the end of this file. The tests are whether the board suits the talk, whether it helps the room follow it, and whether this talk looks different from the last one. If the speaker says how they want it ("keep this one formal", "make it fun", "like a blueprint", "more pictures"), at the start or halfway through, that is the brief from then on.
 
 The colour names (`gold coral sky mint pink violet amber white red blue green orange teal lime grey`) work in every look and mean that look's own version: `white` is always the look's ink (black marker on a whiteboard, sepia in the storybook), `gold` its accent.
+
+**Whatever the look, a frame the room can read.** Each look has its own heading, pen and colours, but in every one the same few things make a board read as a lesson rather than as notes: three sizes of writing used the same way all talk (the question or heading, the points, the labels and small print); colour that means something (each idea its own, kept for it each time it comes back; a thing and its words in one colour; each side of a comparison its own; the one thing that matters in the accent; colour by meaning, not a new one for every label); and each thing set beside what it belongs to. The look decides how these are drawn: on chalk the question is written top centre and underlined twice and the answer boxed; on a whiteboard the four markers are four meanings; in the lecture look the conclusion is a typeset line under the evidence; in the storybook a chapter heading carries the question and a caption under each scene carries the point; in neon the conclusion is the sign. Formatting and colour are for understanding, not decoration.
 
 ## night (the home look)
 

@@ -149,7 +149,7 @@ body { background: radial-gradient(120% 90% at 50% 40%, var(--bg2), var(--bg) 70
 .canvas { position: absolute; inset: 0; margin: auto; width: min(100cqw, 100cqh * 16 / 9); height: min(100cqh, 100cqw * 9 / 16); container-type: size; transform-origin: 0 0; transition: transform 1.2s cubic-bezier(.45, 0, .2, 1); }
 .canvas > .thing { position: absolute; font-size: calc(2.18cqw * var(--tk, 1) * var(--fk, 1)); color: var(--ink); transition: left .7s cubic-bezier(.3, .1, .2, 1), top .7s cubic-bezier(.3, .1, .2, 1), width .7s cubic-bezier(.3, .1, .2, 1), --tk .7s cubic-bezier(.3, .1, .2, 1), rotate .9s cubic-bezier(.3, .1, .2, 1), opacity .4s, filter .4s; }
 .canvas > .thing.still, .canvas.still { transition: none !important; }
-.slide:not(.wide) .canvas:not(.gliding) { clip-path: inset(-1px); }
+.slide:not(.wide) .canvas:not(.gliding) { clip-path: inset(-1px); } .slide:not(.wide) .canvas:not(.gliding) > .thing.offview { visibility: hidden; }
 .canvas > .text, .canvas > .formula, .canvas > .quote { color: var(--c); }
 .canvas > .thing.tucked { opacity: .85; }
 .canvas > .ink { left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }

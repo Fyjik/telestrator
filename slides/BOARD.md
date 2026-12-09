@@ -1,6 +1,6 @@
 # The board: everything it can do
 
-This is the reference for the two hands that draw on it, the scribe (`SCRIBE.md`) and the artist (`ARTIST.md`). Read the one that is yours first; it says what the board is for. This file says what is possible. None of it is a rule about what to use: the tools are here so that whatever you decide to make is easy.
+This is the reference for whoever draws on it: one author (`AUTHOR.md`, `turn.sh NAME author`), who owns words and pictures alike, or two hands, a scribe (`SCRIBE.md`) and an artist (`ARTIST.md`). Read the one that is yours first; it says what the board is for. Where this file speaks of the other hand, that holds only with two hands; an author alone owns everything on the board and is told nothing about another. This file says what is possible. None of it is a rule about what to use: the tools are here so that whatever you decide to make is easy.
 
 It is one board, like a teacher's. Nothing on it is laid out for you in columns. You write and draw where you choose, and afterwards anything can be moved, shrunk into a corner, rubbed out, swapped for something better, or wiped away. Everything is drawn by one pen, stroke by stroke, while the room watches.
 
@@ -23,10 +23,18 @@ The board is **160 wide and 90 tall**; x runs to the right, y **downward**; `[0,
 
 - `free_room`: the parts of the board that are still empty (`["top right","bottom"]`).
 - `look_again`: what the board moved for you (`"t3 was lying across sun and has been moved clear"`: check it still sits by what it belongs to), and what it could not settle and still looks wrong from the back of the room (`"t3 and sun overlap"`, when there is no room left). Fix that as a person at a board would: tuck something away, shrink one, wipe.
-- `gone`: things of yours that are no longer there (the other hand rubbed them out or wiped, or a photograph could not be found).
+- `gone`: things of yours that are no longer there (rubbed out by the page, or with two hands by the other, or a photograph could not be found).
 - in `board` (your first turn, and whenever you ask), each thing's `box`: `[x, y, width, height]`.
+- `what_a_viewer_sees`: one line, when it has changed: the main picture's real size on the board, how many labels it has and how small the smallest is, and whether anything overlaps (`"a-ra (the main picture) stands 46 of 160 wide and 40 of 90 high, 21 labels, the smallest 1.6% of the board high (too small for the back row); 2 overlaps between things"`).
+- `a_picture_of_the_board` (artist or author): the path of a picture of the board as the room sees it, taken in the background at most once a minute when it has changed. Read it if you want to look; `tools/see.sh NAME` takes one now (about 2 s).
 
-**Writing beside the lead picture.** When one picture leads the board (the one set by `lead`, or else the largest), writing that names one of its parts (`"at":"right of heart.av"`), or writing that would otherwise be pushed far from where it asked to go, is set in the clear band beside the picture, re-wrapped to fit it if need be, at the height of the part it names, with a short thin leader to that part. Writing is never shrunk below what the back row can read: if no band or region has room, it goes as near as it can and `look_again` says the board is too full. A `lead` leaves that band by itself (a lead picture takes about two thirds of the board's width, leaving a column for writing, unless you give `w` and `at`).
+**The plan.** `{"op":"plan","text":"the question this stretch answers; the picture that carries it; what the board should say at the end; where the words go"}` is never drawn. The board keeps the latest one and puts it at the top of every reply to every hand as `the_plan` (`text`, `by`: you or the other hand, `age_s`) until someone sends another. Replace it the moment the talk goes somewhere else.
+
+**Return means return.** A drawing put away (`tuck`) is kept as it was drawn: nothing on the shelf enlarges its labels or widens its frame. When it comes back (`lead`, or a `move` with `w`), it comes back in one glide, at the width asked, at its own proportions, its labels at the sizes you gave them; loose writing in the way steps aside rather than the picture shrinking. If it still cannot have the width, the reply says so plainly with why (`"a-ra: asked 100 wide, is 46 wide: at 100 wide it would be 120 tall and the board is 90"`, or which things hold the room beside it).
+
+**Labels by part.** A label written as its own thing beside a named part (`{"op":"add","kind":"text","text":"AV node","at":"right of heart.av"}`) is set in the picture's own empty space beside that part (judged by the drawn lines, not by boxes; a long label may fold onto two lines to fit), with a short thin leader if it is not touching; only where there is no room inside does it go just outside, on the side nearest the part. It stays with the part when the picture moves or grows, goes onto the shelf with it, and comes back with it; `spots` name places in a photograph the same way (below). Labels written inside an art are measured against the drawing as it stands on the board: raised toward the back row's floor while the drawing is standing small, back to your size as it grows, and left alone while it is on the shelf.
+
+**Writing beside the lead picture.** When one picture leads the board (the one set by `lead`, or else the largest), a label that names one of its parts (`"at":"right of heart.av"`) goes beside that part, as under Labels by part, not into a column; other writing that would otherwise be pushed far from where it asked to go is set in the clear band beside the picture, re-wrapped to fit it if need be. Writing is never shrunk below what the back row can read: if no band or region has room, it goes as near as it can and `look_again` says the board is too full. A `lead` leaves that band by itself (a lead picture takes about two thirds of the board's width, leaving a column for writing, unless you give `w` and `at`).
 - Every word inside an `art` is a part even if you did not name it (`<text>` without an id is given one, `w12`), and so is every shape drawn without an `id`, in a sketch or straight on the board (`fig13`, `arro14`, `line15`): your own listing shows those names on your things of the last minute (ask with `board` for an older one's), so a stray arrow can be rubbed out alone (`{"op":"erase","ids":["s-curve.arro14"]}`). Rubbing out a named group takes the named parts inside it with it.
 
 ## Things
@@ -37,7 +45,7 @@ Every thing you may want to touch again needs an `id` you choose (short: `t1`, `
 {"op":"add","kind":"text","id":"t1","text":"prices follow money","at":"top left","size":"large","color":"gold"}
         Writing, straight on the board, in any colour. The plainest and most useful thing there is. Long text wraps at "w".
 {"op":"add","kind":"point","id":"p1","text":"too few goods","n":1}                  writing with a mark in front: n (a number in a ring) or icon: "check" "cross" "dash" "arrow" or a doodle by name
-{"op":"add","kind":"big","id":"n1","text":"40%","caption":"of hours could be automated","color":"gold"}     one number or one word, very large
+{"op":"add","kind":"big","id":"n1","text":"40%","caption":"of hours could be automated","color":"gold"}     one number or one word, very large; it shrinks to fit the clear room there is ("fit": true does the same for large writing)
 {"op":"add","kind":"formula","id":"f1","text":"CO = HR × SV","color":"gold"}        an equation or definition, set large. Unicode maths: × ÷ ± ≤ ≥ ≈ ≠ → ∞ √ ∑ ∫ ∂ Δ π θ λ μ σ, x², x₁, ½
 {"op":"add","kind":"quote","id":"q1","text":"in the long run we are all dead","by":"Keynes"}
 
@@ -96,11 +104,13 @@ This makes it a board, not a slide.
                                                             wipe; what a hand tucked stays. Anything else of the other hand's goes only if named in "drop". Arrows go with the board that was
 {"op":"slide","title":"..."}                                a fresh board; the old one slides away and is kept. A picture the other hand put up in the last seconds, and the room it is holding, come along to the new board, and it is told.   {"op":"show","slide":2} brings an old board back to draw on
 {"op":"title","text":"what money is for"}                   a heading in the pen's joined-up script, top left. Many boards want none
+{"op":"mark","on":["board.k1","board.k2","t3"],"how":"box"}   one ring or box round several things or strokes together
 {"op":"mark","on":"t1","how":"ring","color":"pink"}         how: ring | underline | double | box | bracket | star | check | cross | arrow | highlight | strike.  "on": a thing, or a named part of a drawing; with "at": [x, y] (fractions of a picture or drawing) a place in it
                                                             (a ring goes round the part's strokes, not its label; "words": true takes the label in). A mark is a gesture timed to the word: it fades after
                                                             about ten seconds ("secs") or when your next mark lands; "stay": true keeps it ("we are here"). Strike, check and cross stay.
 {"op":"unmark","on":"t1"}
 {"op":"link","from":"t1","to":"heart","label":"so","color":"gold"}    an arrow from one thing (or named part) to another; it follows them if they move, and bows round what lies between when it can. Best between neighbours: an arrow across half the board crosses whatever is in the way (for far-apart things, the same colour or the same mark on both says it better)
+{"op":"lead","id":["p1","p3"]}                              two (or three) pictures to be seen together: laid out once, side by side, the same height, each as large as fits; nothing slides over anything and nothing has to grow back later. Better than shrinking the first by hand and placing the second beside it
 {"op":"lead","id":"heart"}                                  one thing takes the board: it grows and glides to the middle (or "at"), and whatever it would cover steps aside to the nearest clear place.
                                                             The one-move way to change what the room is looking at; "w" or "size" says how big. Works on a tucked thing too (it comes back out):
                                                             a structure the talk returns to comes back in one call, and {"op":"mark","on":"stair.s3","how":"ring"} says "we are here".
@@ -122,10 +132,11 @@ This makes it a board, not a slide.
 {"op":"look","toward":"chalk","mix":0.3}                    a lean: the look stays, and its surface, ink and colours go part of the way (0 to 1) to another look's. For a long talk
                                                             that travels from one manner to another without a join (LOOKS.md, "Let a long talk travel"). 1 is simply the other look
 {"op":"next","what":"the heart in section","at":"right","w":70,"labels":["SA node","AV node"]}     says what you are about to draw. Nothing is drawn. With "at" and "w" (and "h"),
-                                                            the board holds that room for about forty seconds: the other hand's things keep off it, and your next picture
-                                                            sent without "at" goes into it. The other hand is told what, where and which labels ("the_artist_is_drawing",
-                                                            or "the_scribe_is_drawing" when the scribe sends it)
-{"op":"ask","id":"w1","want":"US inflation 2019 to 2024 as a line chart, with the source","at":"right"}    a pencilled frame for the artist to fill (scribe only); rubbed out again if nothing has filled it in 45 s
+                                                            the board holds that room for about forty seconds: other things keep off it, and your next picture
+                                                            sent without "at" goes into it. With two hands the other is told what, where and which labels
+                                                            ("the_artist_is_drawing", or "the_scribe_is_drawing" when the scribe sends it)
+{"op":"plan","text":"..."}                                  never drawn: the running plan, returned at the top of every reply to every hand as "the_plan" (above)
+{"op":"ask","id":"w1","want":"US inflation 2019 to 2024 as a line chart, with the source","at":"right"}    a pencilled frame for the artist to fill (two hands, from the scribe); rubbed out again if nothing has filled it in 45 s
 ```
 
 Colours: `gold coral sky mint pink violet amber white red blue green orange teal lime grey`. Each look has its own version of every one; `white` is the look's ink.
@@ -204,7 +215,7 @@ Write the drawing as SVG and the pen draws it: every `path`, `line`, `polyline`,
 | `character` | `kind` (`person kid bear cat dog rabbit bird fish dino`), `at`, `h`, `pose` (`stand walk run wave cheer dance sit fly`), `mood` (`happy sad surprised asleep`), colours `top legs hair skin`, `hat` (`crown cone top`), `flip='1'`: a small coloured figure whose limbs move by themselves |
 | `spring` `lever` `rope` `wave` | `from`, `to` (and `coils`, `w`, `sag`, `amp`, `cycles`) |
 | `gear` `wheel` `pivot` `hinge` `weight` | `at`, `r` or `s` (`teeth`, `spokes`, `label`) |
-| `arrow` `dim` | `from`, `to`, `bend`, `label`: an arrow; a double-headed dimension |
+| `arrow` `dim` | `from`, `to`, `bend`, `label`: an arrow; a double-headed dimension. `bend` is a fraction of the arrow's length (0.2 a gentle bow, negative the other way) |
 | `box` `ground` `hatch` | `x`, `y`, `w`, `h`, `label`: a dashed casing with a title; a ground line; a hatched solid |
 | `battery` `bulb` `resistor` `contacts` `bolt` | `at` (or `from`, `to`) |
 | `flame` `drop` `sun` `eye` `person` `star` `tick` `cross` `spiral` | `at`, `s` or `r` or `h` |
@@ -245,7 +256,8 @@ Three ways to use a page, all yours to choose or not:
 ```
 {"op":"add","kind":"image","id":"r1","ref":"avnrt-rounds","page":4}                              the page as it is, framed, its deck's name and page beneath
 {"op":"add","kind":"image","id":"r2","ref":"avnrt-rounds","page":4,"crop":[0.47,0.18,0.47,0.75]}  one region of it: [x, y, w, h] as fractions of the page (0 to 1, from its top left),
-                                                                                                 for one photograph, one figure, one table out of a busy slide. Read the page first to see where it lies
+                                                                                                 for one photograph, one figure, one table out of a busy slide. Read the page first to see where it lies.
+                                                                                                 On a cropped page, "spots" and a mark's "at" are still fractions of the WHOLE page (as in the page image you read), not of the part shown
 (no op)                                                                                          look at it (Read the page image) and draw it again yourself, in the board's look: the same diagram
                                                                                                  made simpler, larger, labelled for this room, moving; with the deck's name as a `cite` if it is theirs
 ```
