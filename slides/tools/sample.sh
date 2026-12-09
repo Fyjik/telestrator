@@ -6,7 +6,7 @@
 # thinking time, as it does live; nothing is shifted to hide that. CAPTION=1 adds a quiet line for the last second.
 # The two hands are started by whoever runs this (see CLAUDE.md, "Starting it", with SLIDES_PORT=PORT); it waits for both, or for one author alone.
 cd "$(dirname "$0")/.." || exit 1
-NAME="$1"; PORT="${2:-8836}"; S=../voice/samples; OUT=$S/out
+NAME="$1"; PORT="${2:-8836}"; S=${SAMPLES:-../voice/samples}; OUT=$S/out
 [ -n "$NAME" ] && [ -f "$S/$NAME.m4a" ] && [ -f "$S/$NAME.words.json" ] || { echo "usage: tools/sample.sh NAME [PORT]  (needs $S/NAME.m4a and NAME.words.json)"; exit 1; }
 mkdir -p "$OUT"; T0="$OUT/.$NAME.t0"; VID="$OUT/.$NAME.board.mp4"; rm -f "$T0" "$VID"
 lsof -ti tcp:"$PORT" -sTCP:LISTEN | xargs kill 2>/dev/null; perl -e 'select(undef,undef,undef,1)'

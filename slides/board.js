@@ -40,7 +40,8 @@
   let NOW = PAL.night;   /* the box of colours in use: the look's own, or one leaning toward another look's (setTheme) */
   const col = name => (NOW[name] || NOW.white);
   const DARK = { night: 1, chalk: 1, blueprint: 1, neon: 1, kraft: 1, tablet: 1 };
-  const pace = () => (B.paceOp || 1) * (B.hand ? 2.3 : 1);   /* how slowly the pen goes: 1 is brisk; a live hand takes its time; one thing can ask for "pace": "slow" or "quick" */
+  const TEMPO = (() => { try { const v = +new URLSearchParams(location.search).get('tempo'); return v > 0 ? v : 1.25; } catch (e) { return 1.25; } })();   /* 9 Dec: the whole pen a quarter slower (1.5 on the first pass, 1.25 after its test), so drawing has presence and the room can follow it being made (his ask); ?tempo=1 is the old speed */
+  const pace = () => (B.paceOp || 1) * (B.hand ? 2.3 : 1) * TEMPO;   /* how slowly the pen goes: 1 is brisk; a live hand takes its time; one thing can ask for "pace": "slow" or "quick" */
   /* the pen point: a bright dot that rides the end of the line as it is drawn. Off unless a look asks for it ("point": true): his word was that the ink arriving as if someone were really writing is enough, and a pen on top "will probably just make it look kind of overcomplicated" */
   function nib(e, len, dur, delay) { if (quick || !B.point || !(len > 0) || dur < 120) return; const sw = parseFloat(e.getAttribute('stroke-width')) || 2, n = sv('circle', { r: (sw * .95).toFixed(3), class: 'nib' }); let t0 = 0;
     setTimeout(() => { if (!e.isConnected) return; e.parentNode.appendChild(n); const step = t => { t0 = t0 || t; const k = Math.min(1, (t - t0) / dur), q = 1 - Math.pow(1 - k, 2.3); let p; try { p = e.getPointAtLength(len * q); } catch (er) { n.remove(); return; } n.setAttribute('cx', p.x.toFixed(3)); n.setAttribute('cy', p.y.toFixed(3)); if (k < 1 && n.isConnected) requestAnimationFrame(step); else setTimeout(() => n.remove(), 80); }; requestAnimationFrame(step); }, Math.max(0, delay)); }
@@ -93,7 +94,7 @@
     if (lag > 1600) { lag = 1600; }   // never more than a second and a half behind what is being said
     B.penAt = t + lag + ms; return lag;
   }
-  const hurry = () => (quick ? 0 : clamp(1 - (B.penAt - now() - 600) / 2400, .35, 1));   // 1 when the pen is free, down to a third when a lot is waiting
+  const hurry = () => (quick ? 0 : clamp(1 - (B.penAt - now() - 600 * TEMPO) / (2400 * TEMPO), .35, 1));   // 1 when the pen is free, down to a third when a lot is waiting
 
   // one stroke: a soft wide line under a bright narrow one, drawn in along its length
   function stroke(g, d, c, w, o) {

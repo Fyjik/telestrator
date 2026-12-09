@@ -12,7 +12,7 @@ import json, os, re, sys, time, urllib.request
 
 PORT, WORDS = sys.argv[1], sys.argv[2]
 if not WORDS.endswith('.json'):
-    WORDS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'voice', 'samples', WORDS + '.words.json')
+    WORDS = os.path.join(os.environ.get('SAMPLES') or os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'voice', 'samples'), WORDS + '.words.json')
 NEED, TAIL = int(os.environ.get('NEED', 2)), float(os.environ.get('TAIL', 8))
 PAUSE, DELAY = float(os.environ.get('PAUSE', .7)), float(os.environ.get('DELAY', .5))
 URL = 'http://127.0.0.1:%s/' % PORT

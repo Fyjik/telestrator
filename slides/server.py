@@ -20,7 +20,12 @@ PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8830
 PICS = os.path.join(ROOT, 'pictures')
 REFS = os.path.join(ROOT, os.environ.get('SLIDES_REFS') or 'refs')   # the speaker's own material; SLIDES_REFS=refs/avnrt keeps one talk's in a folder of its own
 SESS = os.path.join(ROOT, 'sessions')
-RELAY_AFTER = int(os.environ.get('SLIDES_RELAY', '140'))     # turns before a scribe hands over to the one standing by
+RELAY_AFTER = int(os.environ.get('SLIDES_RELAY', '140'))
+FFMPEG = '/opt/homebrew/bin/ffmpeg' if os.path.exists('/opt/homebrew/bin/ffmpeg') else 'ffmpeg'
+AUTHOR_NUDGES = os.environ.get('SLIDES_AUTHOR_NUDGES') == '1'     # 9 Dec, first principles: an author is given facts, not thoughts about pace or content (set to 1 for the old nudges)
+AUTHOR_WORDS = int(os.environ.get('SLIDES_AUTHOR_WORDS', '14'))     # an author is woken on about a sentence of new talk unless it asks otherwise ("words" or "listen" on a turn)
+AUTHOR_QUIET = ('still_moving', 'the_board_is_still_empty', 'room_to_grow', 'this_board_has_stood', 'the_heading_has_stood', 'yours_standing_longest', 'an_idea_for_this_board',
+                'a_thought_for_a_long_talk', 'many_loose_lines', 'this_drawing_is_crowded', 'the_talk_names_something_on_the_shelf', 'a_look_for_this_talk', 'full', 'one_colour', 'seeing_the_board')     # turns before a scribe hands over to the one standing by
 
 COLOURS = ['gold', 'coral', 'sky', 'mint', 'pink', 'violet', 'amber', 'white', 'red', 'blue', 'green', 'orange', 'teal', 'lime', 'grey']
 KINDS = ['text', 'point', 'big', 'formula', 'quote', 'sketch', 'art', 'model', 'chart', 'image', 'group', 'steps', 'cycle', 'timeline', 'cite', 'wait']
@@ -58,6 +63,12 @@ def opening_look():
     if S.get('look_seed_for') == S.get('sid') or S.get('heard_words') or not any(a.get('role') in ('aide', 'author') for a in S.get('agents', {}).values()):
         return
     S['look_seed_for'] = S['sid']
+    if not AUTHOR_NUDGES and not any(a.get('role') == 'aide' for a in S.get('agents', {}).values()):     # an author alone: a quiet neutral surface, not a dark screen, until it chooses a look
+        S['look_open'] = None
+        o, _ = tidy({'op': 'look', 'name': 'whiteboard', 'surface': '#e8e6e1', 'over': 0}, 'server')
+        if o:
+            push(o, 'server')
+        return
     k = S['look_open'] = look_seed()
     o, _ = tidy({'op': 'look', 'name': k}, 'server')
     if o:
@@ -1348,6 +1359,31 @@ def read_refs():
     return decks
 
 
+def refs_sheet(decks, sig):
+    """One picture of every page offered (up to 32), four across in reading order, so a hand can see what the material holds in one Read (9 Dec: authors read six pages one by one before a first mark)."""
+    if REF.get('sheet_sig') == sig:
+        return
+    REF['sheet_sig'], REF['sheet'] = sig, None
+    pages = [(d['deck'], pg['page'], os.path.join(d['folder'], pg['img'])) for d in decks for pg in (d.get('pages') or []) if d.get('folder') and pg.get('img')][:32]
+    if len(pages) < 2:
+        return
+    try:
+        tmp = os.path.join(REFS, '.cache', 'sheet')
+        os.makedirs(tmp, exist_ok=True)
+        for f in os.listdir(tmp):
+            os.remove(os.path.join(tmp, f))
+        for i, (_, _, img) in enumerate(pages):
+            subprocess.run([FFMPEG, '-v', 'error', '-y', '-i', img, '-vf', 'scale=480:300:force_original_aspect_ratio=decrease,pad=480:300:(ow-iw)/2:(oh-ih)/2:color=white', os.path.join(tmp, '%03d.jpg' % i)], timeout=30, capture_output=True)
+        out = os.path.join(REFS, '.cache', 'contact-sheet.jpg')
+        rows = (len(pages) + 3) // 4
+        subprocess.run([FFMPEG, '-v', 'error', '-y', '-framerate', '1', '-i', os.path.join(tmp, '%03d.jpg'), '-vf', 'tile=4x%d:padding=6:color=gray' % rows, '-frames:v', '1', out], timeout=60, capture_output=True)
+        if os.path.exists(out):
+            REF['sheet'] = {'path': out, 'how': 'every page on one picture, four across in this order, left to right then down: Read it once to see what the material holds',
+                            'order': ['%s p%d' % (dk, n) for dk, n, _ in pages]}
+    except Exception as e:
+        log('ref-sheet-failed', why=str(e)[:160])
+
+
 def scan_refs(announce=False):
     """Reads the folder and, if anything was added, changed or taken away while the talk runs, keeps a note to tell each hand once."""
     sig = refs_sig()
@@ -1364,6 +1400,7 @@ def scan_refs(announce=False):
                 REF['fresh'], REF['gone'] = fresh, gone
                 log('refs-changed', new=fresh, gone=gone)
         REF['decks'], REF['sig'], REF['at'] = decks, sig, time.time()
+    refs_sheet(decks, sig)
 
 
 def shoot_board():
@@ -1773,6 +1810,9 @@ def turn(b):
         # ---- now wait for something to say back
         end = time.time() + (0.1 if ask_refs else float(b.get('wait', 50)))
         if time.time() - (S['t0'] + (S['heard'][-1]['t'] if S['heard'] else 0)) > 150 and not S['interim']: end = max(end, time.time() + 240)   # a silent room: nobody has spoken for a while, so a turn waits four minutes instead of one (words still wake it at once), and an idle pair costs a quarter as much
+        listen_until = time.time() + max(0.0, min(120.0, float(b.get('listen') or 0))) if b.get('listen') else 0     # an author may ask to hear more before it is woken: this many seconds of talk
+        if listen_until: end = max(end, listen_until + 30)
+        want_words = max(1, int(b.get('words') or AUTHOR_WORDS))
         why = 'quiet'
         while True:
             now = time.time()
@@ -1802,6 +1842,21 @@ def turn(b):
                 it = S['interim']
                 grown = len(it.split()) - len(a['given'].split()) if it else 0
                 if it and it != a['given'] and ((now - S['interim_t'] > 1.2 and (grown >= 9 or (grown >= 3 and now - max(S['interim_t'], a.get('given_at', 0)) > 5))) or (a.get('marked_sid') != S['sid'] and not a['given'] and len(it.split()) >= 5)):      # the first mark of a talk does not wait for a pause in the opening sentence: five words of it are enough to begin
+                    why = 'words'
+                    break
+            elif a['role'] == 'author' and not AUTHOR_NUDGES:   # the author: woken on about a sentence of new talk, or when the time it asked to listen for has passed
+                fresh_words = sum(len(h['text'].split()) for h in S['heard'][a['seen']:])
+                it = S['interim']; gi = a.get('given', '')
+                fresh_words -= len(gi.split()) if fresh_words else 0
+                grown = len(it.split()) - len(gi.split()) if it and it != gi else 0
+                if listen_until:
+                    if now >= listen_until and (fresh_words > 0 or grown > 0):
+                        why = 'words'
+                        break
+                elif a.get('drew_sid') != S['sid'] and not b.get('words') and (fresh_words >= 5 or grown >= 7):     # nothing of the author's on this talk's board yet: woken early, so a first mark is possible (waiting is still its choice)
+                    why = 'words'
+                    break
+                elif fresh_words >= want_words or grown >= max(30, 2 * want_words):
                     why = 'words'
                     break
             else:   # the illustrator: wakes when asked for something, or when there is a fair stretch of new talk to draw from
@@ -2041,7 +2096,7 @@ def turn(b):
                     k = look_seed()
                 out['a_look_for_this_talk'] = '%s (%s).%s One seed at random, described in LOOKS.md: take it, bend it, or choose another once you hear what the talk is. Whatever the speaker asks for comes first' % (k, LOOK_LINES[k], ' The board opened in it, so the room is not looking at a dark board while you listen.' if S.get('look_open') == k and S.get('look_seed_for') == S['sid'] else '')
             if REF['decks']:
-                out['references'] = {'in_short': refs_gist(), 'what': REFS_HOW, 'decks': refs_listing()}
+                out['references'] = dict({'in_short': refs_gist(), 'what': REFS_HOW}, **({'contact_sheet': REF['sheet']} if REF.get('sheet') else {}), decks=refs_listing())
             a['refs_ver'] = REF['ver']
             if NOTE['text']:
                 out['the_speaker_typed_this_for_you'] = NOTE['text']
@@ -2073,6 +2128,9 @@ def turn(b):
         if sh.get('path') and a['role'] in ('aide', 'author') and sh['t'] > a.get('shot_told', 0) and S.get('sid') == sh.get('sid'):     # a picture of the board as the room sees it, taken in the background at most once a minute: Read it if you want to look
             a['shot_told'] = sh['t']
             out['a_picture_of_the_board'] = {'path': sh['path'], 'taken_s_ago': round(time.time() - sh['t'])}
+        if a['role'] == 'author' and not AUTHOR_NUDGES:     # facts only: the author judges pace, staleness, crowding and ideas for itself
+            for k in AUTHOR_QUIET:
+                out.pop(k, None)
         told = [k for k in out if k in NUDGES or k in ('references', 'what_a_viewer_sees', 'a_picture_of_the_board')]     # the speaker's material offered is logged too, so a review can see whether it was ever on the table
         if told:     # for reviews: which thoughts each hand was given, and when (the words themselves are the server's; one line per turn)
             log('told', to=name, said=told, **({'door': True} if any('empty ground next door' in str(out[k]) for k in told) else {}))
