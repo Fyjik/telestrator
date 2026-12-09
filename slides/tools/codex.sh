@@ -1,11 +1,14 @@
 #!/bin/sh
-# tools/codex.sh NAME [artist] : puts an OpenAI Codex CLI agent at the board as the scribe (or, with "artist", the artist).
+# tools/codex.sh NAME [artist|author] : puts an OpenAI Codex CLI agent at the board as the scribe (or, with "artist", the artist).
 # The server must be running (./start.sh). Run one for the scribe and, in another terminal, one for the artist.
 #   CODEX=/path/to/codex   the binary, if it is not on the PATH      CODEX_MODEL=...   a model other than your default
 #   CODEX_EFFORT=low|medium|high   (low unless said: the talk does not wait)      SLIDES_PORT=8831   a second board
 # The sandbox is given network access because tools/turn.sh talks to the server on 127.0.0.1. Nothing is edited.
 D="$(cd "$(dirname "$0")/.." && pwd)"; N="${1:-CX}"; ROLE="${2:-scribe}"; PORT="${SLIDES_PORT:-8830}"
-if [ "$ROLE" = artist ]; then
+if [ "$ROLE" = author ]; then
+  READ="$D/AUTHOR.md, $D/BOARD.md and $D/LOOKS.md"; BRIEF="AUTHOR.md"; ARG=" author"
+  EXTRA="tools/see.sh cannot run in your sandbox: skip it, and judge the board from board, free_room, look_again and what_a_viewer_sees in the replies. You cannot be told of lines from tools/words.sh while you work, so take the words from your turns, and choose for yourself when to come back (a third argument to turn.sh: wait N, words N, pause, until PHRASE; none at all to come back at once). Think as long as a drawing deserves, then send."
+elif [ "$ROLE" = artist ]; then
   READ="$D/ARTIST.md, $D/SCRIBE.md, $D/BOARD.md and $D/LOOKS.md"; BRIEF="ARTIST.md"; ARG=" artist"
   EXTRA="tools/see.sh cannot run in your sandbox: skip it, and judge the board from board, free_room and look_again in the replies."
 else
@@ -17,7 +20,7 @@ SLIDES_PORT=$PORT $D/tools/turn.sh $N$ARG <<'J'
 []
 J
 
-Each turn: read the JSON reply, decide quickly, send the next command. An empty list only when there is truly nothing to add. Write nothing between turns; speed matters. Do not edit any files. $EXTRA Stop when a reply has \"stop\": true, then give the three-line report $BRIEF asks for."
+Each turn: read the JSON reply, decide, send the next command. Write nothing between turns. Do not edit any files. $EXTRA Stop when a reply has \"stop\": true, then give the three-line report $BRIEF asks for."
 APP=/Applications/Codex.app/Contents/Resources/codex-cli/bin/codex   # the Codex app's own copy, used when codex is not on the PATH
 CX="${CODEX:-codex}"; [ -z "$CODEX" ] && ! command -v codex >/dev/null 2>&1 && [ -x "$APP" ] && CX="$APP"
 command -v "$CX" >/dev/null 2>&1 || { echo "codex.sh: the Codex command-line tool is not on this Mac ($CX). Install it (npm install -g @openai/codex), sign in with: codex login, or set CODEX=/path/to/codex" >&2; exit 1; }

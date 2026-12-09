@@ -241,6 +241,12 @@ On any part: `"pos":[x,y,z]`, `"rot":[rx,ry,rz]` in degrees, `"color"`, `"label"
 
 On the model: `"spin"` seconds for a whole turn (16; `0` holds it still), `"rock": 25` swings it that many degrees each way instead, `"turn":[tilt,angle]` how it is first seen (`[18,28]`: a little from above), `"wide":true` for a wider frame.
 
+## Held drawings and icons
+
+Any `add` or `draw` with `"hold": true` is kept by the server off the board: prepare a picture while you listen, and show it when you are sure with `{"op":"reveal","id":"X"}` (it may carry `at`, `w`, `size`, `enter`, `pace`, which override the held op's). `{"op":"unhold","id":"X"}` drops it unseen; `"ids":[...]` works for both. Replies list what you hold as `held`. Held things are not on the board, so nothing can point at them until revealed.
+
+`tools/icon.sh "QUERY" [N]` prints up to N icons and pictograms from public sets (line: Phosphor, Tabler, Lucide; pictures: Game Icons; colour: Fluent Emoji Flat, Twemoji, OpenMoji) as JSON with `name`, `style`, `viewBox` and `svg`, the icon's inside. Put it in your art in a group that places, sizes and colours it: an icon of viewBox 24 at 3 times its size is `<g transform='translate(40 30) scale(3)' stroke='sky' fill='none' stroke-width='1.5'>SVG</g>`; a `solid` one takes `fill='coral'`; a `colour` one keeps its colours. Several in a row make a strip of iconography; one beside a point gives it a face; a few placed together make a small scene.
+
 ## Pictures
 
 `{"kind":"image","q":"..."}` shows the lead picture of the Wikipedia article that best matches, without anyone having seen it; that is right for a named place, building, person long dead, object, animal, painting. When what is wanted is specific (a labelled diagram, one particular view), fetch it first and look: `tools/picture.sh "Electrical conduction system of the heart"` prints `{"found":true,"file":"/…/pictures/p-….png","src":"pic/p-….png","what":"article title","credit":"…","others":[…]}`; Read the `file`, and if it is the right thing, show it with `"src"` and `"credit"` as given (a second argument `1`, `2` tries the next best article). Pictures come only from Wikipedia and Wikimedia.
