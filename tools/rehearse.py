@@ -11,7 +11,7 @@ for arg in sys.argv[1:]:
     old = json.load(open(os.path.join(R, 'looks', src + '.json')))
     t = time.time()
     while get('/state')['watcher_waiting'] < int(os.environ.get('NEED', '1')):      # NEED=2 waits until two watchers are free
-        if time.time() - t > 300: sys.exit('no watcher')
+        if time.time() - t > float(os.environ.get('WAIT_S', '300')): sys.exit('no watcher')
         time.sleep(1)
     body = {k: old[k] for k in ('pointing', 'size', 'mode', 'depth_m', 'depths', 'drawn', 'held_s', 'zoom') if k in old}
     body.update(test=True, why='ask', said=said or None, voice=True, jpeg='data:image/jpeg;base64,' + base64.b64encode(open(os.path.join(R, 'looks', src + '.jpg'), 'rb').read()).decode())

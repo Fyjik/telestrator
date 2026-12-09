@@ -5,7 +5,7 @@
 # None uses credits. Never run it while a rehearsal watcher is answering, or against the live server while he is using it.
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 export TELE_DIR="${TELE_DIR:-$HERE/stage}" PORT="${PORT:-8824}" SHOTS="${SHOTS:-0}"
-ALL="props blocks flow hands play pause tutorial sound unasked room near offer coach followup notes xr pinches handswap second lineup lag depth wake opening company tales"
+ALL="props blocks flow hands play pause tutorial sound unasked room near offer coach followup notes xr pinches handswap second lineup lag depth wake opening company tales quiet moving"
 [ $# -gt 0 ] && ALL="$*"
 curl -s -m 3 "127.0.0.1:$PORT/state" > /dev/null || { echo "no server on port $PORT"; exit 2; }
 mkdir -p "$TELE_DIR/shots"; bad=""; t00=$(date +%s)

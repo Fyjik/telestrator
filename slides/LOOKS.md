@@ -14,6 +14,8 @@ Lines of light on deep blue-black, as the Telestrator draws on the air. A steady
 
 *Good for:* science, mechanisms, anything with a process in it, anything he has not asked to be otherwise.
 
+*Materials:* a luminous wash with a glowing edge; pencil is blue-grey; hatching is fine light lines, denser on the lit side; glow at full halo.
+
 ## chalk
 
 A green slate in a wooden frame, dusty from a hundred wipings. Fat chalk that breaks up on the board, a hand that presses and wobbles, the topic written top centre and underlined twice.
@@ -22,6 +24,8 @@ A green slate in a wooden frame, dusty from a hundred wipings. Fat chalk that br
 
 *Good for:* derivations, worked examples, economics on axes, a lesson with a through-line.
 
+*Materials:* wash is smudged chalk with streaky grain; pencil is pale and grainy; hatching is broad and grainy; glow is soft.
+
 ## blueprint
 
 A sheet off the drafting table: fine white line on blue, a grid, a border, everything in ruled capitals, the title in a block in the bottom right corner with the sheet number.
@@ -29,6 +33,8 @@ A sheet off the drafting table: fine white line on blue, a grid, a border, every
 *Its way of thinking:* how a thing is built. Sections, plans and elevations; an exploded view; a part pulled out and enlarged (`camera`); dimensions with their figures (`dim` in art, double-headed arrows in sketches); dashed lines for what is hidden. Nearly one colour, with amber or red kept for the one thing that matters. Straight lines are straight here; the hand is a draughtsman's. Models (`kind: model`) belong on this sheet.
 
 *Good for:* machines, anatomy as structure, architecture, systems and how their parts connect, plans.
+
+*Materials:* wash is a thin tint; pencil is pale blue; hatching is an even, fine section hatch; glow is moderate.
 
 *Note:* writing is set in capitals except formulas and big numbers.
 
@@ -40,6 +46,8 @@ Ruled cream paper with a red margin, blue-black ink from a fine pen, a heading i
 
 *Good for:* a personal riff, a plan, a reading of a text, a casual talk, a list that is really a list.
 
+*Materials:* wash is watercolour with a pooled edge and granulation; pencil is grainy graphite; hatching is fine ink; glow is soft.
+
 ## whiteboard
 
 Gloss white in an aluminium frame, four fat markers in the tray: black, blue, red, green. Bold lines, bold writing, a heading with a red squiggle under it.
@@ -47,6 +55,8 @@ Gloss white in an aluminium frame, four fat markers in the tray: black, blue, re
 *Its way of thinking:* a meeting that is getting somewhere. Boxes and arrows, a two-by-two, a funnel, a timeline slashed across the board, a big number circled three times. Fast and unprecious: cross things out, draw the arrow straight through, wipe half the board and start again (`wipe` with `keep`). Use the four markers as four meanings and keep to them.
 
 *Good for:* strategy, business, brainstorms, trade-offs, any talk where the argument is the structure.
+
+*Materials:* wash is marker, darker where strokes cross; pencil is light grey; hatching is broad marker; glow is soft.
 
 ## neon
 
@@ -56,6 +66,8 @@ Tubes of light on a dark brick wall: a hot pink heading in script that flickers 
 
 *Good for:* an opening, a punchline, a countdown, a pitch, the three things to remember.
 
+*Materials:* wash is a lit radial fill; pencil is violet; hatching is sparse thin tubes; glow is at its strongest.
+
 ## storybook
 
 Sepia ink and watercolour on old paper, a border with curled corners, a chapter heading in script with a large red initial and a flourish beneath.
@@ -63,6 +75,8 @@ Sepia ink and watercolour on old paper, a border with curled corners, a chapter 
 *Its way of thinking:* scenes and characters. Draw the moment, not the summary: the figure at the door, the ship on the horizon, the look on a face. People (`person`, the `character` part) with speech and thought balloons; a caption under the picture in a line of narrative; the next scene on a fresh board, or the picture growing as the story does. Fill shapes: the colours wash in like paint. Things walk, sway and bob.
 
 *Good for:* stories, history told as narrative, a parable, a case told as a person's day, anything for children.
+
+*Materials:* wash is a warmer watercolour with wider pooling; pencil is sepia; hatching is fine sepia; glow is soft.
 
 ## kraft
 
@@ -72,6 +86,8 @@ Brown wrapping paper taped to the wall, fat wax crayons, a heading with every wo
 
 *Good for:* jokes, a light talk, a toast, a warm-up, explaining to children, deflating something pompous.
 
+*Materials:* wash is crayon with tooth; pencil is cream crayon; hatching is heavy crayon; glow is moderate.
+
 ## lecture (the formal one)
 
 Ivory, charcoal and oxblood; type set in a serif; hairlines; a rule across the top and the foot. The pen is fine and exact.
@@ -80,6 +96,8 @@ Ivory, charcoal and oxblood; type set in a serif; hairlines; a rule across the t
 
 *Good for:* medicine, a research talk, a board meeting, history as scholarship, whenever the speaker says "formal".
 
+*Materials:* wash is a thin tint, as on engraved plates; pencil is light graphite; hatching is the finest and closest, the engraver's; glow is faint.
+
 ## tablet (the worked lesson)
 
 A plain black screen and a few thin bright pens, nothing else: no frame, no furniture. Writing and drawing are inked in at a person's speed, as though someone were sharing their tablet and thinking aloud.
@@ -87,6 +105,8 @@ A plain black screen and a few thin bright pens, nothing else: no frame, no furn
 *Its way of thinking:* the lesson recorded at a kitchen table. One problem worked from the top left, each step written as it is said, a new colour for each new quantity, a quick diagram drawn beside the working and pointed back at, the answer boxed. Nothing is prepared and nothing is decorated; what holds the room is watching the thought being written. When the screen fills, the old working scrolls out of mind: rub out what is done and carry on, as the teacher does.
 
 *Good for:* a worked problem, a derivation, a mechanism explained step by step, anything where the order of the steps is the explanation.
+
+*Materials:* wash is highlighter; pencil is grey; hatching is medium; glow is strong.
 
 ## Beyond the ten: mixing, bending, inventing
 

@@ -9,7 +9,7 @@ const FF = fs.existsSync('/opt/homebrew/bin/ffmpeg') ? '/opt/homebrew/bin/ffmpeg
 (async () => {
   const b = await chromium.launch(), p = await (await b.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 })).newPage();
   const errs = []; p.on('pageerror', e => errs.push(String(e)));
-  await p.goto('http://127.0.0.1:' + PORT + '/?mic=0&go=1' + (process.env.LOOK ? '&look=' + process.env.LOOK : '')); await sleep(1500);
+  await p.goto('http://127.0.0.1:' + PORT + '/?mic=0&go=1&clean=1' + (process.env.LOOK ? '&look=' + process.env.LOOK : '')); await sleep(1500);
   if (process.env.CLOCK) await p.evaluate(() => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:12px;top:8px;z-index:99999;font:bold 44px monospace;color:#ff0;background:#000a;padding:2px 8px'; document.body.appendChild(d); const f = () => { d.textContent = (Date.now() / 1000 % 1000).toFixed(2); requestAnimationFrame(f); }; f(); });
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rec-')), frames = []; let t0 = 0, held = null, n = 0;
   const cdp = await p.context().newCDPSession(p);

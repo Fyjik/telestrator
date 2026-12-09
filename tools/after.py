@@ -35,9 +35,24 @@ E = [json.loads(l) for l in open(EF, errors='replace') if l.strip().startswith('
 if not C and not E:
     sys.exit('no records at ' + CF)
 
-# the session: the last start of the page in crumbs.log onward. Crumbs carry a time of day; events carry the full time.
+# the session: the last start of the page in crumbs.log that went on to be used (into the glasses, the tutorial, or a look), onward to the
+# next start. Crumbs carry a time of day; events carry the full time. (Run 29: three bare page loads in a desktop browser came after the
+# session on the glasses, and the report took the last of them, two seconds long, for the run. --at HH:MM picks the session running then.)
+at = None
+if '--at' in args:
+    i = args.index('--at'); at = args[i + 1]; del args[i:i + 2]
 starts = [i for i, (_, j) in enumerate(C) if j.get('step') in ('page script running',)]
-C = C[starts[-1]:] if starts else C
+segs = [C[a:b] for a, b in zip(starts, starts[1:] + [len(C)])] if starts else [C]
+used = lambda sg: any(str(j.get('step', '')).startswith(('xr start', 'tutorial: ', 'picture for his mark', 'sound sent with the look', 'said without a pinch')) for _, j in sg)
+if at:
+    hh, mm = map(int, at.split(':'))
+    pick = [sg for sg in segs if sg and sg[0][0] <= hh * 3600 + mm * 60 + 59] or segs[:1]
+    C = pick[-1]
+else:
+    real = [sg for sg in segs if used(sg)]
+    if real and real[-1] is not segs[-1]:
+        print('(skipping %d later page load%s that never went into use, the last at %02d:%02d:%02d)' % (len(segs) - segs.index(real[-1]) - 1, '' if len(segs) - segs.index(real[-1]) == 2 else 's', segs[-1][0][0] // 3600, segs[-1][0][0] // 60 % 60, segs[-1][0][0] % 60))
+    C = real[-1] if real else segs[-1]
 ref = os.path.getmtime(CF) if os.path.exists(CF) else time.time()
 if len(args) > 1 and E:
     ref = E[-1]['t']
@@ -74,6 +89,27 @@ for name in ('error', 'rejection', 'session refused', 'audio element failed', 'v
 for e in Es:
     if e['kind'] in ('eleven-failed', 'eleven-skipped', 'meanwhile-failed'):
         flags.append('%s  voice: %s (%s)' % (hm(e['t']), e['kind'], str(e.get('why'))[:120]))
+
+for t, j in steps('voice was left turned down'):
+    flags.append('%s  the voice had been left at a tenth with no pinch held, and was turned back up (%s)' % (hm(t), j.get('at')))
+for e in Es:
+    if e['kind'] == 'draw-refused':
+        flags.append('%s  a watcher answered a look that does not exist (%s): refused' % (hm(e['t']), e.get('look')))
+    if e['kind'] == 'warnings':
+        for x in e.get('w', []):
+            if 'item type' in x:
+                flags.append('%s  %s: %s' % (hm(e['t']), e.get('look'), x[:120]))
+    if e['kind'] in ('talk', 'heard') and re.search(r"can'?t hear|cannot hear|volume|louder|is it (speaking|talking)|turn it up|too quiet|so quiet", e.get('text', ''), re.I):
+        flags.append('%s  someone near the glasses spoke of not hearing it: "%s"' % (hm(e['t']), e.get('text', '')[:110]))
+for t, j in steps('distance measured'):
+    if (j.get('measured_m') or 0) > 20:
+        flags.append('%s  a measured distance of %.0f m (past twenty metres the glasses guess)' % (hm(t), j['measured_m']))
+tc = [(t, j['step']) for t, j in steps('tutorial: ') if j['step'] not in ('tutorial: he let go', 'tutorial: his ring')]
+rep = sum(1 for (a, x), (b, y) in zip(tc, tc[1:]) if x == y and b - a < 2.5)
+if rep >= 2:
+    flags.append('the tutorial showed the same correction %d times within moments of itself (a pinch flickering, or quick taps)' % (rep + 1))
+if len(steps('xr start ')) and sum(1 for _, j in C if j.get('step', '').startswith('xr start') and j['step'].count(' ') == 2) > 1:
+    flags.append('start was taken more than once (the camera and microphone were opened twice)')
 
 # ---- the tutorial
 tut = steps('tutorial: ')
@@ -125,6 +161,18 @@ for L in looks:
         flags.append('%s  %s and %s: two pinches %.0f s apart were both answered in full (the second may have been a reach for something, or impatience)' % (hm(L['t']), prev[0]['look'], lk, L['t'] - prev[0]['t']))
     if why == 'ask':
         prev = (L, bool(said))
+
+# ---- questions said near the glasses while they were in use, and whether a look carried them
+qs = [e for e in Es if e['kind'] == 'talk' and '?' in e.get('text', '')]
+if qs:
+    print('\nQUESTIONS IN THE TALK (written down as it was said; most are between people)')
+    for e in qs:
+        nxt = next((L for L in looks if 0 <= L['t'] - e['t'] < 30), None)
+        am = any(x['kind'] == 'asked-meanwhile' and abs(x['t'] - e['t']) < 2 for x in Es)
+        fate = ('asked after the answer, as ' + nxt['look']) if am and nxt else ('then %s (%s)' % (nxt['look'], 'skipped' if all(d.get('skip') for d in by('draw', nxt['look'])) else 'answered')) if nxt else 'no look followed'
+        print('  %s  "%s"  -> %s' % (hm(e['t']), e['text'][:100], fate))
+        if nxt and nxt['why'] == 'ask' and not am and all(d.get('skip') for d in by('draw', nxt['look'])):
+            flags.append('%s  a question was said ("%s") and the look %.0f s later was skipped: was it meant to carry it?' % (hm(e['t']), e['text'][:70], nxt['t'] - e['t']))
 
 # ---- his hands
 hand_steps = ['handle: taken', 'handle: let go', 'thing: picked up', 'thing: thrown', 'thing: landed', 'thing: blown', 'thing: perched', 'thing: touched', 'part: pulled out', 'company: touched', 'pinch: near a thing but not on it', 'pinch let go by', 'a sweep of the hand was let go by', 'handle: taken again', 'thing: held in two hands', 'thing: stretched', 'thing: a second hand took it, to stretch', 'thing: flicked', 'thing: a model became something for his hands', 'company: sipped', 'a mark while thinking waits its turn', 'picture for his mark', 'floor: something stands where a floor drawing would go']

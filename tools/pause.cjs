@@ -13,8 +13,8 @@ const req = (method, p, body) => new Promise((res, rej) => { const r = http.requ
   const watch = p => p.evaluate(() => { window.LOG = []; const t0 = performance.now(); setInterval(() => { const S = T.S; LOG.push({ t: +((performance.now() - t0) / 1000).toFixed(2), talking: performance.now() < (S.voiceUntil || 0), said: !!(S.mw && S.mw.said), groups: S.groups.length, guests: T.COMPANY.guests.length, music: !!(window.T.BED && T.BED.on) }); }, 100); });
   const OPEN = { more: true, subject: [0.5, 0.4], say: 'Right, this is a football.', items: [{ type: 'circle', at: [0.5, 0.4], r: 0.06 }] }, REST = { keep: true, subject: [0.5, 0.4], steps: [{ say: 'And here is the rest of it.', items: [{ type: 'model', at: 'near', parts: [{ kind: 'football', size: 0.2 }] }] }] };
 
-  { const [p, look] = await open(); await watch(p); await req('POST', '/draw?look=' + look, JSON.stringify(OPEN));
-    /* wait for the filler line to begin, then send the rest half a second into it */
+  { const [p, look] = await open(); await watch(p); await req('POST', '/draw?look=' + look, JSON.stringify(Object.assign({}, OPEN, { meanwhile: 'hang on, drawing the whole flight' })));
+    /* wait for the watcher's own pause line to begin, then send the rest half a second into it */
     let began = -1; for (let i = 0; i < 120 && began < 0; i++) { await p.waitForTimeout(100); began = await p.evaluate(() => { const e = LOG.find(x => x.said); return e ? e.t : -1; }); }
     await p.waitForTimeout(500); const sentAt = await p.evaluate(() => LOG[LOG.length - 1].t); await req('POST', '/draw?look=' + look, JSON.stringify(REST)); await p.waitForTimeout(7000);
     const r = await p.evaluate(sentAt => { const first = LOG.find(x => x.talking), endOpen = LOG.find(x => first && x.t > first.t && !x.talking), mw = LOG.find(x => x.said), endMw = LOG.find(x => mw && x.t > mw.t + .3 && !x.talking), rest = LOG.find(x => x.t > sentAt && x.groups > LOG.find(y => y.t >= sentAt).groups), gap = LOG.filter(x => endOpen && mw && x.t >= endOpen.t && x.t <= (endMw ? endMw.t : mw.t + 3));
@@ -29,7 +29,7 @@ const req = (method, p, body) => new Promise((res, rej) => { const r = http.requ
   { const [p, look] = await open(); await watch(p); await req('POST', '/draw?look=' + look, JSON.stringify(Object.assign({}, OPEN, { meanwhile: 'hang on, drawing the whole flight' }))); await p.waitForTimeout(9000);
     const r = await p.evaluate(() => ({ said: LOG.some(x => x.said), text: T.S.mw && T.S.mw.text })); ok('the watcher can write the line itself', r.said && /whole flight/.test(r.text || ''), r);
     await req('POST', '/draw?look=' + look, JSON.stringify(REST)); await p.waitForTimeout(1500); await p.close(); }
-  { const [p, look] = await open(); await watch(p); await req('POST', '/draw?look=' + look, JSON.stringify(Object.assign({}, OPEN, { meanwhile: false }))); await p.waitForTimeout(8000);
-    const r = await p.evaluate(() => ({ said: LOG.some(x => x.said) })); ok('or decline it', !r.said, r); await req('POST', '/draw?look=' + look, JSON.stringify(REST)); await p.waitForTimeout(1500); await p.close(); }
+  { const [p, look] = await open(); await watch(p); await req('POST', '/draw?look=' + look, JSON.stringify(OPEN)); await p.waitForTimeout(8000);
+    const r = await p.evaluate(() => ({ said: LOG.some(x => x.said) })); ok('an opening without a line of its own: nothing stock is said (run 30)', !r.said, r); await req('POST', '/draw?look=' + look, JSON.stringify(REST)); await p.waitForTimeout(1500); await p.close(); }
   console.log(errs.length ? 'ERRORS\n' + errs.join('\n') : 'no page errors'); if (errs.length) fails++; console.log(fails ? fails + ' FAILED' : 'all passed'); await b.close();
 })();

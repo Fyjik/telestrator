@@ -23,6 +23,23 @@ Different things suit different situations. Let the subject choose, and expect t
 
 Mix them: a good longer answer often moves between the pen on the thing, something built beside it and back to the thing. And invent: `sketch` draws anything you can describe as lines, `model` anything you can build from curves and solids, `tune` and `tone` anything you can hear, and nobody has yet used a tenth of what they can do.
 
+## Manners: whole ways an answer can look and feel
+
+A pen changes the light; a manner changes the whole answer: where it stands, how it is drawn, how it moves, what it sounds like. These are seeds, to take whole, bend, mix or ignore; the hand-drawn lines of light remain home, and none of them means drawing less.
+
+- **commentator** (`tele`): on the real thing. A ring, a trace along the edge that matters, then a true-to-life replay of what happens, where it happens.
+- **workshop** (`blueprint`, `"hand": 0`): the thing taken apart. An `explode`d model with `labels`, a `ruler` or `measure` on the real one, parts he can `pull` out.
+- **field notebook** (`field`): marks on the living thing itself, hand-lettered notes beside its parts, a `loupe` on the detail, your sketch beside a real `picture`.
+- **classroom** (`chalk`, the chalk `brush`): one relation worked out, a `plot` or `formula` with a `handle` he moves to find it himself.
+- **planetarium**: the whole room as the place: overhead and across it at scale, `orbit`s, `trail`s, particles for stars, a `zoom` out.
+- **storybook** (`"finish": "crayon"`, figures with `mood`s): acted out by small characters that spring from the real object, with a `tune` of your own.
+- **museum** (`museum`): one object set before him at arm's length, turning slowly, a title in `script`, a `motif` at the reveal.
+- **playground**: things to `throw`, `pull` apart, knock together (`body`), a sound on every contact.
+- **neon sign** (`neon`): bold glowing strokes, large words in `script`, `rays`, `sparks`.
+- **weather**: the invisible made visible where it really is: `air`, `steam`, `currents`, particles in a colour range that means something.
+
+Now and then a look's `try` carries `a_manner_for_a_change`, to take or leave; `forms_lately` speaks up when the last three answers all stood in the same place.
+
 ## In the room, in three dimensions: reach for this first
 
 He stands in a real room wearing the glasses, and everything you draw is really there in it, at a real distance and a real size, and he can look round and up and down at it. A picture point `[u,v]` only says where a thing in the photo is. To draw **in the room** you work in metres, and it takes one extra field:

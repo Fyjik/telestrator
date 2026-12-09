@@ -20,7 +20,11 @@
   const ENGINES = {
     /* ElevenLabs realtime Scribe: elevenlabs.io/docs/api-reference/speech-to-text/v-1-speech-to-text-realtime */
     elevenlabs(o) {
-      let ws = null, first = true, ctx = '', want = false;
+      let ws = null, first = true, ctx = '', want = false, spk = '', ses = 0, merged = {};
+      /* ?voices=1: Scribe v3 Live tells voices apart. The phrase's voice is the commonest speaker_id in its last partial, so a final waits for nothing;
+         ids are per session, so each is sent as session:id, and the server marks a phrase in a voice not the session's main one */
+      const voice = ws_ => { const n = {}; for (const w of ws_ || []) { let id = w.speaker_id; while (id && merged[id]) id = merged[id]; if (id && w.type !== 'spacing') n[id] = (n[id] || 0) + 1; }
+        const top = Object.keys(n).sort((a, b) => n[b] - n[a])[0]; return top ? ses + ':' + top : ''; };
       const KIND = { auth_error: ['auth', true], quota_exceeded: ['credit', true], unaccepted_terms: ['auth', true], invalid_request: ['input', true],
         rate_limited: ['busy', false], resource_exhausted: ['busy', false], queue_overflow: ['busy', false], session_time_limit_exceeded: ['limit', false],
         commit_throttled: ['busy', false], chunk_size_exceeded: ['input', false], input_error: ['input', false], insufficient_audio_activity: ['limit', false],
@@ -28,17 +32,20 @@
       return {
         rate: 16000, name: 'ElevenLabs' + (o.model === 'scribe_v3_live' ? ' (Scribe v3 Live)' : ''),
         connect(tok, context) {
-          first = true; ctx = (context || '').slice(-50); want = false;
+          first = true; ctx = (context || '').slice(-50); want = false; spk = ''; ses++; merged = {};
           const q = new URLSearchParams({ model_id: o.model || 'scribe_v2_realtime', token: tok.token, audio_format: 'pcm_16000', commit_strategy: 'vad', vad_silence_threshold_secs: '0.8', language_code: o.lang || 'en' });
           for (const k of (tok.keyterms || []).slice(0, 100)) q.append('keyterms', k);
+          if (o.voices) q.set('diarize', 'true');
           return new Promise((res, rej) => {
             let up = false; ws = new WebSocket(tok.ws + '?' + q); const me = ws;
             ws.onopen = () => { up = true; res(); };
             ws.onerror = () => { if (!up) rej(new Error('could not connect')); };
             ws.onclose = e => { if (me === ws || !ws) o.closed({ code: e.code, reason: e.reason, wasUp: up }); };
             ws.onmessage = m => { let d; try { d = JSON.parse(m.data); } catch (e) { return; } const t = d.message_type;
-              if (t === 'partial_transcript') o.partial(d.text || '');
-              else if (t === 'committed_transcript') o.final(d.text || '');
+              if (t === 'partial_transcript') { o.partial(d.text || ''); if (o.voices && d.words) spk = voice(d.words); }
+              else if (t === 'committed_transcript') { o.final(d.text || '', spk); spk = ''; }
+              else if (t === 'speakers_merged') merged[d.from_speaker_id] = d.to_speaker_id;
+              else if (t === 'diarized_transcript' && o.dbg) o.dbg('diarized', d.segment_index, voice(d.words), (d.text || '').slice(0, 60));
               else if (KIND[t]) o.problem({ kind: KIND[t][0], fatal: KIND[t][1], detail: t + (d.error ? ': ' + d.error : '') }); };
           });
         },
@@ -144,12 +151,12 @@
       if (s === 'listening') tag(live, ''); else if (s === 'connecting') tag(live + ' · starting', ''); else if (s === 'late') tag(live + ' · words arriving late', 'warn');
       else if (s === 'reconnecting') tag(live + ' · reconnecting', 'warn'); else if (s === 'resting') tag(live + ' · resting in the quiet', '');
       else if (s === 'failed') tag('browser · live stopped: ' + why, 'bad'); else if (s === 'stopped') tag('', ''); };
-    const eng = ENGINES[engName]({ model, lang,
+    const eng = ENGINES[engName]({ model, lang, voices: !!B.Q.get('voices') && engName === 'elevenlabs', dbg: B.Q.get('sttdebug') ? dbg : null,
       partial: t => { t = tidy(t); if (!t.trim()) return;      /* empty partials come while a session is warming up: they are not words */
         M.lastText = performance.now(); M.stalls = 0; if (M.st === 'late' || M.st === 'reconnecting') set('listening'); if (M.afterReplay) t = unrepeat(M.heard, t); if (t && L.on) B.say(t, false); },
-      final: t => { t = tidy(t); const now = performance.now(); M.lastText = M.lastFinal = now; M.dips = []; M.stalls = 0; M.hist = M.hist.slice(-OVERLAP);      /* keep 1.5 s: a commit is reported after the next words have begun */
+      final: (t, who) => { t = tidy(t); const now = performance.now(); M.lastText = M.lastFinal = now; M.dips = []; M.stalls = 0; M.hist = M.hist.slice(-OVERLAP);      /* keep 1.5 s: a commit is reported after the next words have begun */
         if (M.afterReplay) { t = unrepeat(M.heard, t); M.afterReplay = false; }
-        if (t && t.trim()) { M.heard = (M.heard + ' ' + t).slice(-400); if (L.on) B.say(t, true); } },
+        if (t && t.trim()) { M.heard = (M.heard + ' ' + t).slice(-400); if (L.on) { if (who) B.say(t, true, false, who); else B.say(t, true); dbg('final', who || '-', t.slice(0, 60)); } } },
       closed: () => { M.up = false; if (M.stopped || M.resting || M.dead) return; reconnect(); },
       problem: p => { if (p.fatal) fail(p.kind === 'credit' ? 'out of credit' : p.kind === 'auth' ? 'the service refused' : p.detail); } });
     /* a spare token is fetched as each session opens, so a reconnect does not wait for one (minting took 5 to 13 s at times) */
@@ -215,7 +222,7 @@
 
   window.STT = {
     start(B) {
-      const want = B.Q.get('engine') === 'openai' ? 'openai' : 'elevenlabs', model = B.Q.get('model') || '';
+      const want = B.Q.get('engine') === 'openai' ? 'openai' : 'elevenlabs', model = B.Q.get('model') || (B.Q.get('voices') && want === 'elevenlabs' ? 'scribe_v3_live' : '');
       if (cur && !cur.dead() && !cur.idle()) { B.L.rec = cur.rec; return cur; }      /* asked twice while starting: one listener */
       if (cur) cur.stop();
       cur = Listener(B, want, model);
