@@ -11,21 +11,25 @@ const { chromium } = require('/Users/hemanthasirvatham/Claude/middle-aged-earth/
     /* things stand where they stand on the real page (which reports its positions to the server), not where a fresh replay would happen to settle them */
     try { const st = await (await fetch('http://127.0.0.1:' + PORT + '/state')).json(); if (st.boxes) { await p.evaluate(bx => BOARD.place(bx), st.boxes); await p.waitForTimeout(250); } } catch (e) {}
     const f = path.join(out, 'see-' + name + '.jpg'); await p.screenshot({ path: f, type: 'jpeg', quality: 82 });
-    /* For the hand only, never shown in the room: under the picture, a strip in the board's own look with the last things heard, oldest faint and the newest in full ink,
-       so one look gives the board and the talk together. Settled phrases only (the half-heard line is the reply's `unfinished`). SEE_WORDS=0 leaves it off. */
+    /* For the hand only, never shown in the room: under the picture, a panel in the board's own look with the last minute or so of talk as running text, up to three lines,
+       older words faint, the newest settled phrase in full ink, and the half-heard sentence after it with a caret where the talk had got to when the picture was taken.
+       The same design as the page's own line of heard words when someone turns that on. SEE_WORDS=0 leaves it off. */
     if (process.env.SEE_WORDS !== '0') { try {
       const w = await (await fetch('http://127.0.0.1:' + PORT + '/words?after=0&wait=0', { signal: AbortSignal.timeout(1500) })).json();
-      const ph = (w.phrases || []).slice(-6), last = ph.length ? ph[ph.length - 1].t : 0, keep = []; let n = 0;
-      for (let k = ph.length - 1; k >= 0 && n < 55; k--) { const ws = ph[k].text.split(/\s+/).filter(Boolean); keep.unshift({ text: ws.slice(-(55 - n)).join(' '), ago: Math.round(last - ph[k].t) }); n += ws.length; }
-      if (keep.length) {
-        const look = await p.evaluate(() => { const c = getComputedStyle(document.body), v = k => c.getPropertyValue(k).trim(); return { bg: v('--bg'), bg2: v('--bg2'), ink: v('--ink'), soft: v('--soft'), faint: v('--faint'), hand: v('--hand') || "'Coming Soon', cursive" }; }).catch(() => ({}));
-        await p.setViewportSize({ width: 1280, height: 96 });
+      const ph = (w.phrases || []).slice(-12), un = (w.unfinished || '').trim(), rows = []; let n = un ? un.split(/\s+/).length : 0;
+      for (let k = ph.length - 1; k >= 0 && n < 62; k--) { const ws = ph[k].text.split(/\s+/).filter(Boolean); rows.unshift(ws.slice(-(62 - n)).join(' ')); n += ws.length; }
+      if (rows.length || un) {
+        const look = await p.evaluate(() => { const c = getComputedStyle(document.body), v = k => c.getPropertyValue(k).trim(); return { bg2: v('--bg2'), ink: v('--ink'), soft: v('--soft'), faint: v('--faint'), hand: v('--hand') }; }).catch(() => ({}));
+        const ink = look.ink || '#eee', soft = look.soft || '#aaa', faint = look.faint || '#888';
+        await p.setViewportSize({ width: 1280, height: 128 });
         await p.setContent('<base href="http://127.0.0.1:' + PORT + '/"><style>@font-face{font-family:"Coming Soon";src:url(fonts/coming-soon-400.woff2)}@font-face{font-family:"Handlee";src:url(fonts/handlee-400.woff2)}@font-face{font-family:"Architects Daughter";src:url(fonts/architects-daughter-400.woff2)}'
-          + 'body{margin:0;height:96px;box-sizing:border-box;display:flex;align-items:center;gap:22px;padding:0 26px;background:' + (look.bg2 || '#2a2a2a') + ';border-top:2px dashed ' + (look.faint || '#777') + ';font-family:' + (look.hand || 'cursive') + '}'
-          + '#k{flex:none;width:118px;color:' + (look.soft || '#aaa') + ';font-size:19px;line-height:1.15}#k small{display:block;font-size:13px;color:' + (look.faint || '#888') + '}'
-          + '#w{flex:1;min-width:0;max-height:84px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;font-size:20px;line-height:1.3}#w div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:rtl;text-align:left}#w div span{direction:ltr;unicode-bidi:bidi-override}'
-          + '#w .o{color:' + (look.faint || '#888') + '}#w .n{color:' + (look.ink || '#eee') + ';font-size:22px}#w i{font-style:normal;font-size:13px;color:' + (look.faint || '#888') + ';margin-left:10px}</style><div id="k">heard last<small>only you see this</small></div><div id="w"></div>');
-        await p.evaluate(rows => { const w = document.getElementById('w'); rows.forEach((r, i) => { const d = document.createElement('div'); d.className = i === rows.length - 1 ? 'n' : 'o'; const s = document.createElement('span'); s.textContent = r.text; d.appendChild(s); if (r.ago > 0) { const t = document.createElement('i'); t.textContent = r.ago + ' s earlier'; s.appendChild(t); } w.appendChild(d); }); }, keep.slice(-3));
+          + 'body{margin:0;height:128px;box-sizing:border-box;display:flex;align-items:stretch;gap:24px;padding:12px 28px 12px 26px;background:' + (look.bg2 || '#2a2a2a') + ';border-top:2px dashed ' + faint + ';font-family:' + (look.hand || "'Coming Soon', cursive") + '}'
+          + '#k{flex:none;width:112px;align-self:center;color:' + soft + ';font-size:18px;line-height:1.2}#k small{display:block;margin-top:4px;font-size:12.5px;color:' + faint + '}'
+          + '#w{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden}#t{font-size:19.5px;line-height:1.36}'
+          + '#t .o0{color:' + faint + ';opacity:.7}#t .o1{color:' + faint + '}#t .o2{color:' + soft + '}#t .n{color:' + ink + '}#t .u{color:' + soft + ';font-style:italic}#t .c{color:' + ink + ';font-weight:bold;margin-left:2px}</style>'
+          + '<div id="k">heard lately<small>only you see this · newest at the end</small></div><div id="w"><div id="t"></div></div>');
+        await p.evaluate(([rows, un]) => { const t = document.getElementById('t'), L = rows.length; rows.forEach((r, i) => { const s = document.createElement('span'); s.className = i === L - 1 ? 'n' : 'o' + Math.max(0, 2 - (L - 2 - i)); s.textContent = r + ' '; t.appendChild(s); });
+          if (un) { const s = document.createElement('span'); s.className = 'u'; s.textContent = un; t.appendChild(s); } const c = document.createElement('span'); c.className = 'c'; c.textContent = '▏'; t.appendChild(c); }, [rows, un]);
         await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(150);
         const strip = f.replace(/\.jpg$/, '-words.jpg'), both = f.replace(/\.jpg$/, '-both.jpg'); await p.screenshot({ path: strip, type: 'jpeg', quality: 85 });
         require('child_process').execFileSync(fs.existsSync('/opt/homebrew/bin/ffmpeg') ? '/opt/homebrew/bin/ffmpeg' : 'ffmpeg', ['-loglevel', 'error', '-y', '-i', f, '-i', strip, '-filter_complex', 'vstack=2', both]); fs.renameSync(both, f); fs.unlinkSync(strip); }

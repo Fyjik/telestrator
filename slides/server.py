@@ -2726,7 +2726,7 @@ class H(BaseHTTPRequestHandler):
                     if who and who in S['agents']:
                         if got: log('streamed', to=who, upto=len(S['heard']))
                         S['agents'][who]['streamed'] = len(S['heard'])     # its turns then carry only words the stream has not yet given it
-                    return self.send(200, {'next': len(S['heard']), 'phrases': [{'t': round(h['t'], 1), 'text': h['text']} for h in got], 'talk': S['sid'], 'stop': bool(S['stop'])})
+                    return self.send(200, {'next': len(S['heard']), 'phrases': [{'t': round(h['t'], 1), 'text': h['text']} for h in got], 'unfinished': S['interim'], 'talk': S['sid'], 'stop': bool(S['stop'])})
             if p == '/state':
                 if not self.local():
                     return self.send(403, {'error': 'only on the Mac'})

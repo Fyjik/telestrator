@@ -277,10 +277,11 @@ figcaption { color: var(--soft); font-size: .7em; text-align: center; margin-top
 .cite .main { display: inline; } .cite::before { content: '\2020 '; color: var(--faint); }
 
 /* the strip of words being heard, the small signs, the opening page */
-#cap { position: absolute; left: 2.6em; right: 6em; bottom: .55em; height: 1.5em; font-size: .56em; color: var(--faint); white-space: nowrap; overflow: hidden; text-align: left; direction: rtl; transition: opacity .8s; }
-#cap span { direction: ltr; unicode-bidi: bidi-override; display: inline-block; }
+#cap { position: absolute; left: 0; right: 0; bottom: 0; max-height: calc(4.05em + .8em); padding: .4em 1.3em .45em; box-sizing: border-box; background: var(--bg2); border-top: 1px dashed var(--faint); font-family: var(--hand); font-size: .5em; line-height: 1.35; color: var(--soft); text-align: left; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; transition: opacity .8s; z-index: 5; }
+#cap > span { display: block; }
+#cap .o { color: var(--faint); } #cap .n { color: var(--ink); } #cap .u { color: var(--soft); font-style: italic; } #cap .c { color: var(--ink); margin-left: .05em; }
 #cap.off, #cap.quiet { opacity: 0; }
-body.demo #cap { font-size: .74em; color: var(--soft); bottom: .5em; }
+body.demo #cap { font-size: .6em; }
 #hud { position: absolute; right: 1.2em; top: .8em; font-size: .46em; color: var(--faint); display: flex; gap: .9em; align-items: center; transition: opacity .6s; }
 #mic { width: .7em; height: .7em; border-radius: 50%; background: var(--faint); transition: background .2s, box-shadow .2s, transform .15s; }
 #mic.on { background: #8be8b0; } #mic.loud { box-shadow: 0 0 .8em #8be8b0; transform: scale(1.35); } #mic.far { background: #8ec5ff; } #mic.warn { background: #ffb86b; } #mic.bad { background: #ff6b6b; } #hud.tom #who { color: var(--ink, inherit); font-weight: 600; }
@@ -388,12 +389,12 @@ body.paper #go { color: #b07d0a; }
 
   // ---- what is being heard, pencilled faintly along the foot (the first sign of life, well before the scribe has drawn anything)
   let capT = 0;
-  function caption(text) { const c = $('cap'); if (!L.capOn && !L.demo) { c.classList.add('off'); return; } c.classList.remove('off', 'quiet'); c.firstChild.textContent = text.split(/\s+/).slice(L.demo ? -22 : -16).join(' '); clearTimeout(capT); capT = setTimeout(() => c.classList.add('quiet'), L.demo ? 5000 : 3500); }
+  function caption(text, final) { const c = $('cap'); if (!L.capOn && !L.demo) { c.classList.add('off'); return; } c.classList.remove('off', 'quiet'); text = (text || '').trim(); const H = L.capH || (L.capH = { done: [], cur: '' }); if (H.cur && text && !final && !text.startsWith(H.cur.split(/\s+/).slice(0, 3).join(' '))) H.done.push(H.cur); if (final) { if (text) H.done.push(text); H.cur = ''; } else H.cur = text; H.done = H.done.slice(-10); const box = c.firstChild; box.textContent = ''; let n = H.cur ? H.cur.split(/\s+/).length : 0; const rows = []; for (let k = H.done.length - 1; k >= 0 && n < 46; k--) { const ws = H.done[k].split(/\s+/); rows.unshift(ws.slice(-(46 - n)).join(' ')); n += ws.length; } rows.forEach((r, i) => { const sp = document.createElement('span'); sp.style.display = 'inline'; sp.className = i === rows.length - 1 ? 'n' : 'o'; sp.textContent = r + ' '; box.appendChild(sp); }); if (H.cur) { const sp = document.createElement('span'); sp.style.display = 'inline'; sp.className = 'u'; sp.textContent = H.cur; box.appendChild(sp); } const cr = document.createElement('span'); cr.style.display = 'inline'; cr.className = 'c'; cr.textContent = '\u258f'; box.appendChild(cr); clearTimeout(capT); capT = setTimeout(() => c.classList.add('quiet'), L.demo ? 9000 : 12000); }
   function note(text) { $('note').textContent = text || ''; $('note').style.opacity = text ? 1 : 0; }
 
   // ---- words to the server
   /* one page is the talk's ear: the server drops speech from any other, and says so, and then this page stops listening by itself */
-  function say(text, final, typed, speaker) { text = text.trim(); if (!text && !final) return; caption(text); const t = performance.now(); if (text) { L.heardAt = t; L.heardText = text; } const send = b => post('say', Object.assign({ pid: L.pid, how: L.how, typed: !!typed, claim: L.on && L.claimed === false }, b)).then(r => { if (other(r) && !typed) hush(); });
+  function say(text, final, typed, speaker) { text = text.trim(); if (!text && !final) return; caption(text, final); const t = performance.now(); if (text) { L.heardAt = t; L.heardText = text; } const send = b => post('say', Object.assign({ pid: L.pid, how: L.how, typed: !!typed, claim: L.on && L.claimed === false }, b)).then(r => { if (other(r) && !typed) hush(); });
     if (final) { L.last = ''; if (text) L.finalAt = t; send({ text, final: true, speaker }); return; } if (text !== L.last && t - L.lastSent > 650) { L.last = text; L.lastSent = t; send({ text, final: false }); } }
   function hush() { if (!L.on) return; L.on = false; if ((L.how === 'browser' || L.how === 'live') && L.rec) { try { L.rec.stop(); } catch (e) {} } hud(); }
   function micName() { try { navigator.mediaDevices.enumerateDevices().then(ds => { const a = ds.filter(d => d.kind === 'audioinput' && d.label), d = a.find(d => d.deviceId === 'default') || a[0]; if (d) L.micLabel = d.label.replace(/^Default - /, ''); }).catch(() => {}); } catch (e) {} }
@@ -425,7 +426,7 @@ body.paper #go { color: #b07d0a; }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }), AC = new (window.AudioContext || window.webkitAudioContext)(), an = AC.createAnalyser(); AC.createMediaStreamSource(stream).connect(an); an.fftSize = 1024; const buf = new Float32Array(an.fftSize);
       const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : (MediaRecorder.isTypeSupported('audio/mp4') ? 'audio/mp4' : ''); let mr = null, parts = [], began = 0, spoke = 0, quietAt = 0, floor = .01;
-      const begin = () => { parts = []; mr = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined); mr.ondataavailable = e => { if (e.data.size) parts.push(e.data); }; const mine = mr; mr.onstop = () => { const had = mine.spoke; if (had > .35) fetch('stt?pid=' + L.pid, { method: 'POST', headers: { 'Content-Type': mime || 'audio/webm' }, body: new Blob(parts, { type: mime || 'audio/webm' }) }).then(r => { if (r.status === 403) { L.trouble = 'nostt'; L.on = false; hud(); } return r.json(); }).then(r => { if (r.text) { caption(r.text); L.heardAt = performance.now(); L.heardText = r.text; } }).catch(() => {}); }; mr.start(); began = performance.now(); spoke = 0; quietAt = 0; };
+      const begin = () => { parts = []; mr = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined); mr.ondataavailable = e => { if (e.data.size) parts.push(e.data); }; const mine = mr; mr.onstop = () => { const had = mine.spoke; if (had > .35) fetch('stt?pid=' + L.pid, { method: 'POST', headers: { 'Content-Type': mime || 'audio/webm' }, body: new Blob(parts, { type: mime || 'audio/webm' }) }).then(r => { if (r.status === 403) { L.trouble = 'nostt'; L.on = false; hud(); } return r.json(); }).then(r => { if (r.text) { caption(r.text, true); L.heardAt = performance.now(); L.heardText = r.text; } }).catch(() => {}); }; mr.start(); began = performance.now(); spoke = 0; quietAt = 0; };
       begin(); L.audioAt = performance.now(); micName(); hud(); L.rec = { stop: () => { try { mr.stop(); } catch (e) {} stream.getTracks().forEach(t => t.stop()); AC.close(); } };
       const tick = () => { if (L.how !== 'record' || !L.rec) return; an.getFloatTimeDomainData(buf); let s = 0; for (const v of buf) s += v * v; const lv = Math.sqrt(s / buf.length), t = performance.now(), loud = lv > Math.max(.012, floor * 3); if (lv > .003) L.soundAt = t; floor = floor * .995 + Math.min(lv, .05) * .005; $('mic').classList.toggle('loud', loud);
         if (L.on) { if (loud) { spoke += 1 / 60; quietAt = 0; } else if (!quietAt) quietAt = t; const len = t - began; if ((spoke > .35 && quietAt && t - quietAt > 550) || len > 9000) { mr.spoke = spoke; mr.stop(); begin(); } else if (len > 4000 && spoke < .1) { mr.spoke = 0; mr.stop(); begin(); } }
@@ -484,7 +485,7 @@ body.paper #go { color: #b07d0a; }
   async function demo(name) {
     let d; try { d = await (await fetch('demo/' + name)).json(); } catch (e) { return note('no demo here yet'); }
     L.demo = true; document.body.classList.add('demo'); $('start').classList.add('away'); BOARD.reset(); note(''); const t0 = performance.now(), sp = +(Q.get('speed') || 1);
-    for (const ev of d.events) { const at = ev.t * 1000 / sp, wait = at - (performance.now() - t0); if (wait > 0) await new Promise(r => setTimeout(r, wait)); if (!L.demo) return; if (ev.k === 'say') caption(ev.text); else if (ev.k === 'op') BOARD.apply(ev.op); }
+    for (const ev of d.events) { const at = ev.t * 1000 / sp, wait = at - (performance.now() - t0); if (wait > 0) await new Promise(r => setTimeout(r, wait)); if (!L.demo) return; if (ev.k === 'say') caption(ev.text, true); else if (ev.k === 'op') BOARD.apply(ev.op); }
   }
   $('demo').onclick = async () => { const names = await (await fetch('demos')).json().catch(() => []); demo(Q.get('demo') || names[0] || 'idea'); };
 
