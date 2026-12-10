@@ -1,6 +1,6 @@
 #!/bin/sh
-# tools/codex.sh NAME [artist|author] : puts an OpenAI Codex CLI agent at the board as the scribe (or, with "artist", the artist).
-# The server must be running (./start.sh). Run one for the scribe and, in another terminal, one for the artist.
+# tools/codex.sh NAME [author|proposer|scribe|artist] : puts an OpenAI Codex CLI agent at the board: as the author (how Slides runs), a proposer beside it, or one of the two hands (the scribe if no role is given).
+# The server must be running (./start.sh). Codex reaches the web on its own, so it can look things up once it knows the subject.
 #   CODEX=/path/to/codex   the binary, if it is not on the PATH      CODEX_MODEL=...   a model other than your default
 #   CODEX_EFFORT=low|medium|high   (low unless said: the talk does not wait)      CODEX_TIER=ultrafast|priority   a faster serving tier where the model has one (ultrafast: about 2.5x faster replies on gpt-6.2-sol, at more of the plan's usage)
 #      SLIDES_PORT=8831   a second board

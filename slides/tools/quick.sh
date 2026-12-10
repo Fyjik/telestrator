@@ -69,5 +69,7 @@ try:
     r = json.loads(urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:%s/turn' % port, data=json.dumps(body).encode()), timeout=20).read())
 except Exception as e:
     r = {'error': 'the slides server did not answer (%s)' % str(e)[:80]}
+if isinstance(r, dict) and not r.get('error') and 'n' in globals():
+    r['id'] = n     # its id, to erase or move it before its time is up
 print(json.dumps(r, ensure_ascii=False))
 PY

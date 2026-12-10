@@ -10,6 +10,8 @@ NAME="$1"; PORT="${2:-8836}"; S=${SAMPLES:-../voice/samples}; OUT=$S/out
 [ -n "$NAME" ] && [ -f "$S/$NAME.m4a" ] && [ -f "$S/$NAME.words.json" ] || { echo "usage: tools/sample.sh NAME [PORT]  (needs $S/NAME.m4a and NAME.words.json)"; exit 1; }
 mkdir -p "$OUT"; T0="$OUT/.$NAME.t0"; VID="$OUT/.$NAME.board.mp4"; rm -f "$T0" "$VID"
 lsof -ti tcp:"$PORT" -sTCP:LISTEN | xargs kill 2>/dev/null; perl -e 'select(undef,undef,undef,1)'
+# blind by default, as a talk usually is: no references unless SLIDES_REFS names a folder of the speaker's own material (his slides, say). Never the talk's transcript: the board hears it only as it is said
+[ -z "$SLIDES_REFS" ] && { SLIDES_REFS="$OUT/.norefs"; mkdir -p "$SLIDES_REFS"; }; export SLIDES_REFS
 SLIDES_PORT=$PORT nohup python3 server.py "$PORT" > "$OUT/$NAME.server.log" 2>&1 &
 SERVER=$!
 for i in $(seq 1 40); do curl -s "127.0.0.1:$PORT/state" >/dev/null && break; perl -e 'select(undef,undef,undef,.25)'; done

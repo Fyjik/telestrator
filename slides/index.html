@@ -90,7 +90,7 @@ body.kraft .slide header .tun { margin-left: 3.3em; }
 .thing.card-sticky { background: linear-gradient(175deg, var(--cardc, #ffe27a), color-mix(in srgb, var(--cardc, #ffe27a) 86%, #000)); border-bottom-right-radius: 1.1em .35em; }
 .thing.card-index { background: repeating-linear-gradient(#fbf8f0, #fbf8f0 1.25em, #c9d6ea 1.25em, #c9d6ea calc(1.25em + 1px)); border-top: .22em solid #d9534f; }
 .thing.card-torn { background: #f6f1e4; clip-path: polygon(0 3%, 6% 0, 14% 4%, 24% 1%, 37% 4%, 50% 0, 63% 3%, 76% 0, 88% 4%, 100% 1%, 100% 97%, 91% 100%, 80% 96%, 66% 100%, 52% 97%, 38% 100%, 25% 96%, 12% 100%, 0 97%); box-shadow: none; filter: drop-shadow(0 .2em .5em rgba(0,0,0,.35)); }
-.thing.card-tape { background: #fbf8f1; } .thing.card-tape::before { content: ''; position: absolute; left: 50%; top: -.45em; width: 3em; height: .85em; margin-left: -1.5em; background: rgba(255, 233, 170, .6); transform: rotate(-3deg); }
+.thing.card-tape { background: #fbf8f1; } .card-veil { background: radial-gradient(closest-side, color-mix(in srgb, var(--bg) 88%, transparent) 70%, transparent); padding: .3em .7em; border-radius: 1em; }   /* Tom's written replies: the page knocks back what is under the words, so a reply set over a drawing still reads */ .thing.card-tape::before { content: ''; position: absolute; left: 50%; top: -.45em; width: 3em; height: .85em; margin-left: -1.5em; background: rgba(255, 233, 170, .6); transform: rotate(-3deg); }
 .canvas > .thing[style*="--tilt"]:not(.card):not(.image) { transform: rotate(var(--tilt)); }
 .slide.measuring svg { overflow: hidden !important; }
 .point .main, .text .main, .quote .main, .gh { text-wrap: pretty; }
@@ -187,6 +187,8 @@ body.paper .nib, body.whiteboard .nib, body.storybook .nib, body.lecture .nib { 
 .txt .penrow svg.pen.sub { height: 1.05em; align-self: flex-end; margin: 0 0 -.2em -.3em; }
 .enter-stamp { animation: stamp .36s cubic-bezier(.2, 1.5, .4, 1) both; } @keyframes stamp { from { opacity: 0; transform: scale(1.6) rotate(-5deg); } }
 .enter-fade { animation: softin 1.2s ease both; } @keyframes softin { from { opacity: 0; filter: blur(.35em); } }
+.enter-develop { animation: develop 2.4s ease-out both; } @keyframes develop { 0% { opacity: 0; filter: sepia(1) brightness(1.7) contrast(.4) blur(.2em); } 35% { opacity: 1; } 100% { filter: none; } }   /* a photograph coming up as a print does in the tray */
+.enter-grow { animation: grow 1.1s cubic-bezier(.2, .9, .3, 1.05) both; } @keyframes grow { from { opacity: 0; transform: scale(.25); } 40% { opacity: 1; } }
 @keyframes writein { from { opacity: 0; transform: translate(-.06em, .05em); } to { opacity: 1; transform: none; } }
 @keyframes drawin { to { stroke-dashoffset: 0; } }
 @keyframes fadein { to { opacity: var(--o, 1); } }
@@ -281,7 +283,7 @@ figcaption { color: var(--soft); font-size: .7em; text-align: center; margin-top
 body.demo #cap { font-size: .74em; color: var(--soft); bottom: .5em; }
 #hud { position: absolute; right: 1.2em; top: .8em; font-size: .46em; color: var(--faint); display: flex; gap: .9em; align-items: center; transition: opacity .6s; }
 #mic { width: .7em; height: .7em; border-radius: 50%; background: var(--faint); transition: background .2s, box-shadow .2s, transform .15s; }
-#mic.on { background: #8be8b0; } #mic.loud { box-shadow: 0 0 .8em #8be8b0; transform: scale(1.35); } #mic.far { background: #8ec5ff; } #mic.warn { background: #ffb86b; } #mic.bad { background: #ff6b6b; }
+#mic.on { background: #8be8b0; } #mic.loud { box-shadow: 0 0 .8em #8be8b0; transform: scale(1.35); } #mic.far { background: #8ec5ff; } #mic.warn { background: #ffb86b; } #mic.bad { background: #ff6b6b; } #hud.tom #who { color: var(--ink, inherit); font-weight: 600; }
 #hud { cursor: pointer; z-index: 8; font-size: max(.46em, 11px); }
 body.clean #hud { display: none; }
 /* the status view: what is listening, what was last heard, who is at the board. Plain words, for the minute before a talk and for when something is wrong */
@@ -403,12 +405,14 @@ body.paper #go { color: #b07d0a; }
     if (Q.get('stt') === 'record') return record();
     if (!SR) { L.on = false; L.trouble = 'nosr'; return hud(); }     /* the other way (record) spends credits, so it is never begun unasked: r asks for it */
     const rec = new SR(); L.rec = rec; L.how = 'browser'; L.trouble = ''; rec.continuous = true; rec.interimResults = true; rec.lang = Q.get('lang') || navigator.language || 'en-US'; let fails = 0, began = 0;
-    rec.onstart = () => { began = performance.now(); }; rec.onaudiostart = () => { L.audioAt = L.audioAt || performance.now(); micName(); }; rec.onsoundstart = () => { L.soundAt = performance.now(); };
-    rec.onresult = e => { let interim = ''; for (let i = e.resultIndex; i < e.results.length; i++) { const r = e.results[i]; if (r.isFinal) say(r[0].transcript, true); else interim += r[0].transcript; } if (interim) say(interim, false); L.hearingAt = performance.now(); fails = 0; if (L.trouble === 'net') L.trouble = ''; $('mic').classList.add('loud'); setTimeout(() => $('mic').classList.remove('loud'), 260); };
+    rec.onstart = () => { began = performance.now(); }; rec.onaudiostart = () => { L.audioAt = L.audioAt || performance.now(); micName(); }; rec.onsoundstart = () => { L.soundAt = performance.now(); }; rec.onspeechstart = () => { L.speechAt = performance.now(); };
+    rec.onresult = e => { let interim = ''; for (let i = e.resultIndex; i < e.results.length; i++) { const r = e.results[i]; if (r.isFinal) say(r[0].transcript, true); else interim += r[0].transcript; } if (interim) say(interim, false); L.hearingAt = L.resAt = performance.now(); fails = 0; if (L.trouble === 'net') L.trouble = ''; $('mic').classList.add('loud'); setTimeout(() => $('mic').classList.remove('loud'), 260); };
     rec.onerror = e => { const k = e.error; if (k === 'not-allowed' || k === 'service-not-allowed') { L.on = false; L.trouble = 'blocked'; } else if (k === 'audio-capture') { L.on = false; L.trouble = 'nomic'; } else if (k === 'network') { fails += 2; if (fails > 5) L.trouble = 'net'; } else if (k === 'language-not-supported') L.trouble = 'lang'; hud(); };
     /* Chrome ends a recognition by itself every so often and after a silence: it is simply begun again, for ever. Only ends that come at once, over and over, count as trouble, and then it keeps trying more slowly */
     rec.onend = () => { if (!L.on || L.rec !== rec) return; if (performance.now() - began < 700) fails++; if (fails > 8) L.trouble = L.trouble || 'net'; setTimeout(() => { if (L.on && L.rec === rec) { try { rec.start(); } catch (e) {} } }, fails > 8 ? 3000 : 180); hud(); };
     try { rec.start(); } catch (e) { L.trouble = 'nosr'; L.on = false; } hud();
+    /* Chrome's recogniser can stall without ending: speech is heard but no words come, or it falls silent for good. A watchdog begins it again (the end handler restarts it), and says so if it keeps happening */
+    clearInterval(L.dog); L.resAt = performance.now(); L.dog = setInterval(() => { if (!L.on || L.rec !== rec) return; const t = performance.now(), last = Math.max(L.resAt || 0, began); if ((L.speechAt > last && t - L.speechAt > 9000) || t - last > 45000) { L.resAt = t; L.restarts = (L.restarts || 0) + 1; L.restartAt = t; try { rec.abort(); } catch (e) {} hud(); } }, 2000);
   }
   /* live transcription (ElevenLabs, or OpenAI with ?engine=openai): only when asked, ?stt=live or the l key, since it spends credits. The code is in stt.js, loaded only then; words still go through say(), how 'live'. It falls back to the browser's own recogniser by itself */
   const liveLoad = () => window.STT ? Promise.resolve(window.STT) : new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'stt.js'; sc.onload = () => res(window.STT); sc.onerror = rej; document.head.appendChild(sc); });
@@ -443,17 +447,20 @@ body.paper #go { color: #b07d0a; }
     if (L.on && L.audioAt && !L.soundAt && now - L.audioAt > 9000) return ['microphone silent', 'the microphone is open but there is no sound at all. is it muted? is the browser using the one you mean' + (L.micLabel ? ' (it is using: ' + L.micLabel + ')' : '') + '? Chrome chooses it under Settings, Privacy and security, Site settings, Microphone.', 0];
     if (L.on && L.soundAt && !L.heardAt && now - L.audioAt > 25000) return ['sound, but no words', 'there is sound but no words have come out of it yet. speak a little nearer the microphone. for another language add ?lang=fr-FR (or the like) to the address.', 0];
     if (L.started && !L.on && !L.auto && st.ear !== 'other' && st.ear !== undefined) return ['nobody is listening', 'no screen is listening. press space, or tap "listen here".', 0];
+    if (L.started && !L.on && st.ear === 'other' && st.heard_s_ago > 50 && st.words > 20) return ['the listening screen hears nothing', 'another screen is meant to be listening, but no words have come from it for ' + Math.round(st.heard_s_ago) + ' s. if someone is speaking, press space here (or tap "listen here") to listen on this screen instead.', 0];
+    if (L.on && L.restartAt && now - L.restartAt < 6000 && L.restarts > 2) return ['listening again', 'the speech recogniser stalled and was begun again.', 0];
     if (L.started && st.scribe === false && !st.author && !st.artist) return ['no scribe yet', 'no scribe at the board yet: ask Claude to start the slides.', 0];
-    if ((st.scribe || st.author) && L.heardAt && now - L.heardAt < 60000 && st.words > 40 && now - Math.max(L.lastOp, L.t0) > 45000) return ['nothing drawn lately', 'words are arriving but nothing has been drawn for a while. the scribe may have stopped: ask Claude to start it again.', 0];
+    if (st.hand === 'quiet' && L.heardAt && now - L.heardAt < 60000 && st.words > 40) return ['the hand has gone quiet', 'words are arriving but the hand at the board has not taken a turn for over a minute. it may have stopped or run out: ask Claude to start the slides again.', 0];
+    if ((st.scribe || st.author) && L.heardAt && now - L.heardAt < 60000 && st.words > 40 && now - Math.max(L.lastOp, L.t0) > 45000) return ['nothing drawn lately', 'words are arriving but nothing has been drawn for a while. the hand may have stopped: ask Claude to start it again.', 0];
     return null; }
-  function hud() { const tr = L.demo || L.clean ? null : trouble(), m = $('mic'), loud = m.classList.contains('loud'); m.className = (tr && tr[2] ? 'bad' : tr ? 'warn' : L.on ? 'on' : L.st.ear === 'other' ? 'far' : '') + (loud ? ' loud' : ''); $('who').textContent = tr ? tr[0] : (!L.on && L.st.ear === 'other' && L.started ? 'listening on another screen' : '');
+  function hud() { const tr = L.demo || L.clean ? null : trouble(), m = $('mic'), loud = m.classList.contains('loud'); m.className = (tr && tr[2] ? 'bad' : tr ? 'warn' : L.on ? 'on' : L.st.ear === 'other' ? 'far' : '') + (loud ? ' loud' : ''); const st = L.st, tom = L.tomAt && performance.now() - L.tomAt < 6000; $('who').textContent = tr ? tr[0] : !L.started ? '' : tom ? 'Tom heard you' : [L.on ? 'listening' : st.ear === 'other' ? 'listening on another screen' : '', st.hand === 'drawing' ? 'drawing' : ''].filter(Boolean).join(' \u00b7 '); $('hud').classList.toggle('tom', tom);
     if (tr || $('who').textContent) $('hud').style.opacity = 1; const big = tr && !L.auto && (tr[2] || !L.lastOp) ? tr[1] : ''; if (big !== L.noteWas) { note(big); L.noteWas = big; }
     const b = $('bar').firstChild; b.textContent = L.on ? 'pause listening' : 'listen here'; return tr; }
   function panel() { const tr = hud(), p = $('panel'); if (getComputedStyle(p).display === 'none') return; const now = performance.now(), st = L.st, ago = t => Math.max(0, Math.round((now - t) / 1000)) + ' s ago';
     const rows = [['listening', L.on ? (L.how === 'record' ? 'here, written down by the Mac (ElevenLabs)' : L.how === 'live' ? 'here, written down live by ' + ((window.STT && STT.name()) || 'the service') + ' (spends credits; l goes back to the browser)' : 'here, written down by the browser as you speak') : st.ear === 'other' ? 'on another screen' : L.started ? 'paused' : 'not started yet'],
       ['microphone', L.on ? (L.micLabel || "the browser's own choice") : st.ear === 'other' ? "the other screen's" : 'not in use here'],
       ['last heard', L.heardText ? '\u201c' + L.heardText.split(/\s+/).slice(-9).join(' ') + '\u201d  ' + ago(L.heardAt) : 'nothing yet'],
-      ['the scribe', st.scribe ? 'at the board' : 'not here yet'], ['the artist', st.artist ? 'at the board' : 'not here yet'],
+      ['the hand', st.hand === 'listening' ? 'at the board, listening' : st.hand === 'drawing' ? 'at the board, drawing what it last heard' : st.hand === 'quiet' ? 'no turn for over a minute' : 'not here yet'],
       ['the board', L.lastOp ? 'last drew ' + ago(L.lastOp) + (L.lag ? ', about ' + (L.lag / 1000).toFixed(1) + ' s after the words' : '') : 'nothing drawn yet'],
       ['connection', L.connBad ? 'lost ' + ago(L.connBad) : 'fine'], ['screens open', String(st.screens || 1)]]; if (L.sound) rows.push(['sound', 'on: small sounds may come with the drawing (m turns them off)']);
     $('ptr').textContent = tr ? tr[1] : ''; const R = $('rows'); R.textContent = ''; for (const [k, v] of rows) { const d = document.createElement('div'); d.className = 'r'; const a = document.createElement('span'); a.className = 'k'; a.textContent = k; const c = document.createElement('span'); c.className = 'v'; c.textContent = v; d.append(a, c); R.append(d); }
@@ -464,7 +471,7 @@ body.paper #go { color: #b07d0a; }
     while (!L.demo) {
       try {
         const r = await (await fetch('feed?after=' + L.seq + '&sid=' + encodeURIComponent(L.sid) + (SEE ? '' : '&pid=' + L.pid + '&cap=' + L.cap + (L.small ? '&small=1' : '')))).json(); L.connBad = 0;
-        if (r.status) { L.st = r.status; L.cap = r.cap; if (other(r.status) && L.on) hush(); if (r.hearing && r.hearing !== L.heardText && r.status.ear !== 'here') { caption(r.hearing); L.heardAt = performance.now(); L.heardText = r.hearing; } }
+        if (r.status) { if (L.tomN !== undefined && r.status.tom_n && r.status.tom_n !== L.tomN) L.tomAt = performance.now(); L.tomN = r.status.tom_n; L.st = r.status; L.cap = r.cap; if (other(r.status) && L.on) hush(); if (r.hearing && r.hearing !== L.heardText && r.status.ear !== 'here') { caption(r.hearing); L.heardAt = performance.now(); L.heardText = r.hearing; } }
         if (r.sid !== L.sid) { L.sid = r.sid; L.seq = 0; BOARD.reset(); BOARD.quickly(() => { for (const f of r.ops) BOARD.apply(f.op, f.by); }); BOARD.fit(); }
         else for (const f of r.ops) { BOARD.apply(f.op, f.by); L.lastOp = performance.now(); if (L.finalAt) { L.lag = L.lag ? L.lag * .6 + (L.lastOp - L.finalAt) * .4 : L.lastOp - L.finalAt; L.finalAt = 0; } }
         L.seq = r.seq; if (!r.status) L.st = { scribe: r.scribe };
@@ -485,7 +492,7 @@ body.paper #go { color: #b07d0a; }
   function wake() { try { if (navigator.wakeLock && document.visibilityState === 'visible') navigator.wakeLock.request('screen').catch(() => {}); } catch (e) {} }   /* a screen that sleeps in the middle of a talk takes the board, or the microphone, with it */
   document.addEventListener('visibilitychange', () => { if (L.started) wake(); });
   function start() { if (L.started) return; L.started = true; $('start').classList.add('away'); document.body.classList.add('started'); if (!L.demo && !SEE) post('note', { text: $('brief').value || Q.get('note') || '' }); L.t0 = performance.now(); wake(); feed();
-    if (L.wantMic) { L.on = true; post('ear', { pid: L.pid, how: 'browser' }); listen(); } if (!SEE) setInterval(panel, 700); }
+    if (L.wantMic) { /* a screen that starts by itself (?go=1) while another is listening becomes a second view, as one started by hand does; space moves the listening here */ const go = () => { L.on = true; post('ear', { pid: L.pid, how: 'browser' }); listen(); hud(); }; if (L.auto && !SEE) fetch('status?pid=' + L.pid).then(r => r.json()).then(st => { if (st.ear === 'other') { L.wantMic = false; L.st = st; hud(); } else go(); }).catch(go); else go(); } if (!SEE) setInterval(panel, 700); }
   $('go').onclick = start; $('show').onclick = () => { L.wantMic = !L.wantMic; start(); };
   /* if another screen is already listening, this one offers to be a second view of the board and not a second microphone */
   if (!L.auto && !Q.get('demo')) fetch('status?pid=' + L.pid).then(r => r.json()).then(st => { if (L.started) return; if (st.ear === 'other' && L.wantMic) { L.wantMic = false; $('line').textContent = 'another screen is listening. this one will show the board.'; $('show').textContent = 'listen here instead'; } else if (!L.wantMic) $('show').textContent = 'listen here'; }).catch(() => {});

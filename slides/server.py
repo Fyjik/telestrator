@@ -26,6 +26,7 @@ AUTHOR_NUDGES = os.environ.get('SLIDES_AUTHOR_NUDGES') == '1'     # 9 Dec, first
 AUTHOR_WORDS = int(os.environ.get('SLIDES_AUTHOR_WORDS', '14'))
 AUTHOR_MAXWAIT = float(os.environ.get('SLIDES_AUTHOR_MAXWAIT', '12'))     # 9 Dec night (the Judgement Bubble demo: an author asking for 20 to 30 words sat 30 to 70 s at a time while people talked): whatever an author waits for, once there is new talk it is back within this many seconds
 TOM = re.compile(r"\b(tom|thom|tommy|tomm|claude)\b", re.I)     # the board's name is Tom (9 Dec night); a recogniser may hear Claude, or a near miss
+TOM_MAYBE = re.compile(r"\b((want|need) you to (draw|show|put|write|sketch|add)|(can|could|would|will) (you|the board|we) (please )?(draw|show|sketch|illustrate|put|write|add|make|zoom|go back|bring|clear|erase|redo|fix|label|highlight|point|explain|give)|(hey|okay|ok|so) (board|telestrator)|telestrator|the board (should|could|can|is)|(show|draw|give) (us|me) (a|an|the|that|this|some)|(that|this) (drawing|picture|diagram|board|slide) (is|was|isn't|wasn't|looks)|thank you board|thanks board|nice drawing|good drawing)\b", re.I)     # perhaps to the board, perhaps not: the author is woken with the words and judges; no mark of having heard goes up
 TOM_META = re.compile(r"\b(are you (still )?(there|listening|awake|with us|following)|can you hear (us|me)|speed (it |things )?up|you're (too )?slow|next slide|previous slide|new slide|change (the )?slide|go back to (the )?(last|previous|first|other) (board|slide|one)|(write|put|draw) (that|this|it) (on|down|up)|on the board please)\b", re.I)
 AUTHOR_PULL = os.environ.get('SLIDES_AUTHOR_WAKE') != 'server'     # 9 Dec: the author decides when it comes back (turn.sh: now, wait N, words N, pause, until PHRASE); SLIDES_AUTHOR_WAKE=server brings back the server's wake rule     # an author is woken on about a sentence of new talk unless it asks otherwise ("words" or "listen" on a turn)
 AUTHOR_QUIET = ('still_moving', 'the_board_is_still_empty', 'room_to_grow', 'this_board_has_stood', 'the_heading_has_stood', 'yours_standing_longest', 'an_idea_for_this_board',
@@ -1183,7 +1184,7 @@ def img_size(path):
     return None
 
 
-def picture(query, skip=0):
+def picture(query, skip=0, where=''):
     UA = {'User-Agent': 'live-slides-reference/1.0'}
 
     def get(url, cap=4000000):
@@ -1194,6 +1195,24 @@ def picture(query, skip=0):
         if len(b) > cap:
             raise ValueError('too large')
         return b
+    if where == 'commons':      # any picture on Wikimedia Commons (photographs, diagrams, maps, engravings, scans), not only an article's lead picture
+        d = json.loads(get('https://commons.wikimedia.org/w/api.php?format=json&action=query&' + urllib.parse.urlencode({'generator': 'search', 'gsrnamespace': 6, 'gsrsearch': query, 'gsrlimit': 12, 'prop': 'imageinfo', 'iiprop': 'url|extmetadata|mime', 'iiurlwidth': 900, 'iiextmetadatafilter': 'Artist|LicenseShortName|ImageDescription'})))
+        pages = sorted((d.get('query') or {}).get('pages', {}).values(), key=lambda q: q.get('index', 99))
+        pages = [q for q in pages if ((q.get('imageinfo') or [{}])[0].get('thumburl') or '') and (q['imageinfo'][0].get('mime') or '').split('/')[-1] in ('jpeg', 'png', 'svg+xml', 'gif', 'tiff', 'webp')]
+        if not pages:
+            return None
+        q = pages[min(max(0, skip), len(pages) - 1)]; ii = q['imageinfo'][0]; em = ii.get('extmetadata') or {}
+        tx = lambda k, n: re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', '', (em.get(k) or {}).get('value', ''))).strip()[:n]
+        b = get(ii['thumburl'])
+        ext = 'jpg' if b[:2] == b'\xff\xd8' else 'png' if b[:8] == b'\x89PNG\r\n\x1a\n' else None
+        if not ext:
+            return None
+        os.makedirs(PICS, exist_ok=True)
+        name = 'c-' + hashlib.sha1(q['title'].encode()).hexdigest()[:10] + '.' + ext
+        open(os.path.join(PICS, name), 'wb').write(b)
+        wh = img_size(os.path.join(PICS, name)) or (4, 3)
+        return {'src': 'pic/' + name, 'credit': ('Wikimedia Commons · ' + ', '.join(x for x in (tx('Artist', 40), tx('LicenseShortName', 20)) if x)).rstrip(' ·'), 'ratio': round(wh[0] / float(wh[1]), 3),
+                'what': q['title'][5:].rsplit('.', 1)[0], 'about': tx('ImageDescription', 160), 'others': [x['title'][5:] for x in pages if x is not q][:6]}
     api = 'https://en.wikipedia.org/w/api.php?format=json&action=query&'
     d = json.loads(get(api + urllib.parse.urlencode({'generator': 'search', 'gsrsearch': query, 'gsrlimit': 5, 'prop': 'pageimages', 'pithumbsize': 800, 'piprop': 'thumbnail|name'})))
     pages = sorted((d.get('query') or {}).get('pages', {}).values(), key=lambda q: q.get('index', 99))
@@ -1260,9 +1279,24 @@ def soffice():
     return shutil.which('soffice') or next((p for p in ('/Applications/LibreOffice.app/Contents/MacOS/soffice',) if os.path.exists(p)), None)
 
 
+def not_a_transcript(f):
+    """The board hears the talk as it is given, never ahead: a transcript or captions of a talk left in the folder are not read (.vtt, .srt, *.words.json, and .txt/.md that are timestamped, longer than notes run, or named as a transcript)"""
+    low = f.lower()
+    if low.endswith(('.vtt', '.srt', '.words.json')) or re.search(r'transcript|caption|subtitle', low):
+        return False
+    if low.endswith(('.txt', '.md')):
+        try:
+            body = open(os.path.join(REFS, f), errors='ignore').read(200000)
+        except OSError:
+            return False
+        if len(re.findall(r'(?m)(^|\s)\d{1,2}:\d{2}(:\d{2})?\s', body[:6000])) > 12 or len(body.split()) > 1500:      # timestamps, or long running speech: notes are short
+            return False
+    return True
+
+
 def refs_sig():
     try:
-        return tuple(sorted((f, int(os.path.getmtime(os.path.join(REFS, f))), os.path.getsize(os.path.join(REFS, f))) for f in os.listdir(REFS) if not f.startswith('.') and os.path.isfile(os.path.join(REFS, f))))
+        return tuple(sorted((f, int(os.path.getmtime(os.path.join(REFS, f))), os.path.getsize(os.path.join(REFS, f))) for f in os.listdir(REFS) if not f.startswith('.') and os.path.isfile(os.path.join(REFS, f)) and not_a_transcript(f)))
     except OSError:
         return ()
 
@@ -1346,7 +1380,7 @@ def read_refs():
         p = os.path.join(REFS, f)
         stem, ext = os.path.splitext(f)
         ext = ext.lower()
-        if f.startswith('.') or not os.path.isfile(p):
+        if f.startswith('.') or not os.path.isfile(p) or not not_a_transcript(f):
             continue
         try:
             if ext in OFFICE:
@@ -1663,12 +1697,24 @@ def ear_live():
     return bool(pg and time.time() - pg['seen'] < 30)
 
 
+def hand_state(now):
+    """What the hand at the board is doing, for the page's status: listening (waiting on the talk), drawing (composing what it was last given), or gone quiet."""
+    hands = [a for a in S['agents'].values() if a.get('role') in ('author', 'aide', 'scribe') and not a.get('propose')]
+    if not hands:
+        return ''
+    a = max(hands, key=lambda x: max(x.get('last', 0), x.get('gave_at', 0)))
+    if a.get('waiting'):
+        return 'listening'
+    since = now - max(a.get('last', 0), a.get('gave_at', 0))
+    return 'drawing' if since < 75 else 'quiet'
+
+
 def status(pid=''):
     """What any open page may know about the set-up, for its status view: nothing here is private to the Mac."""
     now = time.time()
     roles = [a['role'] for a in S['agents'].values() if now - a.get('last', 0) < 400]
     return {'scribe': bool(S['scribe']), 'artist': 'aide' in roles, 'author': 'author' in roles, 'ear': 'here' if EAR['pid'] and EAR['pid'] == pid else ('other' if ear_live() else ''),
-            'heard_s_ago': round(now - EAR['said'], 1) if EAR['said'] else None, 'screens': sum(1 for v in PAGES.values() if now - v['seen'] < 30), 'words': S['heard_words'], 'eye': bool(EYE['pid'] and EYE['pid'] == pid)}
+            'heard_s_ago': round(now - max(EAR['said'], EAR.get('at') or 0), 1) if EAR['said'] else None, 'hand': hand_state(now), 'tom_n': (S.get('addr') or {}).get('n', 0) if (S.get('addr') or {}).get('sure') else 0, 'screens': sum(1 for v in PAGES.values() if now - v['seen'] < 30), 'words': S['heard_words'], 'eye': bool(EYE['pid'] and EYE['pid'] == pid)}
 
 
 def said(text, final, pid='', claim=False, typed=False, how='', speaker=''):
@@ -1706,13 +1752,14 @@ def said(text, final, pid='', claim=False, typed=False, how='', speaker=''):
             S['interim'] = text
         if not final and text:
             S['interim_upd'] = time.time()
-        if text and (TOM.search(text) or TOM_META.search(text)):     # someone speaking to the board: the author is woken at once, with the words
+        sure = bool(text and (TOM.search(text) or TOM_META.search(text)))
+        if text and (sure or TOM_MAYBE.search(text)):     # someone speaking to the board: the author is woken at once, with the words
             key = (S['sid'], S.get('interim_t', 0))
             ad = S.get('addr') or {'n': 0}
-            if ad.get('key') != key:
-                ad = {'n': ad['n'] + 1, 'key': key, 't': time.time()}
-                log('addressed', text=text[:120], interim=not final)
-                if any(x.get('role') == 'author' for x in S['agents'].values()) and not EAR.get('quiet_ack'):     # a drop of ink at once, so the room sees Tom heard; the author's answer replaces it
+            if ad.get('key') != key or (sure and not ad.get('sure')):
+                ad = {'n': ad['n'] + 1, 'key': key, 't': time.time(), 'sure': sure}
+                log('addressed' if sure else 'maybe_addressed', text=text[:120], interim=not final)
+                if sure and any(x.get('role') == 'author' for x in S['agents'].values()):     # a drop of ink at once, so the room sees Tom heard; the author's answer replaces it
                     ack = {'op': 'add', 'kind': 'text', 'id': 'tom-hears', 'text': '...', 'pen': True, 'size': 'huge', 'at': 'bottom', 'life': 10, 'leave': 'sink', 'fast': True, 'over': True}
                     tidy(ack, 'server'); push(ack, 'server')
             ad.update(text=text, final=final, sid=S['sid'])
@@ -1934,6 +1981,10 @@ def turn(b):
         a = S['agents'].setdefault(name, dict(role=role, seen=0, seen_ops=S['seq'], given='', turns=0, first=True, born=time.time()))
         if a.get('gave_at') and not b.get('post_only'):
             log('turn', by=name, think_s=round(time.time() - a['gave_at'], 1), ops=len(b.get('ops') or []), had=a.get('gave_words', 0))
+            th_s, missed = time.time() - a['gave_at'], sum(len(h['text'].split()) for h in S['heard'][a.get('seen', 0):])
+            if role == 'author' and th_s > 8 and missed >= 20 and (b.get('ops') or b.get('ops_text')) and 'check' not in json.dumps(b.get('ops') or b.get('ops_text') or '')[:4000] and time.time() - a.get('lag_told', 0) > 90:
+                a['lag_told'] = time.time()     # said once in a while, as information: what went by while that turn was being composed
+                a['lag_note'] = 'that turn was composed over %d s while %d words were said (in "new"); a {"op":"check"} first in such a turn holds it for a glance if the talk has moved' % (th_s, missed)
         a['last'] = time.time()
         if b.get('role') == 'proposer':
             a['propose'] = True
@@ -1955,6 +2006,21 @@ def turn(b):
             if bad:
                 warnings.append(bad)
                 b['wait'] = 1.5      # back at once with whatever has been said, so the hand can send again
+        if any(isinstance(op, dict) and op.get('op') == 'check' for op in ops):     # look before you leap: if the talk has moved on while this was composed, the drawing waits off the board as "draft" and the author sees what was said
+            ck = next(op for op in ops if isinstance(op, dict) and op.get('op') == 'check')
+            ops = [op for op in ops if not (isinstance(op, dict) and op.get('op') == 'check')]
+            since = ' '.join(h['text'] for h in S['heard'][a.get('seen', 0):])
+            if len(since.split()) >= int(cnum(ck.get('words'), 12, 1, 200)):
+                kept, slid = [], None
+                for op in ops:
+                    if isinstance(op, dict) and op.get('op') in ('add', 'draw', 'edit') and not op.get('hold'):
+                        op = dict(op, hold='draft')
+                    elif isinstance(op, dict) and op.get('op') in ('slide', 'wipe'):
+                        slid = op.get('op'); continue
+                    kept.append(op)
+                ops = kept
+                a['checked'] = {'said_since_you_last_looked': clip(since, 600), 'held_as': 'draft', 'how': 'what you composed waits off the board: {"op":"reveal","id":"draft"%s} puts it up as it is, or adapt it first; {"op":"unhold","id":"draft"} lets it go' % (', "slide": true' if slid == 'slide' else ', "wipe": true' if slid == 'wipe' else '')}
+                log('checked', by=name, words=len(since.split()))
         held, exp = S.setdefault('held_ops', {}), []     # prepared off the board: ops with "hold" wait here (by id, or by a group name) until {"op":"reveal"} puts them up
         def held_key(op):
             h = op.get('hold')
@@ -1986,9 +2052,12 @@ def turn(b):
                 continue
             hk = held_key(op) if op.get('hold') else None
             mine_h = {k: v for k, v in held.items() if not (':' in k and k.split(':')[0] != name and S['agents'].get(k.split(':')[0], {}).get('propose'))}     # a proposer's option never swallows the lead's own work on the same ids
-            if not hk and op.get('op') in ('draw', 'edit', 'move', 'mark') and any(str(op.get(f)) in mine_h or any(str(op.get(f)) == str(x.get('id')) for v in mine_h.values() for x in v) for f in ('id', 'on')):
+            onb = S['slides'][S['cur']]['things']
+            if not hk and op.get('op') in ('draw', 'edit', 'move', 'mark') and not any(str(op.get(f)).split('.')[0] in onb for f in ('id', 'on') if op.get(f)) and any(str(op.get(f)) in mine_h or any(str(op.get(f)) == str(x.get('id')) for v in mine_h.values() for x in v) for f in ('id', 'on')):
                 tgt = next((str(op.get(f)) for f in ('id', 'on') if str(op.get(f)) in mine_h), None) or next(k for k, v in mine_h.items() for f in ('id', 'on') for x in v if str(op.get(f)) == str(x.get('id')))
-                held[tgt].append(dict(op)); continue     # more for a held drawing: kept with it
+                held[tgt].append(dict(op))     # more for a held drawing (not on the board): kept with it, and said so
+                warnings.append('%s %s went with "%s", which is held off the board; it shows when that is revealed' % (op.get('op'), op.get('id') or op.get('on'), tgt))
+                continue
             if hk and op.get('op') in OPS:
                 held.setdefault(hk, []).append({k: v for k, v in op.items() if k != 'hold'})
                 continue
@@ -2037,7 +2106,7 @@ def turn(b):
                     exp.append({'op': 'erase', 'ids': ['tom-hears']})
                 near = op.get('near')
                 op = {'op': 'add', 'kind': 'text', 'id': str(op.get('id') or 'tom%d' % int(time.time() * 1000 % 1e6)), 'text': tx, 'pen': op.get('pen', True), 'size': op.get('size', 'large'), 'fast': True,
-                      'life': cnum(op.get('for', op.get('life')), max(6.0, min(24.0, 4 + len(tx) * .09)), 3, 60), 'leave': op.get('leave', 'sink'),
+                      'life': cnum(op.get('for', op.get('life')), max(6.0, min(24.0, 4 + len(tx) * .09)), 3, 60), 'leave': op.get('leave', 'sink'), 'card': op.get('card', 'veil'),
                       'at': op.get('at') or ('right of %s' % near if isinstance(near, str) and near else 'bottom'), **({'color': op['color']} if op.get('color') else {}), **({'w': op['w']} if op.get('w') else {})}
                 log('tom_reply', by=name, text=tx[:120])
             if op.get('op') == 'cue':     # armed now, fired by the speaker's words (cue_check): a pointer that lands as he says it
@@ -2150,7 +2219,7 @@ def turn(b):
             else:
                 end = time.time() + max(5.0, min(180.0, float(b.get('cap') or 90)))
         why = 'quiet'
-        w0 = time.time()
+        w0 = time.time(); a['waiting'] = True
         while True:
             now = time.time()
             if S['stop']:
@@ -2250,8 +2319,12 @@ def turn(b):
             out['done'] = a.pop('done')
         if why == 'stop':
             return dict(out, stop=True)
+        if a.get('checked'):
+            out['the_talk_moved_on'] = a.pop('checked')
+        if a.get('lag_note'):
+            out['while_you_composed'] = a.pop('lag_note')
         if why == 'addressed' and S.get('addr'):
-            out['addressed_to_you'] = S['addr']['text'] + ('' if S['addr'].get('final') else ' ...')     # someone in the room spoke to Tom (the board): do what is asked, and talk back with {"op":"reply","text":...} if a word back suits
+            out['addressed_to_you' if S['addr'].get('sure') else 'perhaps_to_you'] = S['addr']['text'] + ('' if S['addr'].get('final') else ' ...')     # someone in the room spoke to Tom (the board): do what is asked, and talk back with {"op":"reply","text":...} if a word back suits
         if a['role'] == 'author':
             bs = S.get('board_since') or (S['t0'], 0)
             if bs[0] < S['t0']: bs = (S['t0'], 0)
@@ -2445,7 +2518,7 @@ def turn(b):
         if drift:
             out['a_thought_for_a_long_talk'] = drift
         out['t'] = int(time.time() - S['t0'])
-        a['gave_at'] = time.time()
+        a['gave_at'] = time.time(); a['waiting'] = False
         a['gave_words'] = len((out.get('new') or '').split()) + len((out.get('unfinished') or '').split())
         a['gave_text'] = ' '.join(((out.get('new') or '') + ' ' + (out.get('unfinished') or '')).split()[-16:])
         if a['first'] or b.get('board'):
@@ -2584,7 +2657,7 @@ class H(BaseHTTPRequestHandler):
             m = re.fullmatch(r'/fonts/([A-Za-z0-9-]+\.(?:woff2|ttf))', p)
             if m:
                 return self.file(os.path.join(TELE, 'fonts', m.group(1)), 'font/woff2', 'max-age=86400')
-            m = re.fullmatch(r'/pic/(p-[0-9a-f]{10}\.(jpg|png))', p)
+            m = re.fullmatch(r'/pic/([pc]-[0-9a-f]{10}\.(jpg|png))', p)
             if m:
                 here = [d for d in (PICS, os.path.join(TELE, 'slides', 'pictures'), os.path.join(TELE, 'stage', 'slides', 'pictures'), os.path.join(os.path.dirname(TELE), 'slides', 'pictures')) if os.path.exists(os.path.join(d, m.group(1)))]
                 return self.file(os.path.join((here or [PICS])[0], m.group(1)), 'image/jpeg' if m.group(2) == 'jpg' else 'image/png', 'max-age=3600')   # a picture fetched through the live board or the staging one is shown by either
@@ -2613,7 +2686,7 @@ class H(BaseHTTPRequestHandler):
                     S['page']['seen'] = time.time()
                     seen_page(pid, small=(q.get('small') or [''])[0] == '1' if pid else None)
                     was = status(pid)
-                    while S['sid'] == sid and S['seq'] <= after and time.time() < end and not (pid and cap >= 0 and EAR['pid'] != pid and S.get('cap', 0) > cap) and (not pid or {k: v for k, v in status(pid).items() if k in ('scribe', 'artist', 'ear')} == {k: v for k, v in was.items() if k in ('scribe', 'artist', 'ear')}):
+                    while S['sid'] == sid and S['seq'] <= after and time.time() < end and not (pid and cap >= 0 and EAR['pid'] != pid and S.get('cap', 0) > cap) and (not pid or {k: v for k, v in status(pid).items() if k in ('scribe', 'artist', 'ear', 'hand', 'tom_n')} == {k: v for k, v in was.items() if k in ('scribe', 'artist', 'ear', 'hand', 'tom_n')}):
                         lock.wait(min(2.0, max(.05, end - time.time())) if pid else end - time.time())
                     S['page']['seen'] = time.time()
                     seen_page(pid)
@@ -2632,7 +2705,7 @@ class H(BaseHTTPRequestHandler):
                 if not self.local():
                     return self.send(403, {'error': 'only on the Mac'})
                 try:
-                    got = picture(clip(q.get('q', [''])[0], 80), int(q.get('n', ['0'])[0] or 0))
+                    got = picture(clip(q.get('q', [''])[0], 80), int(q.get('n', ['0'])[0] or 0), clip(q.get('where', [''])[0], 12))
                 except Exception as e:
                     return self.send(200, {'found': False, 'why': str(e)[:120]})
                 if not got:
