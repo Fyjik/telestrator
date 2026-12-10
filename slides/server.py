@@ -1467,16 +1467,52 @@ def shoot_board():
         if not want:
             continue
         last.update(seq=seq, t=time.time())
-        try:
-            r = subprocess.run(['node', os.path.join(ROOT, 'tools', 'see.cjs'), 'board-%d' % PORT], cwd=ROOT, env=dict(os.environ, SLIDES_PORT=str(PORT)), capture_output=True, text=True, timeout=25)
-            path = (r.stdout or '').strip().splitlines()[-1] if r.stdout.strip() else ''
-        except Exception:
-            path = ''
+        path = (see_now('board-%d' % PORT) or {}).get('path', '')
         if path and os.path.exists(path):
             with lock:
                 if S['sid'] == sid:
                     S['shot'] = {'path': path, 't': time.time(), 'sid': sid}
                     log('shot', path=path)
+
+
+EYE_PROC = {'p': None, 't': 0}
+
+
+def eye_shot(name, start=True):
+    """A picture from the eye (tools/eye.cjs: one quiet copy of the board kept open, so a picture is a snapshot of a fraction of a second, not a browser started and the
+    board replayed). Starts the eye on first need; returns a path, or None while it is not up yet (the caller then takes the slow way once)."""
+    try:
+        with urllib.request.urlopen('http://127.0.0.1:%d/shot?name=%s' % (PORT + 100, urllib.parse.quote(name)), timeout=8) as r:
+            p = json.loads(r.read().decode()).get('path')
+            return p if p and os.path.exists(p) else None
+    except Exception:
+        pass
+    p = EYE_PROC['p']
+    if start and (p is None or p.poll() is not None) and time.time() - EYE_PROC['t'] > 20:
+        EYE_PROC['t'] = time.time()
+        try:     # its stdin is ours: it ends when this server does
+            EYE_PROC['p'] = subprocess.Popen(['node', os.path.join(ROOT, 'tools', 'eye.cjs'), str(PORT)], cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except Exception:
+            pass
+    return None
+
+
+def see_now(name=None):
+    """A picture of the board as the room sees it, taken now for a hand that asked ({"op":"see"} or turn.sh's third argument "see"), with the panel of recent talk under it.
+    The server takes it, so a hand whose own sandbox cannot run a browser (Codex) sees exactly what a Claude hand sees with tools/see.sh."""
+    name = name or 'now-%d' % PORT
+    t0 = time.time()
+    path = eye_shot(name)
+    if not path:
+        try:
+            r = subprocess.run(['node', os.path.join(ROOT, 'tools', 'see.cjs'), name], cwd=ROOT, env=dict(os.environ, SLIDES_PORT=str(PORT), SEE_EYE='0'), capture_output=True, text=True, timeout=25)
+            path = (r.stdout or '').strip().splitlines()[-1] if (r.stdout or '').strip() else ''
+        except Exception as e:
+            return {'error': 'no picture: %s' % e}
+        if not path or not os.path.exists(path):
+            return {'error': 'no picture: %s' % clip((r.stderr or 'see.cjs printed nothing').strip(), 200)}
+    log('shot', path=path, asked=True, s=round(time.time() - t0, 2))
+    return {'path': path, 'taken_s_ago': 0, 'shows': 'the board as the room sees it at this moment (what you just sent may still be being drawn), and under it the last minute of talk, newest at the end'}
 
 
 def watch_refs():
@@ -2150,6 +2186,8 @@ def turn(b):
             S['next_up'] = None            # the hand is back with it: what it said was next is now drawn, or dropped (the scribe, at its next picture)
         ask_refs = b.get('refs')
         for op in ops[:40]:
+            if isinstance(op, dict) and op.get('op') == 'see':     # a picture of the board taken now, by the server (see_now, after the turn): any hand can ask, sandboxed or not
+                continue
             if isinstance(op, dict) and op.get('op') == 'refs':     # the reference material listed again (all of it, or "deck": one)
                 ask_refs = op.get('deck') or True
                 continue
@@ -2214,8 +2252,8 @@ def turn(b):
             except (TypeError, ValueError): parg_f = 0.0
             if kind == 'wait':
                 end = time.time() + max(0.5, min(180.0, parg_f or 10.0))
-            elif kind == 'now':
-                end = time.time() + (2.0 if S['heard'] and time.time() - last_said < 150 else 40.0)
+            elif kind == 'now':     # at once if there is news; otherwise up to 2 s for the next word (any word wakes it), so an empty pull does not spin; a turn asking for a picture does not wait
+                end = time.time() + (0.0 if b.get('see') or any(isinstance(o, dict) and o.get('op') == 'see' for o in ops[:40]) else 2.0 if S['heard'] and time.time() - last_said < 150 else 40.0)
             else:
                 end = time.time() + max(5.0, min(180.0, float(b.get('cap') or 90)))
         why = 'quiet'
@@ -2526,7 +2564,7 @@ def turn(b):
         if a['first']:
             a['first'] = False
             if a['role'] in ('author', 'aide'):
-                out['seeing_the_board'] = 'tools/see.sh %s saves a picture of the board as the room sees it and prints its path to Read: about 2 s. A reply may also carry a_picture_of_the_board (taken in the background, at most once a minute). {"op":"plan","text":...} is never drawn; it is kept and handed back at the top of every reply as the_plan until you replace it' % name
+                out['seeing_the_board'] = 'tools/see.sh %s saves a picture of the board as the room sees it and prints its path to Read, in well under a second ({"op":"see"} in a turn does the same and puts the path in the reply). A reply may also carry a_picture_of_the_board (taken in the background, at most once a minute). {"op":"plan","text":...} is never drawn; it is kept and handed back at the top of every reply as the_plan until you replace it' % name
             if why == 'you are the scribe now':
                 out['you_are'] = 'the scribe now: the one before you has gone. The board is as listed; carry on from the words below'
                 out['said_before'] = ' '.join(h['text'] for h in S['heard'][:a['seen']])[-1200:]
@@ -2849,6 +2887,8 @@ class H(BaseHTTPRequestHandler):
                 iw = icons_in(b)
                 r = turn(b)
                 if iw: r.setdefault('warnings', []).extend(iw)
+                if b.get('see') or any(isinstance(o, dict) and o.get('op') == 'see' for o in (b.get('ops') or [])[:40]):
+                    r['a_picture_of_the_board'] = see_now()
                 return self.send(200, r)
             return self.send(404, {'error': 'not found'})
         except (BrokenPipeError, ConnectionResetError):
@@ -2860,6 +2900,8 @@ if __name__ == '__main__':
     scan_refs()
     threading.Thread(target=watch_refs, daemon=True).start()
     threading.Thread(target=shoot_board, daemon=True).start()
+    if os.environ.get('SLIDES_EYE') != '0':     # the eye opens with the server, so the first picture a hand asks for is as quick as the rest
+        threading.Thread(target=lambda: (time.sleep(1.5), eye_shot('warm-%d' % PORT)), daemon=True).start()
     srv = ThreadingHTTPServer(('127.0.0.1', PORT), H)
     srv.daemon_threads = True
     print('live slides on http://127.0.0.1:%d' % PORT, flush=True)

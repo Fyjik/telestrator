@@ -149,7 +149,7 @@ Colours: `gold coral sky mint pink violet amber white red blue green orange teal
 
 On any thing: `"font"` letters it in another hand (`print round soft draft script type`); `"card"` puts writing on a slip of paper (`sticky index torn tape`); `"tilt": 4` leans it.
 
-**Seeing your own work.** `tools/see.sh NAME` (a second Bash call, about two seconds) prints the path of a picture of the board as the room sees it now; Read it. Worth doing after a drawing you care about, and whenever `look_again` says something is wrong. What you see, you can fix: move it, redraw the part, rub it out.
+**Seeing your own work.** `tools/see.sh NAME` (a second call, well under a second) prints the path of a picture of the board as the room sees it now, with the last minute of talk under it; Read it. `{"op":"see"}` in a turn, or `see` as turn.sh's third argument, does the same from inside the turn and puts the path in the reply's `a_picture_of_the_board` (any hand can use it, a sandboxed one included). Worth doing after a drawing you care about, and whenever `look_again` says something is wrong. What you see, you can fix: move it, redraw the part, rub it out.
 
 Doodles, a few pen strokes each (a point's `icon`, or a `doodle` shape): `spiral star bulb ask thought sun cog lens hourglass plane cup pencil sparkle eyes snail clock rainbow apple bell planet balloon moon umbrella icecream kite flower candle mushroom cherries boat cube pyramid sprout tulip tree cactus lantern bird cloud kettle arrow wave notes`.
 
