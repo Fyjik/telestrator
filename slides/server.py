@@ -2004,7 +2004,7 @@ def turn(b):
                         exp.append(h)
                 continue
             if op.get('op') in ('add', 'draw', 'edit') and op.get('cues') and op.get('id') and isinstance(op.get('svg'), str):     # "cues": true on a drawing: each labelled part is pointed at whenever he names it
-                how = op['cues'] if isinstance(op['cues'], str) and op['cues'] in ('laser', 'scribble', 'highlight', 'ring', 'underline') else 'scribble'
+                how = op['cues'] if isinstance(op['cues'], str) and op['cues'] in ('laser', 'scribble', 'highlight', 'ring', 'underline', 'spotlight') else 'scribble'
                 for gid, body in re.findall(r"<g[^>]*\bid=['\"]([\w-]+)['\"][^>]*>(.*?)</g>", op['svg'], re.S)[:24]:
                     lab = ' '.join(re.findall(r'>([^<]{2,40})</text>', body)).strip()
                     if len(cue_words(lab).strip()) >= 2 and not any(c['mark'].get('on') == '%s.%s' % (op['id'], gid) for c in S.get('cues', []) if not c.get('done')):
@@ -2016,7 +2016,7 @@ def turn(b):
                 ws = [cue_words(x) for x in ws if cue_words(x).strip()][:8]
                 if not ws or not op.get('on'):
                     warnings.append('a cue needs "when" (the words he will say) and "on" (what to point at, a thing, a part, or words on the board)'); continue
-                mk = {k: v for k, v in op.items() if k in ('on', 'at', 'r', 'how', 'color', 'secs', 'dim', 'part', 'words')}
+                mk = {k: v for k, v in op.items() if k in ('on', 'at', 'r', 'how', 'color', 'secs', 'dim', 'part', 'words', 'size')}
                 mk.setdefault('how', 'highlight'); mk.setdefault('secs', 7)
                 S.setdefault('cues', []).append({'when': ws, 'mark': mk, 'note': str(op.get('note') or '')[:40], 'by': name, 'armed': time.time(), 'sid': S['sid'], 'it': S['interim'], 'until': time.time() + cnum(op.get('for'), 240, 10, 900), 'again': bool(op.get('again'))})
                 log('cue_armed', by=name, when=[w.strip() for w in ws], on=mk.get('on'), how=mk.get('how'))

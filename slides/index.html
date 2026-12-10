@@ -195,8 +195,18 @@ body.paper .nib, body.whiteboard .nib, body.storybook .nib, body.lecture .nib { 
 .rub { transition: opacity .22s, filter .22s; opacity: 0; filter: blur(.12em); }
 svg .lbl { font-family: var(--hand); }
 .mark.gone, .shape.gone { transition: opacity .4s; opacity: 0; }
-.mark.laser { filter: drop-shadow(0 0 4px rgba(255,40,40,.95)) drop-shadow(0 0 10px rgba(255,60,60,.6)); animation: laser 1.3s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
-@keyframes laser { 0%,100% { transform: translate(0,0); } 30% { transform: translate(2px,-1.5px); } 65% { transform: translate(-1.5px,1.5px); } }
+.mark.gone { transition: opacity 1.2s ease-in; }
+.thing.leave-fade { transition: opacity .9s ease-in !important; opacity: 0 !important; }
+.thing.leave-peel { transition: transform .9s cubic-bezier(.5,0,.75,.4), opacity .9s ease-in !important; transform: translate(.6em, -1.4em) rotate(9deg) scale(.92) !important; transform-origin: 10% 0; opacity: 0 !important; }
+.thing.leave-slide { transition: transform .9s ease-in, opacity .9s ease-in !important; transform: translateX(2.5em) !important; opacity: 0 !important; }
+.mark.laser, .mark.spotlight { animation: markin .45s ease-out backwards; pointer-events: none; }
+.mark.laser .lz-soft { filter: blur(8px); } .mark.laser .lz-mid { filter: blur(3px); } .mark.laser .lz-dot { filter: drop-shadow(0 0 5px rgba(255,50,50,.95)); }
+.mark.laser .lz-ring { transform-box: fill-box; transform-origin: center; animation: ripple 1.6s ease-out infinite; }
+@keyframes ripple { 0% { transform: scale(.35); opacity: .85; } 100% { transform: scale(1.25); opacity: 0; } }
+.mark.laser .orbit { animation: orbit 2.8s linear infinite; transform-box: fill-box; transform-origin: center; }
+.mark.spotlight .dimmer { filter: blur(16px); }
+@keyframes markin { from { opacity: 0; } to { opacity: 1; } }
+@keyframes orbit { 0% { transform: rotate(0deg) translateX(var(--orb, 4px)) rotate(0deg); } 100% { transform: rotate(360deg) translateX(var(--orb, 4px)) rotate(-360deg); } }
 
 /* things */
 .thing { --c: var(--ink); position: relative; transition: opacity .4s, filter .4s, height .32s, width .32s, margin .32s, padding .32s; }
