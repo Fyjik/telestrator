@@ -8,6 +8,7 @@
 #     tools/quick.sh K note "26s vs 1s a head" near coins      a post-it in the board's look, peeled away when its time is up
 #     tools/quick.sh K label "posterior" near his              a few words set beside a thing, faded away after
 #     tools/quick.sh K icon ship near map                      a small icon from the look's pack beside a thing
+#     tools/quick.sh K reply "I read it: the bubble is what you still judge"    Tom talks back when someone speaks to him: written in flowing ink, then it sinks into the page
 #   "for N" sets the seconds it stays (marks 7, notes 9, labels and icons 7 by default); "near WORDS OR ID" says beside what.
 #   tools/quick.sh K <<'J'                                     or any operations as a JSON list, each at once at the quick pen's pace:
 #   [{"op":"add","kind":"art","id":"q1","life":8,"leave":"slide","at":"right of map","w":20,"svg":"..."}]   "life": seconds; "leave": fade | peel | slide | rub
@@ -47,6 +48,8 @@ if rest:
         ops = [dict({'op': 'add', 'kind': 'text', 'id': n, 'text': args[0] if args else '', 'card': 'sticky', 'tilt': round(random.uniform(-4, 4), 1), 'size': 'medium', 'w': 26, 'life': num('for', 9), 'leave': 'peel', 'fast': True, 'enter': 'stamp'}, **(at or {'at': 'top right'}))]
     elif what == 'label':
         ops = [dict({'op': 'add', 'kind': 'text', 'id': n, 'text': args[0] if args else '', 'size': 'medium', 'life': num('for', 7), 'leave': 'fade', 'fast': True, 'enter': 'fade', 'color': 'gold'}, **(at or {'at': 'right'}))]
+    elif what == 'reply':     # Tom talks back, in flowing ink that soaks into the page once read
+        ops = [dict({'op': 'reply', 'text': args[0] if args else ''}, **({'for': num('for', 8)} if 'for' in opt else {}), **({'near': near} if near else {}))]
     elif what == 'icon':
         ops = [dict({'op': 'add', 'kind': 'icon', 'id': n, 'name': args[0] if args else '', 'w': 9, 'life': num('for', 7), 'leave': 'fade', 'fast': True, 'enter': 'stamp'}, **(at or {'at': 'right'}))]
     else:     # the old form: quick.sh NAME HOW "WORDS" ["NOTE"], for any mark the board knows

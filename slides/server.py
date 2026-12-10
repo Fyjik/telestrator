@@ -24,6 +24,9 @@ RELAY_AFTER = int(os.environ.get('SLIDES_RELAY', '140'))
 FFMPEG = '/opt/homebrew/bin/ffmpeg' if os.path.exists('/opt/homebrew/bin/ffmpeg') else 'ffmpeg'
 AUTHOR_NUDGES = os.environ.get('SLIDES_AUTHOR_NUDGES') == '1'     # 9 Dec, first principles: an author is given facts, not thoughts about pace or content (set to 1 for the old nudges)
 AUTHOR_WORDS = int(os.environ.get('SLIDES_AUTHOR_WORDS', '14'))
+AUTHOR_MAXWAIT = float(os.environ.get('SLIDES_AUTHOR_MAXWAIT', '12'))     # 9 Dec night (the Judgement Bubble demo: an author asking for 20 to 30 words sat 30 to 70 s at a time while people talked): whatever an author waits for, once there is new talk it is back within this many seconds
+TOM = re.compile(r"\b(tom|thom|tommy|tomm|claude)\b", re.I)     # the board's name is Tom (9 Dec night); a recogniser may hear Claude, or a near miss
+TOM_META = re.compile(r"\b(are you (still )?(there|listening|awake|with us|following)|can you hear (us|me)|speed (it |things )?up|you're (too )?slow|next slide|previous slide|new slide|change (the )?slide|go back to (the )?(last|previous|first|other) (board|slide|one)|(write|put|draw) (that|this|it) (on|down|up)|on the board please)\b", re.I)
 AUTHOR_PULL = os.environ.get('SLIDES_AUTHOR_WAKE') != 'server'     # 9 Dec: the author decides when it comes back (turn.sh: now, wait N, words N, pause, until PHRASE); SLIDES_AUTHOR_WAKE=server brings back the server's wake rule     # an author is woken on about a sentence of new talk unless it asks otherwise ("words" or "listen" on a turn)
 AUTHOR_QUIET = ('still_moving', 'the_board_is_still_empty', 'room_to_grow', 'this_board_has_stood', 'the_heading_has_stood', 'yours_standing_longest', 'an_idea_for_this_board',
                 'a_thought_for_a_long_talk', 'many_loose_lines', 'this_drawing_is_crowded', 'the_talk_names_something_on_the_shelf', 'a_look_for_this_talk', 'full', 'one_colour', 'seeing_the_board')     # turns before a scribe hands over to the one standing by
@@ -1152,6 +1155,8 @@ def listing(who=None):
 
 def push(op, by):
     """Puts one operation into the feed the page reads."""
+    if isinstance(op, dict) and op.get('op') in ('slide', 'show', 'wipe'):
+        S['board_since'] = (time.time(), S.get('heard_words', 0))
     S['seq'] += 1
     S['feed'].append({'seq': S['seq'], 't': round(time.time() - S['t0'], 2), 'by': by, 'op': op})
     log('op', by=by, op=op)
@@ -1699,6 +1704,19 @@ def said(text, final, pid='', claim=False, typed=False, how='', speaker=''):
             if text and not S['interim']:
                 S['interim_t'] = time.time()
             S['interim'] = text
+        if not final and text:
+            S['interim_upd'] = time.time()
+        if text and (TOM.search(text) or TOM_META.search(text)):     # someone speaking to the board: the author is woken at once, with the words
+            key = (S['sid'], S.get('interim_t', 0))
+            ad = S.get('addr') or {'n': 0}
+            if ad.get('key') != key:
+                ad = {'n': ad['n'] + 1, 'key': key, 't': time.time()}
+                log('addressed', text=text[:120], interim=not final)
+                if any(x.get('role') == 'author' for x in S['agents'].values()) and not EAR.get('quiet_ack'):     # a drop of ink at once, so the room sees Tom heard; the author's answer replaces it
+                    ack = {'op': 'add', 'kind': 'text', 'id': 'tom-hears', 'text': '...', 'pen': True, 'size': 'huge', 'at': 'bottom', 'life': 10, 'leave': 'sink', 'fast': True, 'over': True}
+                    tidy(ack, 'server'); push(ack, 'server')
+            ad.update(text=text, final=final, sid=S['sid'])
+            S['addr'] = ad
         if text and S.get('cues'):
             cue_check(text, final)
         lock.notify_all()
@@ -2011,6 +2029,17 @@ def turn(b):
                         S.setdefault('cues', []).append({'when': [cue_words(lab)], 'mark': {'on': '%s.%s' % (op['id'], gid), 'how': how, 'secs': 6}, 'note': '', 'by': name, 'armed': time.time(), 'sid': S['sid'], 'it': S['interim'], 'until': time.time() + 600, 'again': True})
                 log('cue_armed', by=name, on=op['id'], parts='labelled', how=how)
                 op = {k: v for k, v in op.items() if k != 'cues'}
+            if op.get('op') == 'reply':     # Tom talks back, as a diary does: a line in flowing ink, written as if live, that soaks back into the page once read
+                tx = clip(str(op.get('text') or ''), 180).strip()
+                if not tx:
+                    warnings.append('a reply needs "text"'); continue
+                if 'tom-hears' in S['slides'][S['cur']]['things']:
+                    exp.append({'op': 'erase', 'ids': ['tom-hears']})
+                near = op.get('near')
+                op = {'op': 'add', 'kind': 'text', 'id': str(op.get('id') or 'tom%d' % int(time.time() * 1000 % 1e6)), 'text': tx, 'pen': op.get('pen', True), 'size': op.get('size', 'large'), 'fast': True,
+                      'life': cnum(op.get('for', op.get('life')), max(6.0, min(24.0, 4 + len(tx) * .09)), 3, 60), 'leave': op.get('leave', 'sink'),
+                      'at': op.get('at') or ('right of %s' % near if isinstance(near, str) and near else 'bottom'), **({'color': op['color']} if op.get('color') else {}), **({'w': op['w']} if op.get('w') else {})}
+                log('tom_reply', by=name, text=tx[:120])
             if op.get('op') == 'cue':     # armed now, fired by the speaker's words (cue_check): a pointer that lands as he says it
                 ws = op.get('when'); ws = [ws] if isinstance(ws, str) else [x for x in (ws or []) if isinstance(x, str)]
                 ws = [cue_words(x) for x in ws if cue_words(x).strip()][:8]
@@ -2121,6 +2150,7 @@ def turn(b):
             else:
                 end = time.time() + max(5.0, min(180.0, float(b.get('cap') or 90)))
         why = 'quiet'
+        w0 = time.time()
         while True:
             now = time.time()
             if S['stop']:
@@ -2128,6 +2158,11 @@ def turn(b):
                 break
             if a.get('sid') not in (None, S['sid']):
                 why = 'new talk'
+                break
+            ad = S.get('addr') or {}
+            if a['role'] == 'author' and not a.get('propose') and ad.get('n', 0) > a.get('addr_seen', 0) and ad.get('sid') == S['sid'] and (ad.get('final') or now - S.get('interim_upd', 0) > 1.0 or now - ad.get('t', now) > 4):     # someone spoke to Tom: back at once, whatever it was waiting for (once the request has been said, or four seconds on)
+                a['addr_seen'] = ad['n']
+                why = 'addressed'
                 break
             if a['role'] == 'standby':
                 act = S['agents'].get(S['scribe'] or '', {})
@@ -2164,6 +2199,8 @@ def turn(b):
                     why = 'a pause'; break
                 if kind == 'until' and parg and str(parg).lower().strip() in (' '.join(h['text'] for h in S['heard'][a['seen']:]) + ' ' + it).lower():
                     why = 'heard "%s"' % str(parg)[:40]; break
+                if kind != 'now' and not listen_until and now - w0 >= AUTHOR_MAXWAIT and fresh_words + max(grown, 0) >= 3:     # the board moves with the room: whatever it asked to wait for, an author with new talk in hand is back within AUTHOR_MAXWAIT seconds
+                    why = 'words (%d s)' % int(AUTHOR_MAXWAIT); break
             elif a['role'] == 'author' and not AUTHOR_NUDGES:   # the author: woken on about a sentence of new talk, or when the time it asked to listen for has passed
                 fresh_words = sum(len(h['text'].split()) for h in S['heard'][a['seen']:])
                 it = S['interim']; gi = a.get('given', '')
@@ -2198,7 +2235,7 @@ def turn(b):
                 break
             if now >= end:
                 break
-            lock.wait(min(end - now, 5))
+            lock.wait(min(end - now, .3 if (S.get('addr') or {}).get('n', 0) > a.get('addr_seen', 0) else 5))
         a['sid'] = S['sid']
         a['last'] = time.time()
         for i, q in list(S['asks'].items()):   # a pencilled frame nobody filled in three quarters of a minute is rubbed out again: an empty frame is not left hanging on the board
@@ -2213,6 +2250,12 @@ def turn(b):
             out['done'] = a.pop('done')
         if why == 'stop':
             return dict(out, stop=True)
+        if why == 'addressed' and S.get('addr'):
+            out['addressed_to_you'] = S['addr']['text'] + ('' if S['addr'].get('final') else ' ...')     # someone in the room spoke to Tom (the board): do what is asked, and talk back with {"op":"reply","text":...} if a word back suits
+        if a['role'] == 'author':
+            bs = S.get('board_since') or (S['t0'], 0)
+            if bs[0] < S['t0']: bs = (S['t0'], 0)
+            out['this_board'] = {'up_s': int(time.time() - bs[0]), 'words_said_since': S['heard_words'] - bs[1], 'things': len(S['slides'][S['cur']]['things'])}     # facts for choosing when to turn to a fresh board
         if a.get('streamed', 0) > a['seen']:     # words the stream (tools/words.sh) already delivered are not handed again
             a['seen'], a['given'] = min(a['streamed'], len(S['heard'])), ''
         new = S['heard'][a['seen']:]

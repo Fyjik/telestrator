@@ -198,6 +198,7 @@ svg .lbl { font-family: var(--hand); }
 .mark.gone { transition: opacity 1.2s ease-in; }
 .thing.leave-fade { transition: opacity .9s ease-in !important; opacity: 0 !important; }
 .thing.leave-peel { transition: transform .9s cubic-bezier(.5,0,.75,.4), opacity .9s ease-in !important; transform: translate(.6em, -1.4em) rotate(9deg) scale(.92) !important; transform-origin: 10% 0; opacity: 0 !important; }
+.thing.leave-sink { transition: opacity 1.6s ease-in, filter 1.6s ease-in, transform 1.6s ease-in !important; opacity: 0 !important; filter: blur(2.5px) !important; transform: translateY(.25em) scale(.985) !important; }
 .thing.leave-slide { transition: transform .9s ease-in, opacity .9s ease-in !important; transform: translateX(2.5em) !important; opacity: 0 !important; }
 .mark.laser, .mark.spotlight { animation: markin .45s ease-out backwards; pointer-events: none; }
 .mark.laser .lz-soft { filter: blur(8px); } .mark.laser .lz-mid { filter: blur(3px); } .mark.laser .lz-dot { filter: drop-shadow(0 0 5px rgba(255,50,50,.95)); }
@@ -442,8 +443,8 @@ body.paper #go { color: #b07d0a; }
     if (L.on && L.audioAt && !L.soundAt && now - L.audioAt > 9000) return ['microphone silent', 'the microphone is open but there is no sound at all. is it muted? is the browser using the one you mean' + (L.micLabel ? ' (it is using: ' + L.micLabel + ')' : '') + '? Chrome chooses it under Settings, Privacy and security, Site settings, Microphone.', 0];
     if (L.on && L.soundAt && !L.heardAt && now - L.audioAt > 25000) return ['sound, but no words', 'there is sound but no words have come out of it yet. speak a little nearer the microphone. for another language add ?lang=fr-FR (or the like) to the address.', 0];
     if (L.started && !L.on && !L.auto && st.ear !== 'other' && st.ear !== undefined) return ['nobody is listening', 'no screen is listening. press space, or tap "listen here".', 0];
-    if (L.started && st.scribe === false) return ['no scribe yet', 'no scribe at the board yet: ask Claude to start the slides.', 0];
-    if (st.scribe && L.heardAt && now - L.heardAt < 60000 && st.words > 40 && now - Math.max(L.lastOp, L.t0) > 45000) return ['nothing drawn lately', 'words are arriving but nothing has been drawn for a while. the scribe may have stopped: ask Claude to start it again.', 0];
+    if (L.started && st.scribe === false && !st.author && !st.artist) return ['no scribe yet', 'no scribe at the board yet: ask Claude to start the slides.', 0];
+    if ((st.scribe || st.author) && L.heardAt && now - L.heardAt < 60000 && st.words > 40 && now - Math.max(L.lastOp, L.t0) > 45000) return ['nothing drawn lately', 'words are arriving but nothing has been drawn for a while. the scribe may have stopped: ask Claude to start it again.', 0];
     return null; }
   function hud() { const tr = L.demo || L.clean ? null : trouble(), m = $('mic'), loud = m.classList.contains('loud'); m.className = (tr && tr[2] ? 'bad' : tr ? 'warn' : L.on ? 'on' : L.st.ear === 'other' ? 'far' : '') + (loud ? ' loud' : ''); $('who').textContent = tr ? tr[0] : (!L.on && L.st.ear === 'other' && L.started ? 'listening on another screen' : '');
     if (tr || $('who').textContent) $('hud').style.opacity = 1; const big = tr && !L.auto && (tr[2] || !L.lastOp) ? tr[1] : ''; if (big !== L.noteWas) { note(big); L.noteWas = big; }
