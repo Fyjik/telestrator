@@ -225,7 +225,7 @@ Talks, sessions, references, reviews, `docs/send/` and private demos (`demos/pri
 | `quick.sh NAME WHAT ...` | the passing layer: marks, notes, labels, icons, Tom's replies, or piped ops, at once | in use |
 | `picture.sh "QUERY" [n] [commons]` | a real picture from Wikipedia or Wikimedia Commons, saved to look at first | in use |
 | `icon.sh "QUERY" [N]` | icons from public Iconify sets as SVG for art | in use |
-| `see.sh [NAME]` (engine `see.cjs`) | a picture of the board as the room sees it now | in use (Claude seats; not in Codex's sandbox) |
+| `see.sh [NAME]` (engine `see.cjs`) | a picture of the board as the room sees it now, with a strip of the last words heard under it that only the hand sees (`SEE_WORDS=0` leaves it off; also on `a_picture_of_the_board`) | in use (Claude seats; not in Codex's sandbox) |
 | `look.sh SRC [x y w h]` (engine `look.cjs`) | a picture or page region enlarged with a fractional grid | in use |
 | `codex.sh NAME [author\|proposer\|artist]` | a Codex agent in a seat (scribe with no role) | in use |
 | `audio.sh NAME [SECONDS]` | the last stretch of the talk's own sound | available, rarely used (needs `?keep=1`, or a sample run) |

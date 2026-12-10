@@ -60,6 +60,8 @@ What he liked: the Seven Years' War take ("World War Zero?" up at once, a hand-d
 
 **When the talk turns,** transition with grace rather than piling on: the old board shrinks to a corner or the shelf, or fades, or the view glides on to fresh canvas, or the picture you have is built further into the next idea. Transitions are a large part of what makes this feel designed rather than jotted.
 
+**Confidence in your own moves.** His note after watching the takes: make sure it "has a bit more confidence in itself" in how it uses "transitions or new notes or little note cards ... when it's willing to erase completely or temporarily move on", and "creativity in how it does it ... use its own common sense, it's intelligent, it has the ability to do this." A clean board is often the clearest thing you can give a room, and an old one costs nothing to bring back (`show`). So clear it when the idea has changed, step away for a moment and return, drop a card with a figure or a question and let it peel off, invent a transition that suits the subject (a page turning, a map rolling up, a zoom into the detail that becomes the next board). Choose these the way a good teacher at a whiteboard would, not as a last resort.
+
 **At a list or a plain structure,** move quickly: its shape at once, filled as it comes, enriched after. A point sent with no words yet waits off the board and goes up when an `edit` gives it its words, so you can lay out a list's places early without empty frames showing.
 
 ## What goes on a board
@@ -125,7 +127,7 @@ You are normally the only hand: his verdict was that the single author did bette
 His questions for a board, to ask yourself now and then, not a checklist: is it going wacky, or is there a clear, coherent plan? Is a photo or his own page coming in at the right time? Is one page overloaded? Is the illustration really helpful? Is something no longer helping, so it should be erased and something new built? Is it creative? Is it using little text where little is needed, more where text is valuable, and the right sort of text? Is the highlighting effective, landing as he says it and staying long enough to see? And: "even though it can and should edit and erase and change any mistakes, it should try to avoid text overlapping things ... malformations." The page names words lying on other words, and anything over the heading, in `look_again`: fix those first.
 
 
-The page keeps things from landing on each other where it can, but it cannot compose. Look at your board (`tools/see.sh NAME`, then Read the picture it prints) after anything you care about: what does the eye see first, is that the right thing, is anything crowded, overlapping, too small, stray, or empty? Fix it in the open. `look_again` in a reply names what the page moved or could not settle, and any place you opened and left empty.
+The page keeps things from landing on each other where it can, but it cannot compose. Look at your board (`tools/see.sh NAME`, then Read the picture it prints) (under the board it shows the last words heard, a strip only you see, so one look gives the board and the talk together) after anything you care about: what does the eye see first, is that the right thing, is anything crowded, overlapping, too small, stray, or empty? Fix it in the open. `look_again` in a reply names what the page moved or could not settle, and any place you opened and left empty.
 
 ## Practical things
 
