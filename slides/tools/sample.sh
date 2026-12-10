@@ -3,7 +3,8 @@
 # Needs voice/samples/NAME.m4a and NAME.words.json (tools/timed.py's input). Starts a clean board server on PORT (8836),
 # records the board (tools/record.cjs) while tools/timed.py plays the words in real time, then lays the recording's own audio
 # under it, t=0 on t=0, into voice/samples/out/NAME.mp4 (H.264, AAC, 1080p, faststart). The board trails the voice by the hands'
-# thinking time, as it does live; nothing is shifted to hide that. CAPTION=1 adds a quiet line for the last second.
+# thinking time, as it does live; nothing is shifted to hide that. CAPTION=1 adds a quiet line for the last second. CAP=1 shows the heard words along the foot
+# (off by default, as on the live page; for synthetic-voice reruns only).
 # The two hands are started by whoever runs this (see CLAUDE.md, "Starting it", with SLIDES_PORT=PORT); it waits for both, or for one author alone.
 cd "$(dirname "$0")/.." || exit 1
 NAME="$1"; PORT="${2:-8836}"; S=${SAMPLES:-../voice/samples}; OUT=$S/out
