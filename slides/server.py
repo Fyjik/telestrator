@@ -1909,7 +1909,7 @@ def icons_in(b):
 
 def turn(b):
     name = clip(b.get('name') or 'A', 12)
-    role = {'artist': 'aide', 'illustrator': 'aide', 'solo': 'author'}.get(b.get('role'), b.get('role'))
+    role = {'artist': 'aide', 'illustrator': 'aide', 'solo': 'author', 'proposer': 'author', 'lead': 'author'}.get(b.get('role'), b.get('role'))     # a proposer hears and sees all an author does, but everything it sends is held for the lead
     role = role if role in ('scribe', 'aide', 'standby', 'author') else 'scribe'     # an author is the one hand: words and pictures alike, and everything either hand is told
     warnings = []
     with lock:
@@ -1917,6 +1917,8 @@ def turn(b):
         if a.get('gave_at') and not b.get('post_only'):
             log('turn', by=name, think_s=round(time.time() - a['gave_at'], 1), ops=len(b.get('ops') or []), had=a.get('gave_words', 0))
         a['last'] = time.time()
+        if b.get('role') == 'proposer':
+            a['propose'] = True
         a['turns'] += 0 if b.get('post_only') else 1
         if role == 'scribe' and S['scribe'] in (None, name):
             S['scribe'] = name
@@ -1939,6 +1941,22 @@ def turn(b):
         def held_key(op):
             h = op.get('hold')
             return str(h) if isinstance(h, str) and h.strip() else (str(op.get('id')) if op.get('id') else None)
+        if a.get('propose'):     # a proposer's work is an option, built off the board under "NAME: what it is", for the lead to reveal, adapt or let go
+            kept, ht = [], S.setdefault('held_t', {})
+            first = next((o['hold'] for o in ops if isinstance(o, dict) and isinstance(o.get('hold'), str) and o['hold'].strip()), 'idea')     # one turn's ops are one option unless they say otherwise
+            for op in ops:
+                if not isinstance(op, dict) or op.get('op') in ('reveal', 'cue', 'mark', 'unmark', 'look', 'focus', 'camera', 'calm'):
+                    continue
+                if op.get('op') == 'unhold':
+                    k = str(op.get('id') or op.get('group') or '')
+                    if k.startswith(name + ':'):
+                        held.pop(k, None)
+                    continue
+                h = op.get('hold')
+                k = '%s: %s' % (name, clip(str(h if isinstance(h, str) and h.strip() else first), 60).strip())
+                ht.setdefault(k, time.time())
+                kept.append(dict(op, hold=k))
+            ops = kept
         for op in ops:
             if not isinstance(op, dict):
                 exp.append(op); continue
@@ -1949,8 +1967,9 @@ def turn(b):
                 exp.append(dict(held.pop(str(op['id']))[0], text=op['text']))
                 continue
             hk = held_key(op) if op.get('hold') else None
-            if not hk and op.get('op') in ('draw', 'edit', 'move', 'mark') and any(str(op.get(f)) in held or any(str(op.get(f)) == str(x.get('id')) for v in held.values() for x in v) for f in ('id', 'on')):
-                tgt = next((str(op.get(f)) for f in ('id', 'on') if str(op.get(f)) in held), None) or next(k for k, v in held.items() for f in ('id', 'on') for x in v if str(op.get(f)) == str(x.get('id')))
+            mine_h = {k: v for k, v in held.items() if not (':' in k and k.split(':')[0] != name and S['agents'].get(k.split(':')[0], {}).get('propose'))}     # a proposer's option never swallows the lead's own work on the same ids
+            if not hk and op.get('op') in ('draw', 'edit', 'move', 'mark') and any(str(op.get(f)) in mine_h or any(str(op.get(f)) == str(x.get('id')) for v in mine_h.values() for x in v) for f in ('id', 'on')):
+                tgt = next((str(op.get(f)) for f in ('id', 'on') if str(op.get(f)) in mine_h), None) or next(k for k, v in mine_h.items() for f in ('id', 'on') for x in v if str(op.get(f)) == str(x.get('id')))
                 held[tgt].append(dict(op)); continue     # more for a held drawing: kept with it
             if hk and op.get('op') in OPS:
                 held.setdefault(hk, []).append({k: v for k, v in op.items() if k != 'hold'})
@@ -1959,11 +1978,17 @@ def turn(b):
                 names = op.get('ids') if isinstance(op.get('ids'), list) else [op.get('id') or op.get('group')]
                 got = []
                 for i in names:
+                    if str(i) not in held:     # a proposal named by its first words, or without its maker's name
+                        near = [k for k in held if k.lower().startswith(str(i).lower()) or (':' in k and k.split(':', 1)[1].strip().lower().startswith(str(i).lower().split(':')[-1].strip()) and str(i).strip())]
+                        if len(near) == 1: i = near[0]
                     h = held.pop(str(i), None)
                     if h is None:
                         warnings.append('nothing is held as "%s" (held: %s)' % (i, ', '.join(held) or 'nothing'))
                     else:
                         got += h
+                if op['op'] == 'reveal' and got and (op.get('slide') or op.get('title_board') or op.get('wipe')) and got[0].get('op') == 'slide':
+                    if op.get('slide') is True and got[0].get('title'): op = dict(op, slide=got[0]['title'])
+                    got = got[1:]     # the option's own new board and the lead's: one change of board, not two
                 if op['op'] == 'reveal' and got:
                     if op.get('slide') or op.get('title_board'):     # the next board, built off the board, comes in as a new board
                         exp.append({'op': 'slide', **({'title': op['slide']} if isinstance(op.get('slide'), str) else {})})
@@ -1983,7 +2008,7 @@ def turn(b):
                 for gid, body in re.findall(r"<g[^>]*\bid=['\"]([\w-]+)['\"][^>]*>(.*?)</g>", op['svg'], re.S)[:24]:
                     lab = ' '.join(re.findall(r'>([^<]{2,40})</text>', body)).strip()
                     if len(cue_words(lab).strip()) >= 2 and not any(c['mark'].get('on') == '%s.%s' % (op['id'], gid) for c in S.get('cues', []) if not c.get('done')):
-                        S.setdefault('cues', []).append({'when': [cue_words(lab)], 'mark': {'on': '%s.%s' % (op['id'], gid), 'how': how, 'secs': 4}, 'note': '', 'by': name, 'armed': time.time(), 'sid': S['sid'], 'it': S['interim'], 'until': time.time() + 600, 'again': True})
+                        S.setdefault('cues', []).append({'when': [cue_words(lab)], 'mark': {'on': '%s.%s' % (op['id'], gid), 'how': how, 'secs': 6}, 'note': '', 'by': name, 'armed': time.time(), 'sid': S['sid'], 'it': S['interim'], 'until': time.time() + 600, 'again': True})
                 log('cue_armed', by=name, on=op['id'], parts='labelled', how=how)
                 op = {k: v for k, v in op.items() if k != 'cues'}
             if op.get('op') == 'cue':     # armed now, fired by the speaker's words (cue_check): a pointer that lands as he says it
@@ -1992,7 +2017,7 @@ def turn(b):
                 if not ws or not op.get('on'):
                     warnings.append('a cue needs "when" (the words he will say) and "on" (what to point at, a thing, a part, or words on the board)'); continue
                 mk = {k: v for k, v in op.items() if k in ('on', 'at', 'r', 'how', 'color', 'secs', 'dim', 'part', 'words')}
-                mk.setdefault('how', 'highlight'); mk.setdefault('secs', 5)
+                mk.setdefault('how', 'highlight'); mk.setdefault('secs', 7)
                 S.setdefault('cues', []).append({'when': ws, 'mark': mk, 'note': str(op.get('note') or '')[:40], 'by': name, 'armed': time.time(), 'sid': S['sid'], 'it': S['interim'], 'until': time.time() + cnum(op.get('for'), 240, 10, 900), 'again': bool(op.get('again'))})
                 log('cue_armed', by=name, when=[w.strip() for w in ws], on=mk.get('on'), how=mk.get('how'))
                 continue
@@ -2351,6 +2376,13 @@ def turn(b):
             if out['look_again'] != a.get('told_look'):
                 a['told_look'] = out['look_again']
                 log('look_again', by=name, said=out['look_again'])   # what the page itself can see is wrong: things overlapping or running off the edge. Whoever sees it first can fix it
+        if a['role'] == 'author' and not a.get('propose'):     # a gentle word, once a board, when one board has come to hold a great deal: a fresh board is normal and often clearer
+            slc = S['slides'][S['cur']]
+            live = [i for i in slc['order'] if i != 'board' and i in slc['things'] and not slc['things'][i].get('tucked')]
+            words_n = sum(1 for i in live if slc['things'][i].get('kind') in ('text', 'point', 'big', 'quote', 'cite', 'steps', 'formula'))
+            if (len(live) >= 12 or words_n >= 8) and a.get('crowd_told') != (S['sid'], slc['n']):
+                a['crowd_told'] = (S['sid'], slc['n'])
+                out['crowded'] = 'board %d now holds %d things (%d of them writing). Clearing it for the next idea is normal and often clearer: {"op":"slide"} (or "wipe" keeping the picture), and this board can come back later ({"op":"show"}, or "lead" on a part) or lend a part to the next' % (slc['n'], len(live), words_n)
         if a['role'] in ('aide', 'author') and S['page'].get('used', 1) < .34:      # a nudge, once a board: a small picture alone on an empty board does not carry to the back of a room
             sl0, bx = S['slides'][S['cur']], S['page'].get('boxes') or {}
             pics = [(bx[i][2] * bx[i][3], i) for i in sl0['order'] if i in bx and sl0['things'].get(i, {}).get('kind') in ('art', 'sketch', 'model', 'image', 'chart') and not sl0['things'][i].get('tucked')]
@@ -2441,6 +2473,14 @@ def turn(b):
             S['lives'] = keep_l
         if S.get('held_ops') and a['role'] in ('author', 'aide'):
             out['held'] = {k: [x.get('id') or x.get('op') for x in v][:8] for k, v in S['held_ops'].items()}     # prepared off the board, not yet shown
+            if not a.get('propose'):     # options a proposer has built for you: what each is, at a glance
+                pr = {}
+                for k, v in S['held_ops'].items():
+                    if ':' in k and k.split(':')[0] in S['agents'] and S['agents'][k.split(':')[0]].get('propose'):
+                        bits = [str(x.get('title') or x.get('text') or '%s %s' % (x.get('kind') or x.get('op'), x.get('id') or ''))[:40] for x in v if x.get('op') in ('add', 'slide', 'title', 'draw')][:5]
+                        pr[k] = '%s%d ops, %d s old: %s' % ('a new board (it comes in as one when revealed); ' if v and v[0].get('op') == 'slide' else 'on this board; ', len(v), time.time() - S.get('held_t', {}).get(k, time.time()), '; '.join(bits))
+                if pr:
+                    out['proposals'] = pr
         if a['role'] == 'author':     # a frame opened and never filled: a numbered point or a step still empty after half a minute is said once, as a plain fact
             slE = S['slides'][S['cur']]
             for i in slE['order']:

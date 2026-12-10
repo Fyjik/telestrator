@@ -9,6 +9,9 @@ D="$(cd "$(dirname "$0")/.." && pwd)"; N="${1:-CX}"; ROLE="${2:-scribe}"; PORT="
 if [ "$ROLE" = author ]; then
   READ="$D/AUTHOR.md, $D/BOARD.md and $D/LOOKS.md"; BRIEF="AUTHOR.md"; ARG=" author"
   EXTRA="tools/see.sh cannot run in your sandbox: skip it, and judge the board from board, free_room, look_again and what_a_viewer_sees in the replies. You cannot be told of lines from tools/words.sh while you work, so take the words from your turns, and choose for yourself when to come back (a third argument to turn.sh: wait N, words N, pause, until PHRASE; none at all to come back at once). Think as long as a drawing deserves, then send. Since the words reach you only with your turns, pointing on time comes from cues: when you draw or show something whose parts he will name, arm a cue for each part in the same turn (BOARD.md, Pointing as he says it), and when a turn brings words that name something already on the board, send the mark first, in a short turn of its own if your composition will take a while."
+elif [ "$ROLE" = proposer ]; then
+  READ="$D/PROPOSER.md, $D/AUTHOR.md, $D/BOARD.md and $D/LOOKS.md"; BRIEF="PROPOSER.md"; ARG=" proposer"
+  EXTRA="tools/see.sh cannot run in your sandbox: skip it, and judge the board from board, free_room and look_again in the replies. Take the words from your turns, and come back when you choose (a third argument to turn.sh: wait N, words N, pause, until PHRASE)."
 elif [ "$ROLE" = artist ]; then
   READ="$D/ARTIST.md, $D/SCRIBE.md, $D/BOARD.md and $D/LOOKS.md"; BRIEF="ARTIST.md"; ARG=" artist"
   EXTRA="tools/see.sh cannot run in your sandbox: skip it, and judge the board from board, free_room and look_again in the replies."

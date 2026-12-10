@@ -23,7 +23,7 @@ if bye == 'bye': body['bye'] = True
 if bye == 'board': body['board'] = True
 if bye == 'refs': body['refs'] = True   # the speaker's reference material listed again
 if bye == 'more': body['wait'] = 1.5
-if role == 'author':   # the author's own condition for coming back: at once (nothing, or "more"), "wait N" seconds, "words N", "pause" (the next pause or end of a sentence), "until PHRASE [CAP]"
+if role in ('author', 'proposer'):   # the author's own condition for coming back: at once (nothing, or "more"), "wait N" seconds, "words N", "pause" (the next pause or end of a sentence), "until PHRASE [CAP]"
     k = {'more': 'now', 'listen': 'wait', 'wait': 'wait', 'words': 'words', 'pause': 'pause', 'until': 'until'}.get(bye, 'now')
     body['pull'] = k
     if arg4: body['parg'] = arg4

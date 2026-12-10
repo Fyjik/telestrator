@@ -58,7 +58,7 @@ def main():
     while True:
         try:
             s = get('state')
-            if (s.get('scribe') and len(s.get('agents') or {}) >= NEED) or s.get('author'):     # an author is the one hand: nobody else is coming
+            if (s.get('scribe') and len(s.get('agents') or {}) >= NEED) or (s.get('author') and len(s.get('agents') or {}) >= int(os.environ.get('AUTHORS', '1'))):     # AUTHORS=3: a lead and two proposers     # an author is the one hand: nobody else is coming
                 break
         except Exception:
             pass

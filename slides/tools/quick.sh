@@ -14,9 +14,9 @@ name, how, on, note, port = sys.argv[1:6]
 raw = os.environ.get('QOPS', '')
 if how:
     n = 'q%d' % (int(time.time() * 10) % 100000)
-    ops = [{'op': 'mark', 'on': on, 'how': how, 'secs': 6, 'fast': True}]
+    ops = [{'op': 'mark', 'on': on, 'how': how, 'secs': 7, 'fast': True}]
     if note:
-        ops.append({'op': 'add', 'kind': 'text', 'id': n, 'text': note, 'at': 'right of ' + on, 'size': 'medium', 'life': 6, 'fast': True, 'enter': 'fade', 'color': 'gold'})
+        ops.append({'op': 'add', 'kind': 'text', 'id': n, 'text': note, 'at': 'right of ' + on, 'size': 'medium', 'life': 7, 'fast': True, 'enter': 'fade', 'color': 'gold'})
     body = {'name': name, 'role': 'author', 'ops': ops}
 else:
     body = {'name': name, 'role': 'author'}
