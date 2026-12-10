@@ -2,12 +2,13 @@
 # tools/codex.sh NAME [artist|author] : puts an OpenAI Codex CLI agent at the board as the scribe (or, with "artist", the artist).
 # The server must be running (./start.sh). Run one for the scribe and, in another terminal, one for the artist.
 #   CODEX=/path/to/codex   the binary, if it is not on the PATH      CODEX_MODEL=...   a model other than your default
-#   CODEX_EFFORT=low|medium|high   (low unless said: the talk does not wait)      SLIDES_PORT=8831   a second board
+#   CODEX_EFFORT=low|medium|high   (low unless said: the talk does not wait)      CODEX_TIER=ultrafast|priority   a faster serving tier where the model has one (ultrafast: about 2.5x faster replies on gpt-6.2-sol, at more of the plan's usage)
+#      SLIDES_PORT=8831   a second board
 # The sandbox is given network access because tools/turn.sh talks to the server on 127.0.0.1. Nothing is edited.
 D="$(cd "$(dirname "$0")/.." && pwd)"; N="${1:-CX}"; ROLE="${2:-scribe}"; PORT="${SLIDES_PORT:-8830}"
 if [ "$ROLE" = author ]; then
   READ="$D/AUTHOR.md, $D/BOARD.md and $D/LOOKS.md"; BRIEF="AUTHOR.md"; ARG=" author"
-  EXTRA="tools/see.sh cannot run in your sandbox: skip it, and judge the board from board, free_room, look_again and what_a_viewer_sees in the replies. You cannot be told of lines from tools/words.sh while you work, so take the words from your turns, and choose for yourself when to come back (a third argument to turn.sh: wait N, words N, pause, until PHRASE; none at all to come back at once). Think as long as a drawing deserves, then send."
+  EXTRA="tools/see.sh cannot run in your sandbox: skip it, and judge the board from board, free_room, look_again and what_a_viewer_sees in the replies. You cannot be told of lines from tools/words.sh while you work, so take the words from your turns, and choose for yourself when to come back (a third argument to turn.sh: wait N, words N, pause, until PHRASE; none at all to come back at once). Think as long as a drawing deserves, then send. Since the words reach you only with your turns, pointing on time comes from cues: when you draw or show something whose parts he will name, arm a cue for each part in the same turn (BOARD.md, Pointing as he says it), and when a turn brings words that name something already on the board, send the mark first, in a short turn of its own if your composition will take a while."
 elif [ "$ROLE" = artist ]; then
   READ="$D/ARTIST.md, $D/SCRIBE.md, $D/BOARD.md and $D/LOOKS.md"; BRIEF="ARTIST.md"; ARG=" artist"
   EXTRA="tools/see.sh cannot run in your sandbox: skip it, and judge the board from board, free_room and look_again in the replies."
@@ -25,4 +26,4 @@ APP=/Applications/Codex.app/Contents/Resources/codex-cli/bin/codex   # the Codex
 CX="${CODEX:-codex}"; [ -z "$CODEX" ] && ! command -v codex >/dev/null 2>&1 && [ -x "$APP" ] && CX="$APP"
 command -v "$CX" >/dev/null 2>&1 || { echo "codex.sh: the Codex command-line tool is not on this Mac ($CX). Install it (npm install -g @openai/codex), sign in with: codex login, or set CODEX=/path/to/codex" >&2; exit 1; }
 curl -s -m 3 127.0.0.1:$PORT/state >/dev/null || { echo "codex.sh: no board on port $PORT: start the server first (./start.sh, or python3 server.py $PORT)" >&2; exit 1; }
-exec "$CX" exec --skip-git-repo-check -s workspace-write ${CODEX_MODEL:+-m "$CODEX_MODEL"} -c model_reasoning_effort="\"${CODEX_EFFORT:-low}\"" -c sandbox_workspace_write.network_access=true -C "$D" "$P" < /dev/null
+exec "$CX" exec --skip-git-repo-check -s workspace-write ${CODEX_MODEL:+-m "$CODEX_MODEL"} -c model_reasoning_effort="\"${CODEX_EFFORT:-low}\"" ${CODEX_TIER:+-c service_tier="\"$CODEX_TIER\""} -c sandbox_workspace_write.network_access=true -C "$D" "$P" < /dev/null

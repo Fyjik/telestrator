@@ -1699,8 +1699,48 @@ def said(text, final, pid='', claim=False, typed=False, how='', speaker=''):
             if text and not S['interim']:
                 S['interim_t'] = time.time()
             S['interim'] = text
+        if text and S.get('cues'):
+            cue_check(text, final)
         lock.notify_all()
     return True
+
+
+def cnum(v, d, lo, hi):
+    return max(lo, min(hi, float(v))) if isinstance(v, (int, float)) and not isinstance(v, bool) else d
+
+
+def cue_words(t):
+    return ' ' + re.sub(r'\s+', ' ', re.sub(r"[^a-z0-9' ]+", ' ', str(t).lower().replace('-', ' '))).strip() + ' '
+
+
+def cue_check(text, final):
+    """An attention mark the author armed ({"op":"cue","when":[...],"on":...}) goes up the moment the speaker says its words: matched on the
+    unfinished words as they come, so it lands within a second of being said rather than after the author's next turn. Called under the lock."""
+    now, sl, go = time.time(), S['slides'][S['cur']], []
+    for c in S['cues']:
+        if c.get('done') or c['sid'] != S['sid'] or now > c['until'] or now < c.get('next', 0):
+            continue
+        t = text[len(c['it']):] if c['it'] and text.startswith(c['it']) else text     # words already in the air when it was armed do not fire it
+        if final:
+            c['it'] = ''
+        hit = next((w for w in c['when'] if w in cue_words(t)), None)
+        if not hit:
+            continue
+        root = str(c['mark'].get('on', '')).split('.')[0]
+        if root not in sl['things'] and not resolve(sl, c['mark'].get('on'), c['by'])[0] and not any(root.lower() in str(th.get('text', '')).lower() for th in sl['things'].values()):
+            continue     # what it points at is not on this board (yet): it waits
+        if c.get('again'):
+            c['next'], c['it'] = now + 12, text
+        else:
+            c['done'] = now
+        go.append((c, hit.strip()))
+    S['cues'] = [c for c in S['cues'] if not c.get('done') and now < c['until'] and c['sid'] == S['sid']][-40:]
+    for c, hit in go:
+        ops = [dict(c['mark'], op='mark', fast=True)]
+        if c.get('note'):
+            ops.append({'op': 'add', 'kind': 'text', 'id': 'cue%d' % int(now * 1000 % 1e6), 'text': c['note'], 'at': 'right of ' + str(c['mark'].get('on')), 'fast': True, 'life': cnum(c['mark'].get('secs'), 6, 2, 30), 'enter': 'fade', 'color': c['mark'].get('color') or 'gold'})
+        log('cue', by=c['by'], words=hit, on=c['mark'].get('on'), armed_s=round(now - c['armed'], 1), interim=not final)
+        threading.Thread(target=lambda o=ops, n=c['by']: turn({'name': n, 'role': 'author', 'ops': o, 'post_only': True}), daemon=True).start()
 
 
 def loose_json(raw):
@@ -1938,6 +1978,24 @@ def turn(b):
                         if h.get('op') == 'add' and not h.get('enter') and op.get('enter', 'fade'): h['enter'] = op.get('enter', 'fade')
                         exp.append(h)
                 continue
+            if op.get('op') in ('add', 'draw', 'edit') and op.get('cues') and op.get('id') and isinstance(op.get('svg'), str):     # "cues": true on a drawing: each labelled part is pointed at whenever he names it
+                how = op['cues'] if isinstance(op['cues'], str) and op['cues'] in ('laser', 'scribble', 'highlight', 'ring', 'underline') else 'scribble'
+                for gid, body in re.findall(r"<g[^>]*\bid=['\"]([\w-]+)['\"][^>]*>(.*?)</g>", op['svg'], re.S)[:24]:
+                    lab = ' '.join(re.findall(r'>([^<]{2,40})</text>', body)).strip()
+                    if len(cue_words(lab).strip()) >= 2 and not any(c['mark'].get('on') == '%s.%s' % (op['id'], gid) for c in S.get('cues', []) if not c.get('done')):
+                        S.setdefault('cues', []).append({'when': [cue_words(lab)], 'mark': {'on': '%s.%s' % (op['id'], gid), 'how': how, 'secs': 4}, 'note': '', 'by': name, 'armed': time.time(), 'sid': S['sid'], 'it': S['interim'], 'until': time.time() + 600, 'again': True})
+                log('cue_armed', by=name, on=op['id'], parts='labelled', how=how)
+                op = {k: v for k, v in op.items() if k != 'cues'}
+            if op.get('op') == 'cue':     # armed now, fired by the speaker's words (cue_check): a pointer that lands as he says it
+                ws = op.get('when'); ws = [ws] if isinstance(ws, str) else [x for x in (ws or []) if isinstance(x, str)]
+                ws = [cue_words(x) for x in ws if cue_words(x).strip()][:8]
+                if not ws or not op.get('on'):
+                    warnings.append('a cue needs "when" (the words he will say) and "on" (what to point at, a thing, a part, or words on the board)'); continue
+                mk = {k: v for k, v in op.items() if k in ('on', 'at', 'r', 'how', 'color', 'secs', 'dim', 'part', 'words')}
+                mk.setdefault('how', 'highlight'); mk.setdefault('secs', 5)
+                S.setdefault('cues', []).append({'when': ws, 'mark': mk, 'note': str(op.get('note') or '')[:40], 'by': name, 'armed': time.time(), 'sid': S['sid'], 'it': S['interim'], 'until': time.time() + cnum(op.get('for'), 240, 10, 900), 'again': bool(op.get('again'))})
+                log('cue_armed', by=name, when=[w.strip() for w in ws], on=mk.get('on'), how=mk.get('how'))
+                continue
             if op.get('op') == 'mark' and isinstance(op.get('on'), str) and op['on'] not in S['slides'][S['cur']]['things'] and not resolve(S['slides'][S['cur']], op['on'], name)[0]:     # a mark aimed at words: the thing on the board that says them
                 want = op['on'].lower().strip()
                 slm = S['slides'][S['cur']]
@@ -1987,7 +2045,7 @@ def turn(b):
                 warnings.append(w)
             if clean:
                 push(clean, name)
-                th_ = S['slides'][S['cur']]['things'].get(clean.get('id') or '')
+                th_ = S['slides'][S['cur']]['things'].get(clean.get('id') if isinstance(clean.get('id'), str) else '')
                 if th_ is not None and (isinstance(clean.get('spots'), dict) or (clean['op'] == 'add' and clean.get('from'))):     # named places in a picture, and the landmarks a second drawing takes from a first, are parts like any other
                     src = next((sl3['things'][clean['from']] for sl3 in S['slides'] if clean.get('from') in sl3['things']), {}) if clean.get('from') else {}
                     th_['shapes'] = list(dict.fromkeys((th_.get('shapes') or []) + list(src.get('shapes') or []) + [re.sub(r'[^\w-]', '', str(k))[:24] for k in list((clean.get('spots') or {}).keys())[:24]]))

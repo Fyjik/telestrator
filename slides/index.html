@@ -195,6 +195,8 @@ body.paper .nib, body.whiteboard .nib, body.storybook .nib, body.lecture .nib { 
 .rub { transition: opacity .22s, filter .22s; opacity: 0; filter: blur(.12em); }
 svg .lbl { font-family: var(--hand); }
 .mark.gone, .shape.gone { transition: opacity .4s; opacity: 0; }
+.mark.laser { filter: drop-shadow(0 0 4px rgba(255,40,40,.95)) drop-shadow(0 0 10px rgba(255,60,60,.6)); animation: laser 1.3s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes laser { 0%,100% { transform: translate(0,0); } 30% { transform: translate(2px,-1.5px); } 65% { transform: translate(-1.5px,1.5px); } }
 
 /* things */
 .thing { --c: var(--ink); position: relative; transition: opacity .4s, filter .4s, height .32s, width .32s, margin .32s, padding .32s; }
