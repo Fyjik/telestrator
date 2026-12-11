@@ -206,6 +206,12 @@ body { background: radial-gradient(120% 90% at 50% 40%, var(--bg2), var(--bg) 70
 .slide.measuring, .slide.measuring * { transition: none !important; }
 .slide.past { transform: translateX(-9%) scale(.97); opacity: 0; pointer-events: none; }
 .slide.next, .slide.in { transform: translateX(7%); opacity: 0; pointer-events: none; }
+.slide[data-how='zoom'].past { transform: scale(1.7); } .slide[data-how='zoom'].next, .slide[data-how='zoom'].in { transform: scale(.55); }
+.slide[data-how='out'].past { transform: scale(.5); } .slide[data-how='out'].next, .slide[data-how='out'].in { transform: scale(1.7); }
+.slide[data-how='up'].past { transform: translateY(-70%); } .slide[data-how='up'].next, .slide[data-how='up'].in { transform: translateY(70%); }
+.slide[data-how='down'].past { transform: translateY(70%); } .slide[data-how='down'].next, .slide[data-how='down'].in { transform: translateY(-70%); }
+.slide[data-how='fade'].past, .slide[data-how='fade'].next, .slide[data-how='fade'].in { transform: none; }
+.slide[data-how='fade'] { transition: font-size .55s cubic-bezier(.3, .1, .2, 1), transform .7s cubic-bezier(.3, .1, .2, 1), opacity 1.1s; }
 .slide header { flex: none; min-height: 0; font-size: calc(1em / var(--k)); transition: height .4s; }
 .slide header.has { margin-bottom: .95em; }
 .slide .ttl { display: block; height: 0; max-width: 92%; overflow: visible; transition: height .4s; }

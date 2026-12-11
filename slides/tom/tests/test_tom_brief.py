@@ -71,7 +71,7 @@ class AuthorBriefTests(unittest.TestCase):
             if op["op"] == "look":
                 self.assertIn(op.get("name", op.get("toward")), fields["LOOKS"])
             if op["op"] == "add":
-                self.assertIn(op["kind"], fields["KINDS"] | {"icon"})
+                self.assertIn(op["kind"], fields["KINDS"] | {"icon", "map", "crowd"})
                 if op["kind"] == "image":
                     if str(op.get("ref")).startswith("commons-"):
                         self.assertRegex(op["ref"], r"^commons-\d+(-\d+)?$")

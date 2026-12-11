@@ -6,6 +6,31 @@ It is one board, like a teacher's. Nothing on it is laid out for you in columns.
 
 The board is also a canvas larger than the screen: the room sees one board-sized frame of it, and `view` glides the frame. A worked example, a diagram that subdivides: the heart goes up in the frame you start in; when the talk turns to its four chambers, `{"op":"view","go":"down","by":0.5}` slides the frame half a board down, the heart's lower half still in sight at the top, and the four chambers are drawn beneath it, linked up to the heart (`link`); `{"op":"view","to":"home"}` comes back, and `{"op":"view","to":"all"}` at the end pulls back to show the whole tree. The full op is under "Changing what is there".
 
+## A repertoire of moves
+
+A good explainer film has a vocabulary, and the board has a ready way to make each move, so that live, with no time to spare, the right one is a line away. These are starting points to combine and go beyond, never a list to stay inside; each is explained further down.
+
+| The move | One way to make it here |
+|---|---|
+| **Build** a picture while he talks | an `art` in layers: outline now, then `draw` into the same id (detail, wash, what flows); light `pencil` first, then `<paint>` inks it |
+| **Push in** on a detail, **pull back** to the whole | `{"op":"camera","to":"heart.av","zoom":1.7,"for":6}`; `{"op":"view","to":"all"}` |
+| **Hold on a still** | a photograph with `"drift": true` (a slow push-in that settles), `spots` named in it, a `mark` on one |
+| **Cut** to a new board, in a manner that means something | `{"op":"slide","title":"...","how":"zoom"}` pushes through the old board into the new (going inside a thing); `"out"` pulls back (the bigger picture); `"up"` and `"down"` change level; `"fade"` dissolves; left out, the old board slides aside |
+| **Match cut**: one thing stays while the world changes round it | `{"op":"wipe","keep":["fig"]}`; or `move` it to a corner and build beside it; `swap` a rough thing for the real one in place |
+| **Reveal** something prepared | `"hold":"NAME"` on its ops while he leads up to it, then `{"op":"reveal","id":"NAME","wipe":true}` |
+| **A timed sequence** from one send | `"after": seconds` on any op: the map now, the first route `"after": 2`, a spotlight `"after": 5`, the label `"after": 6`, while you go on listening |
+| **Something travels** | `move` with `parts` (each with `by`, `arc`, `delay`); `<part name='beads'>` along a path; `routes` with `flow` on a map |
+| **Stretch and squash** | `animate` with `"scale": [[1,1],[1.6,0.6]]` and `about`: a distribution spreading out, a spring compressed, a budget squeezed |
+| **A crowd reshuffles** | a `crowd`, then `{"op":"draw","id":"c","arrange":"split"}` |
+| **A number lands** | `{"op":"add","kind":"big","text":"$2,500 a year","from":0}` counts up to its value; `"enter":"stamp"` sets a word down whole |
+| **Call out** the thing being said | `cue` armed ahead; `mark` with `spotlight`, `laser`, `highlight`; a `label` with `life` |
+| **Side by side** | `{"op":"lead","id":["before","after"]}`; two `crowd`s, two maps, a photograph and its drawing |
+| **Put it aside and bring it back** | `tuck` to the shelf and `lead` it back; `{"op":"show","slide":2}` returns to an old board as it was |
+| **Rub out, thin out** | `erase` (it is rubbed away), `shed` old writing, `fade` labels aside for a few seconds |
+| **Characters and props** | `icon` with `anim` (23,000 pictures in the look's own manner); `<part name='character'>` with a pose and mood; stick figures and balloons in a `sketch` |
+| **The real thing** | `tools/picture.sh` (Wikipedia, or all of Wikimedia Commons) with `"enter":"develop"`; an `art` laid `on` the photograph to trace or label it; a `map` of the real place |
+| **Data, exactly** | `chart` with real figures and a `cite`; a `plot` of a function; an `ecg` |
+
 ## Where things go
 
 The board is **160 wide and 90 tall**; x runs to the right, y **downward**; `[0,0]` is the top left corner. Every thing you add may say where it goes with `"at"`:
@@ -221,6 +246,25 @@ Write the drawing as SVG and the pen draws it: every `path`, `line`, `polyline`,
 | `flame` `drop` `sun` `eye` `person` `star` `tick` `cross` `spiral` | `at`, `s` or `r` or `h` |
 | `orient` | `at`, `size` (120), `shape` (`heart body box globe`), `from` (`right left front back above below`), `spot` (`'x,y'` in fractions of the shape: the region tinted), `up` (its word), `say`: a small key to what we look at, from where, and which way is up |
 
+## Ready-made scenes: a real map, a crowd
+
+Two things that are hard to draw by hand and often exactly what a talk needs. Each becomes an ordinary `art`: its parts are named, and marks, cues, links, `move`, `fade`, `camera` and later layers all work on it.
+
+**A map.** `{"op":"add","kind":"map","id":"m","of":"atlantic","at":"left","w":96,"color":{"Britain":"coral","France":"sky"},"cities":["Boston","Charleston"],"routes":[{"from":"London","to":"Boston","label":"cloth","flow":true}]}`
+
+- `of` frames it: a region (`world`, `europe`, `western europe`, `eastern europe`, `africa`, `asia`, `east asia`, `south asia`, `southeast asia`, `middle east`, `north america`, `central america`, `south america`, `latin america`, `caribbean`, `oceania`, `atlantic`, `north atlantic`, `mediterranean`, `indian ocean`, `pacific rim`, `british isles`, `usa`, `thirteen colonies`, `us mexico border`), a country or a list of places, or `[west, south, east, north]` in degrees. Left out, the map frames whatever `color`, `cities` and `routes` name.
+- The land round about is drawn at once in a faint line (part `land`). `color` names the countries, or US states (with `of` `"usa"` or `"states": true`), that the pen then draws and washes one by one in the order given, each lettered with its name (`"labels": false` for none, or a list of the ones to letter). A part is named for the word you used: `m.britain`, `m.texas`.
+- `cities`: names (about 280 are known: capitals, large cities, and places history talks go) or `{"name":"Fort Sumter","at":[-79.87,32.75]}` for anywhere else (longitude, latitude).
+- `routes`: `{"from","to"}` between any two places (cities, countries, or `[lon, lat]`), with `label`, `color`, `bend` and `"flow": true` for beads travelling along it. A route is the part `m.to-boston` (or its `id`).
+- Later, `{"op":"draw","id":"m","color":{...},"cities":[...],"routes":[...]}` adds to the same map in its own words: the empire spreads, the second voyage sails. A `draw` with `svg` works too, in the map's own frame (400 wide).
+
+**A crowd.** `{"op":"add","kind":"crowd","id":"c","w":70,"mark":"person","arrange":"bell","groups":[{"n":60,"color":"violet","label":"purple","center":0.4,"spread":0.1},{"n":60,"color":"mint","label":"green","center":0.6,"spread":0.1}],"axis":["poorer","richer"]}`
+
+- Many small marks (`mark`: `dot`, `person`, `coin`, `square`), one colour (`n`, `color`) or several `groups` (`n`, `color`, `label`). Up to 240 marks; ask for more and each stands for several.
+- `arrange`: `scatter` (a loose crowd), `grid`, `bell` (a histogram of individuals along an axis: each group has a `center` and a `spread`, as fractions of the width; `axis` letters its two ends), `split` (each group gathered in its own place, lettered), `bars` (each group a column, so heights compare), `line`, `ring`, `pile`.
+- Later, `{"op":"draw","id":"c","arrange":"split"}` glides every mark to its new place, and `{"op":"draw","id":"c","groups":[{"label":"purple","spread":0.2}]}` changes one group's `center` or `spread` in a bell while the room watches the crowd reshape. `{"op":"draw","id":"c","tint":{"n":6,"where":"right","color":"gold"}}` recolours the six furthest right (`left`, `top`, `bottom`, or any other word for six at random).
+- Each mark is a part (`c.m0`, `c.m1`, ...): ring one, link to it, move it out of the crowd.
+
 ## A model: three dimensions, turning
 
 `{"op":"add","kind":"model","id":"m1","w":50,"parts":[ ... ],"spin":16,"caption":"..."}`
@@ -253,7 +297,7 @@ On the model: `"spin"` seconds for a whole turn (16; `0` holds it still), `"rock
 
 **Prepared off the board.** Any op with `"hold": true` (kept by its id) or `"hold": "NAME"` (kept in a group) waits off the board; later `draw`, `edit` or `mark` ops aimed at a held drawing wait with it. `{"op":"reveal","id":"NAME"}` puts it up, everything fading in; add `"wipe": true` (or a list of ids to keep) to crossfade the board into it, `"slide": "Heading"` to bring it in as a new board, or `"replace": [ids]` to have it take those things' place. `{"op":"unhold","id":"NAME"}` drops it unseen. Replies list what you hold as `held`. So the next board, or a better framing of this one, can be built while the talk goes on, and switched in when you are sure. **Look before you leap:** `{"op":"check"}` first in a turn's list (with `"words": N`, 12 by default) holds everything that turn would add or draw as `draft`, unseen, if N or more words were said since your last turn, and the reply says what (`the_talk_moved_on`); `reveal` it (with `"slide"` or `"wipe"` as you meant), adapt it first, or `unhold` it.
 
-**Icons and small illustrations, in the look's own style.** `{"op":"add","kind":"icon","name":"rocket","at":"right of q","w":10}` draws an icon from the pack that suits the current look (freehand marker icons on the whiteboard and chalk, colour pictograms in storybook, technical line icons on the blueprint, and so on); `"names":["factory","truck","store"]` draws a row, with `"labels"` under them; `"pack"` borrows another look's pack (`"storybook"`, `"blueprint"`) or names a set; `"color"` colours line icons; `"anim"` gives a ready motion: `bob`, `sway`, `spin`, `pulse`, `beat`, `hop`, `shake`, `grow`, or an entrance `pop`, `fade`, `settle`. The icon becomes an `art` you can draw on, move, ring and animate like any other (its parts are named after the words). Common words come at once; a rare one takes a moment, and a miss says so. For your own art, `tools/icon.sh "QUERY" [N]` prints icons as SVG to drop inside it: `<g transform='translate(40 30) scale(3)' stroke='sky' fill='none'>SVG</g>`.
+**Icons and small illustrations, in the look's own style.** `{"op":"add","kind":"icon","name":"rocket","at":"right of q","w":10}` draws an icon from the sets that suit the current look (freehand marker icons on the whiteboard and chalk, coloured doodles on paper, flat colour pictures in storybook and cutout, technical line icons on the blueprint and transit, silhouettes on kraft, and so on). Eleven sets, about 23,000 pictures, are kept with the board (`packs/sets/`, credits in `packs/LICENSES.md`), so a plain word for a thing (`farmer`, `ship`, `crown`, `microscope`, `factory`) is found at once and offline; two words narrow it (`money bag`, `sailing ship`). `"names":["factory","truck","store"]` draws a row, with `"labels"` under them; `"pack"` borrows another look's sets (`"storybook"`, `"blueprint"`) or names one set (`game-icons`, `fluent-emoji-flat`, `streamline-freehand`, `doodle-icons`, `tabler`, `ph`, `carbon`, `healthicons`, `icon-park-outline`, `streamline-freehand-color`, `streamline-plump-color`); `"color"` colours line icons; `"anim"` gives a ready motion: `bob`, `sway`, `spin`, `pulse`, `beat`, `hop`, `shake`, `grow`, or an entrance `pop`, `fade`, `settle`. The icon becomes an `art` you can draw on, move, ring and animate like any other (its parts are named after the words). A word no set has says so in the reply: draw that one yourself. For your own art, `tools/icon.sh "QUERY" [N]` prints icons as SVG to drop inside it: `<g transform='translate(40 30) scale(3)' stroke='sky' fill='none'>SVG</g>`.
 
 **The talk's sound**, if you want it: `tools/audio.sh NAME [SECONDS]` writes the last SECONDS of it as one file and prints its path (when the board keeps sound; never expected).
 

@@ -40,7 +40,7 @@ docs/send/
 # a key for OpenAI realtime transcription, if one is ever put here
 openai.key
 
-# icon cache: third-party Iconify icons, rebuilt by slides/tools/packs.py or fetched live
-slides/packs/
+# icon cache: Iconify icons fetched live for words the bundled sets (slides/packs/sets/) lack; rebuilt by slides/tools/packs.py
+slides/packs/icons.json*
 node_modules/
 .venv/

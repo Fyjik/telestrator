@@ -15,9 +15,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 if __package__:
     from .tom_address import ADDRESS, CORRECTION
+    from . import scenes
 else:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from tom_address import ADDRESS, CORRECTION
+    import scenes
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 TELE = os.path.dirname(ROOT)
@@ -333,7 +335,7 @@ def svg_parts(o, th):
                     kids[par].append(m.group(1))
             if not selfc:
                 stack.append(m.group(1) if m else None)
-        for m in re.findall(r"""\bid=['\"]([\w.-]{1,24})['\"]""", o['svg'])[:60]:
+        for m in re.findall(r"""\bid=['\"]([\w.-]{1,24})['\"]""", o['svg'])[:260]:     # a crowd has up to 240 marks
             if m not in th.setdefault('shapes', []):
                 th['shapes'].append(m)
             pt[m] = [time.time(), pt[m][1] if m in pt else int(later)]     # when it came (a redraw in place counts as new), and whether it was laid over the first drawing
@@ -2050,6 +2052,67 @@ except OSError:
     LOCAL_ICONS = {}
 
 
+# The looks' own icon sets, bundled (packs/sets, licences in packs/LICENSES.md): about twenty thousand pictures a board can find by a word with no network, at once.
+SETS_DIR = os.path.join(ROOT, 'packs', 'sets')
+BUNDLED = {}
+ICON_NOISE = ('flat', 'outline', 'alternate', 'alt', 'line', 'symbol', 'sign')
+
+
+def bundled(st):
+    """One bundled set, read on first use: its icons, and each name split into the words that matter."""
+    if st not in BUNDLED:
+        try:
+            import gzip
+            with gzip.open(os.path.join(SETS_DIR, st + '.json.gz'), 'rt', encoding='utf-8') as f:
+                d = json.load(f)
+            d['names'] = [(n, tuple(p for p in n.split('-') if not p.isdigit() and p not in ICON_NOISE)) for n in list(d['icons']) + list(d['aliases'])]
+        except Exception:
+            d = None
+        BUNDLED[st] = d
+    return BUNDLED[st]
+
+
+def bundled_warm():
+    for st in bundled_sets(): bundled(st)
+
+
+def bundled_sets():
+    try: return sorted(x[:-8] for x in os.listdir(SETS_DIR) if x.endswith('.json.gz'))
+    except OSError: return []
+
+
+def bundled_find(q, sets, exact=False):
+    """The best picture for these words in the first of these bundled sets that has a good one: the name itself, else the words among a short name's parts (the thing named last counts most)."""
+    words = [w[:-1] if len(w) > 3 and w.endswith('s') and not w.endswith('ss') else w for w in q.replace('-', ' ').split() if len(w) > 1] or [q]
+    found = None
+    for rank, st in enumerate(sets):
+        d = bundled(st)
+        if not d:
+            continue
+        best = None
+        for n, parts in d['names']:
+            if not parts: continue
+            ps = [p[:-1] if len(p) > 3 and p.endswith('s') and not p.endswith('ss') else p for p in parts]
+            if ps == words: score = 0
+            elif all(w in ps for w in words):
+                score = 1 + (len(ps) - len(words)) * .7 - (.35 if ps[-1] == words[-1] else .15 if ps[0] == words[0] else 0)
+            elif len(words) > 1 and words[-1] in ps and any(w in ps for w in words[:-1]): score = 2.4 + (len(ps) - 2) * .5
+            else: continue
+            if best is None or score < best[0] or (score == best[0] and len(n) < len(best[1])):
+                v = d['icons'][d['aliases'].get(n, n)]; body = v if isinstance(v, str) else v[0]
+                if len(body) <= 9000 and '<defs' not in body and 'url(#' not in body and '<image' not in body: best = (score, n)      # the pen can draw it
+        if best and best[0] <= (0 if exact else 2.5) and (found is None or best[0] + rank * .8 < found[0]):      # a plain "heart" in the look's second set beats a heart-in-a-speech-bubble in its first
+            found = (best[0] + rank * .8, st, best[1])
+            if found[0] < .8: break
+    if found:
+        _, st, n = found; d = bundled(st)
+        n = d['aliases'].get(n, n); v = d['icons'][n]
+        body, w, h = (v, d['w'], d['h']) if isinstance(v, str) else v
+        style = 'colour' if re.search(r'(fill|stroke)="#', body) else ('line' if 'stroke' in body and 'fill="none"' in body or 'stroke-width' in body else 'solid')
+        return [st + ':' + n, body, w, h, style]
+    return None
+
+
 # A few common drawing requests have no local match. Keep a named
 # silhouette ready in the same 24-unit system as the offline line icons.
 EXTRA_INK = {
@@ -2064,13 +2127,19 @@ def icon_find(query, sets, timeout=4.0):
     q = re.sub(r'[^a-z0-9 -]', '', str(query).lower()).strip()[:40]
     if not q:
         return None
+    key = q.replace(' ', '-')
+    if key in EXTRA_INK:
+        return ['ink:'+key, EXTRA_INK[key], 24, 24, 'line']
+    hit = bundled_find(q, sets)          # the look's own packs, from the disk: a name that says the word beats an old search's guess
+    if hit:
+        return hit
+    hit = bundled_find(q, [x for x in bundled_sets() if x not in sets], True)      # the very thing in another set's manner, before a near thing in this one's
+    if hit:
+        return hit
     for st in sets:
         hit = ICONS.get(st + '|' + q)
         if hit and hit != 'none':
             return hit
-    key = q.replace(' ', '-')
-    if key in EXTRA_INK:
-        return ['ink:'+key, EXTRA_INK[key], 24, 24, 'line']
     if LOCAL_ICONS:
         key = {'circle-help':'circle-question-mark', 'message-circle-question':'message-circle-question-mark'}.get(key, key)
         if key not in LOCAL_ICONS:
@@ -2078,6 +2147,9 @@ def icon_find(query, sets, timeout=4.0):
         if key not in LOCAL_ICONS and key.endswith('s'): key = key[:-1]
         if key in LOCAL_ICONS:
             return ['lucide:'+key, LOCAL_ICONS[key],24,24,'line']
+    hit = bundled_find(q, [x for x in bundled_sets() if x not in sets])      # any other bundled picture rather than none
+    if hit:
+        return hit
     if LOCAL_ONLY:
         return None
     for st in sets:
@@ -2154,6 +2226,32 @@ def html_esc(t):
     return t.replace('&', 'and').replace('<', '').replace('>', '')
 
 
+def later_ops(b):
+    """An op with "after": seconds is kept back and put up then, so a sequence sent in one turn plays out as a small film while its author listens on.
+    Seconds count from the turn's arrival; ops that share a moment keep their order; a new talk drops what is still waiting."""
+    ops = b.get('ops')
+    if not isinstance(ops, list):
+        return
+    now, later, sid = [], {}, S['sid']
+    for op in ops:
+        a = op.get('after') if isinstance(op, dict) else None
+        if isinstance(a, (int, float)) and not isinstance(a, bool) and a > 0:
+            later.setdefault(round(min(float(a), 180.0), 2), []).append({k: v for k, v in op.items() if k != 'after'})
+        else:
+            now.append(op)
+    b['ops'] = now
+    def go(group):
+        if S['sid'] != sid:
+            return
+        bb = {'name': b.get('name'), 'role': b.get('role') or 'author', 'ops': group, 'post_only': True, 'expected_talk': sid}
+        try:
+            icons_in(bb); turn(bb)
+        except Exception as e:
+            log('later_failed', error=str(e)[:120])
+    for secs, group in later.items():
+        t = threading.Timer(secs, go, [group]); t.daemon = True; t.start()
+
+
 def icons_in(b):
     """Before the lock: icon ops in a turn are made into drawings (a miss may ask Iconify, which can take a moment)."""
     ops = b.get('ops')
@@ -2167,7 +2265,23 @@ def icons_in(b):
             art, w = icon_art(op, look)
             if w: warn.append(w)
             ops[i] = art
-    b['ops'] = [o for o in ops if o is not None]
+        if isinstance(op, dict) and op.get('op') == 'add' and op.get('kind') not in ('map', 'crowd'):       # an id reused for something else is no longer a scene
+            scenes.MAPS.pop(str(op.get('id')), None); scenes.CROWDS.pop(str(op.get('id')), None)
+        elif isinstance(op, dict) and op.get('op') in ('add', 'swap', 'fill') and op.get('kind') in ('map', 'crowd'):       # ready-made scenes (scenes.py) become ordinary art
+            try:
+                ops[i], w = (scenes.map_art if op['kind'] == 'map' else scenes.crowd_art)(op)
+            except Exception as e:
+                ops[i], w = None, 'that %s could not be made (%s): say it more simply, or draw it yourself' % (op['kind'], clip(str(e), 60))
+            if w: warn.append(w)
+        elif isinstance(op, dict) and op.get('op') == 'draw' and not op.get('svg') and not op.get('shapes') and str(op.get('id')) in scenes.MAPS and any(k in op for k in ('color', 'cities', 'routes')):
+            try: ops[i], w = scenes.map_draw(op)
+            except Exception as e: ops[i], w = None, 'that could not be added to the map (%s)' % clip(str(e), 60)
+            if w: warn.append(w)
+        elif isinstance(op, dict) and op.get('op') == 'draw' and not op.get('svg') and str(op.get('id')) in scenes.CROWDS and any(k in op for k in ('arrange', 'tint', 'groups', 'center', 'spread')):
+            try: ops[i], w = scenes.crowd_draw(op)
+            except Exception as e: ops[i], w = None, 'the crowd could not do that (%s)' % clip(str(e), 60)
+            if w: warn.append(w)
+    b['ops'] = [o for x in ops if x is not None for o in (x if isinstance(x, list) else [x])]
     if len(ICONS) != n0:
         try:
             with ICON_LOCK:
@@ -3239,6 +3353,7 @@ class H(BaseHTTPRequestHandler):
             if p == '/turn':
                 if not self.local():
                     return self.send(403, {'error': 'only on the Mac'})
+                later_ops(b)
                 iw = icons_in(b)
                 r = turn(b)
                 if iw: r.setdefault('warnings', []).extend(iw)
@@ -3255,6 +3370,7 @@ if __name__ == '__main__':
     scan_refs()
     threading.Thread(target=watch_refs, daemon=True).start()
     threading.Thread(target=shoot_board, daemon=True).start()
+    threading.Thread(target=bundled_warm, daemon=True).start()      # the icon sets, read before the first word needs one
     if os.environ.get('SLIDES_EYE') != '0':     # the eye opens with the server, so the first picture a hand asks for is as quick as the rest
         threading.Thread(target=lambda: (time.sleep(1.5), eye_shot('warm-%d' % PORT)), daemon=True).start()
     ThreadingHTTPServer.request_queue_size = 128
