@@ -26,7 +26,7 @@ There is a second piece in `slides/`, for a screen instead of a room: **Telestra
 
 ## Telestrator Slides: a board that draws itself while you talk
 
-**To try it on your own computer,** open the Claude desktop app or the Codex app and say: *"Set up Telestrator Slides from https://github.com/Fyjik/telestrator and start a board for me."* [START.md](START.md) is the page your assistant follows, and one command, `python3 slides/go.py`, does the starting.
+**To try it on your own computer** (Mac or Windows), open the Claude desktop app or the Codex app and say: *"Set up Telestrator Slides from https://github.com/Fyjik/telestrator and start a board for me."* That is the whole set-up: no GitHub account, nothing to install by hand. [START.md](START.md) is the page your assistant follows, and one command, `python3 slides/go.py`, does the starting. The first time the board opens, Tom introduces himself and shows what he does in half a minute.
 
 You talk to a room with no slides prepared. On the screen behind you a board listens and sketches itself into existence as you go: a picture of what you are describing, a map, a chart with its source, a photograph, a question set large, a highlighter dragged over the part you have just named. When you move on, what was there is tucked into a corner, faded, rubbed out, or swapped for something better; when the talk turns, a new board comes in and the old one can come back later. Say "keep this one loose and fun" or "now a bit more formal" at any point, in plain words, and it changes manner.
 

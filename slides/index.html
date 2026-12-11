@@ -378,6 +378,8 @@ figcaption { color: var(--soft); font-size: .7em; text-align: center; margin-top
 #cap .o { color: var(--faint); } #cap .n { color: var(--ink); } #cap .u { color: var(--soft); font-style: italic; } #cap .c { color: var(--ink); margin-left: .05em; }
 #cap.off, #cap.quiet { opacity: 0; }
 body.demo #cap { font-size: .6em; }
+body.hello #cap { font-size: .8em; }
+#skip { position: fixed; right: 2.2vw; top: 2.2vh; z-index: 30; font: 400 max(13px, 1.05vw) 'Coming Soon', cursive; color: var(--ink, #ddd); opacity: .38; pointer-events: none; }
 #hud { position: absolute; right: 1.2em; top: .8em; font-size: .46em; color: var(--faint); display: flex; gap: .9em; align-items: center; transition: opacity .6s; }
 #mic { width: .7em; height: .7em; border-radius: 50%; background: var(--faint); transition: background .2s, box-shadow .2s, transform .15s; }
 #mic.on { background: #8be8b0; } #mic.loud { box-shadow: 0 0 .8em #8be8b0; transform: scale(1.35); } #mic.far { background: #8ec5ff; } #mic.warn { background: #ffb86b; } #mic.bad { background: #ff6b6b; } #hud.tom #who { color: var(--ink, inherit); font-weight: 600; }
@@ -747,6 +749,7 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     <button id="checkDone">Done</button>
   </div>
 </dialog>
+<div id="skip" hidden>click anywhere to skip</div>
 <div id="start">
   <svg id="name"></svg>
   <p id="line">talk. it draws.</p>
@@ -1117,13 +1120,20 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
   BOARD.state.onChange = st => { if (!L.demo && !SEE) post('page', Object.assign({ pid: L.pid, sound: !!L.sound, pen_ms: Math.max(0, Math.round(BOARD.state.penAt - performance.now())), talk: L.sid, seq: L.seq }, st)); };
 
   // ---- a recorded talk played back: the words along the foot, the board drawing as it did
-  async function demo(name) {
-    let d; try { d = await (await fetch('demo/' + name)).json(); } catch (e) { return note('no demo here yet'); }
+  /* back: a short piece that hands the opening page back when it ends, or at a click or a key (the welcome a first launch plays) */
+  async function demo(name, back) {
+    let d; try { d = await (await fetch('demo/' + name)).json(); } catch (e) { return back ? null : note('no demo here yet'); }
     L.demo = true; document.body.classList.add('demo'); $('start').classList.add('away'); BOARD.reset(); note(''); const t0 = performance.now(), sp = +(Q.get('speed') || 1);
+    const over = e => { if (!L.demo) return; if (e) { e.preventDefault(); e.stopPropagation(); } removeEventListener('pointerdown', over, true); removeEventListener('keydown', over, true); L.demo = false; document.body.classList.remove('demo', 'hello'); $('cap').classList.add('off'); $('skip').hidden = true; BOARD.reset(); $('start').classList.remove('away'); };
+    if (back) { addEventListener('pointerdown', over, true); addEventListener('keydown', over, true); $('skip').hidden = false; document.body.classList.add('hello'); setTimeout(() => over(), ((d.events[d.events.length - 1] || {}).t || 0) * 1000 / sp + 6500); }
     for (const ev of d.events) { const at = ev.t * 1000 / sp, wait = at - (performance.now() - t0); if (wait > 0) await new Promise(r => setTimeout(r, wait)); if (!L.demo) return; if (ev.k === 'say') caption(ev.text, true); else if (ev.k === 'op') BOARD.apply(ev.op); }
   }
-  fetch('demos').then(r=>r.json()).then(names=>{ $('demo').hidden=!names.length; }).catch(()=>{});
-  $('demo').onclick = async () => { const names = await (await fetch('demos')).json().catch(() => []); if(names.length) demo(Q.get('demo') || names[0]); };
+  /* the first time this browser opens the board, Tom says hello and shows what he does, once; "what Tom does" plays it again */
+  fetch('demos').then(r=>r.json()).then(names=>{ const hello = names.includes('welcome'); $('demo').hidden = !names.length; if (hello) $('demo').textContent = 'what Tom does';
+    let met = true; try { met = !!localStorage.getItem('tom-met'); } catch (e) {}
+    if (hello && !met && !L.auto && !L.clean && !L.started && !Q.get('demo') && !navigator.webdriver) { try { localStorage.setItem('tom-met', '1'); } catch (e) {} demo('welcome', true); }
+  }).catch(()=>{});
+  $('demo').onclick = async () => { const names = await (await fetch('demos')).json().catch(() => []); if (Q.get('demo')) demo(Q.get('demo')); else if (names.includes('welcome')) demo('welcome', true); else if (names.length) demo(names[0]); };
   let projectorWindow;
   function project() {
     try {

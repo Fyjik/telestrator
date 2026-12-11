@@ -1,46 +1,82 @@
 # Start here: Telestrator Slides on your own computer
 
-Telestrator Slides is a board that draws itself while you talk. You speak with no slides prepared, and an AI author that listens along sketches, writes and animates on the screen behind you. This page gets it running on a new computer. A person can follow it, but it is written so that your AI assistant can do all of it for you.
+Telestrator Slides is a board that draws itself while you talk. You speak with no slides prepared, and an AI author that listens along sketches, writes and animates on the screen behind you. This page gets it running on a new computer, Mac or Windows. A person can follow it, but it is written so that your AI assistant can do all of it for you.
 
 ## If you are the person
 
-You need two things you probably already have:
-
-- **An AI assistant that can work on your computer**, signed in: the Claude desktop app (its Code tab) or the Codex app from ChatGPT. The board's author runs on your own plan.
-- **Google Chrome**, which does the listening.
+You need one thing: **an AI assistant that can work on your computer**, signed in. That is the Claude desktop app (its Code tab) or the Codex app from ChatGPT. The board's author runs on your own plan. You do not need a GitHub account, and you do not need to know what Python is.
 
 Open your assistant and say:
 
 > Set up Telestrator Slides from https://github.com/Fyjik/telestrator and start a board for me.
 
-It will ask your permission for a few steps as it goes. When Chrome opens, click **start**, allow the microphone, and talk. After that first time, starting is one sentence, "start Telestrator", or with Codex a double-click on the Telestrator icon it leaves on your Desktop.
+It will ask your permission for a few steps as it goes, and may ask you to install Google Chrome if you have neither Chrome nor Edge. When the board opens, Tom (the board) introduces himself once; then click **start**, allow the microphone, and talk.
 
-While you present: **open projector** gives a clean window to share on a call or drag to the big screen; say "Tom, ..." to ask the board for something; press **S** for sound and status. `README.md`, "Presenting with it", has the rest.
+After that first time, starting is one sentence, "start Telestrator", or with Codex a double-click on the Telestrator icon it leaves on your Desktop.
+
+While you present: **open projector** gives a clean window to share on a call or drag to the big screen; say "Tom, ..." to ask the board for something; **Space** pauses listening; **S** shows sound and status. `README.md`, "Presenting with it", has the rest.
 
 ## If you are the assistant
 
-Someone has asked you to set this up or start it. Everything is one script, `slides/go.py`, which needs only Python 3.9 or later and nothing installed.
+Someone has asked you to set this up or start it. They may never have used a terminal, so do the work yourself and tell them only what they need to do or decide. Everything runs through one script, `slides/go.py`, which uses Python's standard library and nothing else. What follows is the usual path and what is known; where their computer differs, use your judgment.
 
-1. **Get the code**, unless you are already inside a copy: `git clone --depth 1 https://github.com/Fyjik/telestrator ~/Telestrator`. Without git (on a Mac, the first use of `git` or `python3` may bring up a system dialog offering Apple's command line tools: accepting it is the person's to do, and gives both), download and unpack `https://github.com/Fyjik/telestrator/archive/refs/heads/main.zip`. For someone who already has it, `git -C ~/Telestrator pull --ff-only` brings it up to date.
+### What it needs, and what it does not
 
-2. **See what is there:** `python3 ~/Telestrator/slides/go.py check`. It says in plain words whether Python and a listening browser are present and which author it will use. If there is no Chrome or Edge, ask them to install Google Chrome.
+| | |
+|---|---|
+| **Python 3.9 or later** | The only thing the board itself needs. See "If Python is missing". |
+| **Chrome or Edge** | For listening: their built-in speech recognition writes down what is said, free. Safari and Firefox show the board but cannot listen. |
+| **An author** | The model that draws. Either Codex signed in on this computer (the board then runs its own streaming author) or you (see step 3). |
+| Not needed | A GitHub account or login (the repository is public); git (there is a zip); Node; any API key; any browser extension; anything installed with pip or npm. |
 
-3. **Start a board:** `python3 ~/Telestrator/slides/go.py`. It starts the board, opens it in Chrome, and picks the author:
-   - **Codex signed in on this computer:** the board brings its own streaming author. Nothing more for you to do.
-   - **Otherwise you provide the author, and the board draws nothing until you do.** It will look healthy and stay empty. The command prints an `AUTHOR PROMPT`. If you can start a background sub-agent, start one on your most capable model with that prompt (in Claude Code: the Agent tool, general-purpose, model `opus`, in the background) and keep this conversation free for the person. If you cannot, take the seat yourself and do what the prompt says. The author lives in this session, so the session stays open for the length of the talk. `go.py check` then prints "its author, K, is at the board"; wait for that before telling the person it is ready.
+### The steps
 
-4. **Tell the person** what the command printed under `FOR THE PERSON`, in a sentence or two. The microphone permission in Chrome is theirs to give.
+1. **Get the code**, unless you are already inside a copy. With git: `git clone --depth 1 https://github.com/Fyjik/telestrator ~/Telestrator`. Without git: download `https://github.com/Fyjik/telestrator/archive/refs/heads/main.zip` and unpack it (it unpacks to `telestrator-main`; any folder name works). Neither asks for a login. About 80 MB. For someone who already has it, `git -C ~/Telestrator pull --ff-only` (or the zip again) brings it up to date.
+
+2. **See what is there:** `python3 ~/Telestrator/slides/go.py check` (on Windows `python` or `py -3` in place of `python3`). It says in plain words whether Python and a listening browser are present and which author it will use.
+
+3. **Start a board:** `python3 ~/Telestrator/slides/go.py`. It starts the board, opens it in Chrome or Edge, and picks the author:
+   - **Codex signed in on this computer:** the board brings its own streaming author, on the best model that Codex account offers. Nothing more for you to do.
+   - **Otherwise you provide the author, and the board draws nothing until you do.** It will look healthy and stay empty. The command prints an `AUTHOR PROMPT`. If you can start a background sub-agent, start one on your most capable model with that prompt (in Claude Code: the Agent tool, general-purpose, model `opus`, in the background) and keep this conversation free for the person. If you cannot, take the seat yourself and do what the prompt says. `go.py check` then prints "its author, K, is at the board"; wait for that before telling the person it is ready.
+
+4. **Tell the person** what the command printed under `FOR THE PERSON`, in a sentence or two. The microphone permission in the browser is theirs to give.
 
 5. **Afterwards:** `python3 ~/Telestrator/slides/go.py stop` ends what the command started. If the streaming author was used, `python3 ~/Telestrator/slides/go.py shortcut` puts a Telestrator launcher on their Desktop for next time; offer it.
 
 When they later say "start Telestrator", that is step 3 again.
+
+### If Python is missing
+
+- **Mac:** the first use of `python3` or `git` brings up a system dialog offering Apple's command line tools. Accepting it is the person's to do (a few minutes), and gives both. Homebrew or python.org work too.
+- **Windows:** typing `python` may open the Microsoft Store or print nothing: that is a placeholder, not Python. `winget install -e --id Python.Python.3.12` installs the real one, and so does the installer from python.org (tick "Add python.exe to PATH"). Open a new shell afterwards so it is found.
+
+Installing software on someone's computer is theirs to agree to: say what you are about to install and why.
+
+### The author: which model
+
+The author is what makes the board good, so use the best model the person has, on its fast setting where there is one.
+
+- **With Codex**, the streaming author chooses by itself: the newest model the account lists, on its fast ("priority") tier. On 11 Dec 2026 that was GPT-6.3 Astra, which needs a recent Codex (0.177.1 or later; if the Codex app is old, updating it is worth suggesting). `go.py --model gpt-6.2-sol` picks the quicker, plainer one.
+- **With Claude Code**, start the author sub-agent on the most capable model (`opus`). A lighter model keeps up with the words but draws noticeably worse. Fast mode is the person's own switch in their app and is billed differently, so mention it rather than turn it on.
+- A Claude author needs **your session to stay open** for the length of the talk: the author lives in it.
+
+### On Windows
+
+The board, the launcher and the streaming Codex author are plain Python and run as they do on a Mac. A Claude Code author uses a few small shell tools (`slides/tools/turn.sh`, `words.sh`, `quick.sh`); Claude Code on Windows runs commands in Git Bash, which is all they need, and the `AUTHOR PROMPT` the launcher prints is already worded for it (`bash .../turn.sh`). The tools use whichever Python started the board. If Codex is installed but the launcher does not find it, give its path: `CODEX=C:\path\to\codex.exe python slides\go.py`.
+
+### Things the launcher looks after
+
+- **Staying awake.** While someone is talking, the board keeps the computer from going to sleep (nobody touches the keyboard mid-lecture). A closed laptop lid still sleeps; on battery, suggest plugging in.
+- **Which browser.** Chrome if present, else Edge, else the default browser, and `check` says when that one cannot listen.
+- **Already running.** A second start opens the board that is already there.
+- **The first launch.** Tom introduces himself for half a minute, once per browser; "what Tom does" on the opening page plays it again.
 
 ### Choices worth knowing
 
 | They want | Do this |
 |---|---|
 | No record kept of the talk | `go.py --private`, or the **private session** switch on the board's first screen (see `README.md`, "A private session") |
-| A particular surface to open on | `go.py --look chalk` (also paper, night, whiteboard, blueprint and ten more; the author may change it as the talk goes) |
+| A particular surface to open on | `go.py --look chalk` (also paper, night, whiteboard, blueprint and nine more; the author may change it as the talk goes) |
 | A confidential subject, with the streaming author | `go.py --no-search`: nothing is looked up on the public web |
 | The board to know their own slides or notes | put PDFs, pictures or short notes in `slides/refs/` before starting |
 | A different port | `go.py --port 8840` |
@@ -48,11 +84,12 @@ When they later say "start Telestrator", that is step 3 again.
 ### If something is not working
 
 - **The board stays empty, or says it is waiting for Tom:** no author is at the board. `go.py check` says who is there; start the author again from step 3.
-- **Nothing appears when they talk:** press **S** on the board. It says whether the microphone is heard and when words last arrived. Speech recognition needs Chrome or Edge; Safari and Firefox have none.
+- **Nothing appears when they talk:** press **S** on the board. It says whether the microphone is heard and when words last arrived. Listening needs Chrome or Edge, and a network connection (the browser's recogniser is a web service).
 - **The command says a board is already running:** it opens that one. `go.py stop` first for a fresh start.
+- **To check an installation end to end:** `python3 slides/tools/smoke.py` starts a board, draws on it through the author's own tools, checks a private session and stops, printing one line per check.
 
-What has been tried: all of this on a Mac. The server and page are plain Python and a web page and should run anywhere; on Windows the author's tools (`slides/tools/*.sh`) want a POSIX shell such as Git Bash, and that has not been tried.
+What has been tried: all of the above on a Mac, by fresh assistants following this page with nothing else to go on. On Windows the code was written and reviewed for it but had not been run when this was written, and no real newcomer has tried either yet. If a step fails there, `smoke.py` shows which.
 
 ## What runs where
 
-The board and its record are on your computer. Your words go to two services you already use: Chrome's speech recognition, to be written down, and your assistant's model (Claude or ChatGPT), which is the author. Nothing is sent to the people who made Telestrator. `AGENTS.md` describes how the pieces fit for an agent that wants to go further, and `CLAUDE.md` is the long working notebook of the build.
+The board and its record are on your computer. Your words go to two services you already use: the browser's speech recognition, to be written down, and your assistant's model (Claude or ChatGPT), which is the author. Nothing is sent to the people who made Telestrator. `AGENTS.md` describes how the pieces fit for an agent that wants to go further, and `CLAUDE.md` is the long working notebook of the build.

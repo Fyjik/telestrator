@@ -140,6 +140,8 @@ class Frame:
     def path(self, layer, name, tol=.9, near=False):
         d = []
         for r in (homeland if near else rings)(layer, name):
+            lons = [q[0] for q in r]
+            if max(lons) - min(lons) > 300 and abs(self.box[2] - self.box[0]) < 300: continue      # a ring that crosses the date line (Fiji, Russia's far east) would draw a line right across a regional map
             c = clip(r, self.box)
             if len(c) < 3: continue
             pts = thin([self.xy(*p) for p in c], tol)
