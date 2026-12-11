@@ -119,16 +119,38 @@ def open_board(url, chrome):
     webbrowser.open(url)
 
 
+def reads(names, most=50000):
+    """How to read the briefs whole: a file longer than one read safely returns is read in two parts, cut at a heading near its middle."""
+    out = []
+    for n in names:
+        p = os.path.join(HERE, n)
+        try:
+            lines = open(p, encoding='utf-8').read().split('\n')
+        except OSError:
+            lines = []
+        if sum(len(x) + 1 for x in lines) <= most:
+            out.append(p); continue
+        heads = [i for i, x in enumerate(lines) if x.startswith('## ') and i > 5] or [len(lines) // 2]
+        size, best = 0, heads[0]
+        half = sum(len(x) + 1 for x in lines) / 2
+        at = {}
+        for i, x in enumerate(lines):
+            at[i] = size; size += len(x) + 1
+        best = min(heads, key=lambda i: abs(at[i] - half))
+        out.append('%s in two reads because it is long (lines 1 to %d, then from line %d to its end)' % (p, best, best + 1))
+    return '; '.join(out)
+
+
 def author_prompt(port, name='K'):
     """What an assistant does to take the author's seat: the same words on every computer, with this one's paths."""
     env = '' if port == 8830 else 'SLIDES_PORT=%d ' % port
     f = lambda x: os.path.join(HERE, x)
     return ('Your NAME is %s. You are the author for a live talk: the only hand at the board, a companion thinking alongside the speaker. '
-            'The board\'s name is Tom; AUTHOR.md says what to do when someone in the room speaks to it. First, in ONE message, read three files: '
-            '%s, %s and %s (and, if you have a Monitor tool for streaming a command\'s output, load it). Then start `%s%s %s` as a background stream of the talk '
+            'The board\'s name is Tom; AUTHOR.md says what to do when someone in the room speaks to it. First, in ONE message, read three files whole: '
+            '%s (and, if you have a Monitor tool for streaming a command\'s output, load it). Then start `%s%s %s` as a background stream of the talk '
             'as AUTHOR.md says, if you can, and start the loop with an empty list: run `%s%s %s author` in the foreground (a long timeout: 300000 ms, or the longest your shell tool allows) with your operations as a JSON list on stdin, '
             'over and over. Paths such as tools/quick.sh in those files are inside %s. Keep commentary between turns to nothing. Someone is about to give a real talk. Stop when a reply has "stop": true, then give the report AUTHOR.md asks for.'
-            % (name, f('AUTHOR.md'), f('BOARD.md'), f('LOOKS.md'), env, f('tools/words.sh'), name, env, f('tools/turn.sh'), name, HERE))
+            % (name, reads(['AUTHOR.md', 'BOARD.md', 'LOOKS.md']), env, f('tools/words.sh'), name, env, f('tools/turn.sh'), name, HERE))
 
 
 def spawn(cmd, env, log):

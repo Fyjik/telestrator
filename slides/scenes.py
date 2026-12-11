@@ -454,9 +454,16 @@ def crowd_art(op):
 def crowd_draw(op):
     """A crowd told to rearrange, or some of it tinted: ordinary moves and paint. Returns a list of ops."""
     c = CROWDS[str(op['id'])]; spec = c['spec']; out = []; cid = str(op['id'])
-    for g in op.get('groups') or []:          # a group's own centre or spread changes by its label or its place in the list; a group not there yet joins the crowd
+    for j, g in enumerate(op.get('groups') or []):          # a group's own centre or spread changes by its label or its place in the list; a group not there yet joins the crowd
         if not isinstance(g, dict): continue
         hit = [old for i, old in enumerate(spec['groups']) if (g.get('label') is not None and g.get('label') == old.get('label')) or g.get('i') == i]
+        if not hit and j < len(spec['groups']) and spec['groups'][j].get('label') is None:
+            # a crowd begun as one unnamed mass, now named: the group in the same place in the list takes the name (and the colour), where it stands
+            old = spec['groups'][j]; hit = [old]; i0 = sum(x['n'] for x in spec['groups'][:j])
+            if g.get('label') is not None: old['label'] = g['label']
+            if g.get('color') and g['color'] != old.get('color'):
+                old['color'] = g['color']
+                out.append({'op': 'draw', 'id': cid, 'svg': "<svg viewBox='0 0 %g %g'><paint on='%s' fill='gouache:%s'/></svg>" % (CW, c['H'], ' '.join('m%d' % k for k in range(i0, i0 + old['n'])), esc(g['color']))})
         for old in hit:
             old.update({k: g[k] for k in ('center', 'spread') if k in g})
         if not hit and g.get('n'):

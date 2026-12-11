@@ -25,7 +25,7 @@ So anything that can read a Markdown brief, run a shell command and write JSON c
 
 Start the server (`slides/start.sh`), open `http://127.0.0.1:8830` in Chrome, press start and talk (or play a recording or a written talk: see "Practising without a person"). Then start one operative, the **author**: it owns the board, words and pictures alike.
 
-Read `slides/AUTHOR.md` (what a live visual aid is for, and how to work at this board), then `slides/BOARD.md` (every operation) and `slides/LOOKS.md` (the ten looks). Then loop:
+Read `slides/AUTHOR.md` (what a live visual aid is for, and how to work at this board), then `slides/BOARD.md` (every operation) and `slides/LOOKS.md` (the fourteen looks). Then loop:
 
 ```bash
 echo '[]' | slides/tools/turn.sh NAME author
