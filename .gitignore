@@ -44,3 +44,6 @@ openai.key
 slides/packs/icons.json*
 node_modules/
 .venv/
+
+# what slides/go.py started, so that its stop ends only that
+slides/.go.json

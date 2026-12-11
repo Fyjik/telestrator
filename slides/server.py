@@ -11,6 +11,7 @@ the board and the record, and hands each to whoever needs it.
     python3 server.py [port]        (8830 unless given)
 """
 import base64, hashlib, json, os, random, re, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request
+import signal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 if __package__:
@@ -52,6 +53,98 @@ S = {}
 
 
 PAGES = {}      # every open copy of the page, by its own id: when last seen, whether it is a board or was opened to listen. Kept across talks
+# ---- A private session. Off unless asked for (SLIDES_PRIVATE=1, tom.py --private, ?private=1, or the switch on the page). While it is on
+# nothing of the talk stays on this computer once it is over: no record or timeline is written, the talk's sound is not kept, and the few files a
+# talk needs while it runs (a picture fetched for the board, a picture of the board for the hand) are taken away when it ends. What the
+# transcriber and the author's model keep on their own side is theirs to say; README.md, "A private session", is plain about that.
+PRIVATE = {'on': os.environ.get('SLIDES_PRIVATE') == '1', 'since': time.time()}
+MADE = set()     # every file this talk has put on disk, private or not, so that a talk made private halfway can still take all of them away
+PRIVATE_MARK = os.path.join(SESS, '.private-%d' % PORT)     # holds a time and nothing else: if the server dies in a private talk, the next start clears what was left
+
+
+def made(path):
+    MADE.add(path)
+    return path
+
+
+def private_sweep(why=''):
+    """Take away everything this talk has put on this computer. Returns how many files went."""
+    paths = set(MADE)
+    MADE.clear()
+    if S.get('sid'):
+        paths.add(os.path.join(SESS, S['sid'] + '.jsonl'))
+    if TIMELINE:
+        paths.update((TIMELINE, os.path.splitext(TIMELINE)[0] + '.sources.txt'))
+    since = min(S.get('t0') or time.time(), PRIVATE['since'])
+    shots = os.path.join(ROOT, 'shots')     # pictures of the board a hand took for itself (tools/see.sh, look.sh) while the talk ran
+    try:
+        paths.update(os.path.join(shots, f) for f in os.listdir(shots) if f.startswith(('see-', 'look-')) and os.path.getmtime(os.path.join(shots, f)) >= since - 1)
+    except OSError:
+        pass
+    n = 0
+    for f in paths:
+        try:
+            os.remove(f)
+            n += 1
+        except OSError:
+            pass
+    if why:
+        print('private session (%s): %d file%s of this talk removed; nothing of it is kept on this computer' % (why, n, '' if n == 1 else 's'), flush=True)
+    return n
+
+
+def private_set(on):
+    """The switch. Turning it on takes away what the talk has already written; turning it off keeps what is said from then on."""
+    on = bool(on)
+    if on == PRIVATE['on']:
+        return 0
+    if on:
+        PRIVATE.update(on=True, since=time.time())
+        private_mark()
+        return private_sweep('turned on')
+    n = private_sweep()
+    PRIVATE['on'] = False
+    print('private session turned off: a record of the talk is kept from here on', flush=True)
+    try:
+        os.remove(PRIVATE_MARK)
+    except OSError:
+        pass
+    return n
+
+
+def private_mark():
+    try:
+        os.makedirs(SESS, exist_ok=True)
+        with open(PRIVATE_MARK, 'w') as f:
+            f.write('%d' % PRIVATE['since'])
+    except OSError:
+        pass
+
+
+def private_leftovers():
+    """At start: if a private talk ended without its sweep (a crash, the power), clear the pictures it left. No record was ever written."""
+    try:
+        with open(PRIVATE_MARK) as f:
+            since = float(f.read().strip())
+    except (OSError, ValueError):
+        return
+    n = 0
+    for d, starts in ((PICS, ('p-', 'c-')), (os.path.join(ROOT, 'shots'), ('see-', 'look-'))):
+        try:
+            for f in os.listdir(d):
+                if f.startswith(starts) and os.path.getmtime(os.path.join(d, f)) >= since - 1:
+                    os.remove(os.path.join(d, f))
+                    n += 1
+        except OSError:
+            pass
+    try:
+        os.remove(PRIVATE_MARK)
+    except OSError:
+        pass
+    if n:
+        print('a private session ended without its tidy-up last time: %d leftover file%s removed now' % (n, '' if n == 1 else 's'), flush=True)
+
+
 EAR = {'pid': '', 'at': 0, 'said': 0, 'how': ''}       # the one page whose microphone is the talk's: the last one where someone pressed start (or space) to listen
 EYE = {'pid': '', 'at': 0}                 # the one page whose survey of the board (boxes, room, overlaps) the hands are told about: a screen that is showing, by preference not a phone
 TOUCH = {}      # id -> (who last worked on it, when): so that a wipe by one hand spares what the other has only just drawn
@@ -64,6 +157,9 @@ def fresh(keep_agents=False):
     """A new talk: an empty board and an empty record."""
     old = S.get('agents', {}) if keep_agents else {}
     previous = S.get('sid')
+    if PRIVATE['on'] and previous:
+        private_sweep('a new talk')
+    MADE.clear()
     S.clear()
     TOUCH.clear()
     EAR['said'] = 0
@@ -400,6 +496,8 @@ def where_else(tid):
 
 def log(kind, **kw):
     """One line of the talk's record: sessions/ID.jsonl. tools/replay.py and the page's demo mode play these back."""
+    if PRIVATE['on']:
+        return
     try:
         os.makedirs(SESS, exist_ok=True)
         if TIMELINE and kind in ('op','say','new','reply','words','heard'):
@@ -1317,7 +1415,7 @@ def picture(query, skip=0, where='', choices=1):
             import tempfile
             with tempfile.NamedTemporaryFile(dir=PICS, delete=False) as f:
                 f.write(b)
-            os.replace(f.name, os.path.join(PICS, name))
+            os.replace(f.name, made(os.path.join(PICS, name)))
             wh = img_size(os.path.join(PICS, name)) or (4, 3)
             return {'src': 'pic/' + name, 'credit': ('Wikimedia Commons · ' + ', '.join(x for x in (tx('Artist'), tx('LicenseShortName')) if x)).rstrip(' ·'), 'ratio': round(wh[0] / float(wh[1]), 3),
                     'source': 'https://commons.wikimedia.org/wiki/' + urllib.parse.quote(q['title'].replace(' ', '_'), safe=':()'),
@@ -1356,7 +1454,7 @@ def picture(query, skip=0, where='', choices=1):
         return None
     os.makedirs(PICS, exist_ok=True)
     name = 'p-' + hashlib.sha1(q['pageimage'].encode()).hexdigest()[:10] + '.' + ext
-    open(os.path.join(PICS, name), 'wb').write(b)
+    open(made(os.path.join(PICS, name)), 'wb').write(b)
     wh = img_size(os.path.join(PICS, name)) or (4, 3)
     return {'src': 'pic/' + name, 'credit': ('Wikipedia · ' + credit).rstrip(' ·'), 'ratio': round(wh[0] / float(wh[1]), 3), 'what': q.get('title', ''), 'others': [x.get('title', '') for x in pages if x is not q][:4]}
 
@@ -1872,7 +1970,7 @@ def status(pid=''):
     now = time.time()
     roles = [a['role'] for a in S['agents'].values() if now - a.get('last', 0) < 400]
     return {'scribe': bool(S['scribe']), 'artist': 'aide' in roles, 'author': 'author' in roles, 'ear': 'here' if EAR['pid'] and EAR['pid'] == pid else ('other' if ear_live() else ''),
-            'heard_s_ago': round(now - max(EAR['said'], EAR.get('at') or 0), 1) if EAR['said'] else None, 'hand': hand_state(now), 'tom_n': (S.get('addr') or {}).get('n', 0) if (S.get('addr') or {}).get('sure') else 0, 'screens': sum(1 for v in PAGES.values() if now - v['seen'] < 30), 'words': S['heard_words'], 'eye': bool(EYE['pid'] and EYE['pid'] == pid)}
+            'heard_s_ago': round(now - max(EAR['said'], EAR.get('at') or 0), 1) if EAR['said'] else None, 'hand': hand_state(now), 'tom_n': (S.get('addr') or {}).get('n', 0) if (S.get('addr') or {}).get('sure') else 0, 'screens': sum(1 for v in PAGES.values() if now - v['seen'] < 30), 'words': S['heard_words'], 'eye': bool(EYE['pid'] and EYE['pid'] == pid), 'private': PRIVATE['on']}
 
 
 def said(text, final, pid='', claim=False, typed=False, how='', speaker=''):
@@ -2285,7 +2383,8 @@ def icons_in(b):
     if len(ICONS) != n0:
         try:
             with ICON_LOCK:
-                json.dump(ICONS, open(PACK_FILE + '.tmp', 'w')); os.replace(PACK_FILE + '.tmp', PACK_FILE)
+                if not PRIVATE['on']:
+                    json.dump(ICONS, open(PACK_FILE + '.tmp', 'w')); os.replace(PACK_FILE + '.tmp', PACK_FILE)
         except Exception:
             pass
     return warn
@@ -2926,6 +3025,8 @@ def turn(b):
         a['gave_text'] = ' '.join(((out.get('new') or '') + ' ' + (out.get('unfinished') or '')).split()[-16:])
         if a['first'] or b.get('board'):
             out['board'] = listing(None if b.get('board') or a['role'] == 'author' else name)     # asked for: every name, the server's own included
+        if PRIVATE['on']:
+            out['private_session'] = 'on: the speaker asked that nothing of this talk be kept on this computer once it ends. The server writes no record; please keep no notes or files of it yourself.' if a['first'] else True
         if a['first']:
             a['first'] = False
             if a['role'] in ('author', 'aide'):
@@ -3216,7 +3317,7 @@ class H(BaseHTTPRequestHandler):
                 if not self.local():
                     return self.send(403, {'error': 'only on the Mac'})
                 with lock:
-                    return self.send(200, {'talk': S['sid'], 'words_heard': S['heard_words'], 'ops': S['seq'], 'slide': S['cur'] + 1, 'slides': len(S['slides']), 'scribe': S['scribe'],
+                    return self.send(200, {'talk': S['sid'], 'private': PRIVATE['on'], 'words_heard': S['heard_words'], 'ops': S['seq'], 'slide': S['cur'] + 1, 'slides': len(S['slides']), 'scribe': S['scribe'],
                                            'author': next((n for n, a in S['agents'].items() if a['role'] == 'author' and time.time() - a.get('last', 0) < 400), None),
                                            'agents': {n: {'role': a['role'], 'turns': a['turns'], 'idle_s': int(time.time() - a.get('last', 0))} for n, a in S['agents'].items()},
                                            'page_seen_s_ago': round(time.time() - S['page']['seen'], 1) if S['page']['seen'] else None, 'screens': sum(1 for v in PAGES.values() if time.time() - v['seen'] < 30), 'listening': ('a page, by ' + (EAR.get('how') or '?')) if ear_live() else None, 'heard_s_ago': round(time.time() - EAR['said'], 1) if EAR['said'] else None, 'used': S['page'].get('used'), 'boxes': S['page'].get('boxes') or {}, 'refs': [d['deck'] for d in REF['decks']], 'stopped': S['stop']})
@@ -3244,8 +3345,10 @@ class H(BaseHTTPRequestHandler):
                 r = re.sub(r'[^A-Za-z0-9]', '', parse_qs(u.query).get('r', [''])[0])[:16]
                 if not r or n > 3000000:
                     return self.send(400, {'error': 'no recorder named'})
+                if PRIVATE['on']:     # a private session keeps no sound, whatever the page was opened with
+                    return self.send(200, {'ok': False, 'private': True})
                 os.makedirs(os.path.join(SESS, 'audio'), exist_ok=True)
-                with open(os.path.join(SESS, 'audio', r + '.webm'), 'ab') as f:
+                with open(made(os.path.join(SESS, 'audio', r + '.webm')), 'ab') as f:
                     f.write(raw)
                 return self.send(200, {'ok': True})
             if p == '/sttlive':      # a token for one live-transcription session (stt.js): the Mac only, unless SLIDES_STT_PUBLIC=1
@@ -3344,6 +3447,13 @@ class H(BaseHTTPRequestHandler):
                     for a in S['agents'].values():
                         a['first'] = True
                 return self.send(200, {'ok': True})
+            if p == '/private':     # the switch for a private session, and its end: only from this computer
+                if not self.local():
+                    return self.send(403, {'error': 'only on this computer'})
+                with lock:
+                    b = b if isinstance(b, dict) else {}
+                    n = private_sweep('the presentation ended') if b.get('end') and PRIVATE['on'] else private_set(b.get('on')) if 'on' in b else 0
+                    return self.send(200, {'private': PRIVATE['on'], 'removed': n})
             if p == '/new':
                 with lock:
                     fresh(keep_agents=True)
@@ -3357,6 +3467,7 @@ class H(BaseHTTPRequestHandler):
                 iw = icons_in(b)
                 r = turn(b)
                 if iw: r.setdefault('warnings', []).extend(iw)
+                if PRIVATE['on']: r.setdefault('private_session', True)     # on every reply, so a hand that keeps its own timeline (tom.py) stops at once
                 if b.get('see') or any(isinstance(o, dict) and o.get('op') == 'see' for o in (b.get('ops') or [])[:40]):
                     r['a_picture_of_the_board'] = see_now()
                 return self.send(200, r)
@@ -3366,6 +3477,9 @@ class H(BaseHTTPRequestHandler):
 
 
 if __name__ == '__main__':
+    private_leftovers()
+    if PRIVATE['on']:
+        private_mark()
     fresh()
     scan_refs()
     threading.Thread(target=watch_refs, daemon=True).start()
@@ -3377,10 +3491,19 @@ if __name__ == '__main__':
     srv = ThreadingHTTPServer(('127.0.0.1', PORT), H)
     srv.daemon_threads = True
     print('live slides on http://127.0.0.1:%d' % PORT, flush=True)
+    def leave(*_):
+        raise KeyboardInterrupt
+    signal.signal(signal.SIGTERM, leave)     # stop.sh and a closed launcher end the server this way: the tidy-up below still runs
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
+        if PRIVATE['on']:
+            private_sweep('the server stopped')
+            try:
+                os.remove(PRIVATE_MARK)
+            except OSError:
+                pass
         if DISPLAY:
             DISPLAY.close()

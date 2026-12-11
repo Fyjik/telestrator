@@ -266,7 +266,12 @@ function presentationLife({L, $, resume, stopMic, refresh}) {
     timer = setInterval(check, 2500);
     if (!L.ended) begin(false);
     $('finish').onclick = () => {
-      if (L.ended) begin(true); else finish(true);
+      if (L.ended) begin(true);
+      else {
+        finish(true);
+        /* A private session ends here: the server takes away what the talk put on disk. */
+        if (L.st && L.st.private) boardJSON('private', {method:'POST', body:JSON.stringify({end:true})}).catch(() => {});
+      }
       $('finish').blur();
     };
   }

@@ -24,9 +24,11 @@ import time
 # The models a board may ask for, by Codex id. TOM_MODELS adds others (comma separated).
 MODEL = os.environ.get("TOM_MODEL") or "gpt-6.2-sol"
 MODEL_B = "gpt-6.2-astra"
+# GPT-6.3 Astra: served on the priority (fast) tier from Codex 0.177.1, a day before any catalogue listed it.
+MODEL_C = "gpt-6.3-astra"
 MODELS = tuple(
     dict.fromkeys(
-        [MODEL, MODEL_B, *filter(None, os.environ.get("TOM_MODELS", "").split(","))]
+        [MODEL, MODEL_B, MODEL_C, *filter(None, os.environ.get("TOM_MODELS", "").split(","))]
     )
 )
 # Fastest first. A session takes the first tier its model offers; TOM_TIER names one outright.
@@ -354,14 +356,18 @@ class _Session:
             },
         )
         self._send({"method": "initialized", "params": {}})
-        offered = ()
+        offered, listed = (), True
         for entry in self._request("model/list", {}).get("data", []):
             if model in (entry.get("id"), entry.get("model")):
                 offered = tuple(t.get("id") for t in entry.get("serviceTiers") or ())
                 break
         else:
-            raise AgentError(f"Codex does not offer {model} to this account.")
+            # A model newer than this Codex's catalogue can still be served (GPT-6.3 Astra
+            # was, a day before any list named it). Ask for it and let the first turn say.
+            listed = False
         wanted = os.environ.get("TOM_TIER")
+        if not listed:
+            offered = (wanted,) if wanted and wanted != "default" else ("priority",)
         if wanted and wanted != "default" and wanted not in offered:
             raise AgentError(f"{model} has no {wanted} speed here.")
         self.tier = wanted or next((t for t in TIERS if t in offered), "default")

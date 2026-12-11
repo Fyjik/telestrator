@@ -1,0 +1,303 @@
+#!/usr/bin/env python3
+"""Start Telestrator Slides on this computer with one command.
+
+    python3 slides/go.py              start a board and open it in Chrome
+    python3 slides/go.py check        say what is here and what is missing, in plain words
+    python3 slides/go.py shortcut     put a "Telestrator" launcher on the Desktop
+    python3 slides/go.py stop         end the board this command started
+
+A board needs an author, the AI that listens and draws. Two kinds are known here:
+
+    codex   the streaming author (slides/tom): one signed-in Codex conversation, started by this
+            command with nothing else to do. Chosen when the Codex app or tool is signed in.
+    agent   the assistant that ran this command takes the seat (Claude Code, or any agent with
+            a shell). This command starts the board and prints what that assistant does next.
+
+START.md at the top of the repository is the page for an assistant setting this up for someone.
+Written for Python 3.9 and later, with nothing to install.
+"""
+import argparse
+import json
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import time
+import urllib.request
+import webbrowser
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PIDS = os.path.join(HERE, '.go.json')     # what this command started, so that stop ends only that
+MAC = sys.platform == 'darwin'
+WIN = sys.platform.startswith('win')
+
+
+def find_chrome():
+    """Chrome or Edge: the browsers whose own speech recognition the board can listen with at no cost."""
+    if MAC:
+        for app in ('Google Chrome', 'Microsoft Edge'):
+            for root in ('/Applications', os.path.expanduser('~/Applications')):
+                if os.path.isdir(os.path.join(root, app + '.app')):
+                    return app
+        return None
+    if WIN:
+        for base in (os.environ.get('PROGRAMFILES'), os.environ.get('PROGRAMFILES(X86)'), os.environ.get('LOCALAPPDATA')):
+            for tail in (r'Google\Chrome\Application\chrome.exe', r'Microsoft\Edge\Application\msedge.exe'):
+                if base and os.path.isfile(os.path.join(base, tail)):
+                    return os.path.join(base, tail)
+        return None
+    for name in ('google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser', 'microsoft-edge'):
+        if shutil.which(name):
+            return shutil.which(name)
+    return None
+
+
+def find_codex():
+    for c in (os.environ.get('CODEX'), shutil.which('codex'), '/Applications/Codex.app/Contents/Resources/codex-cli/bin/codex',
+              os.path.expanduser('~/Applications/Codex.app/Contents/Resources/codex-cli/bin/codex')):
+        if c and os.path.isfile(c):
+            return c
+    return None
+
+
+def codex_signed_in(cli):
+    try:
+        r = subprocess.run([cli, 'login', 'status'], capture_output=True, text=True, timeout=20)
+        return r.returncode == 0 and 'not logged in' not in (r.stdout + r.stderr).lower()
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def state(port, timeout=1.5):
+    try:
+        with urllib.request.urlopen('http://127.0.0.1:%d/state' % port, timeout=timeout) as r:
+            return json.load(r)
+    except Exception:
+        return None
+
+
+def survey():
+    chrome, codex = find_chrome(), find_codex()
+    return {'python': sys.version_info >= (3, 9), 'chrome': chrome, 'codex': codex, 'codex_in': bool(codex) and codex_signed_in(codex),
+            'node': shutil.which('node')}
+
+
+def say_survey(s):
+    print('Python %s: %s' % (sys.version.split()[0], 'fine' if s['python'] else 'too old. Telestrator needs Python 3.9 or later'))
+    print('Browser: %s' % (('%s, which can listen with its own speech recognition' % os.path.basename(str(s['chrome'])).replace('.exe', '')) if s['chrome']
+                           else 'no Chrome or Edge found. The board listens through one of them; install Google Chrome'))
+    if s['codex_in']:
+        print('Author: Codex is signed in here, so the board can bring its own streaming author. Nothing more to set up.')
+    elif s['codex']:
+        print('Author: Codex is installed but not signed in. Sign in to it for the streaming author, or let the assistant running this be the author.')
+    else:
+        print('Author: no Codex here, so the assistant that runs this command will be the author (a Claude Code session does this well).')
+    if not s['node']:
+        print('Optional: Node is not installed. Everything works without it; with it the author can also look at a picture of its own board.')
+    return s['python'] and bool(s['chrome'])
+
+
+def open_board(url, chrome):
+    if MAC and chrome:
+        if subprocess.run(['open', '-a', chrome, url], stderr=subprocess.DEVNULL).returncode == 0:
+            return
+    elif chrome:
+        try:
+            subprocess.Popen([chrome, url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return
+        except OSError:
+            pass
+    webbrowser.open(url)
+
+
+def author_prompt(port, name='K'):
+    """What an assistant does to take the author's seat: the same words on every computer, with this one's paths."""
+    env = '' if port == 8830 else 'SLIDES_PORT=%d ' % port
+    f = lambda x: os.path.join(HERE, x)
+    return ('Your NAME is %s. You are the author for a live talk: the only hand at the board, a companion thinking alongside the speaker. '
+            'The board\'s name is Tom; AUTHOR.md says what to do when someone in the room speaks to it. First, in ONE message, read three files: '
+            '%s, %s and %s (and, if you have a Monitor tool for streaming a command\'s output, load it). Then start `%s%s %s` as a background stream of the talk '
+            'as AUTHOR.md says, if you can, and start the loop with an empty list: run `%s%s %s author` in the foreground (timeout 300000 ms) with your operations as a JSON list on stdin, '
+            'over and over. Paths such as tools/quick.sh in those files are inside %s. Keep commentary between turns to nothing. Someone is about to give a real talk. Stop when a reply has "stop": true, then give the report AUTHOR.md asks for.'
+            % (name, f('AUTHOR.md'), f('BOARD.md'), f('LOOKS.md'), env, f('tools/words.sh'), name, env, f('tools/turn.sh'), name, HERE))
+
+
+def spawn(cmd, env, log):
+    out = open(log, 'ab')
+    kw = dict(stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, env=env, cwd=HERE)
+    if WIN:
+        kw['creationflags'] = getattr(subprocess, 'CREATE_NEW_PROCESS_GROUP', 0) | getattr(subprocess, 'DETACHED_PROCESS', 0)
+    else:
+        kw['start_new_session'] = True
+    return subprocess.Popen(cmd, **kw)
+
+
+def start(a):
+    s = survey()
+    if not s['python']:
+        print('Python %s is too old: Telestrator needs 3.9 or later.' % sys.version.split()[0])
+        return 2
+    author = a.author
+    if author == 'auto':
+        author = 'codex' if s['codex_in'] else 'agent'
+    if author == 'codex' and not s['codex_in']:
+        print('The streaming author needs Codex signed in on this computer (%s).' % ('it is installed: open it and sign in' if s['codex'] else 'none was found'))
+        return 2
+    url = 'http://127.0.0.1:%d/' % a.port
+    running = state(a.port)
+    if running is not None:
+        print('A board is already running at %s' % url)
+        if not a.no_open:
+            open_board(url, s['chrome'])
+        if not running.get('author') and author == 'agent':
+            say_agent(a.port)
+        return 0
+    env = dict(os.environ)
+    if a.private:
+        env['SLIDES_PRIVATE'] = '1'
+    log = os.path.join(HERE, 'go.log')
+    if author == 'codex':
+        cmd = [sys.executable, '-Bu', os.path.join(HERE, 'tom', 'tom.py'), '--port', str(a.port)]
+        cmd += (['--private'] if a.private else []) + (['--no-search'] if a.no_search else [])
+        cmd += (['--opening-look', a.look] if a.look else []) + (['--model', a.model] if a.model else [])
+        if a.stay:     # the Desktop launcher: stay in this window, so closing it ends everything
+            if not s['chrome']:
+                print('No Chrome or Edge found: the board listens through one of them. Install Google Chrome, then start again.')
+            print('Starting Telestrator. Keep this window open while you present; close it (or press Control-C) to stop.\n', flush=True)
+            return subprocess.call(cmd + ([] if a.no_open else ['--open']), cwd=HERE, env=env)
+        proc = spawn(cmd, env, log)
+        print('Getting the board ready and connecting its author (about ten seconds) ...', flush=True)
+        ready = wait_for(a.port, proc, 60, want_author=True)
+    else:
+        env['SLIDES_PORT'] = str(a.port)
+        if a.look:
+            env['SLIDES_OPENING_LOOK'] = a.look
+        proc = spawn([sys.executable, os.path.join(HERE, 'server.py'), str(a.port)], env, log)
+        ready = wait_for(a.port, proc, 20)
+    if not ready:
+        print('The board did not start. The last lines of %s:' % log)
+        try:
+            print(''.join(open(log, errors='replace').readlines()[-12:]))
+        except OSError:
+            pass
+        return 1
+    json.dump({'pid': proc.pid, 'port': a.port, 'author': author}, open(PIDS, 'w'))
+    if not a.no_open:
+        open_board(url, s['chrome'])
+    print('The board is open%s: %s' % ('' if a.no_open else ' in ' + (os.path.basename(str(s['chrome'])).replace('.exe', '') if s['chrome'] else 'the browser'), url))
+    if not s['chrome']:
+        print('No Chrome or Edge was found. The board listens through one of them: install Google Chrome and open the address there.')
+    if a.private:
+        print('Private session: nothing of this talk will be kept on this computer.')
+    if author == 'codex':
+        print('Its author is connected (the streaming author, through Codex).')
+        say_person()
+    else:
+        say_agent(a.port)
+    print('To stop: python3 %s stop' % os.path.join(HERE, 'go.py'))
+    return 0
+
+
+def wait_for(port, proc, seconds, want_author=False):
+    end = time.time() + seconds
+    while time.time() < end:
+        if proc.poll() is not None:
+            return False
+        st = state(port, 0.6)
+        if st is not None and (not want_author or st.get('author') or st.get('agents')):
+            return True
+        time.sleep(0.4)
+    return state(port) is not None
+
+
+def say_person():
+    print('\nFOR THE PERSON: The board is open in the browser. Click "start" and allow the microphone, then just talk: the board draws as you speak. '
+          '"open projector" gives a clean window to share or put on the big screen. Say "Tom, ..." to ask the board for something. '
+          '"private session" on the first screen keeps no record of the talk.')
+
+
+def say_agent(port):
+    print('\nTHE BOARD HAS NO AUTHOR YET. You, the assistant that ran this command, provide one now:')
+    print('  - If you can start a background sub-agent, start one on your most capable model with the prompt below, and keep this conversation free.')
+    print('  - Otherwise take the seat yourself: do what the prompt says.')
+    print('  - Then tell the person, in a sentence or two, what is under FOR THE PERSON.')
+    print('\nAUTHOR PROMPT:\n' + author_prompt(port))
+    say_person()
+
+
+def stop(a):
+    try:
+        info = json.load(open(PIDS))
+    except (OSError, ValueError):
+        info = {}
+    port = info.get('port', a.port)
+    try:
+        urllib.request.urlopen('http://127.0.0.1:%d/stop' % port, timeout=2).read()     # tells the author the talk is over
+    except Exception:
+        pass
+    time.sleep(1)
+    pid = info.get('pid')
+    if pid:
+        try:
+            if WIN:
+                subprocess.run(['taskkill', '/PID', str(pid), '/T', '/F'], capture_output=True)
+            else:
+                os.killpg(os.getpgid(pid), signal.SIGTERM)     # the launcher and the server it started; a private session tidies up as it goes
+        except (OSError, ProcessLookupError):
+            pass
+    try:
+        os.remove(PIDS)
+    except OSError:
+        pass
+    print('stopped' if pid else 'nothing started by this command was running')
+    return 0
+
+
+def shortcut(a):
+    s = survey()
+    if not s['codex_in']:
+        print('A Desktop launcher needs an author that starts by itself, which today is Codex signed in on this computer. Without it, '
+              'starting is one sentence to your assistant: "start Telestrator".')
+        return 1
+    desk = os.path.join(os.path.expanduser('~'), 'Desktop')
+    if WIN:
+        path = os.path.join(desk, 'Telestrator.bat')
+        body = '@echo off\r\n"%s" "%s" --stay\r\n' % (sys.executable, os.path.join(HERE, 'go.py'))
+    else:
+        path = os.path.join(desk, 'Telestrator.command')
+        body = '#!/bin/zsh -l\n# Starts Telestrator Slides. Made by slides/go.py shortcut; delete it whenever you like.\nexec "%s" "%s" --stay\n' % (sys.executable, os.path.join(HERE, 'go.py'))
+    with open(path, 'w') as f:
+        f.write(body)
+    if not WIN:
+        os.chmod(path, 0o755)
+    print('Made %s. Double-click it to start a board; close its window to stop.' % path)
+    return 0
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument('what', nargs='?', default='start', choices=['start', 'check', 'stop', 'shortcut', 'author-prompt'])
+    p.add_argument('--author', default='auto', choices=['auto', 'codex', 'agent'])
+    p.add_argument('--private', action='store_true', help='keep no record of the talk on this computer (the page has the same switch)')
+    p.add_argument('--look', help='the surface to open on (chalk, paper, night ...); the author may change it')
+    p.add_argument('--model', help='for the streaming author: a Codex model other than its default')
+    p.add_argument('--no-search', action='store_true', help='for the streaming author: no public look-ups, for a confidential subject')
+    p.add_argument('--port', type=int, default=8830)
+    p.add_argument('--no-open', action='store_true', help='do not open the browser')
+    p.add_argument('--stay', action='store_true', help='stay in this window until it is closed (the Desktop launcher)')
+    a = p.parse_args()
+    if a.what == 'check':
+        return 0 if say_survey(survey()) else 1
+    if a.what == 'stop':
+        return stop(a)
+    if a.what == 'shortcut':
+        return shortcut(a)
+    if a.what == 'author-prompt':
+        print(author_prompt(a.port))
+        return 0
+    return start(a)
+
+
+if __name__ == '__main__':
+    sys.exit(main())

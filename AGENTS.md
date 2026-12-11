@@ -1,5 +1,7 @@
 # For any agent picking this up
 
+**If someone has just asked you to set up or start Telestrator Slides for them, read [START.md](START.md) and follow it; that is all you need.** The rest of this page is for an agent that wants to understand, adapt or extend the project.
+
 This file is for an AI agent (Codex, ChatGPT's agent, Claude Code, or anything else that can read files and run shell commands) asked to run, adapt or extend this project. `README.md` says what the project is; `CLAUDE.md` is the long working notebook of the Claude Code session that built it, and holds the reasons behind most choices.
 
 There are two pieces, built the same way:

@@ -98,11 +98,19 @@ class Tom:
         *,
         commons=True,
         opening_look=None,
+        private=False,
     ):
+        self.private = bool(private)
         self.port = int(port)
         self.base = f"http://127.0.0.1:{self.port}/"
         self.url = self.base + "?go=1&clean=1&mic=0"
-        self.live_url = self.base + "?stt=live&engine=openai"
+        # Live transcription when this computer has an OpenAI key for it; otherwise
+        # Chrome's own recogniser, which needs no key and costs nothing.
+        self.live_url = self.base + (
+            "?stt=live&engine=openai"
+            if os.environ.get("OPENAI_API_KEY") or (ROOT.parent / "openai.key").is_file()
+            else ""
+        )
         self.model = model or fast_agent.MODEL
         self.refs = Path(refs).resolve() if refs else None
         self.log = Path(log).resolve() if log else None
@@ -126,7 +134,7 @@ class Tom:
         self.first_ink = []
 
     def _record(self, event, **values):
-        if not self.log:
+        if not self.log or self.private:
             return
         with self._loglock:
             with self.log.open("a") as out:
@@ -145,7 +153,11 @@ class Tom:
             self.base + path, data=body, headers={"Content-Type": "application/json"}
         )
         with urllib.request.urlopen(req, timeout=timeout) as fp:
-            return json.load(fp)
+            reply = json.load(fp)
+        if path == "turn" and isinstance(reply, dict):
+            # The switch can be flipped on the page mid-talk. The server says so on every turn.
+            self.private = bool(reply.get("private_session"))
+        return reply
 
     def _wake(self, sid):
         if self.server and not self.stopped.is_set() and self.sid == sid:
@@ -184,6 +196,8 @@ class Tom:
                 self.refs or ROOT / "sessions" / self.room.replace(":", "-") / "norefs"
             ),
         )
+        if self.private:
+            env["SLIDES_PRIVATE"] = "1"
         if self.log:
             self.log.parent.mkdir(parents=True, exist_ok=True)
             env["SLIDES_TIMELINE"] = str(self.log)
@@ -784,6 +798,23 @@ def source_notes(log):
         return path
 
 
+def open_board(url):
+    """The listening page, in Chrome where there is one: its recogniser is the free ear."""
+    if sys.platform == "darwin":
+        for app in ("Google Chrome", "Microsoft Edge"):
+            if subprocess.run(["open", "-a", app, url], check=False, stderr=subprocess.DEVNULL).returncode == 0:
+                return
+    import webbrowser
+
+    for name in ("google-chrome", "chrome", "chromium", "windows-default"):
+        try:
+            if webbrowser.get(name).open(url):
+                return
+        except webbrowser.Error:
+            pass
+    webbrowser.open(url)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8830)
@@ -805,6 +836,11 @@ def main():
         action=argparse.BooleanOptionalAction,
         help="Enable public web and Commons search. Use --no-search for a private subject.",
     )
+    parser.add_argument(
+        "--private",
+        action="store_true",
+        help="A private session: no record of the talk is kept on this computer. The page has the same switch.",
+    )
     parser.add_argument("--open", action="store_true")
     args = parser.parse_args()
     # Interactive launch only. Headless authors and Lab runs do not hold the display.
@@ -816,6 +852,8 @@ def main():
         print(
             "Tom can look up public topics on the web and Wikimedia Commons. Use --no-search for confidential subjects."
         )
+    if args.private:
+        print("Private session: no record of this talk will be kept on this computer.")
     print("Getting the board ready · connecting to " + args.model + "…", flush=True)
     with Tom(
         args.port,
@@ -824,6 +862,7 @@ def main():
         args.model,
         commons=args.commons,
         opening_look=args.opening_look,
+        private=args.private,
     ) as app:
         print(
             "Listening screen",
@@ -835,13 +874,13 @@ def main():
             flush=True,
         )
         if args.open:
-            subprocess.run(["open", "-a", "Google Chrome", app.live_url], check=False)
+            open_board(app.live_url)
         try:
             while app.server.poll() is None:
                 time.sleep(0.5)
         except KeyboardInterrupt:
             pass
-    if args.commons and log.is_file():
+    if args.commons and log.is_file() and not app.private:
         try:
             sources = source_notes(log)
             if sources:

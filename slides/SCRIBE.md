@@ -110,7 +110,7 @@ In all three: the question up early and answered at the end; few lines, each whe
 One command, over and over. It hands in what you want done and waits for the next words:
 
 ```
-/Users/hemanthasirvatham/Claude/telestrator/slides/tools/turn.sh NAME <<'J'
+tools/turn.sh NAME <<'J'
 [ {"op":"add","kind":"text","id":"t1","text":"prices follow money","at":"top left","size":"large"} ]
 J
 ```

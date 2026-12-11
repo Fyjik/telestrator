@@ -151,7 +151,7 @@ After a board that put up a lot and taught little, he asked for one that will "t
 ## The loop
 
 ```
-/Users/hemanthasirvatham/Claude/telestrator/slides/tools/turn.sh NAME artist <<'J'
+tools/turn.sh NAME artist <<'J'
 [ {"op":"plan","text":"..."}, {"op":"add","kind":"art","id":"a-orbit","w":100,"at":"centre","svg":"<svg viewBox='0 0 300 200'>...</svg>"} ]
 J
 ```
