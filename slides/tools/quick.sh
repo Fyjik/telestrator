@@ -16,7 +16,8 @@
 # Prints only what was put up and any warnings: the words still come with your turns (or the stream). SLIDES_PORT picks the board.
 NAME="${1:-A}"; PORT="${SLIDES_PORT:-8830}"
 if [ -n "$2" ]; then OPS=""; else OPS="$(cat)"; fi
-QOPS="$OPS" python3 -I - "$PORT" "$@" <<'PY'
+. "$(dirname "$0")/py.sh"
+QOPS="$OPS" "$PY" -I - "$PORT" "$@" <<'PY'
 import json, os, random, sys, time, urllib.request
 port, name, rest = sys.argv[1], sys.argv[2], sys.argv[3:]
 raw = os.environ.get('QOPS', '')

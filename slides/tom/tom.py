@@ -854,7 +854,12 @@ def main():
         )
     if args.private:
         print("Private session: no record of this talk will be kept on this computer.")
-    print("Getting the board ready · connecting to " + args.model + "…", flush=True)
+    print(
+        "Getting the board ready · connecting to "
+        + ("the best model this Codex offers" if args.model == "auto" else args.model)
+        + "…",
+        flush=True,
+    )
     with Tom(
         args.port,
         args.refs,

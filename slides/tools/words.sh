@@ -3,7 +3,8 @@
 # read it, or tail it; a Claude agent can run it under its Monitor tool so phrases arrive while it works. With NAME, the hand's own turns then
 # leave out what this stream has already given it. SLIDES_PORT picks the board (default 8830).
 NAME="${1:-}"; PORT="${SLIDES_PORT:-8830}"
-python3 -I -u - "$NAME" "$PORT" <<'PY'
+. "$(dirname "$0")/py.sh"
+"$PY" -I -u - "$NAME" "$PORT" <<'PY'
 import json, sys, time, urllib.request
 name, port = sys.argv[1], sys.argv[2]
 after, talk = None, None

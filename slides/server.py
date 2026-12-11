@@ -3476,6 +3476,23 @@ class H(BaseHTTPRequestHandler):
             pass
 
 
+def stay_awake():
+    """While a talk is live (words heard in the last ten minutes) the computer is kept from idling to sleep: nobody touches the keyboard
+    while they lecture, and a sleeping computer takes the author with it. A nudge every half minute, so it lapses by itself when the talk ends."""
+    while True:
+        time.sleep(30)
+        try:
+            if not EAR['said'] or time.time() - EAR['said'] > 600:
+                continue
+            if sys.platform == 'darwin':
+                subprocess.Popen(['caffeinate', '-dims', '-t', '45'], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            elif os.name == 'nt':
+                import ctypes
+                ctypes.windll.kernel32.SetThreadExecutionState(0x00000001 | 0x00000002)     # system and display needed, once: resets the idle timers
+        except Exception:
+            pass
+
+
 if __name__ == '__main__':
     private_leftovers()
     if PRIVATE['on']:
@@ -3484,7 +3501,9 @@ if __name__ == '__main__':
     scan_refs()
     threading.Thread(target=watch_refs, daemon=True).start()
     threading.Thread(target=shoot_board, daemon=True).start()
-    threading.Thread(target=bundled_warm, daemon=True).start()      # the icon sets, read before the first word needs one
+    threading.Thread(target=bundled_warm, daemon=True).start()
+    if os.environ.get('SLIDES_AWAKE') != '0':
+        threading.Thread(target=stay_awake, daemon=True).start()      # the icon sets, read before the first word needs one
     if os.environ.get('SLIDES_EYE') != '0':     # the eye opens with the server, so the first picture a hand asks for is as quick as the rest
         threading.Thread(target=lambda: (time.sleep(1.5), eye_shot('warm-%d' % PORT)), daemon=True).start()
     ThreadingHTTPServer.request_queue_size = 128

@@ -54,8 +54,14 @@ def find_chrome():
 
 
 def find_codex():
-    for c in (os.environ.get('CODEX'), shutil.which('codex'), '/Applications/Codex.app/Contents/Resources/codex-cli/bin/codex',
-              os.path.expanduser('~/Applications/Codex.app/Contents/Resources/codex-cli/bin/codex')):
+    places = [os.environ.get('CODEX'), shutil.which('codex'), '/Applications/Codex.app/Contents/Resources/codex-cli/bin/codex',
+              os.path.expanduser('~/Applications/Codex.app/Contents/Resources/codex-cli/bin/codex')]
+    if WIN:     # the Codex app's own copy, where its installer usually puts it (a guess: `CODEX=path` settles it if these miss)
+        for base in (os.environ.get('LOCALAPPDATA'), os.environ.get('PROGRAMFILES')):
+            for app in ('Programs\\Codex', 'Codex', 'Programs\\ChatGPT', 'OpenAI\\Codex'):
+                if base:
+                    places.append(os.path.join(base, app, 'resources', 'codex-cli', 'bin', 'codex.exe'))
+    for c in places:
         if c and os.path.isfile(c):
             return c
     return None
@@ -144,13 +150,15 @@ def reads(names, most=50000):
 def author_prompt(port, name='K'):
     """What an assistant does to take the author's seat: the same words on every computer, with this one's paths."""
     env = '' if port == 8830 else 'SLIDES_PORT=%d ' % port
-    f = lambda x: os.path.join(HERE, x)
+    here = HERE.replace('\\', '/')     # forward slashes: a backslash is an escape in the shell these commands run in
+    f = lambda x: here + '/' + x
+    sh = 'bash ' if WIN else ''     # on Windows the tools run in Git Bash, which is Claude Code's own shell there
     return ('Your NAME is %s. You are the author for a live talk: the only hand at the board, a companion thinking alongside the speaker. '
             'The board\'s name is Tom; AUTHOR.md says what to do when someone in the room speaks to it. First, in ONE message, read three files whole: '
-            '%s (and, if you have a Monitor tool for streaming a command\'s output, load it). Then start `%s%s %s` as a background stream of the talk '
-            'as AUTHOR.md says, if you can, and start the loop with an empty list: run `%s%s %s author` in the foreground (a long timeout: 300000 ms, or the longest your shell tool allows) with your operations as a JSON list on stdin, '
+            '%s (and, if you have a Monitor tool for streaming a command\'s output, load it). Then start `%s%s%s %s` as a background stream of the talk '
+            'as AUTHOR.md says, if you can, and start the loop with an empty list: run `%s%s%s %s author` in the foreground (a long timeout: 300000 ms, or the longest your shell tool allows) with your operations as a JSON list on stdin, '
             'over and over. Paths such as tools/quick.sh in those files are inside %s. Keep commentary between turns to nothing. Someone is about to give a real talk. Stop when a reply has "stop": true, then give the report AUTHOR.md asks for.'
-            % (name, reads(['AUTHOR.md', 'BOARD.md', 'LOOKS.md']), env, f('tools/words.sh'), name, env, f('tools/turn.sh'), name, HERE))
+            % (name, reads(['AUTHOR.md', 'BOARD.md', 'LOOKS.md']), env, sh, f('tools/words.sh'), name, env, sh, f('tools/turn.sh'), name, here + (' (run them with bash too)' if WIN else '')))
 
 
 def spawn(cmd, env, log):
@@ -186,6 +194,13 @@ def start(a):
     env = dict(os.environ)
     if a.private:
         env['SLIDES_PRIVATE'] = '1'
+    if s['codex']:
+        env['CODEX'] = s['codex']
+    try:     # the author's tools run with the same Python that runs the board
+        with open(os.path.join(HERE, '.python'), 'w') as fh:
+            fh.write(sys.executable)
+    except OSError:
+        pass
     log = os.path.join(HERE, 'go.log')
     if author == 'codex':
         cmd = [sys.executable, '-Bu', os.path.join(HERE, 'tom', 'tom.py'), '--port', str(a.port)]
@@ -268,6 +283,7 @@ def stop(a):
     port = info.get('port', a.port)
     try:
         urllib.request.urlopen('http://127.0.0.1:%d/stop' % port, timeout=2).read()     # tells the author the talk is over
+        urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:%d/private' % port, data=b'{"end": true}'), timeout=5).read()     # a private session tidies up now, however the process ends
     except Exception:
         pass
     time.sleep(1)

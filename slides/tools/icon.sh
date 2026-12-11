@@ -5,7 +5,8 @@
 # The pen draws them stroke by stroke like anything else. Only these sets are searched; nothing is kept.
 Q="$1"; N="${2:-6}"
 [ -z "$Q" ] && { echo 'usage: tools/icon.sh "QUERY" [N]'; exit 1; }
-python3 -I - "$Q" "$N" <<'PY'
+. "$(dirname "$0")/py.sh"
+"$PY" -I - "$Q" "$N" <<'PY'
 import json, re, sys, urllib.request, urllib.parse
 q, n = sys.argv[1], int(sys.argv[2])
 SETS = 'ph,tabler,lucide,game-icons,fluent-emoji-flat,twemoji,openmoji'

@@ -9,7 +9,8 @@
 NAME="${1:-A}"; ROLE="${2:-scribe}"; BYE="${3:-}"; ARG4="${4:-}"; ARG5="${5:-}"
 PORT="${SLIDES_PORT:-8830}"
 OPS="$(cat)"; [ -z "$OPS" ] && OPS="[]"
-TURN_OPS="$OPS" python3 - "$NAME" "$ROLE" "$BYE" "$PORT" "$ARG4" "$ARG5" <<'PY'
+. "$(dirname "$0")/py.sh"
+TURN_OPS="$OPS" "$PY" - "$NAME" "$ROLE" "$BYE" "$PORT" "$ARG4" "$ARG5" <<'PY'
 import json, os, sys, urllib.request
 name, role, bye, port, arg4, arg5 = sys.argv[1:7]
 raw = os.environ['TURN_OPS']   # passed through untouched: backslashes, quotes and dollar signs arrive as they were written

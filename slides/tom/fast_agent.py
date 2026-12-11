@@ -22,13 +22,15 @@ import time
 
 
 # The models a board may ask for, by Codex id. TOM_MODELS adds others (comma separated).
-MODEL = os.environ.get("TOM_MODEL") or "gpt-6.2-sol"
-MODEL_B = "gpt-6.2-astra"
-# GPT-6.3 Astra: served on the priority (fast) tier from Codex 0.177.1, a day before any catalogue listed it.
-MODEL_C = "gpt-6.3-astra"
+# "auto" takes the first of PREFER that the signed-in Codex offers: the newest model on its
+# fast tier (GPT-6.3 Astra drew about twice as much as its predecessor at the same speed in
+# blind takes, 11 Dec 2026), then the quickest older one. An older Codex that does not list
+# the newest simply gets the next. TOM_MODEL or --model names one outright.
+MODEL = os.environ.get("TOM_MODEL") or "auto"
+PREFER = ("gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.2-astra")
 MODELS = tuple(
     dict.fromkeys(
-        [MODEL, MODEL_B, MODEL_C, *filter(None, os.environ.get("TOM_MODELS", "").split(","))]
+        [MODEL, "auto", *PREFER, *filter(None, os.environ.get("TOM_MODELS", "").split(","))]
     )
 )
 # Fastest first. A session takes the first tier its model offers; TOM_TIER names one outright.
@@ -41,6 +43,7 @@ def _cli():
         os.environ.get("CODEX"),
         shutil.which("codex"),
         "/Applications/Codex.app/Contents/Resources/codex-cli/bin/codex",
+        str(Path.home() / "Applications/Codex.app/Contents/Resources/codex-cli/bin/codex"),
     ):
         if candidate and Path(candidate).is_file():
             return Path(candidate)
@@ -177,6 +180,16 @@ def _launch(directory):
         "HTTPS_PROXY",
         "HTTP_PROXY",
         "NO_PROXY",
+        # Windows keeps a program's home, settings and system libraries under these.
+        "USERPROFILE",
+        "APPDATA",
+        "LOCALAPPDATA",
+        "SYSTEMROOT",
+        "COMSPEC",
+        "PATHEXT",
+        "TEMP",
+        "TMP",
+        "USERNAME",
     )
     env = {k: os.environ[k] for k in keep if k in os.environ}
     return subprocess.Popen(
@@ -335,13 +348,13 @@ class _Session:
         # Codex owns context management, including in-thread compaction.
         if self.proc:
             if (
-                self.model == model
+                getattr(self, "asked", self.model) == model
                 and self.instructions == instructions
                 and self.proc.poll() is None
             ):
                 return
             self.stop()
-        self.model, self.instructions = model, instructions
+        self.asked, self.model, self.instructions = model, model, instructions
         self.directory = tempfile.TemporaryDirectory(prefix="lecture-")
         self.proc = _launch(self.directory.name)
         self.events = queue.Queue()
@@ -357,7 +370,12 @@ class _Session:
         )
         self._send({"method": "initialized", "params": {}})
         offered, listed = (), True
-        for entry in self._request("model/list", {}).get("data", []):
+        catalogue = self._request("model/list", {}).get("data", [])
+        if model == "auto":
+            names = [entry.get("id") for entry in catalogue]
+            model = next((m for m in PREFER if m in names), names[0] if names else PREFER[1])
+            self.model = model
+        for entry in catalogue:
             if model in (entry.get("id"), entry.get("model")):
                 offered = tuple(t.get("id") for t in entry.get("serviceTiers") or ())
                 break
