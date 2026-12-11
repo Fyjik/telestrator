@@ -93,6 +93,14 @@ def say_survey(s):
         print('Author: Codex is installed but not signed in. Sign in to it for the streaming author, or let the assistant running this be the author.')
     else:
         print('Author: no Codex here, so the assistant that runs this command will be the author (a Claude Code session does this well).')
+    try:
+        port = json.load(open(PIDS)).get('port')
+    except (OSError, ValueError):
+        port = None
+    st = state(port) if port else None
+    if st:
+        who = st.get('author')
+        print('A board is running on port %d: %s' % (port, ('its author, %s, is at the board' % who) if who else 'NO AUTHOR is at the board yet, so nothing will be drawn (start one: see START.md, step 3)'))
     if not s['node']:
         print('Optional: Node is not installed. Everything works without it; with it the author can also look at a picture of its own board.')
     return s['python'] and bool(s['chrome'])
@@ -118,7 +126,7 @@ def author_prompt(port, name='K'):
     return ('Your NAME is %s. You are the author for a live talk: the only hand at the board, a companion thinking alongside the speaker. '
             'The board\'s name is Tom; AUTHOR.md says what to do when someone in the room speaks to it. First, in ONE message, read three files: '
             '%s, %s and %s (and, if you have a Monitor tool for streaming a command\'s output, load it). Then start `%s%s %s` as a background stream of the talk '
-            'as AUTHOR.md says, if you can, and start the loop with an empty list: run `%s%s %s author` in the foreground (timeout 300000 ms) with your operations as a JSON list on stdin, '
+            'as AUTHOR.md says, if you can, and start the loop with an empty list: run `%s%s %s author` in the foreground (a long timeout: 300000 ms, or the longest your shell tool allows) with your operations as a JSON list on stdin, '
             'over and over. Paths such as tools/quick.sh in those files are inside %s. Keep commentary between turns to nothing. Someone is about to give a real talk. Stop when a reply has "stop": true, then give the report AUTHOR.md asks for.'
             % (name, f('AUTHOR.md'), f('BOARD.md'), f('LOOKS.md'), env, f('tools/words.sh'), name, env, f('tools/turn.sh'), name, HERE))
 
@@ -185,16 +193,19 @@ def start(a):
     json.dump({'pid': proc.pid, 'port': a.port, 'author': author}, open(PIDS, 'w'))
     if not a.no_open:
         open_board(url, s['chrome'])
-    print('The board is open%s: %s' % ('' if a.no_open else ' in ' + (os.path.basename(str(s['chrome'])).replace('.exe', '') if s['chrome'] else 'the browser'), url))
+    if a.no_open:
+        print('The board is running (no browser was opened): %s' % url)
+    else:
+        print('The board is open in %s: %s' % (os.path.basename(str(s['chrome'])).replace('.exe', '') if s['chrome'] else 'the browser', url))
     if not s['chrome']:
         print('No Chrome or Edge was found. The board listens through one of them: install Google Chrome and open the address there.')
     if a.private:
         print('Private session: nothing of this talk will be kept on this computer.')
     if author == 'codex':
         print('Its author is connected (the streaming author, through Codex).')
-        say_person()
+        say_person(None if not a.no_open else url)
     else:
-        say_agent(a.port)
+        say_agent(a.port, None if not a.no_open else url)
     print('To stop: python3 %s stop' % os.path.join(HERE, 'go.py'))
     return 0
 
@@ -211,19 +222,20 @@ def wait_for(port, proc, seconds, want_author=False):
     return state(port) is not None
 
 
-def say_person():
-    print('\nFOR THE PERSON: The board is open in the browser. Click "start" and allow the microphone, then just talk: the board draws as you speak. '
+def say_person(url=None):
+    print('\nFOR THE PERSON: ' + ('Open %s in Chrome.' % url if url else 'The board is open in the browser.') + ' Click "start" and allow the microphone, then just talk: the board draws as you speak. '
           '"open projector" gives a clean window to share or put on the big screen. Say "Tom, ..." to ask the board for something. '
           '"private session" on the first screen keeps no record of the talk.')
 
 
-def say_agent(port):
-    print('\nTHE BOARD HAS NO AUTHOR YET. You, the assistant that ran this command, provide one now:')
+def say_agent(port, url=None):
+    print('\nTHE BOARD HAS NO AUTHOR YET, and it draws nothing until it has one. Before you tell the person it is ready,'
+          '\nyou, the assistant that ran this command, provide the author:')
     print('  - If you can start a background sub-agent, start one on your most capable model with the prompt below, and keep this conversation free.')
     print('  - Otherwise take the seat yourself: do what the prompt says.')
-    print('  - Then tell the person, in a sentence or two, what is under FOR THE PERSON.')
+    print('  - `python3 %s check` shows whether the author has reached the board. Then tell the person what is under FOR THE PERSON.' % os.path.join(HERE, 'go.py'))
     print('\nAUTHOR PROMPT:\n' + author_prompt(port))
-    say_person()
+    say_person(url)
 
 
 def stop(a):

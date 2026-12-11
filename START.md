@@ -21,13 +21,13 @@ While you present: **open projector** gives a clean window to share on a call or
 
 Someone has asked you to set this up or start it. Everything is one script, `slides/go.py`, which needs only Python 3.9 or later and nothing installed.
 
-1. **Get the code**, unless you are already inside a copy: `git clone --depth 1 https://github.com/Fyjik/telestrator ~/Telestrator`. Without git, download and unpack `https://github.com/Fyjik/telestrator/archive/refs/heads/main.zip`. For someone who already has it, `git -C ~/Telestrator pull --ff-only` brings it up to date.
+1. **Get the code**, unless you are already inside a copy: `git clone --depth 1 https://github.com/Fyjik/telestrator ~/Telestrator`. Without git (on a Mac, the first use of `git` or `python3` may bring up a system dialog offering Apple's command line tools: accepting it is the person's to do, and gives both), download and unpack `https://github.com/Fyjik/telestrator/archive/refs/heads/main.zip`. For someone who already has it, `git -C ~/Telestrator pull --ff-only` brings it up to date.
 
-2. **See what is there:** `python3 ~/Telestrator/slides/go.py check`. It says in plain words whether Python and a listening browser are present and which author it will use. On a Mac, `python3` belongs to Apple's command line tools; if running it brings up a system dialog offering to install them, the person has to accept that themselves. If there is no Chrome or Edge, ask them to install Google Chrome.
+2. **See what is there:** `python3 ~/Telestrator/slides/go.py check`. It says in plain words whether Python and a listening browser are present and which author it will use. If there is no Chrome or Edge, ask them to install Google Chrome.
 
 3. **Start a board:** `python3 ~/Telestrator/slides/go.py`. It starts the board, opens it in Chrome, and picks the author:
    - **Codex signed in on this computer:** the board brings its own streaming author. Nothing more for you to do.
-   - **Otherwise you provide the author.** The command prints an `AUTHOR PROMPT`. If you can start a background sub-agent, start one on your most capable model with that prompt (in Claude Code: the Agent tool, general-purpose, model `opus`, in the background) and keep this conversation free for the person. If you cannot, take the seat yourself and do what the prompt says. The author lives in this session, so the session stays open for the length of the talk.
+   - **Otherwise you provide the author, and the board draws nothing until you do.** It will look healthy and stay empty. The command prints an `AUTHOR PROMPT`. If you can start a background sub-agent, start one on your most capable model with that prompt (in Claude Code: the Agent tool, general-purpose, model `opus`, in the background) and keep this conversation free for the person. If you cannot, take the seat yourself and do what the prompt says. The author lives in this session, so the session stays open for the length of the talk. `go.py check` says whether the author has reached the board; wait for that before telling the person it is ready.
 
 4. **Tell the person** what the command printed under `FOR THE PERSON`, in a sentence or two. The microphone permission in Chrome is theirs to give.
 
@@ -47,7 +47,7 @@ When they later say "start Telestrator", that is step 3 again.
 
 ### If something is not working
 
-- **The board says it is waiting for Tom:** no author is at the board. `curl -s 127.0.0.1:8830/state` shows who is there; start the author again from step 3.
+- **The board stays empty, or says it is waiting for Tom:** no author is at the board. `go.py check` says who is there; start the author again from step 3.
 - **Nothing appears when they talk:** press **S** on the board. It says whether the microphone is heard and when words last arrived. Speech recognition needs Chrome or Edge; Safari and Firefox have none.
 - **The command says a board is already running:** it opens that one. `go.py stop` first for a fresh start.
 
