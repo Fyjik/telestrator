@@ -22,6 +22,8 @@ fi
 SERVER=$!
 stop_board() { lsof -ti tcp:"$PORT" -sTCP:LISTEN | xargs kill 2>/dev/null; perl -e 'select(undef,undef,undef,.6)'; kill $SERVER 2>/dev/null; }   # the board first: tom.py then closes its Codex session and leaves by itself
 for i in $(seq 1 80); do curl -s "127.0.0.1:$PORT/state" >/dev/null && break; perl -e 'select(undef,undef,undef,.25)'; done
+# PICK_LOOK=NAME: as if the speaker had picked that starting look in the chooser on the opening page (told to the author as their preference, not pinned)
+[ -n "$PICK_LOOK" ] && curl -s -X POST -d "{\"text\":\"\",\"look\":\"$PICK_LOOK\"}" "127.0.0.1:$PORT/note" >/dev/null
 [ -n "$TOM" ] && echo "board up on port $PORT with the streaming author." || echo "board up on port $PORT. WAITING FOR THE HAND: start the author now, with SLIDES_PORT=$PORT in its turn.sh commands."
 T0FILE="$T0" node tools/record.cjs "$PORT" "$VID" > "$OUT/$NAME.record.log" 2>&1 &
 REC=$!

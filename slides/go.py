@@ -194,6 +194,8 @@ def start(a):
     env = dict(os.environ)
     if a.private:
         env['SLIDES_PRIVATE'] = '1'
+    if getattr(a, 'hear', 'ask') != 'ask':
+        env['TOM_HEAR'] = 'always' if a.hear == 'always' else '0'
     if s['codex']:
         env['CODEX'] = s['codex']
     try:     # the author's tools run with the same Python that runs the board
@@ -337,6 +339,7 @@ def main():
     p.add_argument('--look', help='the surface to open on (chalk, paper, night ...); the author may change it')
     p.add_argument('--model', help='for the streaming author: a Codex model other than its default')
     p.add_argument('--no-search', action='store_true', help='for the streaming author: no public look-ups, for a confidential subject')
+    p.add_argument('--hear', choices=['ask', 'always', 'off'], default='ask', help='with an author that takes sound (GPT-6.3 Astra): ask = it may ask to hear a moment (the default); always = every turn carries the sound as well as the words, for talks full of names and terms or a recogniser that struggles (about half a second slower a turn, and more of the plan\'s allowance); off = words only')
     p.add_argument('--port', type=int, default=8830)
     p.add_argument('--no-open', action='store_true', help='do not open the browser')
     p.add_argument('--stay', action='store_true', help='stay in this window until it is closed (the Desktop launcher)')

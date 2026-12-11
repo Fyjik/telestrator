@@ -230,6 +230,7 @@ body { background: radial-gradient(120% 90% at 50% 40%, var(--bg2), var(--bg) 70
 .side .image img { height: 12em; }
 .slide footer { flex: none; display: flex; flex-wrap: wrap; gap: .2em 1.6em; font-size: calc(.52em / var(--k)); color: var(--soft); min-height: 0; padding-top: .3em; }
 .over { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.over.hl { mix-blend-mode: multiply; } body.night .over.hl, body.chalk .over.hl, body.blueprint .over.hl, body.neon .over.hl, body.kraft .over.hl, body.tablet .over.hl, body.cutout .over.hl, body.reef .over.hl { mix-blend-mode: screen; }
 .pageno { position: absolute; right: 1.1em; bottom: .7em; font-size: calc(.55em / var(--k)); color: var(--faint); font-family: var(--loud); }
 
 /* the free board: no columns; a thing sits where it is put, and can be moved, shrunk, wiped away */

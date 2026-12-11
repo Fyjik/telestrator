@@ -121,6 +121,8 @@ class Tom:
         self.search = PictureSearch(self.request, ROOT) if commons else None
         self.server = self.worker = None
         self.hears = False
+        self.hear_always = os.environ.get("TOM_HEAR") == "always"
+        self.heard_at = time.monotonic()
         self.sound_dir = None
         self.stopped = threading.Event()
         self.available = False
@@ -447,13 +449,24 @@ class Tom:
         )
         on_check = []
         images = self._resolve_images(data, inspect)
+        asked = bool(hear)
+        if not hear and self.hears and self.hear_always:
+            # Listening throughout: every turn carries the sound since the last one,
+            # so the model hears the talk itself and the words are only a guide.
+            hear = max(3, min(20, round(time.monotonic() - self.heard_at + 1)))
         if hear:
             sound = self._sound(hear)
+            self.heard_at = time.monotonic()
             if sound:
                 images = [*images, sound]
                 data["sound_of_the_room"] = (
                     f"Attached: the room's own sound, about the last {hear:g} seconds, ending now."
+                    if asked
+                    else f"Attached: the room's own sound since your last turn, about {hear:g} seconds. "
+                    "The words in this turn are a recogniser's guess at the same speech: where the two differ, trust your ears."
                 )
+            elif not asked:
+                pass
             else:
                 data.setdefault("warnings", []).append(
                     "No sound of the room is available just now. Work from the words."

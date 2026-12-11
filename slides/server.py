@@ -2303,7 +2303,8 @@ def icon_art(op, look=None):
     for j, (n, (nm, body, w, h, style), _) in enumerate(got):
         k = 24.0 / max(w, h)
         body = re.sub(r'\s(fill|stroke)="currentColor"', '', body).replace('"', "'")
-        paint = "stroke='%s' fill='none'" % col if style == 'line' else ("fill='%s'" % col if style == 'solid' else '')
+        # a silhouette is a solid shape: filled at full strength with only a hairline round it (a plain fill is a faint tint, and the pen's usual line clogs a small glyph)
+        paint = "stroke='%s' fill='none'" % col if style == 'line' else ("fill='%s' fill-opacity='.92' stroke='%s' stroke-width='%.2f'" % (col, col, .4 / k) if style == 'solid' else '')
         pid = re.sub(r'[^a-z0-9]', '', str(n).lower())[:14] or 'ic%d' % j
         if pid in ids:
             root, ncopy = pid, 2

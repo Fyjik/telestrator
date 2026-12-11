@@ -17,7 +17,7 @@
   const P = {
     porcelain: { wash: 'wc', pool: 1.18, hatch: { w: .65, gap: 3.8, op: .56 }, pencil: { c: '#39668e', op: .58, w: .76 }, deep: '#102f57', lit: '#ffffff', glow: .35 },
     cutout: { wash: 'flat', hatch: { w: 1.7, gap: 6.5, op: .78, grain: 1 }, pencil: { c: '#f1bf9c', op: .6, w: 1.15, grain: 1 }, deep: '#170c23', lit: '#fff4ce', glow: .35 },
-    transit: { wash: 'tint', hatch: { w: 1.25, gap: 5, op: .82, even: 1 }, pencil: { c: '#454039', op: .64, w: .8 }, deep: '#151a1e', lit: '#fff6d7', glow: .28 },
+    transit: { wash: 'flat', hatch: { w: 1.25, gap: 5, op: .82, even: 1 }, pencil: { c: '#454039', op: .64, w: .8 }, deep: '#151a1e', lit: '#fff6d7', glow: .28 },
     reef: { wash: 'light', hatch: { w: .9, gap: 4.8, op: .47 }, pencil: { c: '#adf6f1', op: .47, w: .84 }, deep: '#01182b', lit: '#edfff6', glow: .93 },
     night: { wash: 'light', hatch: { w: 1, gap: 5.2, op: .5 }, pencil: { c: '#8fa4bd', op: .5, w: .9 }, deep: '#020409', lit: '#ffffff', glow: 1 },
     chalk: { wash: 'smudge', hatch: { w: 1.6, gap: 6.5, op: .6, grain: 1 }, pencil: { c: '#cfdcd3', op: .38, w: 1.1, grain: 1 }, deep: '#0b1b15', lit: '#ffffff', glow: .6 },
@@ -91,7 +91,8 @@
 
   /* ---------- colour laid in */
   function fillMat(r, at, quick) { const e = r.e, th = r.th, p = prof(), U = th.vw / 300, L = look(), m = r.fill.m, col = colr(r.fill.c, th, r.fill.c ? null : strokeOf(e, th)) || strokeOf(e, th);
-    let kind = m === 'wash' ? p.wash : m === 'water' ? 'wc' : m === 'gouache' ? 'flat' : m === 'glow' ? 'glowfill' : m; const wrap = sv('g', {}), body = bare(e); body.setAttribute('stroke', 'none'); wrap.appendChild(body); let edge = null, reveal = r.inn === 'fade' ? 'fade' : 'spread';
+    let kind = m === 'wash' ? p.wash : m === 'water' ? (DARK[L] ? p.wash : 'wc') :   /* watercolour needs a pale ground: on a dark surface it would only darken, so there it is the look's own way of laying colour */
+      m === 'gouache' ? 'flat' : m === 'glow' ? 'glowfill' : m; const wrap = sv('g', {}), body = bare(e); body.setAttribute('stroke', 'none'); wrap.appendChild(body); let edge = null, reveal = r.inn === 'fade' ? 'fade' : 'spread';
     const light = !DARK[L];
     if (kind === 'wc') { body.setAttribute('fill', col); body.setAttribute('fill-opacity', L === 'storybook' ? .5 : .42); body.setAttribute('filter', filt('wc', th)); body.style.mixBlendMode = 'multiply'; edge = bare(e); edge.setAttribute('fill', 'none'); edge.setAttribute('stroke', mix(col, p.deep, .18)); edge.setAttribute('stroke-width', f2(2.3 * U * (p.pool || 1))); edge.setAttribute('stroke-opacity', .5); edge.setAttribute('filter', filt('pool', th)); edge.style.mixBlendMode = 'multiply'; }
     else if (kind === 'light') { body.setAttribute('fill', col); body.setAttribute('fill-opacity', .3); body.setAttribute('filter', filt('lightwash', th)); edge = bare(e); edge.setAttribute('fill', 'none'); edge.setAttribute('stroke', col); edge.setAttribute('stroke-width', f2(4 * U)); edge.setAttribute('stroke-opacity', .65); edge.setAttribute('filter', filt('edgeglow', th)); }
