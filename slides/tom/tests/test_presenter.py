@@ -1,0 +1,398 @@
+"""Private controls and audience view, with no real devices or live services."""
+
+import unittest
+
+if __package__:
+    from . import test_speech_browser as speech
+else:
+    import test_speech_browser as speech
+
+
+@unittest.skipIf(not speech.sync_playwright, "Requires Playwright with Chromium")
+class Presenter(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        speech.NativeMicrophone.setUpClass()
+
+    @classmethod
+    def tearDownClass(cls):
+        speech.NativeMicrophone.tearDownClass()
+
+    def setUp(self):
+        self.f = speech.NativeMicrophone()
+        self.f.setUp()
+        self.addCleanup(self.f.tearDown)
+        self.p = self.f.page
+        self.ev = self.f.run_js
+        self.wait = self.f.wait
+        self.ev("""() => {
+          const md=navigator.mediaDevices, open=md.getUserMedia;
+          md.enumerateDevices=async()=>[{kind:'audioinput',deviceId:'default',label:'System'},{kind:'audioinput',deviceId:'usb',label:'USB Headset'}];
+          md.getUserMedia=async(options)=>{
+            window.lastConstraint=options.audio;
+            if(window.deny) throw new DOMException("test","NotAllowedError");
+            const stream=await open(); stream.getTracks()[0].label=options.audio?.deviceId?'USB Headset':'Built-in mic';return stream;
+          };
+          AudioContext.prototype.createAnalyser=()=>({getFloatTimeDomainData: data=>data.fill(.075)});
+        }""")
+
+    def test_check_is_local_and_closes_before_talk(self):
+        self.p.click("#checkMic")
+        self.wait(
+            "document.querySelector('#checkHint').textContent.includes('Sound detected')"
+        )
+        self.p.select_option("#inputSource", "usb")
+        self.wait("tracks.length===2 && tracks[0].stopped")
+        self.assertTrue(
+            self.ev(
+                "sockets.length===0 && sent.length===0 && requests.length===0 && !LIVE.L.started"
+            )
+        )
+        self.p.keyboard.press("Escape")
+        self.wait(
+            "tracks.every(t=>t.stopped) && !document.querySelector('#micCheck').open"
+        )
+        self.p.click("#go")
+        self.wait("LIVE.L.micLabel==='USB Headset' && STT.stats().state==='listening'")
+        self.assertEqual(self.ev("lastConstraint.deviceId.exact"), "usb")
+
+    def test_keyboard_setup_does_not_go_live(self):
+        self.p.locator("#checkMic").press("Space")
+        self.wait("document.querySelector('#micCheck').open && tracks.length===1")
+        self.p.keyboard.press("Escape")
+        self.wait("tracks[0].stopped")
+        self.ev("() => {window.open=url=>{window.opened=url;return {focus(){}}}}")
+        self.p.locator("#projector").press("Enter")
+        self.wait("window.opened && opened.includes('mic=0')")
+        self.assertFalse(self.ev("sockets.length || LIVE.L.started || sent.length"))
+
+    def test_retry_does_not_clear_or_submit_the_board(self):
+        self.ev("window.deny=true")
+        self.p.click("#go")
+        self.wait("LIVE.L.trouble==='blocked' && !LIVE.L.on && LIVE.L.sid")
+        self.p.keyboard.press("s")
+        self.assertIn("allow", self.p.locator("#ptr").inner_text())
+        self.ev("window.deny=false")
+        self.p.click("#micAction")
+        self.wait("LIVE.L.on && STT.stats().state==='listening'")
+        self.assertEqual(self.ev("LIVE.L.sid"), "old")
+        self.assertEqual(self.ev("sent.length"), 0)
+        self.p.select_option("#inputSource", "usb")
+        self.wait("LIVE.L.micLabel==='USB Headset' && STT.stats().state==='listening'")
+        self.assertEqual(self.ev("tracks.filter(t=>!t.stopped).length"), 1)
+        self.assertEqual(self.ev("LIVE.L.sid"), "old")
+
+    def test_all_openings_match_their_surface_and_can_be_disabled(self):
+        self.p.emulate_media(reduced_motion="no-preference")
+        self.p.goto("http://127.0.0.1:8351/?go=1&clean=1&mic=0")
+        self.wait("window.LIVE && LIVE.L.sid && !document.querySelector('#firstInk').hidden")
+        seen = set()
+        for look in self.ev("BOARD.LOOKS"):
+            active = self.p.evaluate("""look => {
+                BOARD.setTheme(look);
+                const host = document.getElementById('firstInk');
+                const groups = [...host.querySelectorAll('svg > g')].filter(
+                  g => getComputedStyle(g).display !== 'none');
+                return groups.map(g => [
+                  g.getAttribute('class'), g.getBBox().width,
+                  g.getAnimations({subtree:true}).length
+                ]);
+            }""", look)
+            self.assertEqual(len(active), 1, look)
+            name, width, motion = active[0]
+            self.assertGreater(width, 45, look)
+            self.assertGreater(motion, 0, look)
+            seen.add(name)
+        self.assertEqual(len(seen), 14)
+        self.p.goto("http://127.0.0.1:8351/?go=1&clean=1&mic=0&opening=off")
+        self.wait("window.LIVE && LIVE.L.openingSid")
+        self.assertFalse(self.p.locator("#firstInk").is_visible())
+
+    def test_opening_yields_once_even_if_the_connection_stalls(self):
+        self.p.emulate_media(reduced_motion="reduce")
+        self.p.goto("http://127.0.0.1:8351/?go=1&clean=1&mic=0")
+        self.wait(
+            "window.LIVE && LIVE.L.sid && !document.querySelector('#firstInk').hidden"
+        )
+        self.assertEqual(self.ev(
+            "document.querySelector('#firstInk').getAnimations({subtree:true}).length"
+        ), 0)
+        self.ev(
+            """() => {window.queuedOps=[{op:{op:'look',name:'chalk'}},{op:{op:'title',text:'A calm board'}}]}"""
+        )
+        self.wait("document.querySelector('#firstInk').hidden")
+        self.ev("() => {window.fetch=async()=>{throw Error('simulated interruption')}}")
+        self.wait("LIVE.L.connBad > 0")
+        self.assertFalse(self.p.locator("#firstInk").is_visible())
+        self.assertIn("A calm board", self.p.locator("#slides").text_content())
+
+    def test_projector_fullscreen_and_private_elements(self):
+        self.p.goto("http://127.0.0.1:8351/?go=1&clean=1&mic=1&keep=1&cap=1")
+        self.wait("window.LIVE && LIVE.L.sid")
+        self.p.mouse.dblclick(450, 260)
+        self.wait("!!document.fullscreenElement")
+        self.ev("document.exitFullscreen()")
+        self.wait("!document.fullscreenElement")
+        self.p.keyboard.press("f")
+        self.wait("!!document.fullscreenElement")
+        self.p.keyboard.press("f")
+        self.wait("!document.fullscreenElement")
+        self.p.set_viewport_size({"width": 570, "height": 910})
+        self.p.keyboard.press("s")
+        self.p.keyboard.press("Space")
+        self.assertEqual(self.ev("tracks.length"), 0)
+        self.assertEqual(self.ev("document.querySelector('#stage').offsetHeight"), 910)
+        for selector in (
+            "#note",
+            "#panel",
+            "#hud",
+            "#cap",
+            "#bar",
+            "#start",
+            "#micCheck",
+        ):
+            self.assertFalse(self.p.locator(selector).is_visible())
+
+    def test_projector_can_join_after_private_style_choice(self):
+        self.ev("""() => {
+          window.testBus = new BroadcastChannel('telestrator-look');
+          testBus.onmessage = e => window.received = e.data;
+        }""")
+        initial = self.ev("BOARD.look()")
+        self.p.click("#paper")
+        self.wait("window.received && BOARD.look() === received.look")
+        chosen = self.ev("BOARD.look()")
+        self.assertNotEqual(initial, chosen)
+        self.assertEqual(self.ev("received"), {"look": chosen})
+        self.ev("window.received = null; testBus.postMessage({request:true})")
+        self.wait("!!window.received")
+        self.assertEqual(self.ev("received"), {"look": chosen})
+        self.ev("testBus.close()")
+
+    def test_muted_meeting_key_does_not_start_a_board_mic(self):
+        self.p.click("#show")
+        self.p.keyboard.press("Meta+Space")
+        self.p.keyboard.press("Control+m")
+        self.assertFalse(self.ev("LIVE.L.on || LIVE.L.sound || tracks.length"))
+
+    def fake_display(self):
+        self.ev("""() => {
+          window.holds=[]; window.dropLater=false;
+          Object.defineProperty(navigator,'wakeLock',{configurable:true,value:{
+            async request(kind){
+              if(kind!=='screen') throw Error('wrong lock');
+              let lock=new EventTarget(); lock.released=false;
+              lock.release=async()=>{lock.released=true;lock.dispatchEvent(new Event('release'))};
+              holds.push(lock);
+              if(window.dropLater) await new Promise(r=>window.admit=r);
+              return lock;
+            }
+          }});
+        }""")
+
+    def test_wake_lock_single_held_reacquired_and_released(self):
+        self.fake_display()
+        self.assertEqual(self.ev("holds.length"), 0)
+        self.f.start()
+        self.wait("holds.length===1")
+        self.ev("() => { for(let i=0;i<4;i++) dispatchEvent(new Event('focus')); }")
+        self.assertEqual(self.ev("holds.length"), 1)
+        self.p.keyboard.press("Space")
+        self.assertFalse(self.ev("LIVE.L.on || holds[0].released"))
+        self.ev("holds[0].release()")
+        self.wait("holds.length===2 && !holds[1].released")
+        self.ev("""() => {
+          Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'});
+          document.dispatchEvent(new Event('visibilitychange'));
+        }""")
+        self.wait("holds[1].released")
+        self.ev("""() => {
+          delete document.visibilityState;
+          document.dispatchEvent(new Event('visibilitychange'));
+          document.dispatchEvent(new Event('resume'));
+        }""")
+        self.wait("holds.length===3")
+        self.assertEqual(self.ev("tracks.length"), 1)
+        self.assertFalse(self.ev("LIVE.L.on"))
+        self.p.keyboard.press("s")
+        self.p.click("#finish")
+        self.wait("holds[2].released && LIVE.L.ended")
+        self.p.click("#finish")
+        self.wait("holds.length===4 && !LIVE.L.on && !LIVE.L.ended")
+        self.assertEqual(self.ev("tracks.length"), 1)
+
+    def test_late_lock_after_pagehide_and_return_leave_mic_off(self):
+        self.fake_display()
+        self.ev("window.dropLater=true")
+        self.f.start()
+        self.ev("""() => {
+          dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}));
+          dropLater=false; admit();
+        }""")
+        self.wait("holds[0].released && tracks.every(t=>t.stopped) && !LIVE.L.on")
+        self.ev("dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}))")
+        self.wait("holds.length===2 && !holds[1].released")
+        self.assertEqual(self.ev("tracks.length"), 1)
+
+    def test_visibility_aborts_a_stuck_feed_and_preserves_the_board(self):
+        self.f.start()
+        self.ev("""() => {
+          window.queuedOps=[{op:{op:'title',text:'Still here'}}];
+        }""")
+        self.wait("BOARD.state.slides[0]?.title === 'Still here'")
+        self.ev("""() => {
+          window.f0=fetch; window.attempt=0;
+          window.fetch=(path,opt={})=>{
+            if(path.startsWith('feed?')){
+              attempt++;
+              if(attempt===1) return new Promise((resolve,reject)=>{
+                opt.signal.addEventListener('abort',()=>reject(Error('lost link')));
+              });
+              if(attempt===2) return Promise.resolve({ok:true,json:async()=>({error:'oops'})});
+            }
+            return f0(path,opt);
+          };
+        }""")
+        self.wait("window.attempt===1")
+        self.ev("dispatchEvent(new Event('online'))")
+        self.wait("LIVE.L.connBad > 0")
+        self.assertEqual("Still here", self.ev("BOARD.state.slides[0].title"))
+        self.ev("""() => {
+          window.queuedOps=[{op:{op:'add',id:'ok',kind:'text',text:'Back online'}}];
+          document.dispatchEvent(new Event('resume'));
+        }""")
+        self.wait("!LIVE.L.connBad && !!BOARD.state.slides[0].things.ok")
+        self.assertEqual("Still here", self.ev("BOARD.state.slides[0].title"))
+        self.assertEqual(self.ev("tracks.length"), 1)
+
+    def test_no_mic_takeover_after_server_replacement(self):
+        self.f.start()
+        self.ev("""() => {
+          LIVE.L.instance='old-process';
+          const saved=window.fetch;
+          window.fetch=(path,opts)=>path.startsWith('feed?')
+            ? saved(path,opts).then(async r=>{
+              const data=await r.json();return {ok:true,json:async()=>({...data,instance:'other-process',sid:'new-room'})}
+            }) :saved(path,opts);
+        }""")
+        self.wait("LIVE.L.sid==='new-room' && !LIVE.L.on && tracks[0].stopped")
+        self.assertEqual(self.ev("tracks.length"), 1)
+        self.p.keyboard.press("Space")
+        self.wait("LIVE.L.on && tracks.length===2")
+
+    def test_optional_recorder_only_follows_live_mic(self):
+        self.p.goto("http://127.0.0.1:8351/?stt=live&engine=openai&keep=1")
+        self.ev("""() => {
+          window.recorders=[];
+          window.MediaRecorder=class{
+            constructor(stream){this.stream=stream;recorders.push(this)}
+            start(){this.state='recording'}
+            stop(){this.state='inactive'}
+          };
+        }""")
+        self.p.click("#paper")
+        self.assertEqual(self.ev("tracks.length"), 0)
+        self.f.start()
+        self.wait("recorders.length===1 && recorders[0].state==='recording'")
+        self.p.keyboard.press("Space")
+        self.wait("tracks.every(t=>t.stopped) && recorders[0].state==='inactive'")
+
+    def test_open_projector_again_focuses_without_reloading(self):
+        self.ev("""() => {
+          window.opens=0;window.focuses=0;
+          window.open=()=>{opens++;return {closed:false,location:location,LIVE:{L:{clean:true}},focus:()=>focuses++}};
+        }""")
+        self.p.click("#projector")
+        self.p.click("#projector")
+        self.assertEqual(self.ev("[opens,focuses]"), [1, 2])
+
+    def test_extended_board_outage_pauses_mic_and_restores_only_the_display(self):
+        self.fake_display()
+        self.f.start()
+        self.ev("""() => {
+          window.original=fetch;
+          window.fetch=(p,o)=>p.startsWith('feed?') ? Promise.reject(Error('offline')) : original(p,o);
+        }""")
+        self.wait("LIVE.L.connBad>0")
+        self.ev("""() => {
+          LIVE.L.connBad=performance.now()-21000;
+          document.dispatchEvent(new Event('resume'));
+        }""")
+        self.wait("!LIVE.L.on && LIVE.L.offline && tracks[0].stopped && holds[0].released")
+        self.ev("""() => {
+          window.fetch=original;
+          dispatchEvent(new Event('online'));
+        }""")
+        self.wait("!LIVE.L.offline && !LIVE.L.connBad && holds.length===2")
+        self.assertFalse(self.ev("LIVE.L.on"))
+        self.assertEqual(self.ev("tracks.length"), 1)
+
+    def test_selected_mic_service_failure_never_opens_default_recognition(self):
+        self.ev("""() => {
+          window.browserRecognition=false;
+          window.SpeechRecognition=class {constructor(){window.browserRecognition=true}};
+          LIVE.L.micId='usb';
+        }""")
+        self.f.start()
+        self.ev("sockets[0].emit({type:'error',error:{code:'invalid_request_error'}})")
+        self.wait("!LIVE.L.on && tracks[0].stopped")
+        self.assertFalse(self.ev("window.browserRecognition"))
+        self.assertEqual(self.ev("LIVE.L.trouble"), "service")
+
+    def test_slow_board_skips_obsolete_partials_but_never_skips_a_final(self):
+        self.f.start()
+        self.ev("""async () => {
+          const real=fetch;
+          window.fetch=async(path,options)=>{
+            if(path==='say'&&!window.blocked){
+              window.blocked=true;
+              await new Promise(r=>window.unblock=r);
+            }
+            return real(path,options);
+          };
+          LIVE.say('The',false);
+          await new Promise(r=>setTimeout(r,40));
+          for (const t of ['The first','The first issue','The first issue is']) {
+            LIVE.say(t,false);
+            await new Promise(r=>setTimeout(r,145));
+          }
+          LIVE.say('The first issue is cost.',true);
+          LIVE.say('The second is time.',true);
+          unblock();
+        }""")
+        self.wait("sent.filter(v=>v.final).length===2")
+        self.assertEqual(self.ev("sent.map(v=>v.text)"), [
+            "The", "The first issue is", "The first issue is cost.", "The second is time."
+        ])
+
+    def test_old_pages_settle_once_and_still_respond_to_new_ink(self):
+        self.p.add_init_script("""const tick=window.setInterval;
+          window.setInterval=(fn,ms,...args)=>{
+            if(fn.name==='rest'&&ms===500){window.settle=fn;return 0}
+            return tick(fn,ms,...args);
+          };
+        """)
+        self.p.goto("http://127.0.0.1:8351/?go=1&clean=1&mic=0")
+        self.wait("window.settle && window.LIVE?.L.sid")
+        self.ev("""() => {
+          window.put=op=>BOARD.apply(op,'Tom');
+          BOARD.quickly(()=>{
+            put({op:'add',kind:'text',id:'a',text:'Earlier'});
+            put({op:'slide',title:'Now'});
+          });
+          window.earlier=BOARD.state.slides[0].things.a.el;
+          window.checks=0;
+          const original=earlier.getAnimations.bind(earlier);
+          earlier.getAnimations=(...args)=>{checks++;return original(...args)};
+          settle();settle();settle();
+        }""")
+        self.assertEqual(self.ev("checks"), 1)
+        self.ev("""() => {
+          let n=document.createElement('span'); earlier.append(n);
+          window.loop=n.animate([{opacity:0},{opacity:1}],{duration:1000,iterations:Infinity});
+        }""")
+        self.ev("settle(); settle()")
+        self.assertEqual(self.ev("checks"), 2)
+        self.assertTrue(self.ev("Number.isFinite(loop.effect.getTiming().iterations)"))
+        self.ev("put({op:'show',slide:1}); put({op:'show',slide:2}); settle()")
+        self.assertGreaterEqual(self.ev("checks"), 3)

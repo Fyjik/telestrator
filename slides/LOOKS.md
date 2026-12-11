@@ -1,8 +1,8 @@
-# Looks: ten manners to start from
+# Looks: fourteen starting points
 
 A look is more than colours. It is a surface, a pen, a way of lettering, a way of setting a heading, a box of colours, and behind those an attitude: what this kind of board is good at, what it would never do. `{"op":"look","name":"chalk"}` changes all of it at once, and everything already drawn changes with it.
 
-These ten are seeds. Take one whole, bend one, mix two, or build a manner of your own from the parts at the end of this file. The tests are whether the board suits the talk, whether it helps the room follow it, and whether this talk looks different from the last one. If the speaker says how they want it ("keep this one formal", "make it fun", "like a blueprint", "more pictures"), at the start or halfway through, that is the brief from then on.
+These fourteen are seeds. Take one whole, bend one, mix two, or build a manner of your own from the parts at the end of this file. The tests are whether the board suits the talk, whether it helps the room follow it, and whether this talk looks different from the last one. If the speaker says how they want it ("keep this one formal", "make it fun", "like a blueprint", "more pictures"), at the start or halfway through, that is the brief from then on.
 
 The colour names (`gold coral sky mint pink violet amber white red blue green orange teal lime grey`) work in every look and mean that look's own version: `white` is always the look's ink (black marker on a whiteboard, sepia in the storybook), `gold` its accent.
 
@@ -110,7 +110,25 @@ A plain black screen and a few thin bright pens, nothing else: no frame, no furn
 
 *Materials:* wash is highlighter; pencil is grey; hatching is medium; glow is strong.
 
-## Beyond the ten: mixing, bending, inventing
+## Porcelain
+
+Cobalt brush lines and copper highlights on a pale glaze. A slim rim and painted sprigs leave the center open. The serif heading and careful lettering work with a detailed illustration or a sequence of comparisons. Try a transparent wash in a section drawing and keep a familiar blue shape as the diagram changes.
+
+## Cutout
+
+Paper figures stand in relief against deep plum. Warm yellow titles, rounded lettering and opaque color let a recognizable silhouette carry a little story. Separate the people, scenery and moving pieces into named groups. They can cross, disappear behind each other, react, or become the parts of a diagram.
+
+## Transit
+
+A warm yellow sign with dark type, precise strokes and contrasting line colors. Follow a journey, find the bottleneck, or show two ways to reach the same outcome. One continuous line can lead the eye through a complicated system. A large number or a single quiet comparison works here too.
+
+## Reef
+
+Light passes through translucent color in dark water. Try the mint and coral inks for two interacting populations, a slow current, or the growth of a network. A few small parts reacting in succession can reveal a wave that no individual could make.
+
+Every surface can borrow from the others. Keep the board, mix in another palette, use a hex color in the artwork, or work with different materials in the same scene. A porcelain diagram might take a watercolor sky with `fill="water:sky"`, a fine `stroke="nib:blue"` and a single copper mark.
+
+## Beyond the fourteen: mixing, bending, inventing
 
 All of these work in any look.
 

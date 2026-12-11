@@ -5,6 +5,10 @@
   'use strict';
   const NS = 'http://www.w3.org/2000/svg';
   const PAL = {
+    cutout: { gold: '#ffcf63', coral: '#ff947c', sky: '#8ddafa', mint: '#91dfb2', pink: '#ffb3cc', violet: '#c9b3ff', amber: '#ffbf68', white: '#fff1d8', red: '#ff8480', blue: '#aabefe', green: '#b9df80', orange: '#ffa36d', teal: '#7adcd0', lime: '#d0e476', grey: '#c9b7cc' },
+    transit: { gold: '#704908', coral: '#a22221', sky: '#084875', mint: '#085b46', pink: '#852053', violet: '#552881', amber: '#803600', white: '#17242a', red: '#93221c', blue: '#212f75', green: '#1c532e', orange: '#88370c', teal: '#005455', lime: '#465118', grey: '#4e4841' },
+    reef: { gold: '#ffd285', coral: '#ffa884', sky: '#72daff', mint: '#6dffcb', pink: '#ffaddf', violet: '#c4aeff', amber: '#ffbc69', white: '#e5fffa', red: '#ffa0ad', blue: '#93bcff', green: '#91e8a1', orange: '#ffa875', teal: '#4ee1d6', lime: '#c1f389', grey: '#a0c6ce' },
+    porcelain: { gold: '#9e501e', coral: '#aa4130', sky: '#176292', mint: '#17715d', pink: '#9d3a62', violet: '#604891', amber: '#885b11', white: '#173d72', red: '#992f3e', blue: '#174c99', green: '#357046', orange: '#a54815', teal: '#086b79', lime: '#586d21', grey: '#50677b' },
     night: { gold: '#ffd98a', coral: '#ff8a6b', sky: '#8ec9ff', mint: '#8be8b0', pink: '#ff9fd0', violet: '#c4a6ff', amber: '#ffb347', white: '#f4f1ea', red: '#ff6b6b', blue: '#6aa8ff', green: '#9be07f', orange: '#ff9a5a', teal: '#5fd9cf', lime: '#cdea6a', grey: '#9aa3ad' },
     chalk: { gold: '#ffe27a', coral: '#ff9d8a', sky: '#9fd4ff', mint: '#a8ecc0', pink: '#ffb3d9', violet: '#cdb8ff', amber: '#ffc46b', white: '#f5f2e8', red: '#ff8f85', blue: '#8fbfff', green: '#b5ea96', orange: '#ffb074', teal: '#93e6dc', lime: '#e0f089', grey: '#aebfb5' },
     blueprint: { gold: '#ffd978', coral: '#ff9d8f', sky: '#bfe3ff', mint: '#c8f3e6', pink: '#ffb3c8', violet: '#cfd0ff', amber: '#ffc661', white: '#f2f7ff', red: '#ff8a8a', blue: '#9cc7ff', green: '#c9efc4', orange: '#ffb37a', teal: '#a8ecf0', lime: '#e8f2b0', grey: '#8fb0dc' },
@@ -33,13 +37,17 @@
     kraft: { w: 1.7, glow: 0, jit: 1.5, op: .97, title: 'type', under: 'zigzag', tcol: 'white', ucol: 'gold', cycle: ['gold', 'sky', 'coral', 'mint', 'pink', 'white', 'orange'] },
     lecture: { w: .66, glow: 0, jit: .2, title: 'type', tcol: 'white', cycle: ['red', 'blue', 'gold', 'green', 'white', 'teal'] },
     tablet: { w: .8, glow: 0, jit: .75, title: 'type', under: 'single', tcol: 'white', hand: 'live', cycle: ['gold', 'sky', 'pink', 'mint', 'orange', 'violet', 'white', 'red'] },
+    porcelain: { w: .91, glow: 0, jit: .56, op: .96, title: 'type', tcol: 'white', cycle: ['blue', 'gold', 'teal', 'white', 'coral', 'sky', 'violet'] },
+    cutout: { w: 1.22, glow: 0, jit: .65, op: .99, title: 'type', tcol: 'gold', cycle: ['gold', 'teal', 'coral', 'white', 'violet', 'mint', 'pink'] },
+    transit: { w: 1.05, glow: 0, jit: .05, cap: 'butt', title: 'type', tcol: 'white', cycle: ['white', 'red', 'teal', 'blue', 'pink', 'violet', 'green'] },
+    reef: { w: 1.03, glow: .66, jit: .65, title: 'type', tcol: 'mint', cycle: ['mint', 'sky', 'coral', 'white', 'violet', 'gold', 'teal', 'pink'] },
   };   /* hand: 'live' is a look that writes and draws at a real hand's pace with the pen point showing (a teacher's drawing tablet, a whiteboard video); any look can be asked to, on the look op */
   const LOOKS = Object.keys(LK), GLOW = {}; for (const k of LOOKS) GLOW[k] = LK[k].glow;
   const FONTS = { print: "'Coming Soon', cursive", round: "'Gaegu', cursive", soft: "'Handlee', cursive", draft: "'Architects Daughter', cursive", script: "'Dancing Script', cursive", type: "'Lora', Georgia, serif" };
   const handF = () => 'hand-' + theme;
   let NOW = PAL.night;   /* the box of colours in use: the look's own, or one leaning toward another look's (setTheme) */
   const col = name => (NOW[name] || NOW.white);
-  const DARK = { night: 1, chalk: 1, blueprint: 1, neon: 1, kraft: 1, tablet: 1 };
+  const DARK = { cutout: 1, reef: 1, night: 1, chalk: 1, blueprint: 1, neon: 1, kraft: 1, tablet: 1 };
   const TEMPO = (() => { try { const v = +new URLSearchParams(location.search).get('tempo'); return v > 0 ? v : 1.25; } catch (e) { return 1.25; } })();   /* 9 Dec: the whole pen a quarter slower (1.5 on the first pass, 1.25 after its test), so drawing has presence and the room can follow it being made (his ask); ?tempo=1 is the old speed */
   const pace = () => (B.paceOp || 1) * (B.hand ? 2.3 : 1) * TEMPO * (B.fast ? .45 : 1);   /* how slowly the pen goes: 1 is brisk; a live hand takes its time; one thing can ask for "pace": "slow" or "quick" */
   /* the pen point: a bright dot that rides the end of the line as it is drawn. Off unless a look asks for it ("point": true): his word was that the ink arriving as if someone were really writing is enough, and a pen on top "will probably just make it look kind of overcomplicated" */
@@ -146,17 +154,39 @@
     const g = sv('g', { class: 'shape' }, th.g), r = rng(th.id + ':' + k + ':' + (sh.s || '')), p = Array.isArray(sh.p) ? sh.p.map(v => num(v, 0)) : [], c = col(sh.c || sh.color || th.color || 'white'), w = [.35, .55, .8, 1.15][clamp(num(sh.w, 2), 0, 3)], j = .9, dash = sh.dash ? '1.6 1.5' : null;
     if (sh.id) { g.dataset.sid = str(sh.id, 24); const old = th.shapes[g.dataset.sid]; if (old && old !== g && old.isConnected) { const h0 = old._w || old; h0.classList.add('gone'); setTimeout(() => h0.remove(), quick ? 0 : 450); } th.shapes[g.dataset.sid] = g; }
     if (sh.s === 'line' || sh.s === 'arrow' || ((sh.s === 'curve' || sh.s === 'poly') && !sh.close && !sh.fill)) g.dataset.thin = 1;   /* a line is not in the way of anything; a closed shape or a word is */
+    // An empty frame can receive text in a later stroke. Keep its intended
+    // interior separate from the irregular bounding box of its hand-drawn edges.
+    if ((sh.s === 'rect' || sh.s === 'box') && p.length >= 4 && !sh.label && !sh.t) g._interior = p;
     const FS = [2.6, 3.4, 4.4, 6], wrapT = (t, max) => { const out = []; let cur = ''; for (const wd of str(t, 300).split(/\s+/)) { if ((cur + ' ' + wd).trim().length > max && cur) { out.push(cur); cur = wd; } else cur = (cur + ' ' + wd).trim(); } if (cur) out.push(cur); return out.slice(0, 8); };
     const S = (d, o) => stroke(g, d, c, w, Object.assign({ dash }, o || {}));
     const fill = (d) => { if (!sh.fill) return; if (sh.fill === 'solid') { const fo = clamp(num(sh.fill_opacity, .18), .05, .9), f = sv('path', { d, fill: c, opacity: fo, stroke: 'none', class: 'fl' }, g); if (!quick) { f.style.opacity = 0; f.style.setProperty('--o', fo); f.style.animation = 'fadein 500ms ' + penTake(120) + 'ms forwards'; } return; }
       const id = 'cp' + (++B.nAuto), cp = sv('clipPath', { id }, g); sv('path', { d }, cp); const hg = sv('g', { 'clip-path': 'url(#' + id + ')' }, g), bb = g.getBBox ? g.getBBox() : { x: 0, y: 0, width: 100, height: 60 }, step = 2.4; for (let t = -bb.height; t < bb.width; t += step) stroke(hg, wline(bb.x + t, bb.y + bb.height, bb.x + t + bb.height, bb.y, r, .5), c, w * .5, { opacity: .5, noglow: true, speed: 3 }); };
     const txt = (x, y, t, size, anchor) => { const fs = [2.6, 3.4, 4.4, 6][clamp(Math.round(num(size, 1)), 0, 3)]; t = str(t, 60); anchor = anchor || 'middle';
       { const wd = t.length * fs * .5, W = th.box[0], H = th.box[1]; let a = anchor === 'start' ? x : anchor === 'end' ? x - wd : x - wd / 2; const a0 = a; a = clamp(a, .5, Math.max(.5, W - wd - .5)); x += a - a0; y = clamp(y, fs * .9, H - .4);
-        th.lb = th.lb || []; const hit = yy => th.lb.some(q => a < q[1] + .8 && a + wd > q[0] - .8 && yy - fs * .85 < q[3] && yy + fs * .2 > q[2]); if (hit(y)) for (const dy of [1.05, -1.05, 2.1, -2.1, 3.15]) { const yy = y + dy * fs; if (yy > fs * .9 && yy < H - .2 && !hit(yy)) { y = yy; break; } } th.lb.push([a, a + wd, y - fs * .85, y + fs * .2]); }
+        // A replacement can reuse the space released by an erased label immediately.
+        th.lb = (th.lb || []).filter(q => th.g.contains(q[4]) && !q[4].closest('.gone'));
+        const hit = yy => th.lb.some(q => a < q[1] + .8 && a + wd > q[0] - .8 && yy - fs * .85 < q[3] && yy + fs * .2 > q[2]); if (hit(y)) for (const dy of [1.05, -1.05, 2.1, -2.1, 3.15]) { const yy = y + dy * fs; if (yy > fs * .9 && yy < H - .2 && !hit(yy)) { y = yy; break; } } th.lb.push([a, a + wd, y - fs * .85, y + fs * .2, g]); }
       const e = sv('text', { x: f1(x), y: f1(y), fill: c, 'font-size': fs, 'text-anchor': anchor, class: 'lbl', stroke: 'var(--bg)', 'stroke-width': f1(fs * .28), 'paint-order': 'stroke', 'stroke-linejoin': 'round', transform: 'rotate(' + ((r() - .5) * 3).toFixed(1) + ' ' + f1(x) + ' ' + f1(y) + ')' }, g); e.textContent = t; if (!quick) { e.style.opacity = 0; e.style.setProperty('--o', 1); e.style.animation = 'fadein 380ms ' + penTake(260) + 'ms forwards'; } return e; };
     /* things that keep moving once drawn: beads along a line (flow), a pulse (beat), a turn (spin), a sway */
-    const flowOn = d => { if (!sh.flow || !d) return; const n = clamp(sh.flow === true ? 3 : num(sh.flow, 3), 1, 8), reps = sh.loop ? 'indefinite' : String(clamp(Math.round(num(sh.times, 3)), 1, 12)), tmp = sv('path', { d }, g); let len = 60; try { len = tmp.getTotalLength() || 60; } catch (e) {} tmp.remove(); const dur = clamp(len / (9 * clamp(num(sh.speed, 1), .2, 5)), 1.2, 14), t0 = quick ? 0 : (B.penAt - now()) / 1000 + .2;
-      for (let i = 0; i < n; i++) { const dot = sv('circle', { r: f1(Math.max(.55, w * 1.15)), fill: sh.flowc ? col(sh.flowc) : c, class: 'bead', opacity: 0 }, g); const am = sv('animateMotion', { dur: dur.toFixed(2) + 's', repeatCount: reps, path: d, begin: (Math.max(0, t0) + i * dur / n).toFixed(2) + 's', calcMode: 'linear' }, dot); sv('set', { attributeName: 'opacity', to: .95, begin: (Math.max(0, t0) + i * dur / n).toFixed(2) + 's' }, dot); try { am.beginElementAt && 0; } catch (e) {} } };
+    const flowOn = d => {
+      if (!sh.flow || !d) return;
+      const n = clamp(Math.round(num(sh.flow, 3)), 1, 8);
+      const reps = sh.loop ? 'indefinite' : clamp(Math.round(num(sh.times, 3)), 1, 12);
+      const tmp = sv('path', { d }, g);
+      let len = 60;
+      try { len = tmp.getTotalLength() || len; } catch (e) {}
+      tmp.remove();
+      const dur = +clamp(num(sh.dur, len / (9 * clamp(num(sh.speed, 1), .2, 5))), 1.2, 14).toFixed(2);
+      // A later layer begins on this SVG's clock. Otherwise its motion may already
+      // be over, leaving a stray bead at the upper left for the rest of the talk.
+      const start = th.svg.getCurrentTime() + (quick ? 0 : Math.max(0, B.penAt - now()) / 1000 + .2);
+      for (let i = 0; i < n; i++) {
+        const dot = sv('circle', { r: f1(Math.max(.55, w * 1.15)), fill: sh.flowc ? col(sh.flowc) : c, class: 'bead', opacity: 0 }, g);
+        const begin = (start + i * dur / n).toFixed(3) + 's';
+        sv('animateMotion', { dur: dur + 's', repeatCount: reps, path: d, begin, calcMode: 'linear' }, dot);
+        sv('set', { attributeName: 'opacity', to: .95, begin, dur: sh.loop ? 'indefinite' : (dur * reps).toFixed(3) + 's' }, dot);
+      }
+    };
     const alive = () => { if (Array.isArray(sh.go)) { /* it travels: [dx, dy] from where it was drawn, once, or there and back for ever with "loop" */ const sec = clamp(num(sh.dur, 3), .2, 120); g.style.setProperty('--gx', num(sh.go[0], 0) + 'px'); g.style.setProperty('--gy', num(sh.go[1], 0) + 'px'); g.style.animation = 'sk-go ' + sec + 's ease-in-out ' + (quick ? 0 : Math.max(0, B.penAt - now()) + 300) + 'ms ' + (sh.loop ? 'infinite alternate' : '1 forwards'); return; }
       const how = sh.beat ? 'beat' : sh.spin ? 'spin' : sh.sway ? 'sway' : sh.bob ? 'bob' : null; if (!how) return; const v = sh[how], sec = clamp(typeof v === 'number' ? v : { beat: .95, spin: 9, sway: 3.2, bob: 2.6 }[how], .25, 60); g.style.transformBox = 'fill-box'; g.style.transformOrigin = how === 'sway' ? '50% 100%' : 'center'; if (sh.loop) g.dataset.asked = '1'; g.style.animation = 'sk-' + how + ' ' + sec + 's ' + (how === 'spin' ? 'linear' : 'ease-in-out') + ' ' + (quick ? 0 : Math.max(0, B.penAt - now()) + 300) + 'ms ' + (sh.loop ? 'infinite' : clamp(Math.round(num(sh.times, how === 'spin' ? 1 : 3)), 1, 12)); };   /* a beat, a turn, a sway plays a few times and rests; "loop": true keeps it going while it is being talked about */
     const mid = (x1, y1, x2, y2) => { if (sh.label) { const L = Math.hypot(x2 - x1, y2 - y1) || 1; txt((x1 + x2) / 2 + (-(y2 - y1) / L) * -3.2, (y1 + y2) / 2 + ((x2 - x1) / L) * -3.2 + 1, sh.label, sh.size); } };
@@ -295,7 +325,7 @@
       s.holds = holdsOf(old).filter(h => h.by && h.by !== B.by); }   /* and the room it held is held here */
     requestAnimationFrame(() => s.el.classList.remove('in')); return s;
   }
-  function showSlide(i, live) { i = clamp(i, 0, B.slides.length - 1); B.slides.forEach((s, k) => { s.el.classList.toggle('cur', k === i); s.el.classList.toggle('past', k < i); s.el.classList.toggle('next', k > i); }); B.view = i; if (live) B.cur = i; }
+  function showSlide(i, live) { i = clamp(i, 0, B.slides.length - 1); if (live && i !== B.cur) endDetail(B.slides[B.cur]); B.slides.forEach((s, k) => { s.el.classList.toggle('cur', k === i); s.el.classList.toggle('past', k < i); s.el.classList.toggle('next', k > i); }); B.view = i; if (live) { B.cur = i; if (B.slides[i]) wakeSlide(B.slides[i]); } }
   const curS = () => B.slides[B.cur] || slideNew({});
   /* a heading, set the way the look sets one: the pen's joined-up script, or the look's own heading face, with what that look draws beneath it */
   function titleSet(s, text, c) {
@@ -361,6 +391,7 @@
       default: return;
     }
     s.things[id] = th; const pic = o.kind === 'art' && o.on && s.things[str(o.on, 24)], onPic = !!(pic && pic.kind === 'image' && pic.free); if (onPic) { th.onPic = pic.id; th.over = true; th.el.classList.add('ovl'); th.el._th = th; picLay(pic).appendChild(th.el); } const fr = !onPic && s.free && o.kind !== 'cite' && !(o.in && s.things[o.in] && s.things[o.in].kind === 'group'); if (fr) { th.free = true; s.canvas.appendChild(th.el); setSize(th, o); } else if (!onPic) place(s, th, o); tidyRows(s); fill(s, th, o, true); if (fr && (o.kind === 'big' || o.kind === 'formula') && num(o.w, 0) && typeof o.size !== 'number' && !SIZES[o.size]) setSize(th, { w: o.w });   /* the width a big number is given is measured again once its words are in: measured empty, it was never made to fit and wrote across its neighbour */ if (fr) settle(s, th, o); th.born = Date.now(); if (fr && o.kind === 'big') [300, 900, 2600, 6000].forEach(ms => setTimeout(() => clearOf(s, th), ms)); if (onPic) ovMap(th);
+    if (o.op === 'add' && num(o.life, 0) > 0) expireNote(s, th, o);
     if (!quick) { th.el.classList.add('arrive'); setTimeout(() => th.el.classList.remove('arrive'), 600); }
     changed();
   }
@@ -380,7 +411,7 @@
       case 'sketch': if (has('caption')) write(th.cap, o.caption, { per: 16 }); if (Array.isArray(o.shapes)) { ensureSketch(th); for (const sh of o.shapes.slice(0, 60)) shape(th, sh, th.nsh++); } break;
       case 'chart': { let redraw = first; for (const k of ['type', 'labels', 'values', 'series', 'points', 'unit', 'ymax', 'ymin', 'highlight', 'colors', 'xlabel', 'ylabel']) if (has(k)) { th.data[k] = o[k]; redraw = true; } if (has('color')) th.data.color = o.color; if (redraw) chart(th); if (has('title') || has('caption')) write(th.cap, has('title') ? o.title : o.caption, { per: 16 }); if (has('source')) write(th.src, str(o.source, 120), { per: 10 }); break; }
       case 'steps': case 'timeline': case 'cycle': if (Array.isArray(o.items)) chain(s, th, o.items.slice(0, 8), o); if (th.kind === 'cycle' && has('center')) { let c = th.body.querySelector('.hub'); if (!c) c = el('div', 'txt hub', th.body); write(c, str(o.center, 40), {}); } break;
-      case 'image': if (has('ratio') && th.free) th.frame.style.aspectRatio = clamp(num(o.ratio, 1.4), .4, 3); if (has('src') && /^(pic|ref)\//.test(o.src)) { const img = new Image(); img.onload = () => { th.body.classList.remove('finding'); for (const c of Array.from(th.frame.childNodes)) if (c !== th.lay) c.remove(); const cr = Array.isArray(o.crop) && o.crop.length === 4 ? o.crop.map(v => clamp(num(v, 0), 0, 1)) : null; if (cr && cr[2] > .01 && cr[3] > .01) { /* a region of a page lifted out: the picture is set inside a window onto it */ const cut = el('div', 'cut', th.frame); cut.style.cssText = 'position:relative;overflow:hidden;width:100%;height:100%'; img.style.cssText = 'position:absolute;max-width:none;object-fit:fill;width:' + (100 / cr[2]).toFixed(3) + '%;height:' + (100 / cr[3]).toFixed(3) + '%;left:' + (-100 * cr[0] / cr[2]).toFixed(3) + '%;top:' + (-100 * cr[1] / cr[3]).toFixed(3) + '%'; cut.appendChild(img); } else if (th.free) { const cut = el('div', 'cut whole', th.frame); cut.style.cssText = 'position:relative;overflow:hidden;width:100%;height:100%'; cut.appendChild(img); } else th.frame.appendChild(img); if (th.free) picWin(th, img, cr, has('ratio')); th.body.classList.toggle('framed', !!o.framed); th.el.style.setProperty('--tilt', ((rng(th.id)() - .5) * 3.4).toFixed(2) + 'deg'); changed(); }; img.alt = ''; img.src = o.src; if (has('credit')) th.credit.textContent = str(o.credit, 80); } if (has('caption')) write(th.cap, o.caption, { per: 16 }); break;
+      case 'image': if (has('ratio') && th.free) th.frame.style.aspectRatio = clamp(num(o.ratio, 1.4), .4, 3); if (has('src') && /^(pic|ref)\//.test(o.src)) { const img = new Image(); img.onload = () => { th.body.classList.remove('finding'); for (const c of Array.from(th.frame.childNodes)) if (c !== th.lay) c.remove(); const cr = Array.isArray(o.crop) && o.crop.length === 4 ? o.crop.map(v => clamp(num(v, 0), 0, 1)) : null; if (cr && cr[2] > .01 && cr[3] > .01) { /* a region of a page lifted out: the picture is set inside a window onto it */ const cut = el('div', 'cut', th.frame); cut.style.cssText = 'position:relative;overflow:hidden;width:100%;height:100%'; img.style.cssText = 'position:absolute;max-width:none;object-fit:fill;width:' + (100 / cr[2]).toFixed(3) + '%;height:' + (100 / cr[3]).toFixed(3) + '%;left:' + (-100 * cr[0] / cr[2]).toFixed(3) + '%;top:' + (-100 * cr[1] / cr[3]).toFixed(3) + '%'; cut.appendChild(img); } else if (th.free) { const cut = el('div', 'cut whole', th.frame); cut.style.cssText = 'position:relative;overflow:hidden;width:100%;height:100%'; cut.appendChild(img); } else th.frame.appendChild(img); if (th.free) picWin(th, img, cr, has('ratio')); th.body.classList.toggle('framed', !!o.framed); th.el.style.setProperty('--tilt', ((rng(th.id)() - .5) * 3.4).toFixed(2) + 'deg'); changed(); }; img.alt = ''; img.src = o.src; } if (has('byline') || has('credit') || has('src')) th.credit.textContent = str(has('byline') ? o.byline : o.credit, 80); if (has('caption')) write(th.cap, o.caption, { per: 16 }); break;
     }
   }
   function rewrite(s, th, node, text, o) {   // new words for a thing that already has some: the old are rubbed out, or (keep_old) struck through and left beside the new
@@ -410,12 +441,31 @@
   function swap(s, th, o) {   // a placeholder becomes the real thing, in the same place
     const mark = document.createComment(''); th.el.parentNode.insertBefore(mark, th.el); th.el.remove(); delete s.things[th.id]; add(Object.assign({}, o, { op: 'add', id: th.id })); const n = s.things[th.id]; if (n && mark.parentNode) mark.parentNode.insertBefore(n.el, mark); mark.remove(); changed();
   }
-  function erase(id) {
-    const s = curS(), f = find(s, id); if (!f) { const l = s.links.find(q => q.id === id); if (l) { l.g.classList.add('gone'); setTimeout(() => l.g.remove(), 400); s.links = s.links.filter(q => q !== l); } return; }
+  // A temporary note belongs to this object, even if the audience turns
+  // the page or the author reuses its name before the fade finishes.
+  function expireNote(slide, th, op) {
+    const id = th.id, leave = ['fade', 'peel', 'slide', 'rub', 'sink'].includes(op.leave) ? op.leave : op.card ? 'peel' : 'fade';
+    const owner = () => B.slides[slide.n - 1] === slide && (slide.things[id] === th ? slide : B.slides.find(s => s.things[id] === th));
+    setTimeout(() => {
+      const s = owner();
+      if (!s) return;
+      if (leave === 'rub') { erase(id, s); return; }
+      th.el.classList.add('leave-' + leave);
+      setTimeout(() => {
+        const current = owner();
+        if (!current) return;
+        const was = quick;
+        quick = true;
+        try { erase(id, current); } finally { quick = was; }
+      }, leave === 'sink' ? 1650 : 950);
+    }, clamp(num(op.life, 6), 1, 120) * 1000);
+  }
+  function erase(id, s = curS()) {
+    const f = find(s, id); if (!f) { const l = s.links.find(q => q.id === id); if (l) { l.g.classList.add('gone'); setTimeout(() => l.g.remove(), 400); s.links = s.links.filter(q => q !== l); } return; }
     if (f.shape) { const sh = f.shape, was = m => (m.on && find(s, m.on) && find(s, m.on).shape === sh) || (m.from && [m.from, m.to].some(q => { const g = find(s, q); return g && g.shape === sh; })); for (const m of s.marks.filter(was).concat(s.links.filter(was))) { m.g.classList.add('gone'); const g = m.g; setTimeout(() => g.remove(), 400); } s.marks = s.marks.filter(m => !was(m)); s.links = s.links.filter(m => !was(m));
       const host = sh._w || sh; host.classList.add('gone'); setTimeout(() => host.remove(), quick ? 0 : 450); delete f.of.shapes[f.pn]; return; }
     const th = f, e = th.el; if (th.free && th.x !== undefined && id !== 'board') { inkGo(s, [th.x, th.y].concat(sizeU(s, th))); if (th.tucked) setTimeout(() => shelve(s), 0); } delete s.things[id]; for (const k in s.things) if (e.contains(s.things[k].el)) delete s.things[k];
-    const gone = m => (m.on && !s.things[m.on] && !m.el) || (m.el && e.contains(m.el)) || (m.a && (e.contains(m.a) || e.contains(m.b))) || (m.from && (!find(s, m.from) || !find(s, m.to)));
+    const gone = m => (m.on && !find(s, m.on) && !m.el) || (m.el && e.contains(m.el)) || (m.a && (e.contains(m.a) || e.contains(m.b))) || (m.from && (!find(s, m.from) || !find(s, m.to)));
     for (const m of s.marks.filter(gone).concat(s.links.filter(gone))) { m.g.classList.add('gone'); setTimeout(() => m.g.remove(), 400); } s.marks = s.marks.filter(m => !gone(m)); s.links = s.links.filter(m => !gone(m));
     if (s.lastT === th) s.lastT = null;
     if (quick) { e.remove(); tidyRows(s); changed(); return; }
@@ -435,10 +485,20 @@
   const here = (s, th, any) => { if (!th || !th.free || th.x === undefined || th.id === 'board') return true; const z = sizeU(s, th); return any ? th.x < BW && th.y < BH && th.x + z[0] > 0 && th.y + z[1] > 0 : th.x + z[0] / 2 >= 0 && th.x + z[0] / 2 <= BW && th.y + z[1] / 2 >= 0 && th.y + z[1] / 2 <= BH; };   /* in the frame the room sees: its middle (or, with any, a part of it) */
   const gbox = g => { const q = g.getBBox(), d = g._d || [0, 0]; return { x: q.x + d[0], y: q.y + d[1], width: q.width, height: q.height, d }; };   /* a stroke on the board, where it now stands after the view has moved */
   const holdsOf = s => (s.holds = (s.holds || []).filter(h => h.until > now() && !(h.by && s.things[h.took])));
-  function obstacles(s, but, ink) { const out = []; for (const k in s.things) { const t = s.things[k]; if (t === but || !t.free || t.over || !here(s, t, true) || (but && t.lab && t.lab.of === but.id)) continue; const z = sizeU(s, t); out.push([t.x, t.y, z[0], z[1], k]); }
+  function obstacles(s, but, ink, label) { const out = []; for (const k in s.things) { const t = s.things[k]; if (t === but || !t.free || t.over || !here(s, t, true) || (but && t.lab && t.lab.of === but.id)) continue; const z = sizeU(s, t); out.push([t.x, t.y, z[0], z[1], k]); }
     for (const h of holdsOf(s)) if (h.by !== B.by || !but) out.push(h.box.concat('room held for ' + (h.what || 'a picture')));
     if (s.title) { const c = s.canvas.getBoundingClientRect(), r = (LK[theme].title === 'type' ? s.head : s.ttl).getBoundingClientRect(); if (c.width && r.width) out.push([(r.left - c.left) / c.width * BW, (r.top - c.top) / c.height * BH, r.width / c.width * BW, r.height / c.height * BH + 1, 'the title']); }
-    const b = ink && s.things.board; if (b && b.g) for (const g of b.g.children) { if (g.dataset.thin || g.classList.contains('gone')) continue; let q; try { q = gbox(g); } catch (e) { continue; } if (q.x > BW || q.y > BH || q.x + q.width < 0 || q.y + q.height < 0) continue; if (q.width > 2 && q.height > 2 && q.width * q.height < BW * BH * .4) out.push([q.x, q.y, q.width, q.height, g.dataset.sid || 'a stroke']); } return out; }
+    const b = ink && s.things.board; if (b && b.g) for (const g of b.g.children) { if (g.dataset.thin || g.classList.contains('gone')) continue;
+      if (label && g._interior) {
+        const [x, y, w, h] = g._interior, [dx, dy] = g._d || [0, 0];
+        const left = label[0] - x - dx, top = label[1] - y - dy;
+        const right = left + label[2], bottom = top + label[3];
+        // Only a label crossing the outline collides. The wobble of an adjacent
+        // outline must not push a label out of its own frame.
+        if (w > 0 && h > 0 && (right <= 0 || left >= w || bottom <= 0 || top >= h ||
+            (left >= 0 && top >= 0 && right <= w && bottom <= h))) continue;
+      }
+      let q; try { q = gbox(g); } catch (e) { continue; } if (q.x > BW || q.y > BH || q.x + q.width < 0 || q.y + q.height < 0) continue; if (q.width > 2 && q.height > 2 && q.width * q.height < BW * BH * .4) out.push([q.x, q.y, q.width, q.height, g.dataset.sid || 'a stroke']); } return out; }
   function spot(s, th, o, w, h) {   /* the place for a thing of this size: where it was asked for ("top right", "right of a1", [x, y]), or where the hand would naturally go next; then the nearest place clear of everything else */
     let at = o.at, near = o.near, side = o.side, want = null, ink = true;
     if (typeof at === 'string') { const m = at.trim().match(/^(right of|left of|under|below|beneath|above|over|beside|next to|near)\s+(\S+)$/i); if (m) { near = m[2]; side = { 'right of': 'right', 'left of': 'left', under: 'below', below: 'below', beneath: 'below', above: 'above', over: 'above' }[m[1].toLowerCase()] || 'right'; at = null; } }
@@ -615,7 +675,7 @@
     const p = Array.isArray(sh.p) ? sh.p.map(v => num(v, 0)) : [], k = sh.s; if (p.length < 2 || sh.over) return sh; let b, words = false;
     if (k === 'person' || k === 'figure') { const h = num(p[2], 16); b = [p[0] - h * .34, p[1] - h, h * .68, h + (sh.t ? 4.5 : 0)]; } else if (k === 'doodle') { const z = num(p[2], 8); b = [p[0] - z / 2, p[1] - z / 2, z, z]; }
     else if (k === 'text' || k === 'label') { const fs = [2.6, 3.4, 4.4, 6][clamp(Math.round(num(sh.size, 1)), 0, 3)], wd = str(sh.t, 60).length * fs * .5; b = [sh.anchor === 'start' ? p[0] : sh.anchor === 'end' ? p[0] - wd : p[0] - wd / 2, p[1] - fs * .85, wd, fs * 1.1]; words = true; } else return sh;
-    const obs = obstacles(s, null, true).filter(q => !words || !s.things[q[4]] || !BLOCKS.includes(s.things[q[4]].kind)); if (words) { const c = s.canvas.getBoundingClientRect(); if (c.width) for (const k in s.things) { const t = s.things[k]; if (k === 'board' || !t.free || !BLOCKS.includes(t.kind)) continue; for (const e of t.el.querySelectorAll('svg text, figcaption')) { const r = e.getBoundingClientRect(); if (r.width > 4 && r.height > 3 && (e.textContent || '').trim()) obs.push([(r.left - c.left) / c.width * BW, (r.top - c.top) / c.height * BH, r.width / c.width * BW, r.height / c.height * BH, 'words in ' + k]); } } }
+    const obs = obstacles(s, null, true, words ? b : null).filter(q => !words || !s.things[q[4]] || !BLOCKS.includes(s.things[q[4]].kind)); if (words) { const c = s.canvas.getBoundingClientRect(); if (c.width) for (const k in s.things) { const t = s.things[k]; if (k === 'board' || !t.free || !BLOCKS.includes(t.kind)) continue; for (const e of t.el.querySelectorAll('svg text, figcaption')) { const r = e.getBoundingClientRect(); if (r.width > 4 && r.height > 3 && (e.textContent || '').trim()) obs.push([(r.left - c.left) / c.width * BW, (r.top - c.top) / c.height * BH, r.width / c.width * BW, r.height / c.height * BH, 'words in ' + k]); } } }
     const over = (x, y) => { let ov = 0; for (const q of obs) { const ix = Math.min(x + b[2] + 1, q[0] + q[2]) - Math.max(x - 1, q[0]), iy = Math.min(y + b[3] + .6, q[1] + q[3]) - Math.max(y - .6, q[1]); if (ix > 0 && iy > 0 && ix * iy > .12 * Math.min(b[2] * b[3], q[2] * q[3])) ov += ix * iy; } return ov; }, cl = (x, y) => [clamp(x, 1, Math.max(1, BW - b[2] - 1)), clamp(y, 1, Math.max(1, BH - b[3] - 1))];
     let best = cl(b[0], b[1]), bo = over(best[0], best[1]); const tol = .001; if (bo <= tol && best[0] === b[0] && best[1] === b[1]) return sh;
     for (let rad = 2; rad <= 90 && bo > tol; rad += 2) for (let a = 0; a < 16; a++) { const an = a / 16 * Math.PI * 2, q = cl(b[0] + Math.cos(an) * rad * 1.4, b[1] + Math.sin(an) * rad), ov = over(q[0], q[1]); if (ov < bo - .01) { bo = ov; best = q; if (ov <= tol) break; } }
@@ -695,16 +755,93 @@
     const hitsLd = t => { const z = t.zU || sizeU(s, t), ix = Math.min(a[0] + a[2], t.x + z[0]) - Math.max(a[0], t.x), iy = Math.min(a[1] + a[3], t.y + z[1]) - Math.max(a[1], t.y); return ix > .8 && iy > .8; };
     for (const q of rest) { const t = q[0]; resize(s, t, { at: [t.x, t.y], ink: true }); if (BLOCKS.includes(t.kind) && op.shrink !== false && hitsLd(t)) { resize(s, t, { at: [t.x, t.y], ink: true, w: Math.max(16, (t.wU || 40) * .8) }); if (hitsLd(t) || (t.wU || 99) < 30) (s.kcSaid = s.kcSaid || []).push(t.id + ' has no room beside ' + th.id + ' at a readable size: {"op":"lead","id":["' + th.id + '","' + t.id + '"]} lays the two out side by side once, each as large as fits; or {"op":"slide"} gives the new picture a fresh board; or tuck ' + t.id); } }   /* a picture in the way moves at its own size if there is room; it is made smaller only if there is not, and then the hand is told */ if (block) shortfall(s, th, big.w, guard.map(t => t.id)); changed(); }
   function labelOwn(th, e) { const sh = th.shapes || {}, drawn = g => !!(g && g.querySelector && g.querySelector('path,line,polyline,polygon,rect,circle,ellipse')), b = th.svg && boxIn(th.svg, e); if (!b) return null; let best = null, bd = Infinity; for (const k in sh) { const g = sh[k]; if (!g || !g.isConnected || g === e || g.contains(e) || e.contains(g) || !drawn(g)) continue; const q = boxIn(th.svg, g); if (!q) continue; const d = Math.hypot(Math.max(q.x - b.x - b.width, 0, b.x - q.x - q.width), Math.max(q.y - b.y - b.height, 0, b.y - q.y - q.height)); if (d < bd) { bd = d; best = k; } } return bd < b.height * 2.5 ? best : null; }   /* the part a label names: the nearest drawn part, within a couple of its heights */
+  // A brief motion on existing ink. Add to the original transform, leave the
+  // layout and labels alone, and never replay spent gestures on a late join.
+  function motion(s, op) {
+    if (quick) return;
+    // A single gesture can ripple through named parts. The clock is shared
+    // so the timing is independent of how quickly the next words arrive.
+    const lag = (B.fast ? 0 : Math.max(0, B.penAt - now())) + seconds(op.delay);
+    if (!Array.isArray(op.parts)) return gesture(s, op, lag);
+    const parent = op.id || op.in;
+    for (const [i, q] of op.parts.slice(0, 30).entries()) {
+      const part = typeof q === 'string' ? { id: q } : q;
+      if (!part || typeof part.id !== 'string' || !part.id) continue;
+      const id = parent && parent !== 'board' && !part.id.includes('.') ? parent + '.' + part.id : part.id;
+      gesture(s, { ...op, ...part, id }, lag + i * seconds(op.stagger) + seconds(part.delay));
+    }
+  }
+  function seconds(value) { return 1000 * clamp(num(value, 0), 0, 60); }
+  function gesture(s, op, delay) {
+    const f = find(s, op.id || op.in), e = f && (f.shape || f.el);
+    if (!e || !e.isConnected || !e.animate || f === s.things.board) return;
+    // A marked spot is an invisible locator, not a moving piece of the picture.
+    if (f.shape && (!e.getBBox || e.classList.contains('spot'))) return;
+    const unit = f.shape ? 1 : (s.canvas || s.el).clientWidth / BW;
+    if (op.motion === 'hop') {
+      const height = f.shape ? e.getBBox().height : e.offsetHeight;
+      const rise = clamp(num(op.lift, 0), 0, 500) * unit || height * .26;
+      const keys = [0, 1, 0, .1, 0].map((h, i) => ({
+        transform: 'translateY(' + (-h * rise) + 'px)',
+        offset: [0, .38, .76, .88, 1][i], easing: i % 2 ? 'ease-in' : 'ease-out'
+      }));
+      return playGesture(e, op, keys, delay, .85);
+    }
+    const by = Array.isArray(op.by) ? op.by : [];
+    const delta = i => clamp(num(by[i], 0), -500, 500) * unit;
+    let frames;
+    switch (op.motion) {
+      case 'travel': frames = ['none', 'translate(' + delta(0) + 'px,' + delta(1) + 'px)', 'none']; break;
+      case 'bob': frames = ['none', 'translateY(-8%)', 'none']; break;
+      case 'pulse': frames = ['none', 'scale(1.09)', 'none']; break;
+      case 'sway': frames = ['none', 'rotate(6deg)', 'rotate(-6deg)', 'none']; break;
+      default: return;
+    }
+    // The object's position is fixed, even for shapes far from the SVG origin.
+    if (f.shape) {
+      const b = e.getBBox();
+      if (op.motion === 'bob') frames[1] = 'translateY(' + (-b.height * .08) + 'px)';
+      if ((op.motion === 'pulse' || op.motion === 'sway') && !e.style.transformOrigin) {
+        const x = b.x + b.width / 2, y = b.y + b.height * (op.motion === 'sway' ? 1 : .5);
+        frames = frames.map(t => t === 'none' ? t :
+          'translate(' + x + 'px,' + y + 'px) ' + t + ' translate(' + -x + 'px,' + -y + 'px)');
+      }
+    }
+    playGesture(e, op, frames.map(transform => ({ transform, easing: 'ease-in-out' })), delay, 1.8);
+  }
+  function playGesture(e, op, keys, delay, defaultDuration) {
+    const duration = clamp(num(op.dur, defaultDuration), .3, 12) * 1000;
+    const iterations = clamp(Math.round(num(op.times, 1)), 1, 8);
+    for (const prev of e.getAnimations()) if (prev.id === 'board-motion') prev.cancel();
+    e.animate(keys, { id: 'board-motion', duration, delay, iterations, composite: 'add' });
+  }
   function partMove(s, op) {   /* named parts glide together: each to a point ("to", the part's centre, in its drawing's own units) or by an offset ("by"), turning ("turn", degrees) and growing ("scale") about its own centre or "about" a point. Moves add up; "to" is where it ends */
-    const dur = clamp(num(op.dur, 1), .1, 30), lag = quick ? 0 : Math.max(0, B.penAt - now()) + num(op.delay, 0) * 1000, list = Array.isArray(op.parts) ? op.parts.slice(0, 30) : [{ id: op.id }], moved = new Set(), movedT = new Set(); let n = 0;
+    const start = Math.max(0, B.penAt - now()) + seconds(op.delay);
+    const list = Array.isArray(op.parts) ? op.parts.slice(0, 30) : [{ id: op.id }], moved = new Set(), movedT = new Set();
+    let n = 0, finish = 0, longest = 0;
     for (const q0 of list) { const q = typeof q0 === 'string' ? { id: q0 } : q0; if (!q || typeof q !== 'object') continue; const f = find(s, str(q.id, 40)); if (!f || !f.shape) continue; const sh = f.shape, p = Object.assign({}, op, q); moved.add(f.of); for (const t of (sh.localName === 'text' ? [sh] : sh.querySelectorAll('text'))) { t._over = !!p.over; movedT.add(t); }
       if (!sh._w) { for (const e of [sh].concat(Array.from(sh.querySelectorAll('*')))) { const an = e.style.animation; if (!an || /infinite/.test(an) || (e.getAnimations && e.getAnimations().some(q => q.playState !== 'finished'))) continue; e.style.animation = 'none'; e.style.strokeDasharray = ''; e.style.strokeDashoffset = ''; if (e.style.opacity === '0') e.style.opacity = e.style.getPropertyValue('--o') || ''; }   /* a part already drawn is held as drawn, so lifting it into its mover does not draw it again */
         const par = sh.parentNode, riders = f.of && f.of.svg && sh.localName !== 'text' ? Array.from(f.of.svg.querySelectorAll('text')).filter(t => t.parentNode === par && !t.closest('.gone') && !t._over && labelOwn(f.of, t) === f.pn) : []; const w = sv('g', { class: 'pw' }); par.insertBefore(w, sh); w.appendChild(sh); for (const t of riders) { w.appendChild(t); t._rider = 1; } sh._riders = riders; sh._w = w; w._ly = sh._ly; w._t = sh._t; sh._mv = [0, 0, 0, 1]; }   /* the labels written for this part ride with it: they move and turn with it */ const w = sh._w, m = sh._mv; let bb = null; try { bb = sh.getBBox(); } catch (e) {}
+      const dur = clamp(num(p.dur, 1), .1, 30);
+      const lag = quick ? 0 : start + n * seconds(op.stagger) + seconds(q.delay);
+      longest = Math.max(longest, dur);
+      finish = Math.max(finish, lag + dur * 1000);
+      // The permanent endpoint and any labels ride the normal mover. Only
+      // the lift is transient. Replaying a page needs just the endpoint.
+      if (w._lift) { w._lift.cancel(); w._lift = null; }
+      const rise = clamp(num(p.arc, 0), -500, 500);
+      if (!quick && rise && w.animate) {
+        w._lift = w.animate([
+          { translate: '0px 0px', easing: 'ease-out' },
+          { translate: '0px ' + (-rise) + 'px', easing: 'ease-in' },
+          { translate: '0px 0px' }
+        ], { id: 'board-arc', duration: dur * 1000, delay: lag });
+      }
       if (Array.isArray(p.to) && bb) { m[0] = num(p.to[0], 0) - bb.x - bb.width / 2; m[1] = num(p.to[1], 0) - bb.y - bb.height / 2; } else if (Array.isArray(p.by)) { m[0] += num(p.by[0], 0); m[1] += num(p.by[1], 0); }
       if (p.turn !== undefined) m[2] += num(p.turn, 0); if (p.scale !== undefined) m[3] = clamp(m[3] * num(p.scale, 1), .1, 8);
       if (Array.isArray(p.about)) { w.style.transformBox = 'view-box'; w.style.transformOrigin = num(p.about[0], 0) + 'px ' + num(p.about[1], 0) + 'px'; } else { w.style.transformBox = 'fill-box'; w.style.transformOrigin = 'center'; }
-      w.style.transition = quick ? 'none' : 'transform ' + dur + 's cubic-bezier(.45,.05,.3,1) ' + Math.round(lag) + 'ms'; w.style.transform = 'translate(' + f1(m[0]) + 'px, ' + f1(m[1]) + 'px) rotate(' + f1(m[2]) + 'deg) scale(' + m[3].toFixed(3) + ')'; for (const t of Array.from(sh.querySelectorAll('text')).concat(sh._riders || [])) { t.style.transformBox = 'fill-box'; t.style.transformOrigin = 'center'; t.style.transition = w.style.transition; const up = p.upright && m[2] ? 'rotate(' + f1(-m[2]) + 'deg) ' : ''; t.style.transform = (up + (m[3] === 1 ? '' : 'scale(' + (1 / m[3]).toFixed(3) + ')')).trim(); } for (const t of sh._riders || []) movedT.add(t); n++; }   /* the part grows; its own words stay the size they were */
-    if (n) { setTimeout(() => { for (const th of moved) if (th.svg && th.svg.isConnected) offLines(th.svg, false, movedT); for (const th of moved) settleLabels(th); changed(); }, lag + dur * 1000 + 60); B.penAt = Math.max(B.penAt, now() + (quick ? 0 : Math.min(1500, dur * 600))); } }
+      w.style.transition = quick ? 'none' : 'transform ' + dur + (rise ? 's linear ' : 's cubic-bezier(.45,.05,.3,1) ') + Math.round(lag) + 'ms'; w.style.transform = 'translate(' + f1(m[0]) + 'px, ' + f1(m[1]) + 'px) rotate(' + f1(m[2]) + 'deg) scale(' + m[3].toFixed(3) + ')'; for (const t of Array.from(sh.querySelectorAll('text')).concat(sh._riders || [])) { t.style.transformBox = 'fill-box'; t.style.transformOrigin = 'center'; t.style.transition = w.style.transition; const up = p.upright && m[2] ? 'rotate(' + f1(-m[2]) + 'deg) ' : ''; t.style.transform = (up + (m[3] === 1 ? '' : 'scale(' + (1 / m[3]).toFixed(3) + ')')).trim(); } for (const t of sh._riders || []) movedT.add(t); n++; }   /* the part grows; its own words stay the size they were */
+    if (n) { setTimeout(() => { for (const th of moved) if (th.svg && th.svg.isConnected) offLines(th.svg, false, movedT); for (const th of moved) settleLabels(th); changed(); }, (quick ? 0 : finish) + 60); B.penAt = Math.max(B.penAt, now() + (quick ? 0 : Math.min(1500, longest * 600))); } }
   function partEdit(s, op) {   /* a named part reworded ("text") or recoloured ("color") where it stands */
     const f = find(s, str(op.id, 40)); if (!f || !f.shape) return; const sh = f.shape, ts = sh.tagName === 'text' ? [sh] : Array.from(sh.querySelectorAll('text'));
     if (op.text !== undefined && ts.length) { ts[0].textContent = str(op.text, 90); for (const t of ts.slice(1)) if (op.only !== false) t.textContent = ''; }
@@ -716,11 +853,42 @@
     if (op.old === 'tuck') { delete s.things[id]; th.id = id + '_was'; th.el.dataset.id = th.id; s.things[th.id] = th; for (const m of s.marks) if (m.on === id) m.on = th.id; tuck(s, [th.id], null); } else erase(id);
     B.penAt = Math.max(B.penAt, now() + (quick ? 0 : 420)); add(Object.assign({ at, w: same && w ? w : undefined }, op, { op: 'add', id }));
     const nt = s.things[id]; if (carry && nt) { if (Object.keys(carry.defs).length) spotsSet(nt, carry.defs); for (const q of carry.ovs) if (nt.kind === 'image' && nt.free) { s.things[q.id] = q; picLay(nt).appendChild(q.el); ovMap(q); } for (const m of carry.marks) { m.sig = ''; if (m.tmpOf) m.tmpOf = nt; s.marks.push(m); } } }
-  function camera(s, op) {   /* the room's eye moves: in on one thing (or a region [x, y, w, h]), and back out to the whole board with no "to" */
-    if (!s.free) return; let b = Array.isArray(op.to) && op.to.length >= 4 ? op.to.map(v => num(v, 0)) : (op.to ? rectU(s, str(op.to, 24)) : null); const cv = s.canvas;
-    if (!b || !b[2] || !b[3]) { cv.style.transform = ''; s.zoomed = false; return; }
-    if (s.zoomed) { /* measured through the lens: undo it */ cv.classList.add('still'); const t = cv.style.transform; cv.style.transform = ''; b = Array.isArray(op.to) ? b : rectU(s, str(op.to, 24)) || b; cv.style.transform = t; void cv.offsetWidth; cv.classList.remove('still'); }
-    const k = clamp(num(op.zoom, Math.min(BW / (b[2] + 14), BH / (b[3] + 10))), 1, 4), cx = b[0] + b[2] / 2, cy = b[1] + b[3] / 2; cv.style.transform = 'translate(' + ((BW / 2 - cx * k) / BW * 100).toFixed(2) + '%, ' + ((BH / 2 - cy * k) / BH * 100).toFixed(2) + '%) scale(' + k.toFixed(3) + ')'; s.zoomed = true; }
+  // A timed detail borrows the camera. A subsequent camera, wipe or view
+  // takes ownership, so an old return cannot interrupt a new explanation.
+  function cancelDetail(s) {
+    clearTimeout(s.detailTimer);
+    s.detailTimer = null;
+  }
+  function camera(s, op) {
+    if (!s.free) return;
+    cancelDetail(s);
+    const cv = s.canvas, target = op.to;
+    // rectU already divides by the transformed canvas, including mid-glide.
+    const b = Array.isArray(target) && target.length >= 4 ? target.map(v => num(v, 0)) :
+      (target ? rectU(s, str(target, 50)) : null);
+    if (!b || (!b[2] && !b[3])) { s.detailHome = null; cv.style.transform = ''; s.zoomed = false; return; }
+    const fit = Math.min(BW / (b[2] + 14), BH / (b[3] + 10));
+    const timed = num(op.for, 0) > 0;
+    const k = clamp(num(op.zoom, timed ? Math.min(2, fit) : fit), 1, 4);
+    const offset = (pos, size, span) => {
+      const d = (0.5 - (pos + size / 2) * k / span) * 100;
+      return (timed ? clamp(d, (1 - k) * 100, 0) : d).toFixed(2);
+    };
+    const x = offset(b[0], b[2], BW), y = offset(b[1], b[3], BH);
+    const previous = s.detailHome ?? cv.style.transform;
+    cv.style.transform = 'translate(' + x + '%, ' + y + '%) scale(' + k.toFixed(3) + ')';
+    s.zoomed = true;
+    if (!timed) { s.detailHome = null; return; }
+    s.detailHome = previous;
+    s.detailTimer = setTimeout(() => endDetail(s), clamp(op.for, 1, 60) * 1000);
+  }
+  function endDetail(s) {
+    if (!s?.detailTimer) return;
+    cancelDetail(s);
+    s.canvas.style.transform = s.detailHome || '';
+    s.zoomed = !!s.detailHome;
+    s.detailHome = null;
+  }
   function shiftTo(s, to, ride) {   /* the canvas under the frame: every thing's place is kept relative to the frame the room sees, so moving the frame shifts everything the other way at once (the glide is the canvas's own transform). What "ride"s keeps its place on the screen: words written seconds ago come along into the new view */
     const o = s.off || [0, 0], dx = to[0] - o[0], dy = to[1] - o[1]; if (!dx && !dy) return; const ts = Object.values(s.things), rs = new Set((ride || []).map(v => str(v, 24)));
     for (const t of ts) { t.el.classList.add('still'); if (t.free && t.x !== undefined && t.id !== 'board' && !rs.has(t.id)) { t.x -= dx; t.y -= dy; t.el.style.left = pct(t.x, BW); t.el.style.top = pct(t.y, BH); } }
@@ -728,7 +896,7 @@
     for (const h of s.holds || []) h.box = [h.box[0] - dx, h.box[1] - dy, h.box[2], h.box[3]];
     s.off = [to[0], to[1]]; s.vk = (s.vk | 0) + 1; void s.canvas.offsetWidth; for (const t of ts) t.el.classList.remove('still'); }
   function view(s, op) {   /* the board is a broad canvas of board-sized regions, and the room sees one frame of it: the frame glides to another place (the server works out where, "to" in board units from home), or pulls back to show every region in use ("all") */
-    if (!s.free) return; const cv = s.canvas, dur = quick ? 0 : clamp(num(op.dur, 1.4), .2, 6), V = s.vT || [0, 0, 1], o = s.off || [0, 0]; s.zoomed = false;
+    if (!s.free) return; cancelDetail(s); s.detailHome = null; const cv = s.canvas, dur = quick ? 0 : clamp(num(op.dur, 1.4), .2, 6), V = s.vT || [0, 0, 1], o = s.off || [0, 0]; s.zoomed = false;
     const set = (v, glide) => { cv.style.transition = glide && dur ? 'transform ' + dur + 's cubic-bezier(.45, 0, .2, 1)' : 'none'; cv.style.transform = v[2] === 1 && !v[0] && !v[1] ? '' : 'translate(' + v[0].toFixed(2) + '%, ' + v[1].toFixed(2) + '%) scale(' + v[2].toFixed(3) + ')'; };
     if (op.go === 'all') { let x0 = 0, y0 = 0, x1 = BW, y1 = BH; for (const k in s.things) { const t = s.things[k]; if (!t.free || k === 'board' || t.x === undefined || t.el.classList.contains('gone')) continue; const z = sizeU(s, t); x0 = Math.min(x0, t.x); y0 = Math.min(y0, t.y); x1 = Math.max(x1, t.x + z[0]); y1 = Math.max(y1, t.y + z[1]); }
       const k = clamp(Math.min(BW / (x1 - x0 + 10), BH / (y1 - y0 + 7)), .18, 1), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; s.vT = k < .999 ? [(BW / 2 - cx * k) / BW * 100, (BH / 2 - cy * k) / BH * 100, k] : null; set(s.vT || [0, 0, 1], true); s.el.classList.toggle('wide', !!s.vT); changed(); return; }
@@ -752,7 +920,10 @@
       for (const e of s.canvas.querySelectorAll('svg text')) { const q = vis(e), k = q && owner(e); if (k && e.textContent.trim()) tx.push({ q, k, w: e.textContent.trim().slice(0, 24) }); }
       for (const k of ids) { const t = s.things[k]; if (t.el && ['text', 'point', 'big', 'quote', 'cite', 'formula', 'steps'].includes(t.kind)) { const q = vis(t.el); if (q) tx.push({ q, k, w: str(t.text || k, 24), whole: true }); } }
       const ov = (a, b) => { const ix = Math.min(a.right, b.right) - Math.max(a.left, b.left), iy = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top); return ix > 0 && iy > 0 ? ix * iy / Math.max(1, Math.min(a.width * a.height, b.width * b.height)) : 0; };
-      let said = 0; for (let i = 0; i < tx.length && said < 3; i++) for (let j = i + 1; j < tx.length && said < 3; j++) { const A = tx[i], Z = tx[j]; if (A.whole && Z.whole) continue; if (A.k !== Z.k && (s.things[A.k].over || s.things[Z.k].over)) continue; if (ov(A.q, Z.q) > .3) { said++; notes.push((A.k === Z.k ? 'in ' + A.k + ', the words "' + A.w + '" and "' + Z.w + '" lie on each other' : 'the words "' + A.w + '" (' + A.k + ') and "' + Z.w + '" (' + Z.k + ') lie on each other') + ': move one, or shorten it'); } }
+      let said = 0; for (let i = 0; i < tx.length && said < 3; i++) for (let j = i + 1; j < tx.length && said < 3; j++) { const A = tx[i], Z = tx[j]; // A numeral inside its own point (or another SVG child of a
+        // text box) naturally intersects its parent. Compare sibling words
+        // and independent labels, never a child with its container.
+        if ((A.whole && Z.whole) || (A.k === Z.k && (A.whole || Z.whole))) continue; if (A.k !== Z.k && (s.things[A.k].over || s.things[Z.k].over)) continue; if (ov(A.q, Z.q) > .3) { said++; notes.push((A.k === Z.k ? 'in ' + A.k + ', the words "' + A.w + '" and "' + Z.w + '" lie on each other' : 'the words "' + A.w + '" (' + A.k + ') and "' + Z.w + '" (' + Z.k + ') lie on each other') + ': move one, or shorten it'); } }
       const hq = s.title && s.ttx && vis(s.ttx); if (hq) for (const k of ids) { const t = s.things[k]; if (!t.el || t.tucked) continue; const q = vis(t.el); if (q && ov(hq, q) > .08) { notes.push(k + ' lies over the heading "' + str(s.title, 30) + '": move it down or shrink it'); break; } } }
     const crowded = ids.filter(k => s.things[k].kind === 'art' && (s.things[k].layers | 0) >= 3 && (s.things[k].stuck | 0) >= 2).map(k => [k, s.things[k].layers - 1, s.things[k].stuck]);
     const moving = [], tn = now(); for (const k in s.things) { const t = s.things[k]; if (!t.el || t.tucked || !t.el.isConnected) continue; let on = !!t.el.querySelector('animateMotion[repeatCount="indefinite"]'); if (!on) for (const an of t.el.getAnimations({ subtree: true })) { const tm = an.effect && an.effect.getTiming(); if (tm && tm.iterations === Infinity && an.playState === 'running') { on = true; break; } } if (!on) { t.loopAt = 0; continue; } t.loopAt = t.loopAt || tn; moving.push([k, Math.round((tn - t.loopAt) / 1000), Math.round((tn - Math.max(t.refAt || 0, t.bornAt || 0)) / 1000)]); }   /* [id, seconds moving, seconds since it was last referred to] */
@@ -810,10 +981,37 @@
     const a = num(parseFloat(hz !== undefined ? hz : c.getAttribute('data-hatch')), 45) * Math.PI / 180, gap = clamp(num(parseFloat(c.getAttribute('data-gap')), 6), 2, 40), cx = bb.x + bb.width / 2, cy = bb.y + bb.height / 2, R = Math.hypot(bb.width, bb.height) / 2, dx = Math.cos(a), dy = Math.sin(a), g = sv('g', { 'clip-path': 'url(#' + id + ')', class: 'hatching', stroke: c.getAttribute('data-hatch-color') ? artCol(c.getAttribute('data-hatch-color'), {}, sc) : sc, 'stroke-width': f1(Math.max(.8, gap * .16)), 'stroke-linecap': 'round', opacity: .55 }, host);
     let k = 0; for (let o = -R; o <= R && k < 90; o += gap, k++) { const px = cx - dy * o, py = cy + dx * o, j = (Math.sin(k * 12.9898) * 43758.5453 % 1) * gap * .25; sv('line', { x1: f1(px - dx * R + j), y1: f1(py - dy * R), x2: f1(px + dx * R - j), y2: f1(py + dy * R) }, g); }
     if (at) { g.style.opacity = 0; g.style.setProperty('--o', .55); g.style.animation = 'fadein 700ms ' + Math.round(at) + 'ms forwards'; } }
+  // Keep every waypoint even when translation, rotation and scale use
+  // different numbers of keys. Easing and duration still span the whole trip.
+  function artFrames(a) {
+    const move = Array.isArray(a.move) ? a.move : [];
+    const points = Array.isArray(move[0]) ? move.filter(Array.isArray) : [move];
+    if (points.length === 1) points.unshift([0, 0]);
+    const track = (values, fallback) => {
+      const keys = Array.isArray(values) ? values.map(v => num(v, fallback)) : [];
+      while (keys.length < 2) keys.push(fallback);
+      return keys;
+    };
+    const x = track(points.map(p => p[0]), 0), y = track(points.map(p => p[1]), 0);
+    const angle = track(a.rotate, 0), scale = track(a.scale, 1);
+    const offsets = new Set([0, 1]);
+    for (const keys of [x, angle, scale]) {
+      for (let i = 1; i < keys.length - 1; i++) offsets.add(i / (keys.length - 1));
+    }
+    return Array.from(offsets).sort((a, b) => a - b).map(offset => {
+      const at = keys => {
+        const index = offset * (keys.length - 1);
+        const lo = Math.floor(index), hi = Math.ceil(index);
+        return keys[lo] + (keys[hi] - keys[lo]) * (index - lo);
+      };
+      return { offset, transform: 'translate(' + at(x) + 'px, ' + at(y) + 'px) rotate(' + at(angle) + 'deg) scale(' + at(scale) + ')' };
+    });
+  }
   function artAnimate(th, o, latest) {
-    for (const a of (Array.isArray(o.animate) ? o.animate : []).slice(0, 12)) { if (!a || typeof a !== 'object') continue; const g = th.shapes[str(a.id, 24).replace(/[^\w.-]/g, '')]; if (!g || !g.isConnected) continue; let ab = Array.isArray(a.about) ? a.about : null; if (!ab) { let bb = null; try { bb = g.getBBox(); } catch (er) {} ab = bb && bb.width ? [bb.x + bb.width / 2, bb.y + bb.height / 2] : [th.vw / 2, 100]; } const dur = clamp(num(a.dur, 1.4), .1, 60) * 1000, K = f => 'translate(' + (Array.isArray(a.move) ? num(a.move[0], 0) * f : 0) + 'px, ' + (Array.isArray(a.move) ? num(a.move[1], 0) * f : 0) + 'px) rotate(' + (Array.isArray(a.rotate) ? num(a.rotate[0], 0) + (num(a.rotate[1], 0) - num(a.rotate[0], 0)) * f : 0) + 'deg) scale(' + (Array.isArray(a.scale) ? num(a.scale[0], 1) + (num(a.scale[1], 1) - num(a.scale[0], 1)) * f : 1) + ')';
+    for (const a of (Array.isArray(o.animate) ? o.animate : []).slice(0, 12)) { if (!a || typeof a !== 'object') continue; const g = th.shapes[str(a.id, 24).replace(/[^\w.-]/g, '')]; if (!g || !g.isConnected) continue; let ab = Array.isArray(a.about) ? a.about : null; if (!ab) { let bb = null; try { bb = g.getBBox(); } catch (er) {} ab = bb && bb.width ? [bb.x + bb.width / 2, bb.y + bb.height / 2] : [th.vw / 2, 100]; }
+      const dur = clamp(num(a.dur, 1.4), .1, 60) * 1000, frames = artFrames(a);
       const els = Array.isArray(a.scale) && g.querySelector(':scope > :not(text)') ? Array.from(g.children).filter(c => c.localName !== 'text') : [g], loop = a.loop === true, once = a.loop === false, n = clamp(Math.round(num(a.times, 1)), 1, 8);
-      for (const e of els) { e.style.transformBox = 'view-box'; e.style.transformOrigin = num(ab[0], 150) + 'px ' + num(ab[1], 100) + 'px'; e.classList.add('moving'); if (loop) e.dataset.asked = '1'; try { const an = e.animate([{ transform: K(0) }, { transform: K(1) }], { duration: dur, delay: quick ? 0 : latest + num(a.delay, 0) * 1000, iterations: loop ? Infinity : once ? 1 : n * 2, direction: once || (loop && !a.swing) ? 'normal' : 'alternate', fill: once ? 'both' : 'backwards', easing: a.snap ? 'cubic-bezier(.7,-0.4,.3,1.5)' : loop ? 'linear' : 'ease-in-out' }); an.onfinish = () => { e.classList.remove('moving'); if (once && th.svg && th.svg.isConnected) { settleLabels(th); changed(); } }; } catch (er) {} } } }   /* a part that went and stayed may now lie where words were: they are looked at again */   /* an animation plays once, out and back ("times" for a few), and rests; "loop": false goes and stays; "loop": true keeps going while it is talked about. It turns and grows about the part's own middle, and a growing part's own words keep their size */
+      for (const e of els) { e.style.transformBox = 'view-box'; e.style.transformOrigin = num(ab[0], 150) + 'px ' + num(ab[1], 100) + 'px'; e.classList.add('moving'); if (loop) e.dataset.asked = '1'; try { const an = e.animate(frames, { duration: dur, delay: quick ? 0 : latest + num(a.delay, 0) * 1000, iterations: loop ? Infinity : once ? 1 : n * 2, direction: once || (loop && !a.swing) ? 'normal' : 'alternate', fill: once ? 'both' : 'backwards', easing: a.snap ? 'cubic-bezier(.7,-0.4,.3,1.5)' : loop && !a.swing ? 'linear' : 'ease-in-out' }); an.onfinish = () => { e.classList.remove('moving'); if (once && th.svg && th.svg.isConnected) { settleLabels(th); changed(); } }; } catch (er) {} } } }   /* a part that went and stayed may now lie where words were: they are looked at again */   /* an animation plays once, out and back ("times" for a few), and rests; "loop": false goes and stays; "loop": true keeps going while it is talked about. It turns and grows about the part's own middle, and a growing part's own words keep their size */
 
   // ---------- a model: a thing with three dimensions, drawn in the same lines of light and turning slowly so that its depth can be seen (the main Telestrator's parts, on a board)
   const M3 = { id: () => [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], mul: (a, b) => [a[0] * b[0] + a[1] * b[3] + a[2] * b[6], a[0] * b[1] + a[1] * b[4] + a[2] * b[7], a[0] * b[2] + a[1] * b[5] + a[2] * b[8], a[3] * b[0] + a[4] * b[3] + a[5] * b[6], a[3] * b[1] + a[4] * b[4] + a[5] * b[7], a[3] * b[2] + a[4] * b[5] + a[5] * b[8], a[6] * b[0] + a[7] * b[3] + a[8] * b[6], a[6] * b[1] + a[7] * b[4] + a[8] * b[7], a[6] * b[2] + a[7] * b[5] + a[8] * b[8], a[0] * b[9] + a[1] * b[10] + a[2] * b[11] + a[9], a[3] * b[9] + a[4] * b[10] + a[5] * b[11] + a[10], a[6] * b[9] + a[7] * b[10] + a[8] * b[11] + a[11]],
@@ -898,22 +1096,48 @@
       default: return [];
     }
   }
+  function releaseSpot(m) {
+    if (!m.tmpOf || !m.tmpNm) return;
+    m.tmpOf.shapes?.[m.tmpNm]?.remove();
+    if (m.tmpOf.shapes) delete m.tmpOf.shapes[m.tmpNm];
+    if (m.tmpOf.spotDefs) delete m.tmpOf.spotDefs[m.tmpNm];
+  }
   function markAdd(s, o) {
     const how = ['underline', 'double', 'strike', 'ring', 'box', 'bracket', 'star', 'check', 'cross', 'arrow', 'highlight', 'thread', 'laser', 'scribble', 'spotlight'].includes(o.how) ? o.how : 'ring';
     const m = { on: Array.isArray(o.on) ? o.on[0] : o.on, group: Array.isArray(o.on) ? o.on.slice(0, 12) : null, el: o.el, els: o.els, how, part: o.part, auto: o.auto, id: o.id, color: o.color || (how === 'strike' || how === 'laser' ? 'red' : how === 'highlight' || how === 'scribble' ? (DARK[theme] ? 'gold' : 'amber') : 'gold'), seed: (o.on || '') + how + (++B.nAuto), g: sv('g', { class: 'mark ' + how }, s.over), sig: '', fresh: true, by: B.by, words: !!o.words, tmpOf: o.tmpOf, tmpNm: o.tmpNm, born: now(), size: o.size === undefined ? 0 : clamp(num(o.size, 1), .5, 3), stay: !!(o.stay || o.auto || ['strike', 'check', 'cross'].includes(how)) };
+    if (how === 'spotlight') {
+      // Hand off a single light. Stacking two black masks darkens both targets.
+      const prior = s.marks.find(q => q.how === 'spotlight');
+      if (prior) {
+        if (prior.aperture && !quick) {
+          m.handoff = {from: prior.aperture, at: now()};
+          m.g.style.animation = 'none';
+        }
+        releaseSpot(prior);
+        prior.g.remove();
+        s.marks = s.marks.filter(q => q !== prior);
+      }
+    }
     if (!m.stay) { m.until = now() + clamp(num(o.secs, 10), 2, 120) * 1000; const mine = s.marks.filter(q => !q.stay && q.by === m.by && q.until && q.until > now()); for (const q of mine.slice(0, Math.max(0, mine.length - 2))) q.until = Math.min(q.until, Math.max(now() + 1500, q.born + 4500)); for (const q of mine) if (q.on && q.on === m.on) q.until = Math.min(q.until, now() + 400); }   /* each mark stays its time; only a fourth of the same hand's at once ends the oldest (never before four and a half seconds), and a new mark on the same thing takes over from the old */   /* a ring is a gesture: it goes after its moment, or when the same hand marks the next thing; "stay": true keeps it ("we are here") */
     { const f = o.on && find(s, o.on), tg = f && (f.shape ? f.of : f); if ((tg && tg.kind === 'image') || (o.tmpOf && o.tmpOf.kind === 'image')) { m.pic = true; m.g.style.filter = 'drop-shadow(0 0 1.3px rgba(0,0,0,.95))'; } } s.marks.push(m); if (how === 'strike' && o.on && s.things[o.on]) s.things[o.on].el.classList.add('struck');
-    if (o.dim && m.on) { /* "dim": everything else steps back while this is pointed at (other labels in the same picture, other things on the board), and returns when the mark goes */ const f = find(s, m.on), own = f && (f.shape ? f.of : f), keep = new Set([own && own.el, f && f.shape].filter(Boolean)), els = []; for (const k in s.things) { const t = s.things[k]; if (k === 'board' || !t.el || keep.has(t.el) || t.el.classList.contains('gone') || (own && own.el && (own.el.contains(t.el) || t.el.contains(own.el)))) continue; els.push(t.el); } if (own && own.el && f.shape) for (const q of own.el.querySelectorAll('svg text, svg g[id]')) if (!q.contains(f.shape) && !f.shape.contains(q)) els.push(q); const back = (m.stay ? 6 : clamp(num(o.secs, 10), 2, 60)) * 1000; for (const e of els) { e.style.transition = 'opacity .35s ease'; e.style.opacity = '.22'; } setTimeout(() => { for (const e of els) e.style.opacity = ''; }, back); }
+    if (o.dim && m.on && how !== 'spotlight') { /* "dim": everything else steps back while this is pointed at (other labels in the same picture, other things on the board), and returns when the mark goes */ const f = find(s, m.on), own = f && (f.shape ? f.of : f), keep = new Set([own && own.el, f && f.shape].filter(Boolean)), els = []; for (const k in s.things) { const t = s.things[k]; if (k === 'board' || !t.el || keep.has(t.el) || t.el.classList.contains('gone') || (own && own.el && (own.el.contains(t.el) || t.el.contains(own.el)))) continue; els.push(t.el); } if (own && own.el && f.shape) for (const q of own.el.querySelectorAll('svg text, svg g[id]')) if (!q.contains(f.shape) && !f.shape.contains(q)) els.push(q); const back = (m.stay ? 6 : clamp(num(o.secs, 10), 2, 60)) * 1000; for (const e of els) { e.style.transition = 'opacity .35s ease'; e.style.opacity = '.22'; } setTimeout(() => { for (const e of els) e.style.opacity = ''; }, back); }
     if (how === 'laser') m.g.classList.add('laser');
     return m;
   }
   function linkAdd(s, o) { const l = { from: o.from, to: o.to, a: o.a, b: o.b, auto: o.auto, id: o.id, label: str(o.label, 40), color: o.color || 'gold', bend: o.bend, leader: o.leader, seed: 'l' + (++B.nAuto), g: sv('g', { class: 'mark link' }, s.over), sig: '', fresh: true }; { const onP = id => { const f = id && find(s, id), tg = f && (f.shape ? f.of : f); return !!(tg && (tg.kind === 'image' || tg.onPic)); }; if (onP(o.from) || onP(o.to)) l.g.style.filter = 'drop-shadow(0 0 1.3px rgba(0,0,0,.95))'; } s.links.push(l); return l; }
   function glowMark(m, b, u, host) {   /* two pointers that are light rather than ink. laser: a wide, soft, translucent glow on the place with a bright core, drifting in a slow small circle. spotlight: the rest of the board dims softly while the place stays lit */
-    const g = m.g, cx = b.x + b.w / 2, cy = b.y + b.h / 2, k = m.size || 1; while (g.firstChild) g.removeChild(g.firstChild); const c = col(m.color);
+    const g = m.g, k = m.size || 1; let cx = b.x + b.w / 2, cy = b.y + b.h / 2; while (g.firstChild) g.removeChild(g.firstChild); const c = col(m.color);
     if (m.how === 'laser') { const R = clamp(Math.max(b.w, b.h) * .42, u * .55, u * 1.7) * k, orb = sv('g', { class: 'orbit' }, g);
       sv('circle', { cx: f1(cx), cy: f1(cy), r: f1(R), fill: c, opacity: DARK[theme] ? .2 : .24, class: 'lz-soft' }, orb); sv('circle', { cx: f1(cx), cy: f1(cy), r: f1(R * .5), fill: c, opacity: .4, class: 'lz-mid' }, orb); sv('circle', { cx: f1(cx), cy: f1(cy), r: f1(R * .8), fill: 'none', stroke: c, 'stroke-width': f1(u * .07), opacity: .8, class: 'lz-ring' }, orb); sv('circle', { cx: f1(cx), cy: f1(cy), r: f1(u * .22), fill: c, stroke: '#fff', 'stroke-width': f1(u * .03), opacity: 1, class: 'lz-dot' }, orb);
       orb.style.setProperty('--orb', f1(Math.min(u * .22, R * .25)) + 'px'); }
-    else { const W = host.width, H = host.height, rx = b.w / 2 + u * 1.3 * k, ry = b.h / 2 + u * 1.0 * k;
+    else { const W = host.width, H = host.height;
+      let rx = b.w / 2 + u * 1.3 * k, ry = b.h / 2 + u * k;
+      if (m.handoff) {
+        const t = clamp((now() - m.handoff.at) / 420, 0, 1), w = t * t * (3 - 2 * t);
+        [cx, cy, rx, ry] = m.handoff.from.map((v, i) => v + ([cx, cy, rx, ry][i] - v) * w);
+        if (t >= 1) m.handoff = null;
+      }
+      m.aperture = [cx, cy, rx, ry];
       sv('path', { d: 'M0 0H' + f1(W) + 'V' + f1(H) + 'H0Z M' + f1(cx - rx) + ' ' + f1(cy) + 'A' + f1(rx) + ' ' + f1(ry) + ' 0 1 0 ' + f1(cx + rx) + ' ' + f1(cy) + 'A' + f1(rx) + ' ' + f1(ry) + ' 0 1 0 ' + f1(cx - rx) + ' ' + f1(cy) + 'Z', 'fill-rule': 'evenodd', fill: '#000', opacity: DARK[theme] ? .5 : .3, class: 'dimmer' }, g); }
     m.fresh = false; }
   function layout() {   // called every frame: redraws a mark only when the thing it belongs to has moved or changed size
@@ -922,7 +1146,7 @@
     for (const m of s.marks) {
       let b, sig;
       if (m.how === 'thread') { const ps = (m.els || []).map(e => { const r = e.getBoundingClientRect(); return [r.left - host.left + r.width / 2, r.top - host.top + r.height / 2]; }); if (ps.length < 2) continue; sig = ps.map(p => Math.round(p[0]) + ',' + Math.round(p[1])).join(' ') + theme; if (sig === m.sig) continue; m.sig = sig; redraw(m, [wline(ps[0][0] - u * .8, ps[0][1], ps[ps.length - 1][0] + u * .8, ps[ps.length - 1][1], rng(m.seed), u * .05)], u, .07); continue; }
-      b = boxOf(s, m); if (!b || !b.w) continue; sig = [b.x, b.y, b.w, b.h].map(Math.round).join(',') + theme; if (sig === m.sig) continue; m.sig = sig;
+      b = boxOf(s, m); if (!b || !b.w) continue; sig = [b.x, b.y, b.w, b.h].map(Math.round).join(',') + theme; if (sig === m.sig && !m.handoff) continue; m.sig = sig;
       if (m.how === 'laser' || m.how === 'spotlight') { glowMark(m, b, u, host); continue; }
       redraw(m, markPath(m, b, u), u, m.how === 'highlight' || m.how === 'scribble' ? m.sweep ? .42 * (m.size || m.kAuto || 1) : (b.h < u * 1.6 ? .62 : Math.min(.62, b.h / (clamp(Math.round(b.h / (u * .55)), 2, 7)) / u * 1.15)) * (m.size || m.kAuto || 1) * 1.15 : m.how === 'laser' ? .2 : m.how === 'box' || m.how === 'thread' ? .055 : .075, m.how === 'highlight' || m.how === 'scribble' ? .7 : 1); if (m.how === 'highlight' || m.how === 'scribble') m.g.setAttribute('opacity', DARK[theme] ? .58 : .5);   /* the marker's passes overlap: the group's own opacity caps them, so many passes never build into a blot over a picture */
     }
@@ -964,7 +1188,7 @@
 
   // ---------- operations
   function apply(op, by) {
-    if (!op || typeof op !== 'object') return; B.by = by || op.by || ''; B.fast = !!op.fast || (op.op === 'mark' && op.fast !== false);   /* a mark is a gesture at the moment: it never waits behind the pen */ if (op.op === 'add' && op.id && num(op.life, 0) > 0) { const lid = str(op.id, 50), ln = B.cur; const lv = ['fade', 'peel', 'slide', 'rub', 'sink'].includes(op.leave) ? op.leave : op.card ? 'peel' : 'fade'; setTimeout(() => { const th = B.cur === ln && curS().things[lid]; if (!th) return; if (lv === 'rub' || !th.el) { erase(lid); return; } th.el.classList.add('leave-' + lv); setTimeout(() => { if (curS().things[lid]) { const was = quick; quick = true; try { erase(lid); } finally { quick = was; } } }, lv === 'sink' ? 1650 : 950); }, clamp(num(op.life, 6), 1, 120) * 1000); }   /* a passing thing leaves gracefully when its time is up: it fades, a note peels away, or it slides off ("leave") */ { const sl0 = B.slides[B.cur]; if (sl0) { const ids = [op.id, op.on, op.from, op.to, op.in].concat(Array.isArray(op.ids) ? op.ids : [], Array.isArray(op.parts) ? op.parts.map(q => q && typeof q === 'object' ? q.id : q) : []); for (const v of ids) { const th = typeof v === 'string' && sl0.things[v.split('.')[0]]; if (th) th.refAt = now(); } } } const s = op.op === 'slide' || op.op === 'look' ? null : curS(); if (B.view !== B.cur && op.op !== 'show') showSlide(B.cur, true);
+    if (!op || typeof op !== 'object') return; B.by = by || op.by || ''; B.fast = !!op.fast || (op.op === 'mark' && op.fast !== false);   /* a mark is a gesture at the moment: it never waits behind the pen */ { const sl0 = B.slides[B.cur]; if (sl0) { const ids = [op.id, op.on, op.from, op.to, op.in].concat(Array.isArray(op.ids) ? op.ids : [], Array.isArray(op.parts) ? op.parts.map(q => q && typeof q === 'object' ? q.id : q) : []); for (const v of ids) { const th = typeof v === 'string' && sl0.things[v.split('.')[0]]; if (th) th.refAt = now(); } } } const s = op.op === 'slide' || op.op === 'look' ? null : curS(); if (B.view !== B.cur && op.op !== 'show') showSlide(B.cur, true);
     if (s && s.free && Array.isArray(op.frame) && op.op !== 'view') { const o = s.off || [0, 0], f = [num(op.frame[0], 0), num(op.frame[1], 0)]; if ((f[0] !== o[0] || f[1] !== o[1]) && ((op.op === 'add' && !BLOCKS.includes(op.kind)) || (op.op === 'draw' && (!op.id || op.id === 'board')))) { (s.kcSaid = s.kcSaid || []).push((op.id || 'a stroke') + ' was sent for the view before it moved; it is written in the view the room sees now'); const op2 = Object.assign({}, op); delete op2.frame; apply(op2, by); return; }   /* writing goes where the room is looking */
       if (f[0] !== o[0] || f[1] !== o[1]) { const op2 = Object.assign({}, op); delete op2.frame; shiftTo(s, f); try { apply(op2, by); } finally { shiftTo(s, o); } return; } }   /* sent before its hand had seen the view move: placed as it was meant, in the frame that hand was looking at */
     B.paceOp = op.pace === 'slow' ? 2.2 : op.pace === 'quick' ? .5 : 1; if (op.sfx && B.sound && !quick) sfx(op.sfx);
@@ -977,12 +1201,17 @@
         case 'edit': if (!s.things[op.id] && find(s, op.id)) partEdit(s, op); else edit(op); break;
         case 'hold': hold(s, op); break;
         case 'fill': edit(op); break;
-        case 'draw': { const th = s.things[op.id || op.in] || (s.free && (!(op.id || op.in) || (op.id || op.in) === 'board') ? inkOf(s) : null); if (th && th.kind === 'sketch' && th.id === 'board' && Array.isArray(op.shapes)) { const b0 = new Set(th.g ? th.g.children : []); for (const sh of op.shapes.slice(0, 40)) fill(s, th, { shapes: [sh && typeof sh === 'object' ? standClear(s, sh) : sh] }, false); if (th.g) for (const c of th.g.children) if (!b0.has(c)) c.dataset.by = B.by || ''; } else if (th && th.kind === 'sketch') fill(s, th, { shapes: op.shapes }, false); else if (th && th.kind === 'art' && op.svg) artDraw(th, op); else if (th && th.kind === 'art' && op.animate) artAnimate(th, op, quick ? 0 : Math.max(0, B.penAt - now())); changed(); break; }
+        case 'draw': {
+          if (op.motion && !op.shapes && !op.svg && !op.animate) { motion(s, op); break; }
+          const th = s.things[op.id || op.in] || (s.free && (!(op.id || op.in) || (op.id || op.in) === 'board') ? inkOf(s) : null); if (th && th.kind === 'sketch' && th.id === 'board' && Array.isArray(op.shapes)) { const b0 = new Set(th.g ? th.g.children : []); for (const sh of op.shapes.slice(0, 40)) fill(s, th, { shapes: [sh && typeof sh === 'object' ? standClear(s, sh) : sh] }, false); if (th.g) for (const c of th.g.children) if (!b0.has(c)) c.dataset.by = B.by || ''; } else if (th && th.kind === 'sketch') fill(s, th, { shapes: op.shapes }, false); else if (th && th.kind === 'art' && op.svg) artDraw(th, op); else if (th && th.kind === 'art' && op.animate) artAnimate(th, op, quick ? 0 : Math.max(0, B.penAt - now())); changed(); break; }
         case 'erase': for (const id of (op.id ? [op.id] : (Array.isArray(op.ids) ? op.ids : []))) erase(str(id, 50)); break;
         case 'mark': { if (Array.isArray(op.on)) { if (op.on.some(id => find(s, id))) markAdd(s, Object.assign({}, op, { on: op.on.filter(id => find(s, id)).map(String) })); break; } let o2 = op; const tg = s.things[str(op.on, 24)]; if (tg && Array.isArray(op.at) && op.at.length >= 2 && (tg.kind === 'image' || tg.svg)) { const nm = 'at' + (++B.nAuto); spotsSet(tg, { [nm]: [op.at[0], op.at[1], op.r !== undefined ? op.r : op.at[2] !== undefined ? op.at[2] : .03] }); o2 = Object.assign({}, op, { on: tg.id + '.' + nm, tmpOf: tg, tmpNm: nm }); } if (find(s, o2.on)) markAdd(s, o2); break; }   /* "at": [x, y] in fractions of the picture or drawing, from its top left: a ring on a place nobody named */
-        case 'fade': { const dur = clamp(num(op.dur, .6), .1, 4), to = clamp(num(op.to, 0), 0, 1), back = num(op['for'], 0); for (const id of (Array.isArray(op.ids) ? op.ids : [op.id])) { const f = find(s, str(id, 50)); const e = f && (f.shape || f.el); if (!e) continue; e.style.transition = 'opacity ' + dur + 's ease'; e.style.opacity = String(to); if (back > 0) setTimeout(() => { e.style.opacity = ''; }, back * 1000); } break; }
+        case 'fade': { const dur = clamp(num(op.dur, .6), .1, 4), to = clamp(num(op.to, 0), 0, 1), back = num(op['for'], 0); for (const id of (Array.isArray(op.ids) ? op.ids : [op.id])) { const f = find(s, str(id, 50)); const e = f && (f.shape || f.el); if (!e) continue;
+          clearTimeout(e._fadeBack);
+          e.style.transition = 'opacity ' + dur + 's ease'; e.style.opacity = String(to);
+          if (back > 0) e._fadeBack = setTimeout(() => { e.style.opacity = ''; }, back * 1000); } break; }
         case 'calm': { const f = find(s, op.id); const e = f && (f.shape || f.el); if (e) calmIn(e, !!op.soft); break; }
-        case 'unmark': for (const m of s.marks.filter(q => q.on === op.on && !q.auto && (!op.how || q.how === op.how))) { m.g.classList.add('gone'); setTimeout(() => m.g.remove(), 400); if (m.how === 'strike' && s.things[m.on]) s.things[m.on].el.classList.remove('struck'); } s.marks = s.marks.filter(q => !(q.on === op.on && !q.auto && (!op.how || q.how === op.how))); break;
+        case 'unmark': for (const m of s.marks.filter(q => q.on === op.on && !q.auto && (!op.how || q.how === op.how))) { releaseSpot(m); m.g.classList.add('gone'); setTimeout(() => m.g.remove(), 400); if (m.how === 'strike' && s.things[m.on]) s.things[m.on].el.classList.remove('struck'); } s.marks = s.marks.filter(q => !(q.on === op.on && !q.auto && (!op.how || q.how === op.how))); break;
         case 'link': if (find(s, op.from) && find(s, op.to)) linkAdd(s, op); break;
         case 'move': { const th = s.things[op.id]; if (!th && (Array.isArray(op.parts) || find(s, op.id))) { partMove(s, op); break; } if (th && th.free) { const back = th.tucked && (op.size || op.w || op.at) ? th.was || {} : null; if (back) untuck(s, th); const sc = num(op.scale, 0), o2 = back && !op.w && !op.size && !sc ? Object.assign({}, op, BLOCKS.includes(th.kind) ? { w: back.wU } : { size: back.tk }) : sc && !op.w && !op.size ? Object.assign({}, op, BLOCKS.includes(th.kind) ? { w: (th.wU || FREEW[th.kind] || 60) * sc } : { size: (th.tk || 1) * sc }) : op; if (op.turn !== undefined) th.el.style.rotate = f1(clamp(num(op.turn, 0), -180, 180)) + 'deg'; if (op.at || op.w || op.size || sc || op.turn === undefined) { if (op.at || op.w || op.size || sc) th.handT = now(); resize(s, th, o2); if (BLOCKS.includes(th.kind) && num(o2.w, 0)) shortfall(s, th, num(o2.w, 0)); } } else if (th) { place(s, th, Object.assign({ at: 'main' }, op)); tidyRows(s); changed(); } break; }
         case 'tuck': tuck(s, (op.id ? [op.id] : (Array.isArray(op.ids) ? op.ids : [])).map(v => str(v, 24)), op.to || op.at, op.drop); break;
@@ -1017,7 +1246,7 @@
     const base = sv('g', { class: 'base', opacity: .38 }); th.g.insertBefore(base, th.g.firstChild); for (const c of Array.from(src.g.children)) { const ly = c._ly !== undefined ? c._ly : (c.firstElementChild && c.firstElementChild._ly); if (ly !== 0 || c.classList.contains('gone') || c.classList.contains('leader') || c.classList.contains('base')) continue; base.appendChild(c.cloneNode(true)); }   /* the base only: the first layer's strokes and named landmarks, not later overlays, marks or words */
     for (const e of Array.from(base.querySelectorAll('text, .leader'))) e.remove(); for (const g of Array.from(base.querySelectorAll('g'))) if (!g.querySelector('path, line, polyline, polygon, rect, circle, ellipse, use, image')) g.remove();
     for (const e of base.querySelectorAll('*')) { e.style.animation = ''; e.style.strokeDasharray = ''; e.style.strokeDashoffset = ''; e.style.opacity = ''; } for (const g of base.querySelectorAll('[data-aid]')) { th.shapes = th.shapes || {}; if (!th.shapes[g.dataset.aid]) th.shapes[g.dataset.aid] = g; } }
-  function reset() { document.getElementById('slides').textContent = ''; B.slides = []; B.cur = -1; B.view = -1; B.penAt = 0; }
+  function reset() { B.slides.forEach(wakeSlide); B.slides.forEach(cancelDetail); document.getElementById('slides').textContent = ''; B.slides = []; B.cur = -1; B.view = -1; B.penAt = 0; }
   function setTheme(t, o) {   /* the look changes, and everything already on the board changes with it: each palette colour to its counterpart in the new one. "toward" and "mix" lean the colours part of the way to another look's, for a board that travels slowly from one manner to another */
     const prev = theme, was = NOW; theme = LOOKS.includes(t) ? t : 'night'; CYCLE = LK[theme].cycle; B.hand = o && ['live', 'pen', 'quick'].includes(o.hand) ? (o.hand === 'quick' ? '' : o.hand) : (o && o.toward && prev === theme ? B.hand : LK[theme].hand || ''); B.point = !!(o && o.point === true); document.body.classList.toggle('live', !!B.hand); for (const k of LOOKS) document.body.classList.toggle(k, theme === k);
     const to = o && LOOKS.includes(o.toward) && o.toward !== theme ? o.toward : null, mix = to ? clamp(num(o.mix, .3), 0, 1) : 0; B.lean = mix ? { toward: to, mix, hold: !DARK[theme] !== !DARK[to] } : null;
@@ -1028,11 +1257,48 @@
     for (const e of host.querySelectorAll('g[filter]')) e.setAttribute('filter', 'url(#' + handF() + ')'); CYCLE = LK[theme].cycle; { const q0 = quick; quick = true; for (const sl of B.slides) if (sl.title) titleSet(sl, sl.title); quick = q0; }
     for (const sl of B.slides) { for (const m of sl.marks.concat(sl.links)) m.sig = ''; } }
   requestAnimationFrame(layout);
-  function rest() {   /* the board's clock for things that would otherwise never end: a ring that has had its moment fades, and a loop rests when its thing has not been referred to for a while, or has been tucked */
-    const t = now(); for (const sl of B.slides) { const gone = sl.marks.filter(m => m.until && t > m.until); for (const m of gone) { m.g.classList.add('gone'); const g = m.g; setTimeout(() => g.remove(), 1400); if (m.tmpOf && m.tmpNm) { const sp = m.tmpOf.shapes && m.tmpOf.shapes[m.tmpNm]; if (sp) sp.remove(); if (m.tmpOf.shapes) delete m.tmpOf.shapes[m.tmpNm]; if (m.tmpOf.spotDefs) delete m.tmpOf.spotDefs[m.tmpNm]; } } if (gone.length) sl.marks = sl.marks.filter(m => !gone.includes(m));
-      for (const k in sl.things) { const th = sl.things[k]; if (!th.el || !th.el.isConnected) continue; const idle = th.tucked || sl !== B.slides[B.cur]; if (!idle) continue;
-        for (const an of th.el.getAnimations({ subtree: true })) { const tm = an.effect && an.effect.getTiming(); if (tm && tm.iterations === Infinity && !(an.effect.target && an.effect.target.closest && an.effect.target.closest('.scrib'))) { try { an.effect.updateTiming({ iterations: Math.floor(an.effect.getComputedTiming().currentIteration || 0) + 1 }); } catch (er) {} } }
-        for (const am of th.el.querySelectorAll('animateMotion[repeatCount="indefinite"]')) { const b = am.parentNode; am.remove(); if (b && b.style) { b.style.transition = 'opacity .6s'; b.style.opacity = 0; } } } } }
+  // getAnimations({subtree:true}) can walk the document's animation
+  // list once per object. Retire a past slide once, then revisit it only
+  // when the drawing changes or it becomes current again.
+  const rested = new WeakMap();
+  function wakeSlide(sl) {
+    const observer = rested.get(sl);
+    if (observer) { observer.disconnect(); rested.delete(sl); }
+  }
+  function rest() {
+    const t = now();
+    for (const sl of B.slides) {
+      const gone = sl.marks.filter(m => m.until && t > m.until);
+      for (const m of gone) {
+        m.g.classList.add('gone');
+        const g = m.g;
+        setTimeout(() => g.remove(), 1400);
+        releaseSpot(m);
+      }
+      if (gone.length) sl.marks = sl.marks.filter(m => !gone.includes(m));
+      const past = sl !== B.slides[B.cur];
+      if (past && rested.has(sl)) continue;
+      for (const k in sl.things) {
+        const th = sl.things[k];
+        if ((!past && !th.tucked) || !th.el?.isConnected) continue;
+        for (const an of th.el.getAnimations({subtree:true})) {
+          const tm = an.effect?.getTiming();
+          if (tm?.iterations === Infinity && !an.effect.target?.closest?.('.scrib')) {
+            try { an.effect.updateTiming({iterations:Math.floor(an.effect.getComputedTiming().currentIteration || 0) + 1}); } catch (_) {}
+          }
+        }
+        for (const am of th.el.querySelectorAll('animateMotion[repeatCount="indefinite"]')) {
+          const b = am.parentNode; am.remove();
+          if (b?.style) { b.style.transition = 'opacity .6s'; b.style.opacity = 0; }
+        }
+      }
+      if (past) {
+        const observer = new MutationObserver(() => wakeSlide(sl));
+        observer.observe(sl.el, {subtree:true, childList:true, attributes:true, attributeFilter:['class','style','repeatCount']});
+        rested.set(sl, observer);
+      }
+    }
+  }
   function calmIn(e, soft) {   /* a motion that keeps going is stilled at the end of its round, or ("soft") kept but made quiet: half the swing, half the speed */
     const half = v => v.replace(/(scale[XY]?)\(([^)]*)\)/g, (m, f, a) => f + '(' + a.split(',').map(x => (1 + (parseFloat(x) - 1) / 2).toFixed(3)).join(',') + ')').replace(/(rotate|skew[XY]?)\((-?[\d.]+)deg\)/g, (m, f, a) => f + '(' + (parseFloat(a) / 2).toFixed(2) + 'deg)').replace(/translate\(([^)]*)\)/g, (m, a) => 'translate(' + a.split(',').map(x => (parseFloat(x) / 2).toFixed(2) + 'px').join(',') + ')');
     for (const an of e.getAnimations({ subtree: true })) { const tm = an.effect && an.effect.getTiming(); if (!tm || tm.iterations !== Infinity) continue; try { if (soft) { if (an.effect.getKeyframes) an.effect.setKeyframes(an.effect.getKeyframes().map(k => Object.assign({}, k, k.transform ? { transform: half(k.transform) } : {}))); an.updatePlaybackRate((an.playbackRate || 1) * .5); } else an.effect.updateTiming({ iterations: Math.floor(an.effect.getComputedTiming().currentIteration || 0) + 1 }); } catch (er) {} }

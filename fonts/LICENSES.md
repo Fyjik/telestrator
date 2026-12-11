@@ -10,3 +10,4 @@ The handwriting faces come with the page so that labels look the same on the gla
 | `handlee-400.woff2` | Handlee (Joe Prince) | SIL Open Font License 1.1 |
 | `dancing-script-700.woff2` | Dancing Script (Impallari Type) | SIL Open Font License 1.1 |
 | `bc500.woff2`, `bc700.woff2` | Barlow Condensed (Jeremy Tribby) | SIL Open Font License 1.1 |
+| `Lora-Variable.ttf` | Lora (Cyreal) | SIL Open Font License 1.1, see Lora-OFL.txt |

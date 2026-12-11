@@ -2,7 +2,7 @@
 // Frames come from Chrome's own screencast, each stamped with the wall-clock moment it was drawn, and are laid end to end at those moments (30 fps out, each picture the newest drawn by its moment), so the video keeps to the clock.
 // T0FILE=path: the file where tools/timed.py writes the instant of t=0 (waited for; frames before it are dropped). CAPTION=1 (or a line of text) adds a small quiet line for the last second.
 // MAXSECS (1200) bounds the recording; CLOCK=1 shows the wall clock in a corner (for checking sync); KEEP=1 keeps the frames. Prints the video's length against the clock's.
-const { chromium } = require('/Users/hemanthasirvatham/Claude/middle-aged-earth/node_modules/playwright'); const fs = require('fs'), os = require('os'), path = require('path'), { execFileSync } = require('child_process');
+const { chromium } = require('./chromium.cjs'); const fs = require('fs'), os = require('os'), path = require('path'), { execFileSync } = require('child_process');
 const PORT = +(process.argv[2] || 8830), OUT = path.resolve(process.argv[3] || 'board.mp4'), T0FILE = process.env.T0FILE || '', MAX = +(process.env.MAXSECS || 1200), FPS = 30;
 const CAP = process.env.CAPTION ? (process.env.CAPTION === '1' ? 'drawn live by Telestrator Slides as these words were spoken' : process.env.CAPTION) : '';
 const FF = fs.existsSync('/opt/homebrew/bin/ffmpeg') ? '/opt/homebrew/bin/ffmpeg' : 'ffmpeg', sleep = ms => new Promise(r => setTimeout(r, ms));

@@ -13,6 +13,11 @@ the board and the record, and hands each to whoever needs it.
 import base64, hashlib, json, os, random, re, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
+if __package__:
+    from .tom_address import ADDRESS, CORRECTION
+else:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from tom_address import ADDRESS, CORRECTION
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 TELE = os.path.dirname(ROOT)
@@ -21,7 +26,9 @@ PICS = os.path.join(ROOT, 'pictures')
 REFS = os.path.join(ROOT, os.environ.get('SLIDES_REFS') or 'refs')   # the speaker's own material; SLIDES_REFS=refs/avnrt keeps one talk's in a folder of its own
 SESS = os.path.join(ROOT, 'sessions')
 RELAY_AFTER = int(os.environ.get('SLIDES_RELAY', '140'))
-FFMPEG = '/opt/homebrew/bin/ffmpeg' if os.path.exists('/opt/homebrew/bin/ffmpeg') else 'ffmpeg'
+FFMPEG = os.environ.get('SLIDES_FFMPEG') or ('/opt/homebrew/bin/ffmpeg' if os.path.exists('/opt/homebrew/bin/ffmpeg') else 'ffmpeg')
+TIMELINE = os.environ.get('SLIDES_TIMELINE')
+LOCAL_ONLY = os.environ.get('SLIDES_LOCAL_ONLY') == '1'
 AUTHOR_NUDGES = os.environ.get('SLIDES_AUTHOR_NUDGES') == '1'     # 9 Dec, first principles: an author is given facts, not thoughts about pace or content (set to 1 for the old nudges)
 AUTHOR_WORDS = int(os.environ.get('SLIDES_AUTHOR_WORDS', '14'))
 AUTHOR_MAXWAIT = float(os.environ.get('SLIDES_AUTHOR_MAXWAIT', '12'))     # 9 Dec night (the Judgement Bubble demo: an author asking for 20 to 30 words sat 30 to 70 s at a time while people talked): whatever an author waits for, once there is new talk it is back within this many seconds
@@ -34,7 +41,7 @@ AUTHOR_QUIET = ('still_moving', 'the_board_is_still_empty', 'room_to_grow', 'thi
 
 COLOURS = ['gold', 'coral', 'sky', 'mint', 'pink', 'violet', 'amber', 'white', 'red', 'blue', 'green', 'orange', 'teal', 'lime', 'grey']
 KINDS = ['text', 'point', 'big', 'formula', 'quote', 'sketch', 'art', 'model', 'chart', 'image', 'group', 'steps', 'cycle', 'timeline', 'cite', 'wait']
-LOOKS = ['night', 'chalk', 'blueprint', 'paper', 'whiteboard', 'neon', 'storybook', 'kraft', 'lecture', 'tablet']
+LOOKS = ['night', 'chalk', 'blueprint', 'paper', 'whiteboard', 'neon', 'storybook', 'kraft', 'lecture', 'tablet', 'porcelain', 'cutout', 'transit', 'reef']
 NOTE = {'text': ''}   # a word from the speaker to the scribe, typed on the opening page; kept across talks until changed
 OPS = ['add', 'draw', 'edit', 'erase', 'move', 'tuck', 'swap', 'wipe', 'camera', 'mark', 'unmark', 'link', 'focus', 'lead', 'title', 'slide', 'show', 'ask', 'fill', 'clear', 'look', 'next', 'shed', 'view', 'labels', 'calm', 'fade']
 
@@ -54,12 +61,21 @@ SHELF = 4   # how many tucked things the shelf holds; a fifth pushes the oldest 
 def fresh(keep_agents=False):
     """A new talk: an empty board and an empty record."""
     old = S.get('agents', {}) if keep_agents else {}
+    previous = S.get('sid')
     S.clear()
     TOUCH.clear()
+    EAR['said'] = 0
     S.update(t0=time.time(), heard=[], interim='', interim_t=0, feed=[], seq=0, slides=[new_slide(1)], cur=0, agents=old, scribe=None,
              page={'used': 0, 'overflow': False, 'seen': 0}, asks={}, held_ops={}, nid=0, sid=time.strftime('%m%d-%H%M%S') + ('' if PORT == 8830 else '-%d' % PORT), stop=False, heard_words=0, voices={})
+    if previous and previous.split('-', 2)[:2] == S['sid'].split('-', 2)[:2]:
+        S['sid'] += '-%d' % time.time_ns()
     for a in old.values():
-        a.update(seen=0, seen_ops=0, given='', first=True)
+        # A waiting pull owns this dict. Keep its identity, never its previous
+        # transcript cursor, address number, board state or prepared work.
+        role, propose, bridge = a.get('role'), a.get('propose'), a.get('bridge')
+        a.clear()
+        a.update(role=role, propose=propose, bridge=bridge, sid=previous, seen=0, seen_ops=0,
+                 given='', first=True, born=time.time(), turns=0, last=time.time())
     opening_look()
 
 
@@ -68,6 +84,14 @@ def opening_look():
     if S.get('look_seed_for') == S.get('sid') or S.get('heard_words') or not any(a.get('role') in ('aide', 'author') for a in S.get('agents', {}).values()):
         return
     S['look_seed_for'] = S['sid']
+    # A starting material, deliberately not a presenter-pinned theme.
+    start = os.environ.get('SLIDES_OPENING_LOOK')
+    if start in LOOKS:
+        S['look_open'] = start
+        o, _ = tidy({'op': 'look', 'name': start, 'over': 0}, 'server')
+        if o:
+            push(o, 'server')
+        return
     if not AUTHOR_NUDGES and not any(a.get('role') == 'aide' for a in S.get('agents', {}).values()):     # an author alone: a quiet neutral surface, not a dark screen, until it chooses a look
         S['look_open'] = None
         o, _ = tidy({'op': 'look', 'name': 'whiteboard', 'surface': '#e8e6e1', 'over': 0}, 'server')
@@ -196,6 +220,10 @@ IDEAS = {
 
 
 LOOK_LINES = {
+    'cutout': 'overlapping shapes cut from brightly coloured paper on deep plum, a little theatre of silhouettes',
+    'transit': 'bold ink and coloured routes on a warm yellow sign, graphic comparisons and maps of a system',
+    'porcelain': 'cobalt brushwork on pale glaze, copper accents, room around a finely drawn figure and its labels',
+    'reef': 'luminous mint, blue and living coral against deep ocean teal, flowing systems and patterns that emerge from small parts',
     'night': 'lines of light on dark; things that move',
     'chalk': 'a teacher working it out line by line on a green slate',
     'blueprint': 'how the thing is built: sections, dimensions, capitals, a title block',
@@ -372,6 +400,9 @@ def log(kind, **kw):
     """One line of the talk's record: sessions/ID.jsonl. tools/replay.py and the page's demo mode play these back."""
     try:
         os.makedirs(SESS, exist_ok=True)
+        if TIMELINE and kind in ('op','say','new','reply','words','heard'):
+            with open(TIMELINE, 'a') as out:
+                out.write(json.dumps(dict(at=time.time(), event=kind, sid=S['sid'], **kw),ensure_ascii=False)+'\n')
         with open(os.path.join(SESS, S['sid'] + '.jsonl'), 'a') as f:
             f.write(json.dumps(dict(t=round(time.time() - S['t0'], 2), k=kind, **kw), ensure_ascii=False) + '\n')
     except Exception:
@@ -833,6 +864,12 @@ def tidy(op, by):
     if k == 'wipe':
         keep = [i for i in (o.get('keep') or []) if i in sl['things']] + sorted(away(sl))    # the cloth goes over the view: the canvas's other regions are left as they are
         drop = set(o.get('drop') or [])
+        # A move pins the object in the shared-board protocol. With one GPT
+        # author, honor an explicit wipe keep-list for that author's own ink.
+        # Without a keep-list preserve the native shelf and hand-off behavior.
+        author = S['agents'].get(by, {})
+        if isinstance(o.get('keep'), list) and author.get('bridge') and author.get('role') == 'author':
+            drop.update(i for i in sl['things'] if i not in keep and TOUCH.get(i, ('', 0))[0] == by)
         # what the other hand put up or was still drawing a moment ago is left where it is: two hands at one board do not rub out each other's wet ink
         theirs = [i for i in sl['things'] if i not in keep and i not in drop and i != 'board' and TOUCH.get(i, (by, 0))[0] not in (by, 'server') and not sl['things'][i].get('in')]
         stay = [i for i in theirs if time.time() - TOUCH[i][1] < SPARE_S]
@@ -1143,6 +1180,24 @@ def parts_for(i, v, who, th=None):
     return out
 
 
+def expire_notes():
+    """Remove only the objects that actually went up with a finite lifetime."""
+    if not S.get('lives'):
+        return
+    now, pending = time.time(), []
+    for until, i, thing in S['lives']:
+        if now < until:
+            pending.append((until, i, thing))
+            continue
+        for sl in S['slides']:
+            if sl['things'].get(i) is thing:
+                del sl['things'][i]
+                if i in sl['order']:
+                    sl['order'].remove(i)
+                break
+    S['lives'] = pending
+
+
 def listing(who=None):
     """What is on the board, short enough to hand over every time it is asked for."""
     sl = S['slides'][S['cur']]
@@ -1154,10 +1209,54 @@ def listing(who=None):
             'earlier_slides': [{'n': s['n'], 'title': s['title']} for s in S['slides'] if s is not sl][-8:]}
 
 
+def recent_ink():
+    """Short factual history for the author. The feed clocks ink, not finished animations."""
+    now = time.time() - S['t0']
+    result = []
+    for event in reversed(S['feed'][-32:]):
+        age = max(0, now - event['t'])
+        if age > 12 or len(result) == 5:
+            break
+        op = event['op']
+        kind = op.get('op')
+        if kind in ('show', 'slide', 'wipe', 'clear'):
+            break
+        if kind not in ('add', 'edit', 'swap', 'title', 'draw', 'link', 'move',
+                        'mark', 'unmark', 'fade', 'camera', 'focus', 'erase'):
+            continue
+        item = {'ago_s': round(age, 1), 'op': kind}
+        for key in ('id', 'ids', 'on', 'from', 'to', 'how', 'life', 'for', 'secs', 'motion', 'dur', 'times'):
+            if key in op and (key != 'to' or kind in ('camera', 'link')):
+                v = op[key]
+                item[key] = v[:4] if isinstance(v, list) else v
+        result.append(item)
+    return result[::-1]
+
+
 def push(op, by):
     """Puts one operation into the feed the page reads."""
     if isinstance(op, dict) and op.get('op') in ('slide', 'show', 'wipe'):
         S['board_since'] = (time.time(), S.get('heard_words', 0))
+        S.pop('view_clock', None)
+    # These are observations for the hand. No action waits on them.
+    if isinstance(op, dict):
+        kind = op.get('op')
+        clock = S.setdefault('view_clock', {})
+        if (kind in ('add','fill','swap','link','draw','title','show') or op.get('title') or
+                (kind == 'wipe' and (op.get('keep') or op.get('stay')))):
+            clock.setdefault('first_ink_ago_s', time.time())
+        if (kind in ('title','slide','add','fill','edit','swap','link','wipe') and
+                any(op.get(key) for key in ('title','label','text','caption','items'))):
+            clock['writing_ago_s'] = time.time()
+    if isinstance(op, dict) and op.get('op') == 'add' and op.get('life'):
+        # Only accepted, named operations get a timer. A turn can change
+        # slides, and names may be reused during the exit animation.
+        life = cnum(op['life'], 0, 0, 120)
+        i = op.get('id')
+        thing = S['slides'][S['cur']]['things'].get(i)
+        if life and thing is not None:
+            exit_s = 1.65 if op.get('leave') == 'sink' else 0 if op.get('leave') == 'rub' else .95
+            S.setdefault('lives', []).append((time.time() + max(life, 1) + exit_s, i, thing))
     S['seq'] += 1
     S['feed'].append({'seq': S['seq'], 't': round(time.time() - S['t0'], 2), 'by': by, 'op': op})
     log('op', by=by, op=op)
@@ -1184,7 +1283,7 @@ def img_size(path):
     return None
 
 
-def picture(query, skip=0, where=''):
+def picture(query, skip=0, where='', choices=1):
     UA = {'User-Agent': 'live-slides-reference/1.0'}
 
     def get(url, cap=4000000):
@@ -1201,18 +1300,38 @@ def picture(query, skip=0, where=''):
         pages = [q for q in pages if ((q.get('imageinfo') or [{}])[0].get('thumburl') or '') and (q['imageinfo'][0].get('mime') or '').split('/')[-1] in ('jpeg', 'png', 'svg+xml', 'gif', 'tiff', 'webp')]
         if not pages:
             return None
-        q = pages[min(max(0, skip), len(pages) - 1)]; ii = q['imageinfo'][0]; em = ii.get('extmetadata') or {}
-        tx = lambda k, n: re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', '', (em.get(k) or {}).get('value', ''))).strip()[:n]
-        b = get(ii['thumburl'])
-        ext = 'jpg' if b[:2] == b'\xff\xd8' else 'png' if b[:8] == b'\x89PNG\r\n\x1a\n' else None
-        if not ext:
-            return None
-        os.makedirs(PICS, exist_ok=True)
-        name = 'c-' + hashlib.sha1(q['title'].encode()).hexdigest()[:10] + '.' + ext
-        open(os.path.join(PICS, name), 'wb').write(b)
-        wh = img_size(os.path.join(PICS, name)) or (4, 3)
-        return {'src': 'pic/' + name, 'credit': ('Wikimedia Commons · ' + ', '.join(x for x in (tx('Artist', 40), tx('LicenseShortName', 20)) if x)).rstrip(' ·'), 'ratio': round(wh[0] / float(wh[1]), 3),
-                'what': q['title'][5:].rsplit('.', 1)[0], 'about': tx('ImageDescription', 160), 'others': [x['title'][5:] for x in pages if x is not q][:6]}
+        def fetch(q):
+            import html
+            ii = q['imageinfo'][0]; em = ii.get('extmetadata') or {}
+            def tx(k, n=None):
+                body = (em.get(k) or {}).get('value', '')
+                return ' '.join(html.unescape(re.sub(r'<[^>]+>', ' ', body)).split())[:n]
+            b = get(ii['thumburl'])
+            ext = 'jpg' if b[:2] == b'\xff\xd8' else 'png' if b[:8] == b'\x89PNG\r\n\x1a\n' else None
+            if not ext:
+                return None
+            os.makedirs(PICS, exist_ok=True)
+            name = 'c-' + hashlib.sha1(q['title'].encode()).hexdigest()[:10] + '.' + ext
+            import tempfile
+            with tempfile.NamedTemporaryFile(dir=PICS, delete=False) as f:
+                f.write(b)
+            os.replace(f.name, os.path.join(PICS, name))
+            wh = img_size(os.path.join(PICS, name)) or (4, 3)
+            return {'src': 'pic/' + name, 'credit': ('Wikimedia Commons · ' + ', '.join(x for x in (tx('Artist'), tx('LicenseShortName')) if x)).rstrip(' ·'), 'ratio': round(wh[0] / float(wh[1]), 3),
+                    'source': 'https://commons.wikimedia.org/wiki/' + urllib.parse.quote(q['title'].replace(' ', '_'), safe=':()'),
+                    'what': q['title'][5:].rsplit('.', 1)[0], 'about': tx('ImageDescription', 160), 'others': [x['title'][5:] for x in pages if x is not q][:6]}
+        if choices <= 1:
+            return fetch(pages[min(max(0, skip), len(pages) - 1)])
+        # A single index lookup, concurrent downloads, one private comparison.
+        from concurrent.futures import ThreadPoolExecutor
+        def candidate(q):
+            try:
+                return fetch(q)
+            except (OSError, ValueError, KeyError, TypeError):
+                return None
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            matches = list(pool.map(candidate, pages[:min(choices, 3)]))
+        return {'matches': [m for m in matches if m]}
     api = 'https://en.wikipedia.org/w/api.php?format=json&action=query&'
     d = json.loads(get(api + urllib.parse.urlencode({'generator': 'search', 'gsrsearch': query, 'gsrlimit': 5, 'prop': 'pageimages', 'pithumbsize': 800, 'piprop': 'thumbnail|name'})))
     pages = sorted((d.get('query') or {}).get('pages', {}).values(), key=lambda q: q.get('index', 99))
@@ -1692,15 +1811,16 @@ def stt_live(engine, public):
     if engine not in ('openai', 'elevenlabs'):
         return 404, {'error': 'no such engine'}
     kf = key_file(engine + '.key')
-    if not kf:
+    supplied = os.environ.get('OPENAI_API_KEY') if engine == 'openai' and not public else None
+    if not kf and not supplied:
         return 503, {'error': 'no %s key on the Mac (telestrator/%s.key)' % ('OpenAI' if engine == 'openai' else 'ElevenLabs', engine)}
     STT_MINTS.append(now)
     terms = board_terms()
     if engine == 'openai':
         body = {'expires_after': {'anchor': 'created_at', 'seconds': 600},
                 'session': {'type': 'transcription', 'audio': {'input': {'format': {'type': 'audio/pcm', 'rate': 24000},
-                            'transcription': {'model': 'gpt-live-transcribe', 'languages': ['en'], 'keywords': terms, 'delay': 'low'}, 'turn_detection': None}}}}
-        code, r = stt_post('https://api.openai.com/v1/realtime/client_secrets', {'Authorization': 'Bearer ' + open(kf).read().strip(), 'Content-Type': 'application/json'}, json.dumps(body).encode())
+                            'transcription': {'model': 'gpt-live-transcribe', 'delay': 'low', **({'prompt':'Lecture terminology: ' + ', '.join(terms)[:550]} if terms else {})}, 'turn_detection': None}}}}
+        code, r = stt_post('https://api.openai.com/v1/realtime/client_secrets', {'Authorization': 'Bearer ' + (supplied or open(kf).read().strip()), 'Content-Type': 'application/json'}, json.dumps(body).encode())
         tok, ws = r.get('value'), 'wss://api.openai.com/v1/realtime?intent=transcription'
     else:
         code, r = stt_post('https://api.elevenlabs.io/v1/single-use-token/realtime_scribe?max_session_duration_seconds=%d' % secs, {'xi-api-key': open(kf).read().strip()})
@@ -1788,9 +1908,17 @@ def said(text, final, pid='', claim=False, typed=False, how='', speaker=''):
             S['interim'] = text
         if not final and text:
             S['interim_upd'] = time.time()
-        sure = bool(text and (TOM.search(text) or TOM_META.search(text)))
-        if text and (sure or TOM_MAYBE.search(text)):     # someone speaking to the board: the author is woken at once, with the words
-            key = (S['sid'], S.get('interim_t', 0))
+        named = TOM.search(text)
+        bridge = any(a.get('bridge') for a in S['agents'].values())
+        if bridge:
+            # Avoid an on-screen acknowledgment for "Tom Cruise", or a
+            # mention of Claude in an AI talk. A lone interim name can grow.
+            named = ADDRESS.search(text)
+            if named and not final and named.end() == len(text):
+                named = None
+        sure = bool(text and (named or TOM_META.search(text)))
+        if text and (sure or TOM_MAYBE.search(text) or (bridge and final and CORRECTION.search(text))):     # someone speaking to the board: the author is woken at once, with the words
+            key = (S['sid'], len(S['heard']) - int(final))  # one address per utterance, even for typed or final-only input
             ad = S.get('addr') or {'n': 0}
             if ad.get('key') != key or (sure and not ad.get('sure')):
                 ad = {'n': ad['n'] + 1, 'key': key, 't': time.time(), 'sure': sure}
@@ -1841,7 +1969,7 @@ def cue_check(text, final):
         if c.get('note'):
             ops.append({'op': 'add', 'kind': 'text', 'id': 'cue%d' % int(now * 1000 % 1e6), 'text': c['note'], 'at': 'right of ' + str(c['mark'].get('on')), 'fast': True, 'life': cnum(c['mark'].get('secs'), 6, 2, 30), 'enter': 'fade', 'color': c['mark'].get('color') or 'gold'})
         log('cue', by=c['by'], words=hit, on=c['mark'].get('on'), armed_s=round(now - c['armed'], 1), interim=not final)
-        threading.Thread(target=lambda o=ops, n=c['by']: turn({'name': n, 'role': 'author', 'ops': o, 'post_only': True}), daemon=True).start()
+        threading.Thread(target=lambda o=ops, n=c['by'], sid=S['sid']: turn({'name': n, 'role': 'author', 'ops': o, 'post_only': True, 'expected_talk':sid}), daemon=True).start()
 
 
 def loose_json(raw):
@@ -1874,6 +2002,10 @@ def loose_json(raw):
 
 # ---- icons and small illustrations in each look's own style (packs/): one op, {"op":"add","kind":"icon","name":"rocket"}, becomes a drawing the pen draws
 PACKS = {      # per look: the icon sets that suit it, first choice first; any look may borrow another's with "pack"
+    'cutout': ['fluent-emoji-flat', 'game-icons', 'streamline-plump-color'],
+    'transit': ['tabler', 'carbon', 'ph'],
+    'porcelain': ['ph', 'icon-park-outline', 'tabler'],
+    'reef': ['tabler', 'healthicons', 'ph'],
     'whiteboard': ['streamline-freehand', 'doodle-icons', 'ph', 'streamline-freehand-color'],
     'chalk': ['streamline-freehand', 'doodle-icons', 'ph', 'game-icons'],
     'blueprint': ['tabler', 'carbon', 'icon-park-outline'],
@@ -1888,7 +2020,8 @@ PACKS = {      # per look: the icon sets that suit it, first choice first; any l
 PACK_SETS = sorted({x for v in PACKS.values() for x in v})
 PACK_FILE = os.path.join(ROOT, 'packs', 'icons.json')
 try:
-    ICONS = json.load(open(PACK_FILE))
+    with open(PACK_FILE) as stream:
+        ICONS = json.load(stream)
 except Exception:
     ICONS = {}
 ICON_LOCK = threading.Lock()
@@ -1909,6 +2042,23 @@ def icon_rank(q, names):
     return [n for _, _, n in sorted(out)]
 
 
+# Lucide under its upstream license, packed for talks with no internet access.
+try:
+    with open(os.path.join(ROOT, 'lucide.json')) as stream:
+        LOCAL_ICONS = json.load(stream)
+except OSError:
+    LOCAL_ICONS = {}
+
+
+# A few common drawing requests have no local match. Keep a named
+# silhouette ready in the same 24-unit system as the offline line icons.
+EXTRA_INK = {
+    'ladder': '<path d="M5 2v20M19 2v20M5 5h14M5 10h14M5 15h14M5 20h14" />',
+    'laptop-code': '<path d="M4 17V4H20V17M4 17h16l2 3H2Z M10 8l-3 3 3 3M14 8l3 3-3 3"/>',
+    'history': '<path d="M3 4v6h6M3 10a9 9 0 1 1 1.3 7M12 7v5l3 2"/>',
+}
+
+
 def icon_find(query, sets, timeout=4.0):
     """The best icon for a word, from the first of these sets that has one: from packs/icons.json, else from Iconify (kept for next time). (name, body, w, h, style) or None."""
     q = re.sub(r'[^a-z0-9 -]', '', str(query).lower()).strip()[:40]
@@ -1918,6 +2068,18 @@ def icon_find(query, sets, timeout=4.0):
         hit = ICONS.get(st + '|' + q)
         if hit and hit != 'none':
             return hit
+    key = q.replace(' ', '-')
+    if key in EXTRA_INK:
+        return ['ink:'+key, EXTRA_INK[key], 24, 24, 'line']
+    if LOCAL_ICONS:
+        key = {'circle-help':'circle-question-mark', 'message-circle-question':'message-circle-question-mark'}.get(key, key)
+        if key not in LOCAL_ICONS:
+            key = {'money':'banknote','ship':'ship','person':'user','students':'users','people':'users','building-2':'building','company':'building','house':'house','bulb':'lightbulb','heart rate':'heart-pulse','car':'car-front','tree':'tree-deciduous','question':'circle-question-mark','brain':'brain','globe':'earth','light bulb':'lightbulb','factory':'factory','dollar':'dollar-sign','school':'school','human':'user','chart':'chart-column','cog':'settings','rocket':'rocket','government':'landmark','city':'building-complex','world':'earth','magnifying glass':'search','graph':'chart-line','worker':'hard-hat'}.get(q,key)
+        if key not in LOCAL_ICONS and key.endswith('s'): key = key[:-1]
+        if key in LOCAL_ICONS:
+            return ['lucide:'+key, LOCAL_ICONS[key],24,24,'line']
+    if LOCAL_ONLY:
+        return None
     for st in sets:
         if ICONS.get(st + '|' + q):
             continue      # known to have none
@@ -1955,13 +2117,19 @@ def icon_art(op, look=None):
     if not got:
         return None, 'no icon found for %s in %s' % (', '.join(map(str, names[:4])), ', '.join(sets))
     col = op.get('color') or 'ink'
-    gap, parts, x = 6, [], 0
+    gap, parts, x, ids = 6, [], 0, []
     lab = [l for _, _, l in got] if any(l for _, _, l in got) else []
     for j, (n, (nm, body, w, h, style), _) in enumerate(got):
         k = 24.0 / max(w, h)
         body = re.sub(r'\s(fill|stroke)="currentColor"', '', body).replace('"', "'")
         paint = "stroke='%s' fill='none'" % col if style == 'line' else ("fill='%s'" % col if style == 'solid' else '')
         pid = re.sub(r'[^a-z0-9]', '', str(n).lower())[:14] or 'ic%d' % j
+        if pid in ids:
+            root, ncopy = pid, 2
+            while pid in ids:
+                pid = root + str(ncopy)
+                ncopy += 1
+        ids.append(pid)
         lb = ("<text x='%.1f' y='%.1f' font-size='4.2' text-anchor='middle'>%s</text>" % (x + 12, 30.5, html_esc(str(lab[j])[:24]))) if j < len(lab) and lab[j] else ''
         parts.append("<g id='%s'><g transform='translate(%.1f 0) scale(%.4f)' %s>%s</g>%s</g>" % (pid, x, k, paint, body, lb))
         x += 24 + gap
@@ -1969,12 +2137,13 @@ def icon_art(op, look=None):
     anim = str(op.get('anim') or '')
     out = {k: v for k, v in op.items() if k not in ('kind', 'name', 'names', 'pack', 'anim', 'labels', 'q')}
     out.update(kind='art', svg="<svg viewBox='-2 -2 %d %d'>%s</svg>" % (vw + 4, vh + 4, ''.join(parts)))
-    ids = [re.sub(r'[^a-z0-9]', '', str(n).lower())[:14] or 'ic%d' % j for j, (n, _, _) in enumerate(got)]
-    A = {'bob': dict(move=[0, -3], dur=1.2, loop=True), 'sway': dict(rotate=[-10, 10], dur=1.6, loop=True), 'spin': dict(rotate=[0, 360], dur=4, loop=True),
+    A = {'bob': dict(move=[0, -3], dur=1.2, loop=True, swing=True), 'sway': dict(rotate=[-10, 10], dur=1.6, loop=True, swing=True), 'spin': dict(rotate=[0, 360], dur=4, loop=True),
          'pulse': dict(scale=[1, 1.18], dur=.7, times=2), 'beat': dict(scale=[1, 1.25], dur=.5, times=3), 'hop': dict(move=[0, -5], dur=.45, times=3),
          'shake': dict(rotate=[-6, 6], dur=.25, times=4), 'grow': dict(scale=[.4, 1], dur=.8, loop=False)}
     if anim in A:
-        out['animate'] = [dict(A[anim], id=i) for i in ids]
+        stagger = op.get('stagger')
+        gap_s = max(0, min(10, stagger)) if isinstance(stagger, (int, float)) else 0
+        out['animate'] = [dict(A[anim], id=i, delay=j*gap_s) for j, i in enumerate(ids)]
     elif anim in ('pop', 'fade', 'settle', 'spread'):
         out['svg'] = out['svg'].replace("<g id='", "<g in='%s' id='" % anim)
     out.setdefault('w', max(8, min(60, 9 * len(got))))
@@ -2014,7 +2183,25 @@ def turn(b):
     role = role if role in ('scribe', 'aide', 'standby', 'author') else 'scribe'     # an author is the one hand: words and pictures alike, and everything either hand is told
     warnings = []
     with lock:
+        if b.get('expected_talk') and b['expected_talk'] != S['sid']:
+            return {'ignored': 'previous talk'}
+        expire_notes()
         a = S['agents'].setdefault(name, dict(role=role, seen=0, seen_ops=S['seq'], given='', turns=0, first=True, born=time.time()))
+        if b.get('bridge') and b.get('research_ready') and b.get('expected_talk') == S['sid']:
+            # A private result can wake the next ordinary pull. It cannot
+            # interrupt an active drawing or advance the speech cursor.
+            a['research_ready'] = True
+            lock.notify_all()
+            return {'ok': True}
+        # /words is an observer. Advance the author only after the bridge
+        # confirms the interrupted turn consumed those specific finals.
+        if b.get('bridge') and not b.get('post_only') and b.get('expected_talk') == S['sid'] and b.get('consumed'):
+            upto = min(len(S['heard']), int(b['consumed']))
+            if upto > a['seen']:
+                a.update(seen=upto, given='')
+                address = S.get('addr') or {}
+                if address.get('final') and address['key'][1] < upto:
+                    a['addr_seen'] = address['n']
         if a.get('gave_at') and not b.get('post_only'):
             log('turn', by=name, think_s=round(time.time() - a['gave_at'], 1), ops=len(b.get('ops') or []), had=a.get('gave_words', 0))
             th_s, missed = time.time() - a['gave_at'], sum(len(h['text'].split()) for h in S['heard'][a.get('seen', 0):])
@@ -2034,6 +2221,7 @@ def turn(b):
             else:
                 role = 'standby'
         a['role'] = role
+        if b.get('bridge'): a['bridge'] = True
         if role in ('aide', 'author'):
             opening_look()      # the artist has come to a board with no talk yet: it opens in the seeded look
         ops = b.get('ops') if isinstance(b.get('ops'), list) else []
@@ -2045,18 +2233,50 @@ def turn(b):
         if any(isinstance(op, dict) and op.get('op') == 'check' for op in ops):     # look before you leap: if the talk has moved on while this was composed, the drawing waits off the board as "draft" and the author sees what was said
             ck = next(op for op in ops if isinstance(op, dict) and op.get('op') == 'check')
             ops = [op for op in ops if not (isinstance(op, dict) and op.get('op') == 'check')]
-            since = ' '.join(h['text'] for h in S['heard'][a.get('seen', 0):])
+            start_idx = a.get('seen', 0)
+            if b.get('bridge') and b.get('checked_from'):
+                start_idx = max(start_idx, min(len(S['heard']), int(b['checked_from'])))
+            since = ' '.join(h['text'] for h in S['heard'][start_idx:])
+            if b.get('bridge'):
+                # Count speech at the live edge, excluding the prefix the hand
+                # already saw as interim, also when it has since settled.
+                live = (since + ' ' + S['interim']).strip()
+                old = a.get('given', '').split() if start_idx == a.get('seen', 0) else []
+                words = live.split()
+                k = 0
+                while k < min(len(old), len(words)) and words[k].lower() == old[k].lower():
+                    k += 1
+                since = ' '.join(words[k:])
             if len(since.split()) >= int(cnum(ck.get('words'), 12, 1, 200)):
-                kept, slid = [], None
-                for op in ops:
-                    if isinstance(op, dict) and op.get('op') in ('add', 'draw', 'edit') and not op.get('hold'):
-                        op = dict(op, hold='draft')
-                    elif isinstance(op, dict) and op.get('op') in ('slide', 'wipe'):
-                        slid = op.get('op'); continue
-                    kept.append(op)
-                ops = kept
-                a['checked'] = {'said_since_you_last_looked': clip(since, 600), 'held_as': 'draft', 'how': 'what you composed waits off the board: {"op":"reveal","id":"draft"%s} puts it up as it is, or adapt it first; {"op":"unhold","id":"draft"} lets it go' % (', "slide": true' if slid == 'slide' else ', "wipe": true' if slid == 'wipe' else '')}
+                if b.get('bridge'):
+                    # Defer the entire edit, including erase, heading, movement
+                    # and links. Re-run preprocessing on reveal, e.g. for cues.
+                    S['held_ops']['draft'] = ops[:40]
+                    S['bridge_draft'] = True
+                    ops = []
+                    a['checked'] = {'said_since_you_last_looked': clip(since,600), 'held_as': 'draft',
+                                    'how': 'All changes are held. Use {"op":"reveal","id":"draft"} to apply or {"op":"unhold","id":"draft"} to discard.'}
+                else:
+                    kept, slid = [], None
+                    for op in ops:
+                        if isinstance(op, dict) and op.get('op') in ('add', 'draw', 'edit') and not op.get('hold'):
+                            op = dict(op, hold='draft')
+                        elif isinstance(op, dict) and op.get('op') in ('slide', 'wipe'):
+                            slid = op.get('op'); continue
+                        kept.append(op)
+                    ops = kept
+                    a['checked'] = {'said_since_you_last_looked': clip(since, 600), 'held_as': 'draft', 'how': 'what you composed waits off the board: {"op":"reveal","id":"draft"%s} puts it up as it is, or adapt it first; {"op":"unhold","id":"draft"} lets it go' % (', "slide": true' if slid == 'slide' else ', "wipe": true' if slid == 'wipe' else '')}
                 log('checked', by=name, words=len(since.split()))
+        if b.get('bridge') and S.get('bridge_draft') and ops:
+            expanded = []
+            for op in ops:
+                if isinstance(op, dict) and op.get('op') in ('reveal','unhold') and op.get('id') == 'draft' and S.pop('bridge_draft', False):
+                    draft = S['held_ops'].pop('draft', [])
+                    if op['op'] == 'reveal':
+                        expanded.extend(draft)
+                else:
+                    expanded.append(op)
+            ops = expanded
         held, exp = S.setdefault('held_ops', {}), []     # prepared off the board: ops with "hold" wait here (by id, or by a group name) until {"op":"reveal"} puts them up
         def held_key(op):
             h = op.get('hold')
@@ -2167,9 +2387,6 @@ def turn(b):
                     want = m5.group(2).lower().strip()
                     hit = next((i for i in reversed(slm['order']) if want in ' '.join([str((slm['things'].get(i) or {}).get('text', ''))] + [str(x) for x in ((slm['things'].get(i) or {}).get('labels') or [])]).lower()), None)
                     if hit: op = dict(op, at='%s %s' % ('right of' if m5.group(1).lower() == 'beside' else m5.group(1).lower(), hit))
-            if op.get('op') == 'add' and op.get('life') and op.get('id'):
-                try: S.setdefault('lives', []).append((time.time() + float(op['life']) + .5, S['slides'][S['cur']]['n'], str(op['id'])))
-                except (TypeError, ValueError): pass
             if op.get('kind') == 'cite' and len(str(op.get('text', ''))) > 70 and not re.search(r'(19|20)\d\d|et al|\.(org|com|gov)|journal|press|survey|data|census', str(op.get('text', '')), re.I):
                 warnings.append('%s went up as a cite: a cite is a source line in small print along the foot of the board, and this reads like a caption. If it explains the picture, say it with a large label in the picture, or let the picture say it' % op.get('id', 'a cite'))
             exp.append(op)
@@ -2227,10 +2444,13 @@ def turn(b):
                         a['seen_off'] = (S['slides'][S['cur']]['n'], v['to'])
                 if clean['op'] in ('add', 'fill', 'swap') and clean.get('kind') == 'image' and not clean.get('src'):
                     threading.Thread(target=find_picture, args=(clean['id'], dict(clean, _by=name), S['slides'][S['cur']]['n']), daemon=True).start()
+        if b.get('post_only') and b.get('bridge') and role == 'author':
+            a['saw_slide'] = (S['slides'][S['cur']]['n'], S['slides'][S['cur']]['gen'])
         if b.get('post_only'):     # tools/quick.sh: ops put up at once, no waiting and no words handed back (the hand's turns are unchanged)
             lock.notify_all()
             log('quick', by=name, n=len(ops))
-            return dict({'posted': len(ops)}, **({'warnings': warnings} if warnings else {}))
+            return dict({'posted': len(ops)}, **({'warnings': warnings} if warnings else {}),
+                        **({'held_for_check': True} if b.get('bridge') and a.get('checked') else {}))
         if b.get('bye'):
             if S['scribe'] == name:
                 S['scribe'] = None
@@ -2256,6 +2476,8 @@ def turn(b):
                 end = time.time() + (0.0 if b.get('see') or any(isinstance(o, dict) and o.get('op') == 'see' for o in ops[:40]) else 2.0 if S['heard'] and time.time() - last_said < 150 else 40.0)
             else:
                 end = time.time() + max(5.0, min(180.0, float(b.get('cap') or 90)))
+        if b.get('bridge') and b.get('immediate'):
+            end = time.time()
         why = 'quiet'
         w0 = time.time(); a['waiting'] = True
         while True:
@@ -2294,10 +2516,30 @@ def turn(b):
                     why = 'words'
                     break
             elif pull:
+                if b.get('bridge') and kind == 'now' and a.pop('research_ready', False):
+                    why = 'research'
+                    break
                 fresh_words = sum(len(h['text'].split()) for h in S['heard'][a['seen']:])
                 it = S['interim']; gi = a.get('given', '')
                 fresh_words -= len(gi.split()) if fresh_words else 0
                 grown = len(it.split()) - len(gi.split()) if it and it != gi else 0
+                if b.get('bridge'):
+                    # A correction can have the very same number of words.
+                    # An explicit short wait must also end on a short final.
+                    settled = len(S['heard']) > a['seen']
+                    if settled:
+                        # The last partial was counted against the settled
+                        # phrase. All words of the new partial are fresh.
+                        fresh_words = max(0, fresh_words)
+                        grown = len(it.split())
+                    if kind == 'now' and (settled or (it and it != gi and (gi or len(it.split()) >= 3))):
+                        why = 'pulled'; break
+                    if kind == 'now' and not settled and not gi and len(it.split()) < 3:
+                        grown = 0
+                    if settled and kind == 'pause':
+                        why = 'a pause'; break
+                    if settled and kind == 'words' and not it and now - (S['t0'] + S['heard'][-1]['t']) >= 1.25:
+                        why = 'a pause'; break
                 if kind == 'now' and (fresh_words > 0 or grown > 0):
                     why = 'pulled'; break
                 if kind == 'words' and fresh_words + max(grown, 0) >= max(1, int(parg_f or 30)):
@@ -2342,7 +2584,11 @@ def turn(b):
                 break
             if now >= end:
                 break
-            lock.wait(min(end - now, .3 if (S.get('addr') or {}).get('n', 0) > a.get('addr_seen', 0) else 5))
+            nap = .3 if (S.get('addr') or {}).get('n', 0) > a.get('addr_seen', 0) else 5
+            if b.get('bridge') and pull and kind != 'now' and len(S['heard']) > a['seen']:
+                nap = min(nap, .3)
+            lock.wait(max(0, min(end - now, nap)))
+        expire_notes()     # the room may have been quiet for many seconds
         a['sid'] = S['sid']
         a['last'] = time.time()
         for i, q in list(S['asks'].items()):   # a pencilled frame nobody filled in three quarters of a minute is rubbed out again: an empty frame is not left hanging on the board
@@ -2355,6 +2601,11 @@ def turn(b):
             log('warnings', by=name, said=warnings[:6])
         if a.get('done'):
             out['done'] = a.pop('done')
+        out['talk'] = S['sid']
+        if b.get('bridge'):
+            out['heardThrough'] = len(S['heard'])
+            if NOTE['text']:
+                out['the_speaker_typed_this_for_you'] = NOTE['text']
         if why == 'stop':
             return dict(out, stop=True)
         if a.get('checked'):
@@ -2589,16 +2840,16 @@ def turn(b):
             a['refs_ver'] = REF['ver']
         elif a.get('refs_ver', 0) < REF['ver']:     # material added or changed while the talk runs: told once
             a['refs_ver'] = REF['ver']
-            nw = refs_listing(REF['fresh'])
+            nw = refs_listing(None if b.get('bridge') else REF['fresh'])
             if nw or REF['gone']:
                 out['references_new'] = {'what': 'the speaker has just put this material in (or changed it); the same uses as the references at the start' + ('. Taken away: ' + ', '.join(REF['gone']) if REF['gone'] else ''), 'decks': nw}
         if a['role'] == 'scribe' and a['turns'] >= RELAY_AFTER and S['scribe'] == name and any(x.get('role') == 'standby' for x in S['agents'].values()):
             out['relay'] = 'you have done many turns: send your last operations with "bye": true and stop; the scribe standing by takes over'
         if not S['page'].get('seen') and not S['heard_words']:
             out['no_talk_yet'] = 'no talk has started: no screen has opened the board and nothing has been heard. Keep calling; the reply will come when it does'
-            if time.time() - a['born'] > 900:
+            if not b.get('bridge') and time.time() - a['born'] > 900:
                 out.update(stop=True, why='no screen opened the board and nothing was heard for fifteen minutes')
-        elif time.time() - S['page'].get('seen', time.time()) > 1200 and time.time() - a['born'] > 1200:
+        elif not b.get('bridge') and time.time() - S['page'].get('seen', time.time()) > 1200 and time.time() - a['born'] > 1200:
             out.update(stop=True, why='no screen has shown the board for twenty minutes')
         pl = S.get('plan') or {}
         if pl.get('text') and a['role'] in ('scribe', 'aide', 'author'):      # the board's running plan, at the top of every reply to every hand until it is replaced: never drawn
@@ -2611,20 +2862,20 @@ def turn(b):
         sh = S.get('shot') or {}
         if sh.get('path') and a['role'] in ('aide', 'author') and sh['t'] > a.get('shot_told', 0) and S.get('sid') == sh.get('sid'):     # a picture of the board as the room sees it, taken in the background at most once a minute: Read it if you want to look
             a['shot_told'] = sh['t']
-            out['a_picture_of_the_board'] = {'path': sh['path'], 'taken_s_ago': round(time.time() - sh['t'])}
+            if not a.get('bridge') or sh['t'] >= (S.get('view_clock') or {}).get('first_ink_ago_s', float('inf')):
+                out['a_picture_of_the_board'] = {'path': sh['path'], 'taken_s_ago': round(time.time() - sh['t'])}
         if a['role'] == 'author' and not AUTHOR_NUDGES:     # facts only: the author judges pace, staleness, crowding and ideas for itself
             for k in AUTHOR_QUIET:
                 out.pop(k, None)
-        if S.get('lives'):     # things sent with "life" have faded on the page by now: out of the listing too
-            keep_l = []
-            for until, sn, i in S['lives']:
-                if time.time() < until:
-                    keep_l.append((until, sn, i)); continue
-                for sl5 in S['slides']:
-                    if sl5['n'] == sn and i in sl5['things']:
-                        sl5['things'].pop(i, None)
-                        if i in sl5['order']: sl5['order'].remove(i)
-            S['lives'] = keep_l
+        if a.get('bridge') and a['role'] == 'author':
+            now = time.time()
+            out['this_board'].update({k: round(now-t, 1) for k, t in S.get('view_clock', {}).items() if k != 'pen_done_ago_s' or S.get('pen_seq') == S['seq']})
+            if S.get('final_ms'):
+                recent = sorted(S['final_ms'])
+                out['timing'] = {'commit_to_final_s': round(recent[len(recent)//2]/1000, 2)}
+            changes = recent_ink()
+            if changes:
+                out['recent_ink'] = changes
         if S.get('held_ops') and a['role'] in ('author', 'aide'):
             out['held'] = {k: [x.get('id') or x.get('op') for x in v][:8] for k, v in S['held_ops'].items()}     # prepared off the board, not yet shown
             if not a.get('propose'):     # options a proposer has built for you: what each is, at a glance
@@ -2651,6 +2902,71 @@ def turn(b):
         return out
 
 
+# Only the interactive Mac launcher opts in. A closed, crashed, or discarded
+# browser cannot leave an idle-sleep assertion running indefinitely.
+INSTANCE = os.urandom(12).hex()
+
+
+class PresentationPower:
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.pages = {}
+        self.proc = self.timer = None
+
+    def update(self, pid=None, active=False):
+        with self.lock:
+            now = time.monotonic()
+            if pid:
+                if active:
+                    self.pages[pid] = now + 45
+                else:
+                    self.pages.pop(pid, None)
+            self.pages = {k: v for k, v in self.pages.items() if v > now}
+            if self.proc and self.proc.poll() is not None:
+                self.proc = None
+            if self.pages and not self.proc:
+                try:
+                    self.proc = subprocess.Popen(
+                        ['/usr/bin/caffeinate', '-di', '-w', str(os.getpid())],
+                        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL)
+                except OSError:
+                    return False  # Browser wake lock remains independent.
+            if self.pages and not self.timer:
+                self.timer = threading.Timer(10, self.check)
+                self.timer.daemon = True
+                self.timer.start()
+            if not self.pages:
+                self._release()
+            return bool(self.proc)
+
+    def check(self):
+        with self.lock:
+            self.timer = None
+        self.update()
+
+    def _release(self):
+        if self.timer:
+            self.timer.cancel()
+            self.timer = None
+        if self.proc:
+            try:
+                self.proc.terminate()
+                self.proc.wait(timeout=.5)
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+            self.proc = None
+
+    def close(self):
+        with self.lock:
+            self.pages.clear()
+            self._release()
+
+
+DISPLAY = (PresentationPower() if LOCAL_ONLY and sys.platform == 'darwin'
+           and os.environ.get('SLIDES_PRESENTING') == '1' else None)
+
+
 class H(BaseHTTPRequestHandler):
     protocol_version = 'HTTP/1.1'
 
@@ -2670,6 +2986,9 @@ class H(BaseHTTPRequestHandler):
         self.send_header('Content-Length', str(len(body)))
         self.send_header('Cache-Control', cache or 'no-store')
         self.send_header('X-Content-Type-Options', 'nosniff')
+        if LOCAL_ONLY:
+            self.send_header('X-Frame-Options', 'SAMEORIGIN')
+            self.send_header('Referrer-Policy', 'no-referrer')
         self.end_headers()
         self.wfile.write(body)
 
@@ -2679,7 +2998,16 @@ class H(BaseHTTPRequestHandler):
         except OSError:
             self.send(404, {'error': 'not found'})
 
+    def trusted(self):
+        if not LOCAL_ONLY: return True
+        host = self.headers.get('Host')
+        return (self.local() and host in ('127.0.0.1:%d' % PORT, 'localhost:%d' % PORT)
+                and self.headers.get('Origin', 'http://' + host) == 'http://' + host
+                and (self.headers.get('Sec-Fetch-Site') != 'cross-site'
+                     or (self.command == 'GET' and self.headers.get('Sec-Fetch-Mode') == 'navigate' and urlparse(self.path).path in ('/', '/index.html'))))
+
     def do_GET(self):
+        if not self.trusted(): return self.send(403, {'error':'Open the local board.'})
         u = urlparse(self.path)
         q = parse_qs(u.query)
         p = u.path
@@ -2688,7 +3016,7 @@ class H(BaseHTTPRequestHandler):
                 return self.file(os.path.join(ROOT, 'index.html'), 'text/html; charset=utf-8')
             if p == '/stt.js':     # live transcription, loaded by the page only when asked for
                 return self.file(os.path.join(ROOT, 'stt.js'), 'text/javascript; charset=utf-8')
-            if p in ('/board.js', '/ink.js'):
+            if p in ('/board.js', '/ink.js', '/presenter.js'):
                 return self.file(os.path.join(ROOT, p[1:]), 'text/javascript; charset=utf-8')
             if p in ('/scribe.js', '/kit.js', '/props.js'):   # the main Telestrator's handwriting, drawing parts and ready-made objects
                 return self.file(os.path.join(TELE, p[1:]), 'text/javascript; charset=utf-8')
@@ -2728,14 +3056,17 @@ class H(BaseHTTPRequestHandler):
                         lock.wait(min(2.0, max(.05, end - time.time())) if pid else end - time.time())
                     S['page']['seen'] = time.time()
                     seen_page(pid)
-                    out = {'sid': S['sid'], 'seq': S['seq'], 'scribe': bool(S['scribe'])}
+                    out = {'sid': S['sid'], 'seq': S['seq'], 'scribe': bool(S['scribe']),
+                           'instance': INSTANCE, 'macDisplay': bool(DISPLAY),
+                           'elapsed': round(time.time() - S['t0'], 2)}
                     if pid:
                         out['status'] = status(pid)
                         out['cap'] = S.get('cap', 0)
                         if EAR['pid'] != pid:
                             out['hearing'] = S['interim'] or (S['heard'][-1]['text'] if S['heard'] and time.time() - S['t0'] - S['heard'][-1]['t'] < 4 else '')
-                    out['ops'] = S['feed'] if S['sid'] != sid else [f for f in S['feed'] if f['seq'] > after]
-                    return self.send(200, out)
+                    out['ops'] = list(S['feed']) if S['sid'] != sid else [f for f in S['feed'] if f['seq'] > after]
+                # A new projector can fetch a whole hour. Never hold up live turns while it reads.
+                return self.send(200, out)
             if p == '/status':
                 with lock:
                     return self.send(200, status(clip((q.get('pid') or [''])[0], 16)))
@@ -2743,11 +3074,13 @@ class H(BaseHTTPRequestHandler):
                 if not self.local():
                     return self.send(403, {'error': 'only on the Mac'})
                 try:
-                    got = picture(clip(q.get('q', [''])[0], 80), int(q.get('n', ['0'])[0] or 0), clip(q.get('where', [''])[0], 12))
+                    got = picture(clip(q.get('q', [''])[0], 80), int(q.get('n', ['0'])[0] or 0), clip(q.get('where', [''])[0], 12), int(q.get('choices', ['1'])[0]))
                 except Exception as e:
                     return self.send(200, {'found': False, 'why': str(e)[:120]})
                 if not got:
                     return self.send(200, {'found': False})
+                if 'matches' in got:
+                    return self.send(200, got)
                 return self.send(200, dict(got, found=True, file=os.path.join(PICS, got['src'][4:])))
             if p == '/words':     # the talk as a stream any agent can read: settled phrases after index `after`, held up to `wait` s until there is one (tools/words.sh)
                 if not self.local():
@@ -2755,7 +3088,7 @@ class H(BaseHTTPRequestHandler):
                 after, wait_s, who = int((q.get('after') or ['0'])[0]), min(60.0, float((q.get('wait') or ['25'])[0])), (q.get('name') or [''])[0]
                 end = time.time() + wait_s
                 with lock:
-                    sid = S['sid']
+                    sid = (q.get('talk') or [S['sid']])[0]
                     while len(S['heard']) <= after and time.time() < end and not S['stop'] and S['sid'] == sid:
                         lock.wait(min(5, end - time.time()))
                     if S['sid'] != sid or after > len(S['heard']):
@@ -2785,6 +3118,7 @@ class H(BaseHTTPRequestHandler):
             pass
 
     def do_POST(self):
+        if not self.trusted(): return self.send(403, {'error':'Open the local board.'})
         u = urlparse(self.path)
         p = u.path
         try:
@@ -2821,15 +3155,31 @@ class H(BaseHTTPRequestHandler):
                 if not key_file('elevenlabs.key'):
                     return self.send(503, {'error': 'no ElevenLabs key on the Mac: transcription needs telestrator/elevenlabs.key'})
                 text = stt(raw, self.headers.get('Content-Type') or 'audio/webm')
-                if text:
-                    said(text, True, clip(parse_qs(u.query).get('pid', [''])[0], 16), how='record')
+                with lock:
+                    expected = parse_qs(u.query).get('expected_talk', [''])[0]
+                    if expected and expected != S['sid']:
+                        return self.send(200, {'text':'', 'stale':True})
+                    if text:
+                        said(text, True, clip(parse_qs(u.query).get('pid', [''])[0], 16), how='record')
                 return self.send(200, {'text': text or ''})
             try:
                 b = json.loads(raw or b'{}')
             except ValueError:
                 return self.send(400, {'error': 'not JSON'})
+            if p == '/display':
+                if not DISPLAY or not self.local() or not isinstance(b, dict) or b.get('instance') != INSTANCE:
+                    return self.send(403, {'awake': False})
+                pid = b.get('pid')
+                if not isinstance(pid, str) or not re.fullmatch(r'[a-z0-9]{1,16}', pid):
+                    return self.send(400, {'awake': False})
+                return self.send(200, {'awake': DISPLAY.update(pid, b.get('active') is True)})
             if p == '/say':
-                ok = said(b.get('text', ''), bool(b.get('final')), clip(str(b.get('pid') or ''), 16), bool(b.get('claim')), bool(b.get('typed')), clip(str(b.get('how') or ''), 12), clip(str(b.get('speaker') or ''), 24))
+                with lock:
+                    if b.get('expected_talk') and b['expected_talk'] != S['sid']:
+                        return self.send(200, {'ok': False, 'stale': True})
+                    ok = said(b.get('text', ''), bool(b.get('final')), clip(str(b.get('pid') or ''), 16), bool(b.get('claim')), bool(b.get('typed')), clip(str(b.get('how') or ''), 12), clip(str(b.get('speaker') or ''), 24))
+                    if ok and b.get('final') and not b.get('typed') and isinstance(b.get('final_ms'), (int, float)) and 0 <= b['final_ms'] <= 60000:
+                        S['final_ms'] = (S.get('final_ms', []) + [b['final_ms']])[-9:]
                 return self.send(200, {'ok': ok, **({} if ok else {'ear': 'other'})})
             if p == '/ear':     # a page says it is the one listening now (start, or space), or that it has stopped
                 with lock:
@@ -2852,6 +3202,11 @@ class H(BaseHTTPRequestHandler):
                             EYE.update(pid=pid, at=time.time())
                         if EYE['pid'] != pid:
                             return self.send(200, {'ok': True, 'eye': False})
+                    if b.get('talk') == S['sid'] and b.get('seq') == S['seq'] and 'pen_ms' in b:
+                        clock = S.get('view_clock', {})
+                        if clock.get('first_ink_ago_s') and S.get('pen_seq') != S['seq']:
+                            clock['pen_done_ago_s'] = time.time() + cnum(b['pen_ms'], 0, 0, 60000)/1000
+                            S['pen_seq'] = S['seq']
                     S['page'].update(used=round(float(b.get('used') or 0), 2), overflow=bool(b.get('overflow')), seen=time.time(), sound=bool(b.get('sound')))
                     if isinstance(b.get('boxes'), dict):
                         S['page']['boxes'] = {clip(k, 24): [int(v) for v in bx[:4]] for k, bx in list(b['boxes'].items())[:60] if isinstance(bx, list) and len(bx) >= 4}
@@ -2902,6 +3257,7 @@ if __name__ == '__main__':
     threading.Thread(target=shoot_board, daemon=True).start()
     if os.environ.get('SLIDES_EYE') != '0':     # the eye opens with the server, so the first picture a hand asks for is as quick as the rest
         threading.Thread(target=lambda: (time.sleep(1.5), eye_shot('warm-%d' % PORT)), daemon=True).start()
+    ThreadingHTTPServer.request_queue_size = 128
     srv = ThreadingHTTPServer(('127.0.0.1', PORT), H)
     srv.daemon_threads = True
     print('live slides on http://127.0.0.1:%d' % PORT, flush=True)
@@ -2909,3 +3265,6 @@ if __name__ == '__main__':
         srv.serve_forever()
     except KeyboardInterrupt:
         pass
+    finally:
+        if DISPLAY:
+            DISPLAY.close()

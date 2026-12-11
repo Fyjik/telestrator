@@ -42,3 +42,5 @@ openai.key
 
 # icon cache: third-party Iconify icons, rebuilt by slides/tools/packs.py or fetched live
 slides/packs/
+node_modules/
+.venv/

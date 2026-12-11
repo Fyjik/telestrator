@@ -12,9 +12,13 @@
   const sv = (tag, a, p) => { const e = document.createElementNS(NS, tag); for (const k in a || {}) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; };
   const f2 = v => (Math.round(v * 100) / 100).toString(), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), now = () => performance.now();
   const look = () => (window.BOARD && BOARD.look ? BOARD.look() : 'night');
-  const DARK = { night: 1, chalk: 1, blueprint: 1, neon: 1, kraft: 1, tablet: 1 };
+  const DARK = { cutout: 1, reef: 1, night: 1, chalk: 1, blueprint: 1, neon: 1, kraft: 1, tablet: 1 };
   /* what each look does with each material: wash is the look's own way of laying colour in; hatch its pen for shading; pencil its construction line; deep its darkest dark; lit its highlight */
   const P = {
+    porcelain: { wash: 'wc', pool: 1.18, hatch: { w: .65, gap: 3.8, op: .56 }, pencil: { c: '#39668e', op: .58, w: .76 }, deep: '#102f57', lit: '#ffffff', glow: .35 },
+    cutout: { wash: 'flat', hatch: { w: 1.7, gap: 6.5, op: .78, grain: 1 }, pencil: { c: '#f1bf9c', op: .6, w: 1.15, grain: 1 }, deep: '#170c23', lit: '#fff4ce', glow: .35 },
+    transit: { wash: 'tint', hatch: { w: 1.25, gap: 5, op: .82, even: 1 }, pencil: { c: '#454039', op: .64, w: .8 }, deep: '#151a1e', lit: '#fff6d7', glow: .28 },
+    reef: { wash: 'light', hatch: { w: .9, gap: 4.8, op: .47 }, pencil: { c: '#adf6f1', op: .47, w: .84 }, deep: '#01182b', lit: '#edfff6', glow: .93 },
     night: { wash: 'light', hatch: { w: 1, gap: 5.2, op: .5 }, pencil: { c: '#8fa4bd', op: .5, w: .9 }, deep: '#020409', lit: '#ffffff', glow: 1 },
     chalk: { wash: 'smudge', hatch: { w: 1.6, gap: 6.5, op: .6, grain: 1 }, pencil: { c: '#cfdcd3', op: .38, w: 1.1, grain: 1 }, deep: '#0b1b15', lit: '#ffffff', glow: .6 },
     blueprint: { wash: 'tint', hatch: { w: .75, gap: 4.6, op: .75, even: 1 }, pencil: { c: '#c6dbf6', op: .5, w: .7 }, deep: '#051634', lit: '#ffffff', glow: .7 },

@@ -1,0 +1,183 @@
+"""Finite motion must leave the board exactly where the listener saw it."""
+import unittest
+
+if __package__:
+    from . import test_speech_browser as speech
+else:
+    import test_speech_browser as speech
+
+
+@unittest.skipIf(not speech.sync_playwright, 'Requires Playwright with Chromium')
+class Motion(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        speech.NativeMicrophone.setUpClass()
+
+    @classmethod
+    def tearDownClass(cls):
+        speech.NativeMicrophone.tearDownClass()
+
+    def setUp(self):
+        f = speech.NativeMicrophone()
+        f.setUp()
+        self.addCleanup(f.tearDown)
+        self.ev = f.run_js
+        self.ev("""() => {
+          window.ink = op => BOARD.apply(op, 'Tom');
+          BOARD.reset();
+          BOARD.quickly(() => {
+            ink({op:'add',kind:'sketch',id:'fig',at:[20,20],w:76,
+              shapes:[{s:'circle',id:'wheel',p:[80,35,9]}]});
+          });
+          window.fig = BOARD.state.slides[0].things.fig;
+          window.wheel = fig.shapes.wheel;
+          window.motion = (id,motion,by) =>
+            ink({op:'draw',id,motion,by,dur:4,times:2,fast:true});
+          window.pos = el => {
+            const b=el.getBoundingClientRect();
+            return [b.x+b.width/2,b.y+b.height/2,b.width,b.height];
+          };
+          window.seek = (el,t=2000) => {
+            const a=el.getAnimations().find(q=>q.id==='board-motion');
+            a.pause();
+            a.currentTime=t;
+            return a;
+          };
+        }""")
+
+        # BOARD.quickly skips handwriting. The whole slide still glides in
+        # by 7% of the viewport, which changes every screen-space coordinate.
+        f.wait("""() => {
+          const slide = BOARD.state.slides[0].el;
+          return !slide.classList.contains('in')
+            && getComputedStyle(slide).transform === 'none'
+            && document.fonts.status === 'loaded';
+        }""")
+
+    def test_pulse_stays_centered_then_rests(self):
+        for el, target in [('wheel', 'fig.wheel'), ('fig.el', 'fig')]:
+            x, y, w, h = self.ev(f'pos({el})')
+            self.ev(f"motion('{target}', 'pulse')")
+            self.assertEqual(self.ev(f'seek({el}).effect.getTiming().iterations'), 2)
+            a, b, width, height = self.ev(f'pos({el})')
+            self.assertAlmostEqual(a, x, delta=.5)
+            self.assertAlmostEqual(b, y, delta=.5)
+            self.assertGreater(width, w)
+            self.assertGreater(height, h)
+            self.ev(f'seek({el}).finish()')
+            self.assertEqual(self.ev(f'pos({el})'), [x, y, w, h])
+
+    def test_staggered_reaction_has_a_shared_clock_and_returns_to_rest(self):
+        self.ev("""() => {
+          BOARD.quickly(()=>ink({op:'draw',id:'fig',shapes:[
+            {s:'rect',id:'bin',p:[10,30,10,9]}]}));
+          window.bin = fig.shapes.bin;
+          window.ripple = {op:'draw', id:'fig', motion:'hop',
+            parts:['wheel',{id:'bin',delay:.1,dur:1.4}], lift:6,
+            stagger:.25,delay:.3,fast:true};
+          BOARD.quickly(()=>ink(ripple));
+        }""")
+        self.assertFalse(self.ev("bin.getAnimations().length"))
+        y = self.ev("pos(wheel)[1]")
+        self.ev("ink(ripple)")
+        self.assertEqual(self.ev("seek(wheel,300).effect.getTiming().delay"), 300)
+        self.assertEqual(self.ev("seek(bin,650).effect.getTiming().delay"), 650)
+        self.assertEqual(self.ev("seek(bin,650).effect.getTiming().duration"), 1400)
+        self.ev("seek(wheel,300+.38*850)")
+        self.assertLess(self.ev("pos(wheel)[1]"), y-2)
+        self.ev("seek(wheel).finish()")
+        self.assertAlmostEqual(self.ev("pos(wheel)[1]"), y, delta=.5)
+
+    def test_throw_lands_and_late_projector_sees_the_result(self):
+        self.ev("""() => {
+          BOARD.quickly(()=>ink({op:'draw',id:'fig',shapes:[
+            {s:'rect',id:'pan',p:[10,30,10,9]}]}));
+          window.pan = fig.shapes.pan;
+          window.sendParcel = {op:'move', parts:[
+            {id:'fig.wheel',by:[-20,0],arc:12,dur:2},
+            {id:'fig.pan',by:[0,5],delay:1.7,dur:.4}], stagger:.2};
+        }""")
+        x, y = self.ev("pos(wheel)")[:2]
+        self.ev("""() => {
+          ink(sendParcel);
+          void wheel.getBoundingClientRect();
+          window.trip = wheel._w.getAnimations();
+          for(const a of trip){a.pause();a.currentTime=a.effect.getTiming().delay+1000}
+        }""")
+        self.assertTrue(self.ev("trip.some(a=>a.id==='board-arc')"))
+        self.assertEqual(self.ev("pan._w.style.transitionDuration"), '0.4s')
+        # Both movements wait for the same live pen. Measure the offset from it.
+        gap = self.ev("""parseFloat(getComputedStyle(pan._w).transitionDelay) -
+                         parseFloat(getComputedStyle(wheel._w).transitionDelay)""")
+        self.assertAlmostEqual(gap, 1.9, delta=.002)
+        mid = self.ev("pos(wheel)")
+        self.assertLess(mid[1], y-5)
+        self.ev("trip.forEach(a=>a.finish())")
+        end = self.ev("pos(wheel)")
+        self.assertAlmostEqual(end[1], y, delta=.5)
+        self.assertAlmostEqual(mid[0], (x+end[0])/2, delta=1)
+        self.ev("BOARD.quickly(()=>ink(sendParcel))")
+        self.assertFalse(self.ev("wheel._w.getAnimations().some(a=>a.id==='board-arc')"))
+        self.assertAlmostEqual(self.ev("pos(wheel)[0]"), 2*end[0]-x, delta=.6)
+
+    def test_travel_units_replacement_and_late_join(self):
+        self.ev("BOARD.quickly(()=>motion('fig.wheel','sway'))")
+        self.assertFalse(self.ev("wheel.getAnimations().length"))
+        x = self.ev("pos(wheel)[0]")
+        self.ev("motion('fig.wheel','bob'); motion('fig.wheel','travel',[8,0])")
+        self.assertEqual(self.ev("wheel.getAnimations().length"), 1)
+        self.ev("seek(wheel)")
+        self.assertAlmostEqual(self.ev("pos(wheel)[0]")-x,
+                               self.ev("8*fig.svg.getScreenCTM().a"), delta=.5)
+
+    def test_late_flow_uses_existing_drawing_clock_and_vanishes(self):
+        self.ev("""() => {
+          fig.svg.pauseAnimations();
+          fig.svg.setCurrentTime(20);
+          ink({op:'draw',id:'fig',shapes:[{s:'arrow',id:'pipe',flow:1,
+              dur:2,times:1,p:[20,12,60,12]}]});
+          window.bead = fig.svg.querySelector('.bead');
+          window.startAt = parseFloat(bead.querySelector('animateMotion').getAttribute('begin'));
+        }""")
+        self.assertGreaterEqual(self.ev("startAt"), 20)
+        self.ev("fig.svg.setCurrentTime(startAt+1)")
+        self.assertGreater(self.ev("Number(getComputedStyle(bead).opacity)"), .9)
+        self.ev("fig.svg.setCurrentTime(startAt+2.1)")
+        self.assertEqual(self.ev("Number(getComputedStyle(bead).opacity)"), 0)
+
+    def test_illustration_follows_each_key_and_lands(self):
+        self.ev("""() => {
+          BOARD.quickly(() => ink({op:'add',kind:'art',id:'scene',at:[105,18],w:42,
+            svg:"<svg viewBox='0 0 500 270'><g id='pea'><circle cx='390' cy='12' r='14'/></g><g id='leaf'><path d='M0 40 L25 10'/></g></svg>"}));
+          window.scene = BOARD.state.slides[0].things.scene;
+          ink({op:'draw',id:'scene',animate:[
+            {id:'pea', move:[[0,0],[0,153],[0,142],[0,148]], dur:.85, loop:false},
+            {id:'leaf', rotate:[0,37,-15,0], scale:[1,1.3,1], move:[18,9],
+             about:[10,15], dur:1.3, loop:true}
+          ]});
+          window.pea = scene.shapes.pea.getAnimations()[0];
+          window.leaf = scene.shapes.leaf.getAnimations({subtree:true})[0];
+          window.sample = (anim, fraction) => {
+            const t = anim.effect.getTiming();
+            anim.pause();
+            anim.currentTime = t.delay + fraction * t.duration;
+            const m = new DOMMatrix(getComputedStyle(anim.effect.target).transform);
+            return [m.e, m.f, Math.atan2(m.b,m.a)*180/Math.PI, Math.hypot(m.a,m.b)];
+          };
+        }""")
+        self.assertEqual(self.ev("pea.effect.getTiming().duration"), 850)
+        self.assertEqual(self.ev("pea.effect.getTiming().easing"), "ease-in-out")
+        self.assertEqual(self.ev("pea.effect.getTiming().fill"), "both")
+        # Seek exact waypoint fractions independently of the global easing curve.
+        self.ev("pea.effect.updateTiming({easing:'linear'})")
+        for i, expected in enumerate([0, 153, 142, 148]):
+            self.assertAlmostEqual(self.ev(f"sample(pea,{i}/3)[1]"), expected, delta=.01)
+        self.ev("pea.finish()")
+        self.assertAlmostEqual(self.ev("new DOMMatrix(getComputedStyle(scene.shapes.pea).transform).f"),
+                               148, delta=.01)
+        self.assertTrue(self.ev("leaf.effect.getTiming().iterations===Infinity"))
+        self.assertEqual(self.ev("leaf.effect.getTiming().duration"), 1300)
+        self.assertEqual(self.ev("leaf.effect.target.style.transformOrigin"), "10px 15px")
+        for fraction, expected in [(1/3, [6,3,37,1.2]), (.5, [9,4.5,11,1.3]), (2/3, [12,6,-15,1.2])]:
+            for value, goal in zip(self.ev(f"sample(leaf,{fraction})"), expected):
+                self.assertAlmostEqual(value, goal, delta=.01)

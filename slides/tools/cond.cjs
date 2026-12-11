@@ -1,5 +1,5 @@
 // real-conditions check: two screens and one ear, a phone, a projector; stand-in speech recognition
-const { chromium, devices } = require('/Users/hemanthasirvatham/Claude/middle-aged-earth/node_modules/playwright');
+const { chromium, devices } = require('./chromium.cjs');
 const PORT = process.env.PORT || 8832, U = 'http://127.0.0.1:' + PORT + '/', OUT = process.env.OUT || 'shots';
 const mock = () => { class SR { constructor() { SR.last = this; this.n = 0; } start() { this.n++; setTimeout(() => { this.onstart && this.onstart(); this.onaudiostart && this.onaudiostart(); if (!window.SILENT) this.onsoundstart && this.onsoundstart(); }, 30); } stop() { setTimeout(() => this.onend && this.onend(), 20); }
   hear(text, final) { this.onresult && this.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: text }], { isFinal: !!final })] }); } fail(k) { this.onerror && this.onerror({ error: k }); } }

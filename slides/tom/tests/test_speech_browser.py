@@ -1,0 +1,220 @@
+"""Native presenter speech-path tests. Chromium, no account, network or actual mic."""
+
+from pathlib import Path
+import unittest
+from urllib.parse import urlsplit
+
+try:
+    from playwright.sync_api import sync_playwright
+except ImportError:
+    sync_playwright = None
+
+ROOT = Path(__file__).resolve().parents[3]  # the repository root
+FAKES = """
+window.sockets = []; window.sent = []; window.requests = []; window.sid = 'old';
+window.tracks = []; window.holdToken = false; window.delay = 0;
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+window.fetch = async (path, opts={}) => {
+ const body = opts.body ? JSON.parse(opts.body) : {};
+ const response = data => ({ok:true, json:async()=>data});
+ switch(path.split('?')[0]) {
+ case 'new': sid='new'; return response({sid});
+ case 'feed': await sleep(20); return response({sid, seq:0, ops:window.queuedOps?.splice(0)||[], status:{author:true, ear:''}});
+ case 'sttlive': while(holdToken) await sleep(10); return response({ws:'fake', token:'fake'});
+ case 'demos': return response([]);
+ case 'ear': requests.push(body.off?'off':'on'); return response({ear:body.off?'':'here'});
+ case 'say':
+   if (delay) {const ms=delay; delay=0; await sleep(ms)}
+   sent.push(body); requests.push(body.text); return response({ok:true});
+ default: return response({});
+ }
+};
+Object.defineProperty(navigator, 'mediaDevices', {value:{
+ getUserMedia: async () => {
+   const track={stopped:false,stop(){this.stopped=true}}; tracks.push(track);
+   return {getTracks:()=>[track],getAudioTracks:()=>[track]};
+ }
+}});
+window.AudioContext = class {
+ audioWorklet={addModule:async()=>{}};
+ createMediaStreamSource(){return {connect(){},disconnect(){}}}
+ close(){return Promise.resolve()}
+};
+window.AudioWorkletNode = class {
+ constructor(){window.tap=this; this.port={}}
+ disconnect(){}
+};
+window.WebSocket=class {
+ constructor(){sockets.push(this); this.packets=[]; this.readyState=1; this.bufferedAmount=0;
+   setTimeout(()=>{this.onopen();this.emit({type:'session.created'})},0)}
+ close(){this.readyState=3;this.onclose({})}
+ send(s){this.packets.push(JSON.parse(s).type)}
+ emit(d){this.onmessage({data:JSON.stringify(d)})}
+ ack(item_id){this.emit({type:'input_audio_buffer.committed',item_id})}
+ delta(item_id,delta){this.emit({type:'conversation.item.input_audio_transcription.delta',item_id,delta})}
+ done(item_id,transcript){this.emit({type:'conversation.item.input_audio_transcription.completed',item_id,transcript})}
+};
+window.framesIn = n => {
+ for(let i=0;i<n;i++) tap.port.onmessage({data:{pcm:new Int16Array(2400),level:0.1}});
+};
+"""
+
+
+@unittest.skipIf(not sync_playwright, "Requires Playwright with Chromium")
+class NativeMicrophone(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.pw = sync_playwright().start()
+        shell = next(
+            Path.home().glob(
+                "Library/Caches/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-mac-arm64/chrome-headless-shell"
+            ),
+            None,
+        )
+        cls.browser = cls.pw.chromium.launch(
+            executable_path=str(shell) if shell else None
+        )
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close()
+        cls.pw.stop()
+
+    def setUp(self):
+        self.page = self.browser.new_page()
+        self.errors = []
+        self.page.on("pageerror", lambda e: self.errors.append(str(e)))
+        self.page.set_default_timeout(3500)
+        self.page.add_init_script(FAKES)
+
+        def serve(route):
+            path = urlsplit(route.request.url).path[1:] or "index.html"
+            p = ROOT / "slides" / path
+            if not p.is_file():
+                p = ROOT / path
+            if p.is_file() and p.resolve().is_relative_to(ROOT):
+                route.fulfill(path=str(p))
+            else:
+                route.abort()
+
+        self.page.route("**/*", serve)
+        self.page.goto("http://127.0.0.1:8351/?stt=live&engine=openai&cap=1")
+        self.run_js = self.page.evaluate
+        self.wait = self.page.wait_for_function
+
+    def tearDown(self):
+        self.page.close()
+        self.assertFalse(self.errors)
+
+    def start(self):
+        self.run_js("LIVE.start()")
+        self.wait("LIVE.L.sid==='old' && window.STT?.stats()?.state==='listening'")
+
+    def test_projector_is_distinct_and_has_no_mic_or_controls(self):
+        self.assertEqual(self.page.title(), "Telestrator — Presenter (private)")
+        self.page.goto("http://127.0.0.1:8351/?go=1&clean=1&mic=1&cap=1&stt=live")
+        self.wait("LIVE.L.started")
+        self.page.keyboard.press("Space")
+        self.page.keyboard.press("t")
+        self.assertEqual(self.page.title(), "Telestrator — Projector")
+        self.assertFalse(self.run_js("LIVE.L.on || LIVE.L.wantMic || LIVE.L.capOn"))
+        for selector in ("#bar", "#panel", "#hud", "#type"):
+            self.assertFalse(self.page.locator(selector).is_visible())
+
+    def test_ordered_finals_and_trailing_partial(self):
+        self.start()
+        self.run_js("""() => {
+            const s=sockets[0];
+            delay=200; s.delta('a','Tom'); s.delta('a',', draw the sun');
+        }""")
+        self.wait("sent.length===2")
+        self.assertEqual(
+            self.run_js("sent.map(r=>r.text)"), ["Tom", "Tom, draw the sun"]
+        )
+        self.run_js("""() => {
+            const s=sockets[0]; framesIn(140); s.ack('a'); s.ack('b');
+            s.done('b','Then the moon.'); s.done('a','Tom, draw the sun.');
+        }""")
+        self.wait("sent.filter(r=>r.final).length===2")
+        self.assertEqual(
+            self.run_js("sent.filter(r=>r.final).map(r=>r.text)"),
+            ["Tom, draw the sun.", "Then the moon."],
+        )
+        self.assertTrue(self.run_js("sent.every(r=>r.expected_talk==='old')"))
+        self.run_js(
+            "() => {delay=250; LIVE.say('partial',false); LIVE.say('settled',true)}"
+        )
+        self.wait("sent.at(-1).text==='settled'")
+        self.assertEqual(
+            self.run_js("sent.slice(-2).map(r=>r.text)"), ["partial", "settled"]
+        )
+
+    def test_reconnect_replays_only_unconfirmed_frames(self):
+        self.start()
+        self.run_js("""() => {
+          const s=sockets[0]; framesIn(110); s.ack('a'); s.done('a','First.'); STT.drop();
+        }""")
+        self.wait("sockets.length===2 && STT.stats().state==='listening'")
+        self.assertEqual(
+            self.run_js("sockets[1].packets.filter(k=>k.endsWith('append')).length"), 40
+        )
+        self.run_js("""() => {
+          sockets[0].done('stale','Old socket.'); framesIn(30);
+          sockets[1].ack('b'); sockets[1].done('b','Next.');
+        }""")
+        self.wait("sent.at(-1)?.text==='Next.'")
+        self.assertEqual(self.run_js("sent.map(r=>r.text)"), ["First.", "Next."])
+
+    def test_pause_drains_and_new_talk_isolated(self):
+        self.start()
+        self.run_js("""() => {
+          framesIn(10); LIVE.pause(false); sockets[0].ack('a'); sockets[0].done('a','Last.');
+        }""")
+        self.wait("requests.at(-1)==='off'")
+        self.assertEqual(self.run_js("requests.slice(-2)"), ["Last.", "off"])
+        self.assertTrue(self.run_js("tracks[0].stopped"))
+        self.run_js("LIVE.pause(true)")
+        self.wait("sockets.length===2 && STT.stats().state==='listening'")
+        self.run_js(
+            "() => {framesIn(70); sockets[1].ack('b'); sockets[1].delta('b','Before');}"
+        )
+        self.page.keyboard.press("n")
+        self.wait(
+            "LIVE.L.sid==='new' && sockets.length===3 && STT.stats().state==='listening'"
+        )
+        self.run_js("""() => {
+          sockets[1].done('b','Before reset.'); framesIn(70);
+          sockets[2].ack('c'); sockets[2].done('c','Fresh.');
+        }""")
+        self.wait("sent.at(-1)?.text==='Fresh.'")
+        self.assertEqual(
+            self.run_js("sent.filter(r=>r.expected_talk==='new').map(r=>r.text)"),
+            ["Fresh."],
+        )
+        self.assertNotIn(
+            "Before", self.run_js("document.querySelector('#cap').textContent")
+        )
+        self.assertEqual(self.run_js("tracks.filter(t=>!t.stopped).length"), 1)
+
+    def test_resume_can_still_recover_from_realtime_error(self):
+        self.start()
+        self.run_js("""() => {
+          window.SpeechRecognition = class {start(){} stop(){}};
+          LIVE.pause(false); LIVE.pause(true);
+        }""")
+        self.wait("sockets.length===2 && STT.stats().state==='listening'")
+        self.run_js("sockets[1].emit({type:'error',error:{code:'auth_error'}})")
+        self.wait("LIVE.L.how==='browser' && LIVE.L.on")
+        self.assertTrue(self.run_js("tracks.every(t=>t.stopped)"))
+
+    def test_stop_while_token_in_flight(self):
+        self.run_js("() => {holdToken=true; LIVE.start()}")
+        self.wait("tracks.length===1")
+        self.run_js("() => {LIVE.pause(false); LIVE.pause(true); holdToken=false}")
+        self.wait("tracks.length===2 && STT.stats().state==='listening'")
+        self.assertEqual(self.run_js("sockets.length"), 1)
+        self.assertEqual(self.run_js("tracks.filter(t=>!t.stopped).length"), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

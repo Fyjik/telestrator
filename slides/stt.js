@@ -3,8 +3,9 @@
    Measured and designed in STT-PLAN.md (8 Dec 2026). The page gives it a small bridge and it gives the page words through the
    page's own say(text, final), so /say, the ear, the scribe and the artist see nothing new but how: 'live'.
 
-   window.STT.start(B)   B: { L, say, hud, Q, $, fallback(why) }   sets B.L.rec = { start, stop } and listens
+   window.STT.start(B)   B: { L, say, hud, Q, $, pause(on), fallback(why) }   sets B.L.rec = { start, stop } and listens
    window.STT.stop()     closes the session and the microphone
+   window.STT.resumeAfterSleep()   checks the existing listener after a long page suspension
    window.STT.name()     the engine in words, for the status view
 
    Inside: ENGINES (one adapter per service, the same small contract), capture() (microphone to 100 ms Int16 frames at the
@@ -40,8 +41,8 @@
             let up = false; ws = new WebSocket(tok.ws + '?' + q); const me = ws;
             ws.onopen = () => { up = true; res(); };
             ws.onerror = () => { if (!up) rej(new Error('could not connect')); };
-            ws.onclose = e => { if (me === ws || !ws) o.closed({ code: e.code, reason: e.reason, wasUp: up }); };
-            ws.onmessage = m => { let d; try { d = JSON.parse(m.data); } catch (e) { return; } const t = d.message_type;
+            ws.onclose = e => { if (!up) return rej(new Error('connection closed during setup')); if (me === ws) o.closed({ code: e.code, reason: e.reason, wasUp: up }); };
+            ws.onmessage = m => { if (me !== ws) return; let d; try { d = JSON.parse(m.data); } catch (e) { return; } const t = d.message_type;
               if (t === 'partial_transcript') { o.partial(d.text || ''); if (o.voices && d.words) spk = voice(d.words); }
               else if (t === 'committed_transcript') { o.final(d.text || '', spk); spk = ''; }
               else if (t === 'speakers_merged') merged[d.from_speaker_id] = d.to_speaker_id;
@@ -58,39 +59,85 @@
       };
     },
     /* OpenAI realtime transcription (gpt-live-transcribe). Written from developers.openai.com/api/docs/guides/realtime-transcription
-       (Dec 2026) and NOT TESTED: there was no OpenAI key on the Mac. The page commits at its own pauses: this model takes no server VAD. */
+       (Dec 2026) The page commits at its own pauses: this model takes no server VAD. */
     openai(o) {
-      let ws = null, items = new Map(), order = [], since = 0;
-      const show = () => o.partial(order.filter(id => items.has(id)).map(id => items.get(id)).join(' ').trim());
+      // The server can finish two consecutive utterances in reverse order.
+      // Pair each commit with its original audio boundary and release only a
+      // contiguous prefix. Deltas may arrive before the corresponding commit.
+      let ws = null, frames = 0, lastCommit = 0;
+      const items = new Map(), turns = [];
+      // A Mac can suspend the page's monotonic clock while the network moves on.
+      const overdue = () => turns.length && Math.max(performance.now() - turns[0].at, Date.now() - turns[0].wall) > 10500;
+      function flush() {
+        while (turns.length && items.get(turns[0].id)?.done) {
+          const {id, end, at} = turns.shift(), {text} = items.get(id);
+          items.delete(id);
+          o.final(text, undefined, frames - end, performance.now() - at);
+        }
+        const ordered = turns.map(t => t.id).filter(Boolean);
+        for (const id of items.keys()) if (!ordered.includes(id)) ordered.push(id);
+        o.partial(ordered.map(id => items.get(id)?.text || '').join(' ').trim());
+      }
       return {
         rate: 24000, name: 'OpenAI',
         connect(tok) {
-          items = new Map(); order = []; since = 0;
+          items.clear(); turns.length = frames = lastCommit = 0;
           return new Promise((res, rej) => {
             let up = false; ws = new WebSocket(tok.ws, ['realtime', 'openai-insecure-api-key.' + tok.token]); const me = ws;
             ws.onopen = () => { up = true;
-              ws.send(JSON.stringify({ type: 'session.update', session: { type: 'transcription', audio: { input: { format: { type: 'audio/pcm', rate: 24000 },
-                transcription: { model: o.model || 'gpt-live-transcribe', languages: [o.lang || 'en'], keywords: (tok.keyterms || []).filter(k => !/[<>\n]/.test(k)).slice(0, 100), delay: 'low' }, turn_detection: null } } } }));
+              // The short-lived credential already carries the session's PCM format and transcription configuration.
               res(); };
             ws.onerror = () => { if (!up) rej(new Error('could not connect')); };
-            ws.onclose = e => { if (me === ws || !ws) o.closed({ code: e.code, reason: e.reason, wasUp: up }); };
-            ws.onmessage = m => { let d; try { d = JSON.parse(m.data); } catch (e) { return; } const t = d.type;
-              if (t === 'input_audio_buffer.committed' && d.item_id && !items.has(d.item_id)) { items.set(d.item_id, ''); order.push(d.item_id); }
-              else if (t === 'conversation.item.input_audio_transcription.delta') { if (!items.has(d.item_id)) { items.set(d.item_id, ''); order.push(d.item_id); } items.set(d.item_id, items.get(d.item_id) + (d.delta || '')); show(); }
-              else if (t === 'conversation.item.input_audio_transcription.completed') { items.delete(d.item_id); order = order.filter(i => i !== d.item_id); o.final(d.transcript || ''); show(); }
-              else if (t === 'conversation.item.input_audio_transcription.failed') o.problem({ kind: 'other', fatal: false, detail: 'a piece failed' });
+            ws.onclose = e => { if (!up) return rej(new Error('connection closed during setup')); if (me === ws) o.closed({ code: e.code, reason: e.reason, wasUp: up }); };
+            ws.onmessage = m => { if (me !== ws) return; let d; try { d = JSON.parse(m.data); } catch (e) { return; } const t = d.type;
+              if (t === 'input_audio_buffer.committed' && d.item_id) {
+                const pending = turns.find(x => !x.id);
+                if (pending && !turns.some(x => x.id === d.item_id)) pending.id = d.item_id;
+                flush();
+              } else if (t === 'conversation.item.input_audio_transcription.delta') {
+                const row = items.get(d.item_id) || {text: ''};
+                if (!row.done) { row.text += d.delta || ''; items.set(d.item_id, row); flush(); }
+              } else if (t === 'conversation.item.input_audio_transcription.completed') {
+                items.set(d.item_id, {text: d.transcript || '', done: true}); flush();
+              } else if (t === 'conversation.item.input_audio_transcription.failed') this.drop();
               else if (t === 'error') { const e = d.error || {}, c = String(e.code || e.type || ''), msg = String(e.message || '');
                 if (c === 'input_audio_buffer_commit_empty') return;
                 const auth = /auth|api_key|unauthor|permission/i.test(c + msg), credit = /quota|billing|insufficient/i.test(c + msg);
                 o.problem({ kind: auth ? 'auth' : credit ? 'credit' : /rate/i.test(c) ? 'busy' : 'other', fatal: auth || credit || c === 'invalid_request_error', detail: (c + ' ' + msg).slice(0, 120) }); } };
           });
         },
-        audio(i16) { if (!ws || ws.readyState !== 1) return false; ws.send(JSON.stringify({ type: 'input_audio_buffer.append', audio: b64(i16) })); since += i16.length / 24000; if (since > 20) this.commit(); return true; },
-        commit() { if (ws && ws.readyState === 1 && since > 0.3) { ws.send(JSON.stringify({ type: 'input_audio_buffer.commit' })); since = 0; } },
+        audio(i16) {
+          if (!ws || ws.readyState !== 1) return false;
+          if (overdue()) { this.drop(); return false; }
+          ws.send(JSON.stringify({ type: 'input_audio_buffer.append', audio: b64(i16) }));
+          if (++frames - lastCommit >= 70) this.commit();
+          return true;
+        },
+        commit() {
+          if (ws && ws.readyState === 1 && frames > lastCommit) {
+            ws.send(JSON.stringify({ type: 'input_audio_buffer.commit' }));
+            turns.push({id: null, end: frames, at: performance.now(), wall: Date.now()});
+            lastCommit = frames;
+          }
+        },
+        pending() { return turns.length; },
+        resumeAfterSleep() {
+          if (!ws || ws.readyState !== 1 || overdue()) return this.drop();
+          // Ask for the words already sent. A half-open connection will now
+          // be covered by the ordinary outstanding-commit timeout.
+          if (frames - lastCommit >= 2) this.commit();
+        },
         pause() { this.commit(); },
         backlog() { return ws ? ws.bufferedAmount * 0.75 / 2 / 24000 : 0; },
-        close() { const w = ws; ws = null; try { this.commit && w && w.readyState === 1 && w.send(JSON.stringify({ type: 'input_audio_buffer.commit' })); w && w.close(); } catch (e) {} },
-        drop() { try { ws && ws.close(4000, 'restart'); } catch (e) {} },
+        close() { const w = ws; ws = null; try { w && w.close(); } catch (e) {} },
+        drop() {
+          // Closing a broken network route can take longer than the replay
+          // buffer. Retire it first so late messages cannot reach the listener.
+          const w = ws; if (!w) return;
+          ws = null;
+          try { w.close(4000, 'restart'); } catch (e) {}
+          o.closed();
+        },
       };
     },
   };
@@ -105,22 +152,80 @@
         this.pos -= 1; this.prev = v; }
       return true; } }
   registerProcessor('tap', Tap);`;
-  async function capture(rate, onFrame) {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
-    let ac; try { ac = new AudioContext({ sampleRate: rate }); } catch (e) { ac = new AudioContext(); }      /* the browser resamples where it can; else the tap does */
-    const src = ac.createMediaStreamSource(stream); let node;
-    if (ac.audioWorklet) {
-      await ac.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' })));
-      node = new AudioWorkletNode(ac, 'tap', { processorOptions: { rate } }); node.port.onmessage = e => onFrame(e.data.pcm, e.data.level);
-    } else {     /* old browsers: the script processor (MediaRecorder is no use: both services take raw PCM only) */
-      node = ac.createScriptProcessor(4096, 1, 1); const step = ac.sampleRate / rate, n = rate / 10; let buf = new Int16Array(n), k = 0, pos = 0, prev = 0, sq = 0;
-      node.onaudioprocess = e => { const ch = e.inputBuffer.getChannelData(0); for (let i = 0; i < ch.length; i++) { const v = ch[i]; sq += v * v; while (pos <= 1) { buf[k++] = Math.max(-32768, Math.min(32767, (prev + (v - prev) * pos) * 32767)); pos += step; if (k === n) { onFrame(buf, Math.sqrt(sq / (n * step))); buf = new Int16Array(n); k = 0; sq = 0; } } pos -= 1; prev = v; } };
-      node.connect(ac.destination);
+  async function capture(rate, onFrame, L, signal, disconnected) {
+    const audio = { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 };
+    // Honor an explicit choice. If the selected device disappears, don't
+    // silently start listening through a different microphone in the room.
+    if (L.micId && L.micId !== 'default') audio.deviceId = {exact: L.micId};
+    const stream = await navigator.mediaDevices.getUserMedia({audio});
+    const track = stream.getAudioTracks()[0];
+    let ac, src, node, watchdog;
+    function release() {
+      clearInterval(watchdog);
+      if (track) track.onended = track.onmute = track.onunmute = null;
+      if (ac) ac.onstatechange = null;
+      if (node) node.onprocessorerror = null;
+      try { src?.disconnect(); node?.disconnect(); } catch (e) {}
+      stream.getTracks().forEach(t => t.stop());
+      if (ac) ac.close().catch(() => {});
     }
-    src.connect(node);
-    if (ac.state === 'suspended') { try { await ac.resume(); } catch (e) {} }
-    const label = (stream.getAudioTracks()[0] || {}).label || '';
-    return { label, stop() { try { src.disconnect(); node.disconnect(); } catch (e) {} stream.getTracks().forEach(t => t.stop()); try { ac.close(); } catch (e) {} } };
+    // A permission prompt or AudioWorklet load can outlive the old talk.
+    if (signal.aborted) { release(); return; }
+    signal.addEventListener('abort', release, {once: true});
+    try {
+      if (!track || track.readyState === 'ended') throw new DOMException('Missing microphone', 'NotFoundError');
+      track.onended = disconnected;
+      const syncMute = track.onmute = track.onunmute = () => {
+        L.inputMuted = !!track.muted || track.enabled === false;
+        if (L.inputMuted) { L.inputLevel = 0; document.getElementById('mic')?.classList.remove('loud'); }
+      };
+      syncMute();
+      L.micLabel = (track.label || '').replace(/^Default - /, '');
+      try { ac = new AudioContext({ sampleRate: rate }); } catch (e) { ac = new AudioContext(); }      /* the browser resamples where it can; else the tap does */
+      src = ac.createMediaStreamSource(stream);
+      if (ac.audioWorklet) {
+        const url = URL.createObjectURL(new Blob([WORKLET], {type: 'text/javascript'}));
+        try { await ac.audioWorklet.addModule(url); } finally { URL.revokeObjectURL(url); }
+        if (signal.aborted) return;
+        node = new AudioWorkletNode(ac, 'tap', { processorOptions: { rate } }); node.port.onmessage = e => onFrame(e.data.pcm, e.data.level);
+      } else {     /* old browsers: the script processor (MediaRecorder is no use: both services take raw PCM only) */
+        node = ac.createScriptProcessor(4096, 1, 1); const step = ac.sampleRate / rate, n = rate / 10; let buf = new Int16Array(n), k = 0, pos = 0, prev = 0, sq = 0;
+        node.onaudioprocess = e => { const ch = e.inputBuffer.getChannelData(0); for (let i = 0; i < ch.length; i++) { const v = ch[i]; sq += v * v; while (pos <= 1) { buf[k++] = Math.max(-32768, Math.min(32767, (prev + (v - prev) * pos) * 32767)); pos += step; if (k === n) { onFrame(buf, Math.sqrt(sq / (n * step))); buf = new Int16Array(n); k = 0; sq = 0; } } pos -= 1; prev = v; } };
+        node.connect(ac.destination);
+      }
+      node.onprocessorerror = disconnected;
+      src.connect(node);
+      // Input route changes and calls can interrupt the audio context.
+      // A suspended context's resume promise may hang until a user gesture.
+      const resume = () => {
+        if (ac.state === 'suspended' || ac.state === 'interrupted') ac.resume().catch(() => {});
+      };
+      ac.onstatechange = resume;
+      resume();
+      // Detect missing frames, not silence. Two checks give queued audio
+      // time to arrive after the browser throttles a background tab.
+      let began = performance.now();
+      let stalled = false;
+      watchdog = setInterval(() => {
+        if (signal.aborted) return;
+        if (track.readyState === 'ended') return disconnected();
+        if (track.muted || performance.now() - Math.max(began, L.frameAt) < 3500) { stalled = false; return; }
+        if (stalled) return disconnected();
+        stalled = true; resume();
+      }, 1200);
+      return () => {
+        if (signal.aborted) return false;
+        if (track.readyState === 'ended' || ac.state === 'closed') { disconnected(); return false; }
+        // Give the same audio source time to deliver its first post-wake frame.
+        stalled = false; began = performance.now();
+        syncMute(); resume();
+        return true;
+      };
+    } catch (e) {
+      signal.removeEventListener('abort', release);
+      if (!signal.aborted) release();
+      throw e;
+    }
   }
 
   /* ---- words after a replay can repeat the end of the last final (1.5 s of overlap is sent again): drop the repeat */
@@ -145,44 +250,103 @@
     const REPLAY_S = 30, OVERLAP = 15, PREROLL = 15, REST_S = 180, LATE_S = 2.5, FORCE_S = 6, STALL_S = 6;
     const dbg = (...a) => { if (B.Q.get('sttdebug')) console.log('[stt]', ...a); };
     const M = { st: '', hist: [], up: false, tries: 0, heard: '', lastText: 0, lastFinal: performance.now(), dips: [], speechAt: 0, speechRun: 0, quietRun: 0, sent: 0, sessions: 0,
-      stalls: 0, resting: false, stopped: false, dead: false, lateAt: 0, afterReplay: false, cap: null, opening: false };
-    const set = (s, why) => { if (M.st === s && !why) return; M.st = s;
+      stalls: 0, resting: false, stopped: false, dead: false, lateAt: 0, afterReplay: false, opening: false };
+    const input = new AbortController();
+    function stopInput() {
+      input.abort();
+      L.inputLevel = 0; L.inputMuted = false;
+      document.getElementById('mic')?.classList.remove('loud');
+    }
+    function lostInput(why = 'disconnected') {
+      if (input.signal.aborted || M.stopped || M.dead || !L.on) return;
+      L.trouble = why;
+      const pause = B.pause || window.LIVE?.pause;  // a presenter already open may load stt.js lazily
+      if (pause) pause(false);    // release the ear and settle any final phrase
+      else { L.on = false; L.rec?.stop(); }
+      B.hud();
+    }
+    const set = (s, why) => { if ((M.stopped && s !== 'stopped') || (M.st === s && !why)) return; M.st = s;
       const live = 'live' + (B.Q.get('engine') === 'openai' ? ' · OpenAI' : '');
       if (s === 'listening') tag(live, ''); else if (s === 'connecting') tag(live + ' · starting', ''); else if (s === 'late') tag(live + ' · words arriving late', 'warn');
       else if (s === 'reconnecting') tag(live + ' · reconnecting', 'warn'); else if (s === 'resting') tag(live + ' · resting in the quiet', '');
       else if (s === 'failed') tag('browser · live stopped: ' + why, 'bad'); else if (s === 'stopped') tag('', ''); };
     const eng = ENGINES[engName]({ model, lang, voices: !!B.Q.get('voices') && engName === 'elevenlabs', dbg: B.Q.get('sttdebug') ? dbg : null,
-      partial: t => { t = tidy(t); if (!t.trim()) return;      /* empty partials come while a session is warming up: they are not words */
+      partial: t => { if (M.stopped || M.dead || M.draining) return; t = tidy(t); if (!t.trim()) return;      /* empty partials come while a session is warming up: they are not words */
         M.lastText = performance.now(); M.stalls = 0; if (M.st === 'late' || M.st === 'reconnecting') set('listening'); if (M.afterReplay) t = unrepeat(M.heard, t); if (t && L.on) B.say(t, false); },
-      final: (t, who) => { t = tidy(t); const now = performance.now(); M.lastText = M.lastFinal = now; M.dips = []; M.stalls = 0; M.hist = M.hist.slice(-OVERLAP);      /* keep 1.5 s: a commit is reported after the next words have begun */
+      final: (t, who, remaining, finalMs) => { if (M.stopped || M.dead) return; t = tidy(t); const now = performance.now(); M.lastText = M.lastFinal = now; M.dips = []; M.stalls = 0; M.tries = 0;
+        // Keep precisely the unconfirmed OpenAI audio. ElevenLabs uses overlap.
+        M.hist = M.hist.slice(Math.max(0, M.hist.length - (remaining ?? OVERLAP)));
         if (M.afterReplay) { t = unrepeat(M.heard, t); M.afterReplay = false; }
-        if (t && t.trim()) { M.heard = (M.heard + ' ' + t).slice(-400); if (L.on) { if (who) B.say(t, true, false, who); else B.say(t, true); dbg('final', who || '-', t.slice(0, 60)); } } },
-      closed: () => { M.up = false; if (M.stopped || M.resting || M.dead) return; reconnect(); },
+        if (t && t.trim()) { M.heard = (M.heard + ' ' + t).slice(-400); if (L.on || M.draining) { if (Number.isFinite(finalMs)) B.say(t, true, false, who, finalMs); else if (who) B.say(t, true, false, who); else B.say(t, true); dbg('final', who || '-', t.slice(0, 60)); } }
+        if (M.draining && !eng.pending()) M.draining(); },
+      closed: () => { if (M.up && performance.now() - M.openAt > 30000) M.tries = 0; M.up = false; if (M.draining) return M.draining(); if (M.stopped || M.resting || M.dead) return; reconnect(); },
       problem: p => { if (p.fatal) fail(p.kind === 'credit' ? 'out of credit' : p.kind === 'auth' ? 'the service refused' : p.detail); } });
+    // A pending token or handshake otherwise keeps M.opening true indefinitely.
+    // Include wall time because browser timers may pause while the Mac sleeps.
+    const pending = new Set();
+    async function bounded(ms, work) {
+      const c = new AbortController(), abort = () => c.abort(), due = Date.now() + ms;
+      const expire = () => { if (Date.now() >= due) abort(); };
+      const timer = setTimeout(abort, ms);
+      pending.add(expire);
+      input.signal.addEventListener('abort', abort, {once: true});
+      try {
+        const cancelled = new Promise((_, reject) => c.signal.addEventListener('abort',
+          () => reject(new Error('transcription setup interrupted')), {once: true}));
+        const value = await Promise.race([work(c.signal), cancelled]);
+        if (Date.now() >= due || c.signal.aborted) throw new Error('transcription setup expired');
+        return value;
+      } finally {
+        clearTimeout(timer);
+        pending.delete(expire);
+        input.signal.removeEventListener('abort', abort);
+      }
+    }
     /* a spare token is fetched as each session opens, so a reconnect does not wait for one (minting took 5 to 13 s at times) */
-    async function token() { const sp = M.spare; M.spare = null; if (sp && performance.now() - sp.at < 8 * 60000) return sp.tok; return fetchToken(); }
-    function refill() { if (M.spare || M.refilling || M.stopped || M.dead) return; M.refilling = true; fetchToken().then(t => { M.spare = { tok: t, at: performance.now() }; }).catch(() => {}).then(() => { M.refilling = false; }); }
-    async function fetchToken() {
-      const r = await fetch('sttlive?engine=' + engName + '&pid=' + encodeURIComponent(L.pid), { method: 'POST' }); let d = {}; try { d = await r.json(); } catch (e) {}
-      if (!r.ok) { const e = new Error(d.error || ('the Mac said ' + r.status)); e.status = r.status; throw e; } return d; }
+    function fresh(sp) { return sp && Date.now() >= sp.at && Date.now() - sp.at < 8 * 60000; }
+    async function token() { const sp = M.spare; M.spare = null; return fresh(sp) ? sp.tok : fetchToken(); }
+    function refill() {
+      if (fresh(M.spare) || M.refilling || M.stopped || M.dead) return;
+      M.refilling = true;
+      const at = Date.now();
+      fetchToken().then(tok => { M.spare = {tok, at}; }).catch(() => {}).finally(() => { M.refilling = false; });
+    }
+    function fetchToken() {
+      return bounded(15000, async signal => {
+        const r = await fetch('sttlive?engine=' + engName + '&pid=' + encodeURIComponent(L.pid), {method: 'POST', signal});
+        let d = {}; try { d = await r.json(); } catch (e) {}
+        if (!r.ok) { const e = new Error(d.error || ('the Mac said ' + r.status)); e.status = r.status; throw e; }
+        return d;
+      });
+    }
     async function open() {
       M.opening = true;
-      try { const tk = await token(); await eng.connect(tk, M.heard); } finally { M.opening = false; }
-      M.up = true; M.tries = 0; M.sessions++; M.openAt = performance.now(); setTimeout(refill, 3000); M.afterReplay = M.sessions > 1 && M.hist.length > 0;
-      for (const f of M.hist) { eng.audio(f); M.sent += f.length / eng.rate; }      /* everything since the last final (and any gap) again, at once */
+      try {
+        const tk = await token();
+        if (M.stopped || M.dead) return;
+        await bounded(10000, () => eng.connect(tk, M.heard));
+        if (M.stopped || M.dead) { eng.close(); return; }
+      } catch (e) {
+        eng.close();
+        throw e;
+      } finally { M.opening = false; }
+      M.up = true; M.sessions++; M.openAt = performance.now(); setTimeout(refill, 3000); M.afterReplay = engName !== 'openai' && M.sessions > 1 && M.hist.length > 0;
+      for (const f of M.hist) { if (eng.audio(f)) M.sent += f.length / eng.rate; }      /* everything since the last final (and any gap) again, at once */
     }
-    function fail(why) { if (M.dead) return; M.dead = true; set('failed', why); eng.close(); if (M.cap) M.cap.stop(); M.cap = null; B.fallback(why); }
+    function fail(why) { if (M.stopped || M.dead) return; if (M.draining) return M.draining(); M.dead = true; set('failed', why); eng.close(); stopInput(); B.fallback(why); }
     function refused(e) { return e && (e.status === 403 || e.status === 503 || e.status === 502); }      /* 429 and 504 (the service slow to give a token) are tried again */
     function reconnect() {
       if (M.stopped || M.dead || M.opening) return; set('reconnecting');
       const wait = [250, 500, 1000, 2000, 4000, 8000][Math.min(M.tries, 5)]; M.tries++;
       if (M.tries > 7) return fail('cannot reach the service');
-      setTimeout(async () => { if (M.stopped || M.dead || M.up || M.resting) return; try { await open(); set('listening'); } catch (e) { if (refused(e)) fail(e.message); else reconnect(); } }, wait);
+      setTimeout(async () => { if (M.stopped || M.dead || M.up || M.resting || M.opening) return; try { await open(); set('listening'); } catch (e) { if (refused(e)) fail(e.message); else reconnect(); } }, wait);
     }
     function frame(pcm, level) {
       if (!M.nf++) dbg('first frame', M.stopped, M.dead, M.up);
-      if (M.stopped || M.dead) return;
+      if (M.stopped || M.dead || M.draining) return;
+      if (L.inputMuted) { level = 0; pcm.fill(0); }
       const now = performance.now(), loud = level > 0.012;
+      L.frameAt = now; L.inputLevel = level;
       if (level > 0.003) L.soundAt = now;
       const mic = document.getElementById('mic'); if (mic) mic.classList.toggle('loud', loud && L.on);
       if (loud) { M.speechRun += 0.1; M.quietRun = 0; if (M.speechRun > 0.2) M.speechAt = now; } else { M.quietRun += 0.1; if (M.quietRun > 0.6 && M.speechRun > 0.3) { eng.pause(); M.speechRun = 0; } }
@@ -192,13 +356,13 @@
       /* finals often: in a noisy room the service heard no pause for 35 s. After 6 s without one, ask at the next dip in level (or 3 s later) */
       if (now - M.lastFinal > FORCE_S * 1000) { M.dips.push(level); const srt = M.dips.slice(-30).sort((a, b) => a - b), med = srt[srt.length >> 1];      /* a real dip: near silence, or under half the recent level */
         if ((M.dips.length >= 5 && (level < 0.006 || level < med * 0.5)) || now - M.lastFinal > (FORCE_S + 4) * 1000) { eng.commit(); M.lastFinal = now; M.dips = []; } }
-      eng.audio(pcm); M.sent += pcm.length / eng.rate;
+      if (eng.audio(pcm)) M.sent += pcm.length / eng.rate;
       /* silence is billed: after three minutes with no speech and no words, close and wait for the next speech (a 1.5 s pre-roll is kept) */
       if (now - Math.max(M.speechAt, M.lastText, M.startAt) > REST_S * 1000) { M.resting = true; eng.close(); M.up = false; set('resting'); return; }
       /* late: speech going in, nothing coming back; a stalled session (seen in tests) is replaced after 6 s */
       const late = (M.speechAt && now - M.speechAt < 1000 && now - M.lastText > LATE_S * 1000 && M.speechRun > LATE_S) || eng.backlog() > 1;
       if (late && M.st === 'listening') { set('late'); M.lateAt = now; } else if (!late && M.st === 'late') set('listening');
-      const since = Math.max(M.lastText, M.openAt || 0);      /* a stalled session: speech going in for a while and no word back. Seen in half the page tests on a session's first minute; a fresh one (spare token, the same audio again) answered at once */
+      const since = Math.max(M.lastText, M.openAt || 0, M.startAt);      /* a stalled session: speech going in for a while and no word back. Seen in half the page tests on a session's first minute; a fresh one (spare token, the same audio again) answered at once */
       if (now - since > (STALL_S + 1) * 1000 && M.speechAt - since > 3000 && now - M.speechAt < 1500) { M.lateAt = now; M.openAt = now; M.stalls++; if (M.stalls <= 2) eng.drop(); }      /* twice at most in a row: in a room of babble with nobody speaking, silence back is the right answer */
     }
     return {
@@ -206,13 +370,46 @@
       async start() {
         dbg('start'); M.nf = 0; M.stopped = false; M.dead = false; M.resting = false; M.hist = []; M.startAt = performance.now(); set('connecting');
         if (M.starting) return; M.starting = true;
-        let cap; try { cap = await capture(eng.rate, frame); } catch (e) { M.starting = false; L.on = false; L.trouble = e && e.name === 'NotAllowedError' ? 'blocked' : 'nomic'; set('stopped'); B.hud(); return; }
-        M.starting = false; if (M.stopped) { cap.stop(); return; }      /* stopped while the microphone was opening */
-        M.cap = cap; L.audioAt = performance.now(); if (cap.label) L.micLabel = cap.label.replace(/^Default - /, '');
+        Object.assign(L, {audioAt: 0, soundAt: 0, frameAt: 0, micLabel: '', inputLevel: 0, inputMuted: false});
+        try { M.resumeInput = await capture(eng.rate, frame, L, input.signal, () => lostInput()); }
+        catch (e) {
+          M.starting = false;
+          if (e.name === 'NotAllowedError' || e.name === 'SecurityError') return lostInput('blocked');
+          if (e.name === 'NotFoundError' || e.name === 'OverconstrainedError') return lostInput('nomic');
+          return lostInput();
+        }
+        M.starting = false; if (M.stopped) return;
+        L.audioAt = performance.now();
         try { await open(); if (M.stopped) { eng.close(); M.up = false; return; } set('listening'); } catch (e) { if (M.stopped) return; if (refused(e)) fail(e.message); else reconnect(); }
         B.hud();
       },
-      stop() { dbg('stop'); M.stopped = true; eng.close(); M.up = false; if (M.cap) M.cap.stop(); M.cap = null; if (!M.dead) set('stopped'); const mic = document.getElementById('mic'); if (mic) mic.classList.remove('loud'); },
+      resumeAfterSleep() {
+        if (!L.on || M.stopped || M.dead || M.draining || input.signal.aborted) return;
+        if (!M.resumeInput?.()) return;
+        // Time asleep counts toward credential expiry, not toward room
+        // silence or an unanswered stretch of speech on a healthy socket.
+        M.startAt = performance.now();
+        M.speechRun = M.quietRun = 0;
+        for (const expire of pending) expire();
+        if (!fresh(M.spare)) M.spare = null;
+        if (M.up && !M.resting) eng.resumeAfterSleep?.();
+      },
+      stop(drain = false) {
+        if (M.stopped) return;
+        stopInput();
+        // Space stops capturing now, then gives the already-spoken tail a
+        // bounded time to settle. New talk, hand-off and resume cancel this.
+        if (drain && M.up && eng.pending && !M.draining) {
+          eng.commit();
+          if (eng.pending()) return new Promise(resolve => {
+            const timer = setTimeout(() => this.stop(), 1800);
+            M.draining = () => { clearTimeout(timer); M.draining = null; this.stop(); resolve(); };
+          });
+        }
+        if (M.draining) return M.draining();
+        dbg('stop'); M.stopped = true; eng.close(); M.up = false;
+        if (!M.dead) set('stopped');
+      },
       dead: () => M.dead,
       idle: () => M.stopped,
       drop() { eng.drop(); },      /* as a dropped connection would (for tests and the status view) */
@@ -226,11 +423,15 @@
       if (cur && !cur.dead() && !cur.idle()) { B.L.rec = cur.rec; return cur; }      /* asked twice while starting: one listener */
       if (cur) cur.stop();
       cur = Listener(B, want, model);
-      const me = cur; cur.rec = B.L.rec = { start: () => { if (cur === me && !me.dead()) me.start(); }, stop: () => me.stop() };
+      const me = cur; cur.rec = B.L.rec = {
+        start: () => { if (cur === me && !me.dead()) { me.stop(); window.STT.start(B); } },
+        stop: (drain = false) => me.stop(drain)
+      };
       cur.start();
       return cur;
     },
     stop() { if (cur) cur.stop(); cur = null; tag('', ''); },
+    resumeAfterSleep() { cur?.resumeAfterSleep(); },
     name() { return cur ? cur.name : ''; },
     stats() { return cur ? cur.stats() : null; },
     drop() { if (cur) cur.drop(); },

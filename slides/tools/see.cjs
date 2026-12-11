@@ -1,6 +1,6 @@
 // node tools/see.cjs [name] -> a picture of the board as the room sees it right now (every stroke finished), saved as shots/see-NAME.jpg; prints the path.
 // For the hands at the board: draw, then look, then fix what came out wrong. It opens its own quiet copy of the page; nothing on the real one changes.
-const { chromium } = require('/Users/hemanthasirvatham/Claude/middle-aged-earth/node_modules/playwright'); const path = require('path'), fs = require('fs');
+const { chromium } = require('./chromium.cjs'); const path = require('path'), fs = require('fs');
 (async () => {
   const name = (process.argv[2] || 'now').replace(/[^\w-]/g, ''), out = path.join(__dirname, '..', 'shots'); fs.mkdirSync(out, { recursive: true });
   let PORT = +process.env.SLIDES_PORT || 0;   /* unless told, the board this hand is at: whichever slides server has a hand of this name (8830 is the live one; rehearsals run beside it) */

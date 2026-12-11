@@ -1,0 +1,285 @@
+"""Offline Codex event fixtures for the live drawing bridge."""
+
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+import queue
+import sys
+import threading
+import unittest
+from unittest.mock import Mock, patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import fast_agent as bridge
+
+
+class FakeSession(bridge._Session):
+    def __init__(self):
+        super().__init__()
+        self.model, self.tier = bridge.MODEL, "default"
+        self.instructions, self.thread = "draw", "thread"
+        self.events = queue.Queue()
+        self.proc = Mock()
+        self.proc.poll.return_value = None
+        self.proc.terminate.side_effect = lambda: (
+            setattr(self.proc.poll, "return_value", 0) if self.proc else None
+        )
+        self.started = threading.Event()
+        self.received = []
+
+    def notify(self, method, **data):
+        self.events.put(dict(method=method, params=dict(threadId=self.thread, **data)))
+
+    def start(self, item="m"):
+        self.notify("item/started", turnId="t", item=dict(id=item, type="agentMessage"))
+
+    def delta(self, text, item="m", turn="t"):
+        self.notify("item/agentMessage/delta", turnId=turn, itemId=item, delta=text)
+
+    def finish(self, text, item="m", *, complete=True):
+        self.notify(
+            "item/completed",
+            turnId="t",
+            item=dict(id=item, type="agentMessage", text=text),
+        )
+        if complete:
+            self.notify("turn/completed", turn=dict(id="t", status="completed"))
+
+    def _send(self, message):
+        self.received.append(message)
+        if message["method"] == "turn/start":
+            self.notify("turn/started", turn=dict(id="t"))
+            self.start()
+            self.started.set()
+        elif message["method"] == "turn/interrupt":
+            self.events.put({"id": message["id"], "result": {}})
+            self.delta("late ink")
+            self.notify("turn/completed", turn=dict(id="t", status="interrupted"))
+        else:
+            self.events.put({"id": message["id"], "result": {"turnId": "t"}})
+            self.delta("stale")
+            self.finish("old stale", complete=False)
+            self.start("replacement")
+            self.delta("new", "replacement")
+            self.finish("new drawing", "replacement")
+
+
+class BridgeTests(unittest.TestCase):
+    def setUp(self):
+        self.room = "test-live"
+        self.s = FakeSession()
+        with bridge._lock:
+            bridge._pool[self.room] = self.s
+        self.addCleanup(bridge.cancel, self.room)
+        launch = patch.object(
+            bridge, "_launch", side_effect=AssertionError("Offline test")
+        )
+        self.launch = launch.start()
+        self.addCleanup(launch.stop)
+        self.pool = ThreadPoolExecutor(max_workers=2)
+        self.addCleanup(self.pool.shutdown)
+
+    def run_turn(self, **kwargs):
+        return self.pool.submit(
+            bridge.generate, self.room, "draw", {}, timeout=3, **kwargs
+        )
+
+    def test_missing_suffix_is_recovered_once_and_stale_events_drop(self):
+        chunks = []
+        f = self.run_turn(on_delta=chunks.append)
+        self.assertTrue(self.s.started.wait(1))
+        self.s.delta("late", turn="last")
+        self.s.notify("turn/completed", turn=dict(id="last", status="completed"))
+        self.s.delta("first")
+        self.s.finish("first + last")
+        self.assertEqual(f.result(1), "first + last")
+        self.assertEqual(chunks, ["first", " + last"])
+
+    def test_trimmed_newline_does_not_cancel_a_completed_command(self):
+        chunks = []
+        f = self.run_turn(on_delta=chunks.append)
+        self.assertTrue(self.s.started.wait(1))
+        self.s.delta("[]\n")
+        self.s.finish("[]")
+        self.assertEqual(f.result(1), "[]")
+        self.assertEqual(chunks, ["[]\n"])
+
+    def test_acknowledged_interrupt_drops_abandoned_item(self):
+        chunks = []
+        first = threading.Event()
+
+        def accept(chunk):
+            chunks.append(chunk)
+            first.set()
+
+        f = self.run_turn(
+            on_delta=accept, on_reset=lambda: chunks.append("reset"), turn_key="active"
+        )
+        self.assertTrue(self.s.started.wait(1))
+        self.s.delta("old ")
+        self.assertTrue(first.wait(1))
+        self.assertFalse(bridge.steer(self.room, "too late", turn_key="last"))
+        self.assertFalse(bridge.steer(self.room, "no key"))
+        self.assertTrue(bridge.steer(self.room, "fix", turn_key="active"))
+        self.assertEqual(f.result(1), "new drawing")
+        self.assertEqual(chunks, ["old ", "reset", "new", " drawing"])
+        self.assertFalse(bridge.steer(self.room, "late", turn_key="active"))
+
+    def test_cancel_unblocks_and_preserves_other_rooms(self):
+        other = FakeSession()
+        with bridge._lock:
+            bridge._pool["test-second"] = other
+        self.addCleanup(bridge.cancel, "test-second")
+        f = self.run_turn()
+        self.assertTrue(self.s.started.wait(1))
+        process = self.s.proc
+        self.assertTrue(bridge.cancel(self.room))
+        with self.assertRaises(bridge.AgentError):
+            f.result(1)
+        self.assertFalse(bridge.cancel(self.room))
+        process.terminate.assert_called()
+        other.proc.terminate.assert_not_called()
+
+    def test_native_compaction_and_usage_keep_thread_and_pen(self):
+        chunks = []
+        f = self.run_turn(on_delta=chunks.append)
+        self.assertTrue(self.s.started.wait(1))
+        self.s.notify(
+            "thread/tokenUsage/updated",
+            turnId="t",
+            tokenUsage={
+                "modelContextWindow": 250_000,
+                "last": {"inputTokens": 200_000},
+            },
+        )
+        for phase in ("started", "completed"):
+            self.s.notify(
+                "item/" + phase, turnId="t", item=dict(id="c", type="contextCompaction")
+            )
+        self.s.notify("thread/compacted", turnId="t")
+        self.s.finish("ok")
+        self.assertEqual(f.result(1), "ok")
+        self.assertEqual(chunks, ["ok"])
+        self.s.prepare("draw", bridge.MODEL)
+        self.launch.assert_not_called()
+
+    def test_failed_turn_keeps_the_process(self):
+        proc = self.s.proc
+        f = self.run_turn()
+        self.assertTrue(self.s.started.wait(1))
+        self.s.notify("error", turnId="t", willRetry=False)
+        self.s.notify("turn/completed", turn=dict(id="t", status="failed"))
+        with self.assertRaises(bridge.TurnFailed):
+            f.result(1)
+        self.s.started.clear()
+        f = self.run_turn()
+        self.assertTrue(self.s.started.wait(1))
+        self.s.notify("error", turnId="t", willRetry=True)
+        self.s.finish("back")
+        self.assertEqual(f.result(1), "back")
+        self.assertIs(proc, self.s.proc)
+        self.launch.assert_not_called()
+
+    def test_pipe_loss_requires_a_new_connection(self):
+        f = self.run_turn()
+        self.assertTrue(self.s.started.wait(1))
+        self.s.events.put(None)
+        with self.assertRaises(bridge.AgentError):
+            f.result(1)
+        self.assertIsNone(self.s.proc)
+        with self.assertRaisesRegex(AssertionError, "Offline"):
+            self.s.prepare("draw", bridge.MODEL)
+        self.launch.assert_called_once()
+
+    def test_tools_remain_disabled(self):
+        f = self.run_turn()
+        self.assertTrue(self.s.started.wait(1))
+        self.s.notify(
+            "item/started", turnId="t", item=dict(id="bad", type="commandExecution")
+        )
+        with self.assertRaisesRegex(bridge.AgentError, "unexpected action"):
+            f.result(1)
+
+    def test_long_talk_without_usage_reports_survives_intermission(self):
+        with bridge._lock:
+            bridge._pool["tom:lecture"] = bridge._pool.pop(self.room)
+        self.room = "tom:lecture"
+        self.addCleanup(bridge.cancel, self.room)
+        for _ in range(30):
+            self.s.started.clear()
+            f = self.run_turn()
+            self.assertTrue(self.s.started.wait(1))
+            self.s.finish("[]")
+            self.assertEqual(f.result(1), "[]")
+        self.assertIsNone(self.s.timer)
+        self.s.last = 0
+        bridge._expire(self.room, self.s)
+        self.assertIs(bridge._pool[self.room], self.s)
+        self.launch.assert_not_called()
+
+    def test_idle_timeout_interrupts_only_the_unresponsive_turn(self):
+        with bridge._lock:
+            bridge._pool["tom:stalled"] = bridge._pool.pop(self.room)
+        self.room = "tom:stalled"
+        self.addCleanup(bridge.cancel, self.room)
+        chunks = []
+        proc = self.s.proc
+        with self.assertRaises(bridge.TurnFailed):
+            bridge.generate(self.room, "draw", {}, on_delta=chunks.append, timeout=0.08)
+        request = self.s.received[-1]
+        self.assertEqual(request["method"], "turn/interrupt")
+        self.assertEqual(request["params"], {"threadId": "thread", "turnId": "t"})
+        self.assertEqual(chunks, [])
+        self.assertIs(self.s.proc, proc)
+        self.s.started.clear()
+        f = self.run_turn()
+        self.assertTrue(self.s.started.wait(1))
+        self.s.finish("ok")
+        self.assertEqual(f.result(1), "ok")
+        self.launch.assert_not_called()
+
+    def test_live_idle_budget_follows_progress_and_preserves_long_work(self):
+        # Advance a simulated clock between events. A healthy long drawing
+        # may take much longer than the idle allowance.
+        self.s.idle_timeout = 50
+        self.s.end = 50
+        gaps = []
+        original = self.s._event
+        with patch.object(bridge, "time") as clock:
+            now = 0
+            clock.monotonic.side_effect = lambda: now
+
+            def read():
+                nonlocal now
+                gaps.append(self.s.end - now)
+                now += 5
+                return original()
+
+            def prepare():
+                for kind in ("reasoning", "contextCompaction"):
+                    item = dict(type=kind, id=kind)
+                    self.s.notify("item/started", turnId="t", item=item)
+                    self.s.notify("item/completed", turnId="t", item=item)
+                self.s.delta("ignored", turn="old")
+                self.s.notify("error", turnId="t", willRetry=True)
+                for char in "abcde":
+                    self.s.delta(char)
+                self.s.finish("abcde")
+
+            with patch.object(self.s, "_event", read), patch.object(self.s, "start", prepare):
+                self.assertEqual(self.s.turn("draw", None, None), "abcde")
+        self.assertEqual(gaps[:7], [50, 20, 50, 20, 50, 20, 15])
+        self.assertTrue(all(gap == 20 for gap in gaps[7:]))
+        self.assertEqual(self.s.reported_retries, 1)
+
+    def test_unkeyed_client_still_works(self):
+        first = threading.Event()
+        f = self.run_turn(on_delta=lambda text: first.set(), on_reset=lambda: None)
+        self.assertTrue(self.s.started.wait(1))
+        self.s.delta("old ")
+        self.assertTrue(first.wait(1))
+        self.assertTrue(bridge.steer(self.room, "correction"))
+        self.assertEqual(f.result(1), "new drawing")
+
+
+if __name__ == "__main__":
+    unittest.main()

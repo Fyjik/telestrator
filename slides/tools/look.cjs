@@ -1,5 +1,5 @@
 // tools/look.sh SRC [x y w h] -> prints the path of a picture of SRC (a file, pic/NAME, or ref/DECK/N), or of the region [x, y, w, h] of it (fractions of the whole picture, from its top left), enlarged, with grid lines labelled in those same fractions. Read it to say truthfully where a small thing is before putting a ring or a drawing on it ("at" on a mark, a spot, or the viewBox of an art laid "on" the picture use the same fractions, or its pixels).
-const { chromium } = require('/Users/hemanthasirvatham/Claude/middle-aged-earth/node_modules/playwright'); const path = require('path'), fs = require('fs');
+const { chromium } = require('./chromium.cjs'); const path = require('path'), fs = require('fs');
 (async () => {
   const a = process.argv.slice(2), src0 = a[0]; if (!src0) { console.log('usage: tools/look.sh FILE|pic/NAME|ref/DECK/N [x y w h]'); process.exit(1); }
   const r = a.slice(1, 5).map(Number); const R = r.length === 4 && r.every(isFinite) ? r.map(v => Math.max(0, Math.min(1, v))) : [0, 0, 1, 1];

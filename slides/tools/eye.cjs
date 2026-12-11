@@ -2,7 +2,7 @@
 // whole board replayed (about 2 s). It listens on 127.0.0.1 at BOARD_PORT+100: GET /shot?name=NAME saves shots/see-NAME.jpg (the board as the room sees it now, with the
 // panel of recent talk under it unless &words=0) and answers {"path": ...}. The server starts it on first need and it ends with the server; tools/see.cjs uses it when
 // it is there and falls back to a fresh browser when it is not. Its page is opened with see=1, so the server does not count it as a screen.
-const { chromium } = require('/Users/hemanthasirvatham/Claude/middle-aged-earth/node_modules/playwright'); const path = require('path'), fs = require('fs'), http = require('http');
+const { chromium } = require('./chromium.cjs'); const path = require('path'), fs = require('fs'), http = require('http');
 const PORT = +(process.argv[2] || process.env.SLIDES_PORT || 8830), OUT = path.join(__dirname, '..', 'shots'), BASE = 'http://127.0.0.1:' + PORT;
 fs.mkdirSync(OUT, { recursive: true });
 let board, panel, busy = Promise.resolve(), sid = null;
