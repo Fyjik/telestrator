@@ -1,15 +1,21 @@
-# Runs the launch path on Windows, macOS and Linux for every push: slides/tools/smoke.py starts a board the way a
-# newcomer's assistant would, takes an author's turn through the same tools, checks a private session, and stops.
+# The launch path on real machines: start a board, take an author's turn through the shell tools, run a private session, stop.
+# No dependencies are installed: the board needs only Python, and this checks that stays true on each system.
 name: smoke
 on: [push, workflow_dispatch]
 jobs:
   smoke:
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         os: [windows-latest, macos-latest, ubuntu-latest]
         python: ['3.9', '3.13']
-    runs-on: ${{ matrix.os }}
+        exclude:
+          - os: ubuntu-latest      # the newest Ubuntu image no longer carries 3.9
+            python: '3.9'
+        include:
+          - os: ubuntu-22.04
+            python: '3.9'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

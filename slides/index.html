@@ -379,6 +379,19 @@ figcaption { color: var(--soft); font-size: .7em; text-align: center; margin-top
 #cap.off, #cap.quiet { opacity: 0; }
 body.demo #cap { font-size: .6em; }
 body.hello #cap { font-size: .8em; }
+#looks { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(7px); -webkit-backdrop-filter: blur(7px); font-family: var(--hand); color: var(--ink); }
+#looks[hidden] { display: none; }
+#looksIn { width: min(94vw, 66em); max-height: 96vh; overflow: auto; padding: 1em 1.4em; text-align: center; font-size: clamp(13px, 1.45vw, 21px); }
+#looksHead { margin: 0 0 .8em; font-size: 1.3em; }
+#looksGrid { display: grid; grid-template-columns: repeat(5, 1fr); gap: .8em 1em; }
+.lk { all: unset; cursor: pointer; display: flex; flex-direction: column; gap: .25em; align-items: center; color: var(--soft); transition: transform .15s ease, color .15s ease; }
+.lk img, .lk i { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: .45em; outline: .08em solid color-mix(in srgb, var(--ink) 24%, transparent); display: flex; align-items: center; justify-content: center; font-style: normal; font-size: .82em; line-height: 1.35; background: color-mix(in srgb, var(--ink) 7%, transparent); box-sizing: border-box; }
+.lk:hover, .lk:focus-visible { transform: translateY(-.12em) scale(1.035); color: var(--ink); }
+.lk:hover img, .lk:hover i, .lk:focus-visible img, .lk:focus-visible i { outline-color: var(--ink); }
+.lk.on { color: var(--ink); } .lk.on img, .lk.on i { outline: .17em solid #e2a93b; }
+#looksSay { min-height: 1.5em; margin: .8em 0 .1em; }
+#looksFoot { margin: .15em 0 0; font-size: .8em; color: var(--soft); }
+@media (max-width: 720px) { #looksGrid { grid-template-columns: repeat(3, 1fr); } }
 #skip { position: fixed; right: 2.2vw; top: 2.2vh; z-index: 30; font: 400 max(13px, 1.05vw) 'Coming Soon', cursive; color: var(--ink, #ddd); opacity: .38; pointer-events: none; }
 #hud { position: absolute; right: 1.2em; top: .8em; font-size: .46em; color: var(--faint); display: flex; gap: .9em; align-items: center; transition: opacity .6s; }
 #mic { width: .7em; height: .7em; border-radius: 50%; background: var(--faint); transition: background .2s, box-shadow .2s, transform .15s; }
@@ -407,7 +420,7 @@ body.idle, body.idle * { cursor: none !important; }
 #start.away { opacity: 0; pointer-events: none; }
 #name { width: min(72vw, 21em); overflow: visible; }
 #start p { margin: 0; color: var(--soft); font-size: .9em; }
-#go { position: relative; font: inherit; font-family: var(--loud); font-size: 1.5em; color: #ffd98a; background: none; border: 0; padding: .5em 1.3em; cursor: pointer; margin-top: .3em; }
+#go { position: relative; font: inherit; font-family: var(--loud); font-size: 1.5em; color: var(--go, #ffd98a); background: none; border: 0; padding: .5em 1.3em; cursor: pointer; margin-top: .3em; }
 body.paper #go { color: #b07d0a; }
 #brief { font: inherit; font-size: .62em; width: min(60vw, 30em); padding: .3em .6em; background: none; color: var(--soft); border: 0; border-bottom: .07em dashed var(--faint); outline: none; text-align: center; } #brief::placeholder { color: var(--faint); }
 #go svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
@@ -750,6 +763,7 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
   </div>
 </dialog>
 <div id="skip" hidden>click anywhere to skip</div>
+<div id="looks" hidden><div id="looksIn"><p id="looksHead">where should the board begin?</p><div id="looksGrid"></div><p id="looksSay"></p><p id="looksFoot">only a starting point: Tom may change it as the talk goes, and you can ask him to at any time.</p></div></div>
 <div id="start">
   <svg id="name"></svg>
   <p id="line">talk. it draws.</p>
@@ -816,14 +830,15 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
   const LVARS = ['--bg', '--bg2', '--ink', '--soft', '--faint'], lookVars = k => { const b = document.body, was = b.className; for (const q of BOARD.LOOKS) b.classList.toggle(q, q === k); const cs = getComputedStyle(b), r = LVARS.map(v => cs.getPropertyValue(v).trim()); b.className = was; return r; };
   const lookSet = (name, pin, o) => { o = o || {}; const run = () => lookNow(name, pin, o), same = name === BOARD.look(), secs = Math.max(0, Math.min(20, typeof o.over === 'number' ? o.over : same ? 4 : 1.8));   /* a change of look dissolves in; a lean within the same look more slowly still */
     if (document.startViewTransition && secs > .05 && !document.hidden) { document.documentElement.style.setProperty('--vt', secs + 's'); try { document.startViewTransition(run); return; } catch (e) {} } run(); };
-  const lookNow = (name, pin, o) => { const st = document.body.style; for (const k of ['--bg', '--bg2', '--ink', '--soft', '--faint', '--hand', '--loud', '--title']) st.removeProperty(k); BOARD.setTheme(name, o); if (pin) { L.pinned = true; } $('paper').textContent = 'look: ' + BOARD.look();
+  const lookNow = (name, pin, o) => { const st = document.body.style; for (const k of ['--bg', '--bg2', '--ink', '--soft', '--faint', '--hand', '--loud', '--title']) st.removeProperty(k); BOARD.setTheme(name, o); if (pin) { L.pinned = true; } lookLabel();
     const ln = BOARD.state.lean; if (ln) { const a = lookVars(name), b = lookVars(ln.toward); LVARS.forEach((v, i) => { if (HEX.test(a[i]) && HEX.test(b[i])) st.setProperty(v, BOARD.lean(a[i], b[i], ln.mix, ln.hold)); }); }
     if (HEX.test(o.surface || '')) { st.setProperty('--bg', o.surface); st.setProperty('--bg2', shade(o.surface, 1.25)); } if (HEX.test(o.ink || '')) st.setProperty('--ink', o.ink); if (o.font && BOARD.FONTS[o.font]) st.setProperty('--hand', BOARD.FONTS[o.font]); if (o.title_font && BOARD.FONTS[o.title_font]) { st.setProperty('--title', BOARD.FONTS[o.title_font]); st.setProperty('--loud', BOARD.FONTS[o.title_font]); } };
   BOARD.state.onLook = (name, o) => { if (!L.pinned && BOARD.LOOKS.includes(name)) lookSet(name, false, o); };
 
+  function lookLabel() { $('paper').textContent = L.pinned ? 'look: ' + BOARD.look() : 'starting look: ' + (L.chose || 'Tom’s choice'); }
   // ---- the opening page: the name written by the pen, the word start with a ring thrown round it
   function opening() {
-    BOARD.script($('name'), 'telestrator slides', BOARD.col('gold'));
+    BOARD.script($('name'), 'telestrator slides', BOARD.col('gold')); document.body.style.setProperty('--go', BOARD.col('gold'));   /* the word start in the look's own gold, so it reads on a pale page as on a dark one */
     const b = $('go'), r = b.getBoundingClientRect(), ring = $('ring'); ring.setAttribute('viewBox', '0 0 ' + r.width + ' ' + r.height); ring.textContent = '';
     setTimeout(() => BOARD.stroke(ring, BOARD.wellipse(r.width / 2, r.height / 2, r.width / 2 - 4, r.height / 2 - 5, BOARD.rng('go'), 3), BOARD.col('coral'), 2.2, { speed: 1.1, delay: 0 }), 900);
   }
@@ -835,9 +850,10 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
   if (styleBus) {
     styleBus.onmessage = ({data}) => {
       if (L.clean && BOARD.LOOKS.includes(data?.look)) {
-        if (!L.pinned || BOARD.look() !== data.look) lookSet(data.look, true, {over: .4});
+        if (data.start) { if (!L.pinned && BOARD.look() !== data.look) lookSet(data.look, false, {over: .4}); }   /* a starting look from the chooser: shown, not pinned, so the author's later changes still arrive */
+        else if (!L.pinned || BOARD.look() !== data.look) lookSet(data.look, true, {over: .4});
       } else if (!L.clean && data?.request && manualLook) {
-        styleBus.postMessage({look: manualLook});
+        styleBus.postMessage(L.pinned ? {look: manualLook} : {look: manualLook, start: true});
       }
     };
     if (L.clean) styleBus.postMessage({request: true});
@@ -848,7 +864,17 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     lookSet(manualLook, true, {over: .4});
     styleBus?.postMessage({look: manualLook});
   };
-  $('paper').onclick = () => { lookNext(); opening(); }; $('paper').textContent = 'look: ' + BOARD.look();
+  /* the starting look: a chooser with a small picture of a moment in each look. Only where the board begins: the author may change it as the talk goes (a look pinned in the address, ?look=NAME, is the one that stays) */
+  const LOOKSAY = { night: 'lines of light on deep blue-black', chalk: 'a green slate and fat chalk', blueprint: 'fine white line on drafting blue', paper: 'ruled notebook paper and blue-black ink', whiteboard: 'gloss white and four bold markers', neon: 'glowing tubes on a dark wall', storybook: 'sepia ink and watercolour on old paper', kraft: 'brown paper and wax crayons', lecture: 'ivory, hairlines and serif type: the formal one', tablet: 'thin bright pens on black, written as you watch', porcelain: 'cobalt brushwork on a pale glaze', cutout: 'paper figures on deep plum', transit: 'a warm yellow sign with bold lines', reef: 'translucent colour in dark water' };
+  const HOMELOOK = BOARD.look();
+  const looksShut = () => { $('looks').hidden = true; };
+  const lookChoose = (name, quiet) => { L.chose = name; if (!quiet) { L.choseSet = true; try { name ? localStorage.setItem('tom-look', name) : localStorage.removeItem('tom-look'); } catch (e) {} } if (BOARD.look() !== (name || HOMELOOK)) { lookSet(name || HOMELOOK, false, { over: quiet ? 0 : .4 }); setTimeout(opening, quiet ? 60 : 650); } lookLabel(); looksShut(); manualLook = name || ''; styleBus?.postMessage({look: name || HOMELOOK, start: true}); };
+  const looksOpen = () => { const g = $('looksGrid'); if (!g.childElementCount) for (const n of ['', ...BOARD.LOOKS]) { const b = document.createElement('button'); b.className = 'lk'; b.dataset.look = n; b.innerHTML = n ? '<img alt="" src="looks/' + n + '.jpg"><span>' + n + '</span>' : '<i>Tom picks one<br>to suit the talk</i><span>Tom’s choice</span>'; b.onclick = () => lookChoose(n); b.onmouseenter = b.onfocus = () => { $('looksSay').textContent = n ? n + ': ' + LOOKSAY[n] : 'Tom begins on a quiet neutral board and picks a look once he hears what kind of talk this is'; }; g.appendChild(b); }
+    for (const b of g.children) b.classList.toggle('on', b.dataset.look === (L.chose || '')); $('looksSay').textContent = ''; $('looks').hidden = false; };
+  $('paper').onclick = () => { if (L.pinned) { lookNext(); opening(); } else looksOpen(); }; $('looks').onclick = e => { if (e.target === $('looks')) looksShut(); };
+  addEventListener('keydown', e => { if ($('looks').hidden) return; if (e.key === 'Escape') looksShut(); e.stopPropagation(); }, true);
+  if (!L.pinned && !L.clean && !SEE && !L.auto) { let kept = ''; try { kept = localStorage.getItem('tom-look') || ''; } catch (e) {} if (BOARD.LOOKS.includes(kept)) lookChoose(kept, true); }
+  lookLabel();
   $('capt').onclick = () => { L.capOn = !L.capOn; $('capt').textContent = 'words shown: ' + (L.capOn ? 'on' : 'off'); };
   /* A private session: off unless switched on here, in the status view, or with ?private=1. The server does the work (no record written, the talk's files taken away when it ends); the page only shows and flips the switch, and only on the computer that runs the board. */
   const privShow = () => { const on = !!L.st.private; $('priv').textContent = 'private session: ' + (on ? 'on' : 'off'); $('privBtn').textContent = 'Private session: ' + (on ? 'on' : 'off'); $('priv').title = $('privBtn').title = on ? 'Nothing of this talk is kept on this computer once it ends. Click to keep a record again.' : 'A record of the talk is kept on this computer, as usual. Click for a session that leaves nothing behind.'; };
@@ -1158,7 +1184,7 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
 
 
   // ---- starting, and the keys
-  function start() { if (L.started || $('micCheck').open) return; L.started = true; $('start').inert = true; $('start').classList.add('away'); document.body.classList.add('started'); if (!L.demo && !SEE && !L.clean) post('note', { text: $('brief').value || Q.get('note') || '' }); L.t0 = performance.now(); life?.start(); feed();
+  function start() { if (L.started || $('micCheck').open) return; L.started = true; $('start').inert = true; $('start').classList.add('away'); document.body.classList.add('started'); if (!L.demo && !SEE && !L.clean) post('note', Object.assign({ text: $('brief').value || Q.get('note') || '' }, L.pinned ? {} : { look: L.chose || '' })); L.t0 = performance.now(); life?.start(); feed();
     if (L.wantMic) { /* a screen that starts by itself (?go=1) while another is listening becomes a second view, as one started by hand does; space moves the listening here */ const go = () => { if (L.ended || life?.away() || L.offline) return; L.on = true; post('ear', { pid: L.pid, how: 'browser' }); listen(); hud(); }; if (L.auto && !SEE) fetch('status?pid=' + L.pid).then(r => r.json()).then(st => { if (st.ear === 'other') { L.wantMic = false; L.st = st; hud(); } else go(); }).catch(go); else go(); } if (!SEE && !L.clean) setInterval(panel, 700); }
   $('go').onclick = start; $('show').onclick = () => { L.wantMic = !L.wantMic; start(); };
   /* if another screen is already listening, this one offers to be a second view of the board and not a second microphone */

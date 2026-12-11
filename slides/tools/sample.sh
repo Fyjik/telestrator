@@ -14,7 +14,7 @@ mkdir -p "$OUT"; T0="$OUT/.$NAME.t0"; VID="$OUT/.$NAME.board.mp4"; rm -f "$T0" "
 lsof -ti tcp:"$PORT" -sTCP:LISTEN | xargs kill 2>/dev/null; perl -e 'select(undef,undef,undef,1)'
 # blind by default, as a talk usually is: no references unless SLIDES_REFS names a folder of the speaker's own material (his slides, say). Never the talk's transcript: the board hears it only as it is said
 if [ -n "$TOM" ]; then
-  nohup python3 -Bu tom/tom.py --port "$PORT" --log "$(cd "$OUT" && pwd)/$NAME.tom.jsonl" ${TOM_MODEL:+--model "$TOM_MODEL"} ${SLIDES_REFS:+--refs "$SLIDES_REFS"} $([ "$TOM_SEARCH" = 0 ] && echo --no-search) > "$OUT/$NAME.server.log" 2>&1 &
+  nohup python3 -Bu tom/tom.py --port "$PORT" --log "$(cd "$OUT" && pwd)/$NAME.tom.jsonl" ${TOM_MODEL:+--model "$TOM_MODEL"} ${TOM_LOOK:+--opening-look "$TOM_LOOK"} ${SLIDES_REFS:+--refs "$SLIDES_REFS"} $([ "$TOM_SEARCH" = 0 ] && echo --no-search) > "$OUT/$NAME.server.log" 2>&1 &
 else
   [ -z "$SLIDES_REFS" ] && { SLIDES_REFS="$OUT/.norefs"; mkdir -p "$SLIDES_REFS"; }; export SLIDES_REFS
   SLIDES_PORT=$PORT nohup python3 server.py "$PORT" > "$OUT/$NAME.server.log" 2>&1 &

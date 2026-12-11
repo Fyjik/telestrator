@@ -7,7 +7,7 @@ cal.json
 cal.test.json
 
 # Everything the glasses saw, heard and were told
-looks/
+/looks/
 audio/
 journal.jsonl
 heard.jsonl

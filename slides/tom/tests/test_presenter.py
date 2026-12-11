@@ -159,14 +159,19 @@ class Presenter(unittest.TestCase):
           testBus.onmessage = e => window.received = e.data;
         }""")
         initial = self.ev("BOARD.look()")
-        self.p.click("#paper")
+        self.p.click("#paper")      # the chooser: a small picture of each look
+        self.assertEqual(self.p.locator(".lk").count(), len(self.ev("BOARD.LOOKS")) + 1)
+        self.p.click(".lk[data-look='storybook']")
         self.wait("window.received && BOARD.look() === received.look")
         chosen = self.ev("BOARD.look()")
         self.assertNotEqual(initial, chosen)
-        self.assertEqual(self.ev("received"), {"look": chosen})
+        self.assertEqual(chosen, "storybook")
+        # A starting look is shown on the projector but not pinned there: the author may still change it.
+        self.assertEqual(self.ev("received"), {"look": chosen, "start": True})
+        self.assertFalse(self.ev("LIVE.L.pinned"))
         self.ev("window.received = null; testBus.postMessage({request:true})")
         self.wait("!!window.received")
-        self.assertEqual(self.ev("received"), {"look": chosen})
+        self.assertEqual(self.ev("received"), {"look": chosen, "start": True})
         self.ev("testBus.close()")
 
     def test_muted_meeting_key_does_not_start_a_board_mic(self):
@@ -291,6 +296,7 @@ class Presenter(unittest.TestCase):
           };
         }""")
         self.p.click("#paper")
+        self.p.keyboard.press("Escape")
         self.assertEqual(self.ev("tracks.length"), 0)
         self.f.start()
         self.wait("recorders.length===1 && recorders[0].state==='recording'")

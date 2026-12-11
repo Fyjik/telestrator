@@ -12,6 +12,7 @@ the board and the record, and hands each to whoever needs it.
 """
 import base64, hashlib, json, os, random, re, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request
 import signal
+import socketserver
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 if __package__:
@@ -45,7 +46,7 @@ AUTHOR_QUIET = ('still_moving', 'the_board_is_still_empty', 'room_to_grow', 'thi
 COLOURS = ['gold', 'coral', 'sky', 'mint', 'pink', 'violet', 'amber', 'white', 'red', 'blue', 'green', 'orange', 'teal', 'lime', 'grey']
 KINDS = ['text', 'point', 'big', 'formula', 'quote', 'sketch', 'art', 'model', 'chart', 'image', 'group', 'steps', 'cycle', 'timeline', 'cite', 'wait']
 LOOKS = ['night', 'chalk', 'blueprint', 'paper', 'whiteboard', 'neon', 'storybook', 'kraft', 'lecture', 'tablet', 'porcelain', 'cutout', 'transit', 'reef']
-NOTE = {'text': ''}   # a word from the speaker to the scribe, typed on the opening page; kept across talks until changed
+NOTE = {'text': '', 'look': ''}   # a word from the speaker to the scribe, typed on the opening page; kept across talks until changed
 OPS = ['add', 'draw', 'edit', 'erase', 'move', 'tuck', 'swap', 'wipe', 'camera', 'mark', 'unmark', 'link', 'focus', 'lead', 'title', 'slide', 'show', 'ask', 'fill', 'clear', 'look', 'next', 'shed', 'view', 'labels', 'calm', 'fade']
 
 lock = threading.Condition()
@@ -179,13 +180,16 @@ def fresh(keep_agents=False):
     opening_look()
 
 
+LOOK_CHOSEN = '%s. The speaker picked this look on the opening page for this talk, as a host might hand you their favourite pens: it is their taste, or what suits their room. The board is already in it. Begin there and make it yours (bend it, lean it toward another, mix one in); a different look is still yours to choose when the talk plainly wants one, or when they ask'
+
+
 def opening_look():
     """A talk with an artist at the board opens in the look seeded for it, at once: the room does not watch a dark board while the artist listens and composes. The artist keeps it, bends it or changes it."""
     if S.get('look_seed_for') == S.get('sid') or S.get('heard_words') or not any(a.get('role') in ('aide', 'author') for a in S.get('agents', {}).values()):
         return
     S['look_seed_for'] = S['sid']
     # A starting material, deliberately not a presenter-pinned theme.
-    start = os.environ.get('SLIDES_OPENING_LOOK')
+    start = NOTE.get('look') or os.environ.get('SLIDES_OPENING_LOOK')     # the speaker's pick on the opening page, else the launcher's
     if start in LOOKS:
         S['look_open'] = start
         o, _ = tidy({'op': 'look', 'name': start, 'over': 0}, 'server')
@@ -2826,6 +2830,8 @@ def turn(b):
             out['heardThrough'] = len(S['heard'])
             if NOTE['text']:
                 out['the_speaker_typed_this_for_you'] = NOTE['text']
+            if NOTE.get('look'):
+                out['the_speaker_chose_a_look_to_start_in'] = LOOK_CHOSEN % NOTE['look']
         if why == 'stop':
             return dict(out, stop=True)
         if a.get('checked'):
@@ -3057,6 +3063,8 @@ def turn(b):
             a['refs_ver'] = REF['ver']
             if NOTE['text']:
                 out['the_speaker_typed_this_for_you'] = NOTE['text']
+            if NOTE.get('look'):
+                out['the_speaker_chose_a_look_to_start_in'] = LOOK_CHOSEN % NOTE['look']
         elif ask_refs and REF['decks']:
             out['references'] = {'in_short': refs_gist(), 'what': REFS_HOW, 'decks': refs_listing([ask_refs] if isinstance(ask_refs, str) else None)}
             a['refs_ver'] = REF['ver']
@@ -3242,6 +3250,9 @@ class H(BaseHTTPRequestHandler):
                 return self.file(os.path.join(ROOT, p[1:]), 'text/javascript; charset=utf-8')
             if p in ('/scribe.js', '/kit.js', '/props.js'):   # the main Telestrator's handwriting, drawing parts and ready-made objects
                 return self.file(os.path.join(TELE, p[1:]), 'text/javascript; charset=utf-8')
+            m = re.fullmatch(r'/looks/([a-z]+)\.jpg', p)      # a small picture of each look, for the chooser on the opening page
+            if m:
+                return self.file(os.path.join(ROOT, 'looks', m.group(1) + '.jpg'), 'image/jpeg', 'max-age=3600')
             m = re.fullmatch(r'/fonts/([A-Za-z0-9-]+\.(?:woff2|ttf))', p)
             if m:
                 return self.file(os.path.join(TELE, 'fonts', m.group(1)), 'font/woff2', 'max-age=86400')
@@ -3469,6 +3480,13 @@ class H(BaseHTTPRequestHandler):
             if p == '/note':
                 with lock:
                     NOTE['text'] = clip(str(b.get('text') or ''), 300)
+                    if 'look' in b:     # the look the speaker picked on the opening page: where the board starts, not where it must stay
+                        NOTE['look'] = b['look'] if b['look'] in LOOKS else ''
+                        if NOTE.get('look') and S.get('look_open') != NOTE['look']:
+                            S['look_open'] = NOTE['look']; S['look_seed_for'] = S['sid']
+                            o, _ = tidy({'op': 'look', 'name': NOTE['look'], 'over': .6}, 'server')
+                            if o:
+                                push(o, 'server')
                     for a in S['agents'].values():
                         a['first'] = True
                 return self.send(200, {'ok': True})
@@ -3478,6 +3496,11 @@ class H(BaseHTTPRequestHandler):
                 with lock:
                     b = b if isinstance(b, dict) else {}
                     n = private_sweep('the presentation ended') if b.get('end') and PRIVATE['on'] else private_set(b.get('on')) if 'on' in b else 0
+                    if b.get('end') and b.get('leaving'):     # the launcher is about to stop this server (on Windows it cannot be asked to tidy as it goes): nothing is left for the next start to clear
+                        try:
+                            os.remove(PRIVATE_MARK)
+                        except OSError:
+                            pass
                     return self.send(200, {'private': PRIVATE['on'], 'removed': n})
             if p == '/new':
                 with lock:
@@ -3552,7 +3575,11 @@ if __name__ == '__main__':
     if os.environ.get('SLIDES_EYE') != '0':     # the eye opens with the server, so the first picture a hand asks for is as quick as the rest
         threading.Thread(target=lambda: (time.sleep(1.5), eye_shot('warm-%d' % PORT)), daemon=True).start()
     ThreadingHTTPServer.request_queue_size = 128
-    srv = ThreadingHTTPServer(('127.0.0.1', PORT), H)
+    class Server(ThreadingHTTPServer):
+        def server_bind(self):     # the stock one looks this computer's own name up, which on some networks takes half a minute; nothing here uses the name
+            socketserver.TCPServer.server_bind(self)
+            self.server_name, self.server_port = self.server_address[:2]
+    srv = Server(('127.0.0.1', PORT), H)
     srv.daemon_threads = True
     print('live slides on http://127.0.0.1:%d' % PORT, flush=True)
     def leave(*_):

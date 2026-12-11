@@ -219,8 +219,12 @@ def start(a):
         if a.look:
             env['SLIDES_OPENING_LOOK'] = a.look
         proc = spawn([sys.executable, os.path.join(HERE, 'server.py'), str(a.port)], env, log)
-        ready = wait_for(a.port, proc, 20)
+        ready = wait_for(a.port, proc, 45)
     if not ready:
+        try:     # nothing half-started is left holding the port
+            subprocess.run(['taskkill', '/PID', str(proc.pid), '/T', '/F'], capture_output=True) if WIN else os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
+        except (OSError, ProcessLookupError):
+            pass
         print('The board did not start. The last lines of %s:' % log)
         try:
             print(''.join(open(log, errors='replace').readlines()[-12:]))
@@ -283,7 +287,7 @@ def stop(a):
     port = info.get('port', a.port)
     try:
         urllib.request.urlopen('http://127.0.0.1:%d/stop' % port, timeout=2).read()     # tells the author the talk is over
-        urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:%d/private' % port, data=b'{"end": true}'), timeout=5).read()     # a private session tidies up now, however the process ends
+        urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:%d/private' % port, data=b'{"end": true, "leaving": true}'), timeout=5).read()     # a private session tidies up now, however the process ends
     except Exception:
         pass
     time.sleep(1)

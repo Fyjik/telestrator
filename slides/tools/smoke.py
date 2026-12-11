@@ -76,6 +76,7 @@ def one_run(private):
             page = get('/').decode('utf-8', 'replace')
             check('the page and its scripts are served', 'board.js' in page and len(get('/board.js')) > 10000 and len(get('/ink.js')) > 1000)
             check('the handwriting fonts are served', len(get('/fonts/coming-soon-400.woff2')) > 10000)
+            check('the pictures of the looks are served', len(get('/looks/storybook.jpg')) > 5000)
         post('/say', {'text': 'Today I want to explain why the seasons happen.', 'final': True, 'pid': 'smoke'})
         ops = [{'op': 'add', 'kind': 'text', 'id': 't', 'text': 'Hello from the smoke test', 'at': 'top', 'size': 'large'},
                {'op': 'add', 'kind': 'map', 'id': 'm', 'of': 'France', 'at': 'left', 'w': 50},
