@@ -234,6 +234,10 @@ def _images(paths):
             mime = "image/jpeg"
         elif raw[:4] == b"RIFF" and raw[8:12] == b"WEBP":
             mime = "image/webp"
+        elif raw[:4] == b"RIFF" and raw[8:12] == b"WAVE":
+            # The room's own sound, for a model that takes audio.
+            content.append({"type": "localAudio", "path": str(path)})
+            continue
         else:
             raise ValueError("Use a PNG, JPEG or WebP reference.")
         data = base64.b64encode(raw).decode("ascii")
@@ -375,9 +379,11 @@ class _Session:
             names = [entry.get("id") for entry in catalogue]
             model = next((m for m in PREFER if m in names), names[0] if names else PREFER[1])
             self.model = model
+        self.hears = False
         for entry in catalogue:
             if model in (entry.get("id"), entry.get("model")):
                 offered = tuple(t.get("id") for t in entry.get("serviceTiers") or ())
+                self.hears = "audio" in (entry.get("inputModalities") or ())
                 break
         else:
             # A model newer than this Codex's catalogue can still be served (GPT-6.3 Astra
@@ -738,7 +744,12 @@ def warmup(room, instructions, model=None):
                 is not True
             ):
                 raise AgentError("The lecture agent failed its readiness check.")
-        return {"model": session.model, "tier": session.tier, "effort": EFFORT}
+        return {
+            "model": session.model,
+            "tier": session.tier,
+            "effort": EFFORT,
+            "audio": bool(getattr(session, "hears", False)),
+        }
 
 
 def generate(

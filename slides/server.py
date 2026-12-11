@@ -145,6 +145,7 @@ def private_leftovers():
         print('a private session ended without its tidy-up last time: %d leftover file%s removed now' % (n, '' if n == 1 else 's'), flush=True)
 
 
+HEAR = {'want': False, 'buf': [], 'rate': 16000}      # the room's own sound for an author that can hear: its last minute and a half, in memory only, never on disk
 EAR = {'pid': '', 'at': 0, 'said': 0, 'how': ''}       # the one page whose microphone is the talk's: the last one where someone pressed start (or space) to listen
 EYE = {'pid': '', 'at': 0}                 # the one page whose survey of the board (boxes, room, overlaps) the hands are told about: a screen that is showing, by preference not a phone
 TOUCH = {}      # id -> (who last worked on it, when): so that a wipe by one hand spares what the other has only just drawn
@@ -159,6 +160,7 @@ def fresh(keep_agents=False):
     previous = S.get('sid')
     if PRIVATE['on'] and previous:
         private_sweep('a new talk')
+    HEAR['buf'].clear()
     MADE.clear()
     S.clear()
     TOUCH.clear()
@@ -1726,10 +1728,15 @@ def see_now(name=None):
         try:
             r = subprocess.run(['node', os.path.join(ROOT, 'tools', 'see.cjs'), name], cwd=ROOT, env=dict(os.environ, SLIDES_PORT=str(PORT), SEE_EYE='0'), capture_output=True, text=True, timeout=25)
             path = (r.stdout or '').strip().splitlines()[-1] if (r.stdout or '').strip() else ''
+        except FileNotFoundError:
+            return {'error': 'no picture on this computer: looking at the board needs Node with Playwright, which is not installed here. The board listing in each reply says what is up and where; work from that.'}
         except Exception as e:
             return {'error': 'no picture: %s' % e}
         if not path or not os.path.exists(path):
-            return {'error': 'no picture: %s' % clip((r.stderr or 'see.cjs printed nothing').strip(), 200)}
+            why = (r.stderr or 'see.cjs printed nothing').strip()
+            if 'playwright' in why.lower() or 'Cannot find module' in why:     # a computer without Node and Playwright: say so plainly, once, not as a stack trace
+                return {'error': 'no picture on this computer: looking at the board needs Node with Playwright, which is not installed here. The board listing in each reply says what is up and where; work from that.'}
+            return {'error': 'no picture: %s' % clip(why, 200)}
     log('shot', path=path, asked=True, s=round(time.time() - t0, 2))
     return {'path': path, 'taken_s_ago': 0, 'shows': 'the board as the room sees it at this moment (what you just sent may still be being drawn), and under it the last minute of talk, newest at the end'}
 
@@ -1969,7 +1976,7 @@ def status(pid=''):
     """What any open page may know about the set-up, for its status view: nothing here is private to the Mac."""
     now = time.time()
     roles = [a['role'] for a in S['agents'].values() if now - a.get('last', 0) < 400]
-    return {'scribe': bool(S['scribe']), 'artist': 'aide' in roles, 'author': 'author' in roles, 'ear': 'here' if EAR['pid'] and EAR['pid'] == pid else ('other' if ear_live() else ''),
+    return {'hear': HEAR['want'], 'scribe': bool(S['scribe']), 'artist': 'aide' in roles, 'author': 'author' in roles, 'ear': 'here' if EAR['pid'] and EAR['pid'] == pid else ('other' if ear_live() else ''),
             'heard_s_ago': round(now - max(EAR['said'], EAR.get('at') or 0), 1) if EAR['said'] else None, 'hand': hand_state(now), 'tom_n': (S.get('addr') or {}).get('n', 0) if (S.get('addr') or {}).get('sure') else 0, 'screens': sum(1 for v in PAGES.values() if now - v['seen'] < 30), 'words': S['heard_words'], 'eye': bool(EYE['pid'] and EYE['pid'] == pid), 'private': PRIVATE['on']}
 
 
@@ -2420,7 +2427,7 @@ def turn(b):
             th_s, missed = time.time() - a['gave_at'], sum(len(h['text'].split()) for h in S['heard'][a.get('seen', 0):])
             if role == 'author' and th_s > 8 and missed >= 20 and (b.get('ops') or b.get('ops_text')) and 'check' not in json.dumps(b.get('ops') or b.get('ops_text') or '')[:4000] and time.time() - a.get('lag_told', 0) > 90:
                 a['lag_told'] = time.time()     # said once in a while, as information: what went by while that turn was being composed
-                a['lag_note'] = 'that turn was composed over %d s while %d words were said (in "new"); a {"op":"check"} first in such a turn holds it for a glance if the talk has moved' % (th_s, missed)
+                a['lag_note'] = 'that turn was composed over %d s while %d words were said; a {"op":"check"} first in such a turn holds it for a glance if the talk has moved' % (th_s, missed)
         a['last'] = time.time()
         if b.get('role') == 'proposer':
             a['propose'] = True
@@ -3282,6 +3289,13 @@ class H(BaseHTTPRequestHandler):
                     out['ops'] = list(S['feed']) if S['sid'] != sid else [f for f in S['feed'] if f['seq'] > after]
                 # A new projector can fetch a whole hour. Never hold up live turns while it reads.
                 return self.send(200, out)
+            if p == '/heard':     # the room's last seconds as sound, for an author that can hear (tom.py asks when its model wants to listen): only on this computer
+                if not self.local():
+                    return self.send(403, {'error': 'only on this computer'})
+                try: secs = float((q.get('s') or ['15'])[0])
+                except ValueError: secs = 15
+                wav = heard_wav(secs)
+                return self.send(200, wav, 'audio/wav') if wav else self.send(200, {'none': True})
             if p == '/status':
                 with lock:
                     return self.send(200, status(clip((q.get('pid') or [''])[0], 16)))
@@ -3341,6 +3355,17 @@ class H(BaseHTTPRequestHandler):
             if n > 12000000:
                 return self.send(413, {'error': 'too large'})
             raw = self.rfile.read(n) if n else b''
+            if p == '/sound':     # a second of the room from the listening page, kept in memory for an author that can hear; taken only on this computer and only when such an author asked
+                if not self.local() or not HEAR['want'] or n > 400000 or n % 2:
+                    return self.send(200, {'ok': False})
+                heard_add(raw)
+                return self.send(200, {'ok': True})
+            if p == '/hearing':     # an author that can take sound says so (and the page starts sending it); only on this computer
+                if not self.local():
+                    return self.send(403, {'error': 'only on this computer'})
+                HEAR['want'] = bool(json.loads(raw or b'{}').get('on'))
+                if not HEAR['want']: HEAR['buf'].clear()
+                return self.send(200, {'hear': HEAR['want']})
             if p == '/audio':     # the talk's own sound, kept on the Mac for a hand that chooses to listen (the page sends it only with ?keep=1): sessions/audio/REC.webm
                 r = re.sub(r'[^A-Za-z0-9]', '', parse_qs(u.query).get('r', [''])[0])[:16]
                 if not r or n > 3000000:
@@ -3474,6 +3499,26 @@ class H(BaseHTTPRequestHandler):
             return self.send(404, {'error': 'not found'})
         except (BrokenPipeError, ConnectionResetError):
             pass
+
+
+def heard_add(raw):
+    """A piece of the room's sound from the listening page: 16-bit mono at HEAR['rate']. Only the last 90 s are kept."""
+    now = time.time()
+    HEAR['buf'].append((now, raw))
+    while HEAR['buf'] and now - HEAR['buf'][0][0] > 90:
+        HEAR['buf'].pop(0)
+
+
+def heard_wav(secs):
+    """The last `secs` seconds of the room as one WAV file's bytes, or b'' when there is none (or it is older than a few seconds)."""
+    import io, wave
+    if not HEAR['buf'] or time.time() - HEAR['buf'][-1][0] > 8:
+        return b''
+    pcm = b''.join(raw for _, raw in HEAR['buf'])[-int(max(1, min(60, secs)) * HEAR['rate']) * 2:]
+    out = io.BytesIO()
+    with wave.open(out, 'wb') as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(HEAR['rate']); w.writeframes(pcm)
+    return out.getvalue()
 
 
 def stay_awake():

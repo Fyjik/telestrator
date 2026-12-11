@@ -31,7 +31,7 @@ Someone has asked you to set this up or start it. They may never have used a ter
 
 ### The steps
 
-1. **Get the code**, unless you are already inside a copy. With git: `git clone --depth 1 https://github.com/Fyjik/telestrator ~/Telestrator`. Without git: download `https://github.com/Fyjik/telestrator/archive/refs/heads/main.zip` and unpack it (it unpacks to `telestrator-main`; any folder name works). Neither asks for a login. About 80 MB. For someone who already has it, `git -C ~/Telestrator pull --ff-only` (or the zip again) brings it up to date.
+1. **Get the code**, unless you are already inside a copy. With git: `git clone --depth 1 https://github.com/Fyjik/telestrator ~/Telestrator`. Without git: download `https://github.com/Fyjik/telestrator/archive/refs/heads/main.zip` and unpack it (`curl -L -o t.zip URL` then `python3 -m zipfile -e t.zip .`, or on Windows `Expand-Archive t.zip .`; it unpacks to `telestrator-main`, and any folder name works). Neither asks for a login. About 80 MB. For someone who already has it, `git -C ~/Telestrator pull --ff-only` brings it up to date; without git, download the zip again and unpack it over the old folder.
 
 2. **See what is there:** `python3 ~/Telestrator/slides/go.py check` (on Windows `python` or `py -3` in place of `python3`). It says in plain words whether Python and a listening browser are present and which author it will use.
 
@@ -48,7 +48,7 @@ When they later say "start Telestrator", that is step 3 again.
 ### If Python is missing
 
 - **Mac:** the first use of `python3` or `git` brings up a system dialog offering Apple's command line tools. Accepting it is the person's to do (a few minutes), and gives both. Homebrew or python.org work too.
-- **Windows:** typing `python` may open the Microsoft Store or print nothing: that is a placeholder, not Python. `winget install -e --id Python.Python.3.12` installs the real one, and so does the installer from python.org (tick "Add python.exe to PATH"). Open a new shell afterwards so it is found.
+- **Windows:** typing `python` may open the Microsoft Store or print nothing: that is a placeholder, not Python. `winget install -e --id Python.Python.3.12` installs the real one, and so does the installer from python.org (tick "Add python.exe to PATH"). A shell that was already open will not see it: start a new one, or call it by its full path (usually `%LOCALAPPDATA%\Programs\Python\Python312\python.exe`) until the assistant's app is restarted.
 
 Installing software on someone's computer is theirs to agree to: say what you are about to install and why.
 
@@ -59,10 +59,12 @@ The author is what makes the board good, so use the best model the person has, o
 - **With Codex**, the streaming author chooses by itself: the newest model the account lists, on its fast ("priority") tier. On 11 Dec 2026 that was GPT-6.3 Astra, which needs a recent Codex (0.177.1 or later; if the Codex app is old, updating it is worth suggesting). `go.py --model gpt-6.2-sol` picks the quicker, plainer one.
 - **With Claude Code**, start the author sub-agent on the most capable model (`opus`). A lighter model keeps up with the words but draws noticeably worse. Fast mode is the person's own switch in their app and is billed differently, so mention it rather than turn it on.
 - A Claude author needs **your session to stay open** for the length of the talk: the author lives in it.
+- An author can also **look at its own board** when the computer has Node with Playwright. Without them it works from the board's listing in each reply, which is enough; nothing needs installing for it.
+- A streaming author whose model takes audio (GPT-6.3 Astra) can ask to **hear the room** for a few seconds when the words are not enough. Nothing to set up; `README.md`, "An author that can hear", says what that sends where.
 
 ### On Windows
 
-The board, the launcher and the streaming Codex author are plain Python and run as they do on a Mac. A Claude Code author uses a few small shell tools (`slides/tools/turn.sh`, `words.sh`, `quick.sh`); Claude Code on Windows runs commands in Git Bash, which is all they need, and the `AUTHOR PROMPT` the launcher prints is already worded for it (`bash .../turn.sh`). The tools use whichever Python started the board. If Codex is installed but the launcher does not find it, give its path: `CODEX=C:\path\to\codex.exe python slides\go.py`.
+The board, the launcher and the streaming Codex author are plain Python and run as they do on a Mac. A Claude Code author uses a few small shell tools (`slides/tools/turn.sh`, `words.sh`, `quick.sh`); Claude Code on Windows runs its commands in Git Bash (it comes with Git for Windows, which Claude Code itself asks for), which is all they need, and the `AUTHOR PROMPT` the launcher prints is already worded for it (`bash .../turn.sh`). The tools use whichever Python started the board. If Codex is installed but the launcher does not find it, give its path: `CODEX=C:\path\to\codex.exe python slides\go.py`.
 
 ### Things the launcher looks after
 

@@ -41,11 +41,12 @@ Ordinary speech keeps arriving while you draw. By default you get new speech on 
 {"op":"see"}
 {"op":"refs"}
 {"op":"inspect","ref":"DECK","page":2}
+{"op":"hear","seconds":15}
 {"op":"listen","words":5}
 {"op":"listen","seconds":2}
 {"op":"listen","pause":true}
 {"op":"listen","until":"second"}
-Keep waits short while people are talking. In a lull you can finish the current drawing. see requests your own board image. Words beneath it are private context. Check labels, arrows, sizes and what draws the eye. board.things contains current IDs and boxes [x,y,w,h]. Its free_room, earlier_slides, warnings, look_again, gone and what_a_viewer_sees help you catch missing pieces or collisions. this_board gives seconds since the first content in this view, last writing and the pen's estimated finish when known. A negative pen_done_ago_s means some ink is still arriving. recent_ink lists recent changes and how many seconds ago they were sent, including ink that may still be animating. Trust the newest board over past plans. Fix a problem once, simplifying or making room as necessary.
+Keep waits short while people are talking. In a lull you can finish the current drawing. hear brings you the room's own sound, the last seconds ending now, when your model takes audio: how something was said, laughter, who is speaking, a word the transcript mangled, a tune or a noise someone is demonstrating. The words are usually all you need, so it is simply there for the moment when hearing it would change what you draw. see requests your own board image. Words beneath it are private context. Check labels, arrows, sizes and what draws the eye. board.things contains current IDs and boxes [x,y,w,h]. Its free_room, earlier_slides, warnings, look_again, gone and what_a_viewer_sees help you catch missing pieces or collisions. this_board gives seconds since the first content in this view, last writing and the pen's estimated finish when known. A negative pen_done_ago_s means some ink is still arriving. recent_ink lists recent changes and how many seconds ago they were sent, including ink that may still be animating. Trust the newest board over past plans. Fix a problem once, simplifying or making room as necessary.
 
 A picture, title or whole next board can wait invisibly with "hold":"nextIdea" on each drawing operation. held lists what is ready. Reveal it directly, on a new slide with "slide":"Heading", with "wipe":true for a crossfade or "replace" listing IDs. unhold discards it.
 {"op":"reveal","id":"nextIdea"}

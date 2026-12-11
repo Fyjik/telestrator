@@ -61,7 +61,7 @@ class AuthorBriefTests(unittest.TestCase):
             and isinstance(st.targets[0], ast.Name)
             and st.targets[0].id in {"KINDS", "OPS", "LOOKS"}
         }
-        bridge = {"continue", "listen", "inspect", "see", "refs", "research", "search"}
+        bridge = {"continue", "listen", "inspect", "see", "hear", "refs", "research", "search"}
         preprocessed = {"plan", "unhold", "reveal", "cue", "reply", "check"}
         names = {op["op"] for op in self.examples}
         self.assertFalse(names - fields["OPS"] - bridge - preprocessed)

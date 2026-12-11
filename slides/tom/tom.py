@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import socket
+import tempfile
 import statistics
 import subprocess
 import sys
@@ -119,6 +120,8 @@ class Tom:
         self.system = instructions(commons, opening_look)
         self.search = PictureSearch(self.request, ROOT) if commons else None
         self.server = self.worker = None
+        self.hears = False
+        self.sound_dir = None
         self.stopped = threading.Event()
         self.available = False
         self.timing = {}
@@ -227,6 +230,11 @@ class Tom:
             self.request("turn", dict(AUTHOR, post_only=True, ops=[]))
             self.timing = fast_agent.warmup(self.room, self.system, self.model)
             self._record("ready", **self.timing)
+            # A model that takes audio may ask to hear the room; the page then keeps
+            # the last minute and a half of sound in the server's memory for it.
+            self.hears = bool(self.timing.get("audio")) and os.environ.get("TOM_HEAR") != "0"
+            if self.hears:
+                self.request("hearing", {"on": True})
             self.available = True
             self.worker = threading.Thread(
                 target=self.run, daemon=True, name=f"tom-{self.port}"
@@ -414,7 +422,24 @@ class Tom:
         finally:
             active.sending.set()
 
-    def _turn(self, data, inspect=None):
+    def _sound(self, seconds):
+        """The room's last seconds as a WAV file for the model, or None when there is none."""
+        if not getattr(self, "hears", False):
+            return None
+        try:
+            with urllib.request.urlopen(f"{self.base}heard?s={seconds:g}", timeout=5) as fp:
+                raw = fp.read()
+        except OSError:
+            return None
+        if raw[:4] != b"RIFF":
+            return None
+        if self.sound_dir is None:
+            self.sound_dir = tempfile.TemporaryDirectory(prefix="tom-sound-")
+        path = Path(self.sound_dir.name) / "room.wav"
+        path.write_bytes(raw)
+        return path
+
+    def _turn(self, data, inspect=None, hear=None):
         self.seq += 1
         n = self.seq
         flight = Flight(
@@ -422,6 +447,17 @@ class Tom:
         )
         on_check = []
         images = self._resolve_images(data, inspect)
+        if hear:
+            sound = self._sound(hear)
+            if sound:
+                images = [*images, sound]
+                data["sound_of_the_room"] = (
+                    f"Attached: the room's own sound, about the last {hear:g} seconds, ending now."
+                )
+            else:
+                data.setdefault("warnings", []).append(
+                    "No sound of the room is available just now. Work from the words."
+                )
         if "recovery" in data and self.saved_refs:
             data.setdefault("references", self.saved_refs)
         due = {}
@@ -518,6 +554,12 @@ class Tom:
                 due.update(immediate=True, force=True)
             elif name == "see":
                 due.update(see=True, immediate=True, force=True)
+            elif name == "hear":
+                try:
+                    seconds = max(3.0, min(60.0, float(op.get("seconds", 15))))
+                except (TypeError, ValueError):
+                    seconds = 15.0
+                due.update(hear=seconds, immediate=True, force=True)
             elif name == "refs":
                 due.update(refs=True, immediate=True, force=True)
             elif name == "inspect":
@@ -619,6 +661,7 @@ class Tom:
                 again = due.pop("force", False)
                 timed = due.get("pull") == "wait"
                 inspect = due.pop("inspect", None)
+                hear = due.pop("hear", None)
                 if self.issues or again:
                     due["immediate"] = True
                 data = self.request(
@@ -708,7 +751,12 @@ class Tom:
                 retry = " ".join(
                     str(x) for x in (retry, settled, unfinished, extra) if x
                 )[-4000:]
-                due = self._turn(data, inspect)
+                try:
+                    due = self._turn(data, inspect, hear)
+                finally:
+                    # The room's sound is on disk only for the turn that asked for it.
+                    if self.sound_dir is not None:
+                        (Path(self.sound_dir.name) / "room.wav").unlink(missing_ok=True)
                 retry = missed_address = None
                 self.issue = None
                 failures = 0
@@ -732,6 +780,9 @@ class Tom:
         self.stopped.set()
         self._watching.set()
         self.available = False
+        if self.sound_dir is not None:
+            self.sound_dir.cleanup()
+            self.sound_dir = None
         active = self.flight
         if active:
             active.obsolete = True

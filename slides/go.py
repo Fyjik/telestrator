@@ -94,7 +94,7 @@ def say_survey(s):
     print('Browser: %s' % (('%s, which can listen with its own speech recognition' % os.path.basename(str(s['chrome'])).replace('.exe', '')) if s['chrome']
                            else 'no Chrome or Edge found. The board listens through one of them; install Google Chrome'))
     if s['codex_in']:
-        print('Author: Codex is signed in here, so the board can bring its own streaming author. Nothing more to set up.')
+        print('Author: Codex is signed in here, so a board started with no choice made brings its own streaming author. Nothing more to set up.')
     elif s['codex']:
         print('Author: Codex is installed but not signed in. Sign in to it for the streaming author, or let the assistant running this be the author.')
     else:
