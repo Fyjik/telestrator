@@ -13,6 +13,7 @@ A good explainer film has a vocabulary, and the board has a ready way to make ea
 | The move | One way to make it here |
 |---|---|
 | **Build** a picture while he talks | an `art` in layers: outline now, then `draw` into the same id (detail, wash, what flows); light `pencil` first, then `<paint>` inks it |
+| **A scene as the stage** | one wide `art` or `map` is the ground, and the rest happens in it: `draw` into its id, or stand a word, an icon or a figure in it with `"over": true` and `"near": "scene.part"` (or a named `spots` place), so it stays where you mean it and is not moved to a clear corner |
 | **Push in** on a detail, **pull back** to the whole | `{"op":"camera","to":"heart.av","zoom":1.7,"for":6}`; `{"op":"view","to":"all"}` |
 | **Hold on a still** | a photograph with `"drift": true` (a slow push-in that settles), `spots` named in it, a `mark` on one |
 | **Cut** to a new board, in a manner that means something | `{"op":"slide","title":"...","how":"zoom"}` pushes through the old board into the new (going inside a thing); `"out"` pulls back (the bigger picture); `"up"` and `"down"` change level; `"fade"` dissolves; left out, the old board slides aside |

@@ -983,9 +983,9 @@
     let k = 0; for (let o = -R; o <= R && k < 90; o += gap, k++) { const px = cx - dy * o, py = cy + dx * o, j = (Math.sin(k * 12.9898) * 43758.5453 % 1) * gap * .25; sv('line', { x1: f1(px - dx * R + j), y1: f1(py - dy * R), x2: f1(px + dx * R - j), y2: f1(py + dy * R) }, g); }
     if (at) { g.style.opacity = 0; g.style.setProperty('--o', .55); g.style.animation = 'fadein 700ms ' + Math.round(at) + 'ms forwards'; } }
   function countUp(elm, text, from, secs) {   /* a figure that runs up (or down) to its value: the number inside the words is counted from "from", and the words as written come back at the end */
-    const m = /-?\d[\d,]*(\.\d+)?/.exec(text); if (!m) return; const to = parseFloat(m[0].replace(/,/g, '')), dec = m[1] ? m[1].length - 1 : 0, commas = m[0].includes(','), html = elm.innerHTML, t0 = now(), tok = (elm._cnt = (elm._cnt | 0) + 1);
+    const m = /-?\d[\d,]*(\.\d+)?/.exec(text); if (!m) return; const to = parseFloat(m[0].replace(/,/g, '')), dec = m[1] ? m[1].length - 1 : 0, commas = m[0].includes(','), html = elm.innerHTML, tok = (elm._cnt = (elm._cnt | 0) + 1); let t0 = now();
     const fmt = v => { let t = Math.abs(v).toFixed(dec); if (commas) { const pq = t.split('.'); pq[0] = pq[0].replace(/\B(?=(\d{3})+(?!\d))/g, ','); t = pq.join('.'); } return (v < 0 ? '-' : '') + t; };
-    const step = () => { if (elm._cnt !== tok || !elm.isConnected) return; const k = Math.min(1, (now() - t0) / (secs * 1000)); if (k >= 1) { elm.innerHTML = html; return; } elm.textContent = text.slice(0, m.index) + fmt(from + (to - from) * (1 - Math.pow(1 - k, 3))) + text.slice(m.index + m[0].length); requestAnimationFrame(step); }; step(); }
+    const step = () => { if (elm._cnt !== tok || !elm.isConnected) return; const k = Math.min(1, (now() - t0) / (secs * 1000)); if (k >= 1) { elm.innerHTML = html; return; } elm.textContent = text.slice(0, m.index) + fmt(from + (to - from) * (1 - Math.pow(1 - k, 3))) + text.slice(m.index + m[0].length); requestAnimationFrame(step); }; setTimeout(() => { t0 = now(); step(); }, 60); }   /* it starts a moment later, so the board finds its room and size from the figure as written, not from the first, shorter count */
   // Keep every waypoint even when translation, rotation and scale use
   // different numbers of keys. Easing and duration still span the whole trip.
   function artFrames(a) {

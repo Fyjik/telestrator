@@ -207,7 +207,7 @@ def city_svg(F, c):
         slug(name), x, y, col, col, x - 7 if left else x + 7, y + 4, " text-anchor='end'" if left else '', esc(name)), None
 
 
-def country_svg(F, word, colour, label, layer_states=False):
+def country_svg(F, word, colour, label, layer_states=False, names=None):
     p = place(word)
     if not p or p[0] == 'city': return '', 'no country or state called "%s"' % esc(word)
     tol = .9; d = F.path(*p, tol, True)
@@ -220,8 +220,45 @@ def country_svg(F, word, colour, label, layer_states=False):
         if p[1] == 'Canada': c = (-102, 57)
         if p[1] == 'Russia': c = (60, 58)
         x, y = F.xy(min(max(c[0], F.box[0] + 3), F.box[2] - 3), min(max(c[1], F.box[1] + 2), F.box[3] - 2))
-        out += "<text x='%g' y='%g' text-anchor='middle' font-size='15'>%s</text>" % (x, y, esc(word if isinstance(label, bool) else label))
+        text = str(word if isinstance(label, bool) else label)
+        if names is not None:          # several names on one map are placed together, clear of each other (name_spots)
+            n = [float(v) for v in re.findall(r'-?\d+(?:\.\d+)?', d)]; xs, ys = n[0::2] or [x], n[1::2] or [y]
+            names.append({'i': len(names), 'x': x, 'y': y, 'text': text, 'box': (min(xs), min(ys), max(xs), max(ys))})
+            out += '\x00NAME%d\x00' % (len(names) - 1)
+        else:
+            out += "<text x='%g' y='%g' text-anchor='middle' font-size='15'>%s</text>" % (x, y, esc(text))
     return out + '</g>', None
+
+
+def name_spots(F, names):
+    """Where each country's name goes when several share a map. A name wider than its country stands just outside it, on the side away from the others; names that would still touch are eased apart."""
+    if not names: return {}
+    mx, my = sum(n['x'] for n in names) / len(names), sum(n['y'] for n in names) / len(names)
+    for n in names:
+        n['w'] = len(n['text']) * 8.4 + 6; n['h'] = 17
+        bw, bh = n['box'][2] - n['box'][0], n['box'][3] - n['box'][1]
+        if len(names) > 1 and (bw < n['w'] or bh < n['h'] * 1.3):
+            dx, dy = n['x'] - mx, n['y'] - my
+            if abs(dy) >= abs(dx) * .6 or abs(dx) < 4: n['y'] = (n['box'][1] - 7) if dy <= 0 else (n['box'][3] + 15)
+            else: n['x'] = (n['box'][0] - n['w'] / 2 - 3) if dx < 0 else (n['box'][2] + n['w'] / 2 + 3)
+    for _ in range(12):
+        moved = False
+        for a in names:
+            for b in names:
+                if a['i'] >= b['i']: continue
+                ox = (a['w'] + b['w']) / 2 - abs(a['x'] - b['x']); oy = (a['h'] + b['h']) / 2 - abs(a['y'] - b['y'])
+                if ox > 0 and oy > 0:
+                    up, dn = (a, b) if a['y'] <= b['y'] else (b, a)
+                    up['y'] -= oy / 2 + .5; dn['y'] += oy / 2 + .5; moved = True
+        if not moved: break
+    for n in names:
+        n['x'] = min(max(n['x'], n['w'] / 2 + 2), F.W - n['w'] / 2 - 2); n['y'] = min(max(n['y'], 14), F.H - 4)
+    return {n['i']: "<text x='%.1f' y='%.1f' text-anchor='middle' font-size='15'>%s</text>" % (n['x'], n['y'], esc(n['text'])) for n in names}
+
+
+def with_names(F, svg, names):
+    spots = name_spots(F, names)
+    return re.sub(r'\x00NAME(\d+)\x00', lambda m: spots.get(int(m.group(1)), ''), svg)
 
 
 def map_art(op):
@@ -251,10 +288,10 @@ def map_art(op):
         if len(d) <= 5400: cur += (' ' if cur else '') + d
     if cur: chunks.append(cur)
     svg = ["<svg viewBox='0 0 %g %g'>" % (F.W, F.H), "<g id='land' data-quick='1' stroke='grey' stroke-width='1.2' stroke-opacity='.6' fill='none'>%s</g>" % ''.join("<path d='%s'/>" % c for c in chunks)]
-    labels = op.get('labels', True)
+    labels = op.get('labels', True); names = []
     for i, (w, c) in enumerate(list(colour.items())[:24]):
         lab = labels if isinstance(labels, bool) else (w in labels)
-        s, e = country_svg(F, w, c if isinstance(c, str) and c else COLOURS[i % len(COLOURS)], lab)
+        s, e = country_svg(F, w, c if isinstance(c, str) and c else COLOURS[i % len(COLOURS)], lab, names=names)
         svg.append(s); e and warn.append(e)
     for c in (op.get('cities') or [])[:24]:
         s, e = city_svg(F, c); svg.append(s); e and warn.append(e)
@@ -262,7 +299,7 @@ def map_art(op):
         s, e = route_svg(F, r, i); svg.append(s); e and warn.append(e)
     svg.append('</svg>')
     art = {k: v for k, v in op.items() if k not in ('of', 'region', 'show', 'color', 'cities', 'routes', 'labels', 'states')}
-    art.update(kind='art', svg=''.join(svg))
+    art.update(kind='art', svg=with_names(F, ''.join(svg), names))
     art.setdefault('w', 96)
     if op.get('id'): MAPS[str(op['id'])] = F
     return art, '; '.join(warn) or None
@@ -271,15 +308,15 @@ def map_art(op):
 def map_draw(op):
     """A later layer on a map, in the map's own words: more countries coloured, cities, routes."""
     F = MAPS[str(op['id'])]; warn = []; svg = ["<svg viewBox='0 0 %g %g'>" % (F.W, F.H)]
-    colour = op.get('color') if isinstance(op.get('color'), dict) else {}
+    colour = op.get('color') if isinstance(op.get('color'), dict) else {}; names = []
     for i, (w, c) in enumerate(list(colour.items())[:24]):
-        s, e = country_svg(F, w, c or COLOURS[i % len(COLOURS)], op.get('labels', True)); svg.append(s); e and warn.append(e)
+        s, e = country_svg(F, w, c or COLOURS[i % len(COLOURS)], op.get('labels', True), names=names); svg.append(s); e and warn.append(e)
     for c in (op.get('cities') or [])[:24]:
         s, e = city_svg(F, c); svg.append(s); e and warn.append(e)
     for i, r in enumerate((op.get('routes') or [])[:16]):
         s, e = route_svg(F, r, i); svg.append(s); e and warn.append(e)
     out = {k: v for k, v in op.items() if k not in ('color', 'cities', 'routes', 'labels')}
-    out['svg'] = ''.join(svg) + '</svg>'
+    out['svg'] = with_names(F, ''.join(svg), names) + '</svg>'
     return out, '; '.join(warn) or None
 
 
