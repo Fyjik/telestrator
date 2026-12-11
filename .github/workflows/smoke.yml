@@ -1,0 +1,18 @@
+# Runs the launch path on Windows, macOS and Linux for every push: slides/tools/smoke.py starts a board the way a
+# newcomer's assistant would, takes an author's turn through the same tools, checks a private session, and stops.
+name: smoke
+on: [push, workflow_dispatch]
+jobs:
+  smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+        python: ['3.9', '3.13']
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python slides/tools/smoke.py
