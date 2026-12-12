@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 225" font-family="Georgia,serif" stroke-linejoin="round" stroke-linecap="round">
+<rect width="400" height="225" fill="#123644"/>
+<style>
+@media(prefers-reduced-motion:no-preference){
+  #fall{animation:glide 4.8s ease-in-out infinite}
+  #wing{animation:spin .72s linear infinite}
+}
+@keyframes glide{0%{opacity:0;transform:translate(73px,23px)}12%,85%{opacity:1}50%{transform:translate(190px,95px)}100%{opacity:0;transform:translate(337px,194px)}}
+@keyframes spin{0%{transform:scaleX(1)}50%{transform:scaleX(-1)}100%{transform:scaleX(1)}}
+</style>
+<path d="M73 23C60 116 225 58 190 95S257 172 337 194" stroke="#83d2c4" stroke-width="2" stroke-dasharray="3 8" fill="none"/>
+<path d="M5 205Q162 194 400 209V225H0Z" fill="#276556"/>
+<g id="fall" transform="translate(190 95)"><g id="wing">
+<path d="M0 0Q17-39 68-40C96-21 47-8 0 0" fill="#e8a24b"/>
+<path d="M2-2q32-7 65-35M7-3Q44-11 71-27" stroke="#ffe3a3" stroke-width="2" fill="none"/>
+<ellipse rx="9" ry="7" fill="#f4dd98"/></g></g>
+<text x="217" y="39" font-size="24" fill="#ffdfa3" font-style="italic">The maple key</text>
+<text x="25" y="161" font-size="20" fill="#cdfbf1" font-family="sans-serif">spin slows the fall</text>
+<path d="M124 133q8-35 39-40l-8-4m8 4-6 9" stroke="#a4d4ce" stroke-width="2" fill="none"/>
+</svg>

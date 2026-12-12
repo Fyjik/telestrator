@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 225" font-family="Georgia,serif" stroke-linejoin="round" stroke-linecap="round">
+<rect width="400" height="225" fill="#de8264"/>
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#338c99"/><stop offset=".65" stop-color="#f6bf8c"/></linearGradient>
+<g id="seed" stroke="#fffae2" fill="none" stroke-width="1.6"><path d="M0 0Q5-19 0-44M-23-54Q1-31 24-54M-15-58L0-44 16-59M0-44L-6-62M0-44L6-62"/><ellipse rx="2.3" ry="7" fill="#6c3c30"/></g>
+<g id="grass" stroke="#163f43" fill="none" stroke-width="3"><path d="M0 0q-4-37-30-50M0 0q-6-34 9-72M0 0q1-38 22-45"/></g>
+</defs>
+<rect width="400" height="225" fill="url(#sky)"/><circle cx="287" cy="98" r="50" fill="#ffe0a0"/>
+<path d="M0 100L65 128Q132 145 210 131L322 110L400 133V225H0Z" fill="#c87864"/>
+<path d="M0 119Q112 109 217 155Q260 182 400 93V225H0Z" fill="#545d66"/>
+<path d="M0 135Q129 130 259 201L400 151V225H0Z" fill="#306765"/>
+<path d="M0 161Q190 252 400 148V225H0Z" fill="#163f43"/>
+<path d="M229 220Q303 181 400 187V225H218Z" fill="#113137"/>
+<use href="#grass" transform="translate(19 192)"/><use href="#grass" transform="translate(74 206) scale(.65)"/><use href="#grass" transform="translate(380 188)"/>
+<use href="#seed" transform="translate(90 146) rotate(-22) scale(1.6)"/><use href="#seed" transform="translate(174 112) rotate(33) scale(1.18)"/><use href="#seed" transform="translate(248 69) rotate(52) scale(.63)"/><use href="#seed" transform="translate(337 86) rotate(9) scale(.38)"/>
+<g fill="none" stroke="#ffe9bb" opacity=".66"><path d="M1 90Q91-21 204 42M3 100Q64 15 174 32M128 143Q178 116 227 117T383 54"/></g>
+</svg>

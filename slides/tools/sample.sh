@@ -22,8 +22,11 @@ fi
 SERVER=$!
 stop_board() { lsof -ti tcp:"$PORT" -sTCP:LISTEN | xargs kill 2>/dev/null; perl -e 'select(undef,undef,undef,.6)'; kill $SERVER 2>/dev/null; }   # the board first: tom.py then closes its Codex session and leaves by itself
 for i in $(seq 1 80); do curl -s "127.0.0.1:$PORT/state" >/dev/null && break; perl -e 'select(undef,undef,undef,.25)'; done
-# PICK_LOOK=NAME: as if the speaker had picked that starting look in the chooser on the opening page (told to the author as their preference, not pinned)
-[ -n "$PICK_LOOK" ] && curl -s -X POST -d "{\"text\":\"\",\"look\":\"$PICK_LOOK\"}" "127.0.0.1:$PORT/note" >/dev/null
+# PICK_APPROACH=formal|playful|pictures|motion|notes and/or PICK_LOOK=NAME: as if the speaker had picked that starting look in the chooser on the opening page (told to the author as their preference, not pinned)
+if [ -n "$PICK_LOOK$PICK_APPROACH" ]; then
+  python3 -c 'import json,sys; print(json.dumps(dict(look=sys.argv[1], approach=sys.argv[2])))' "$PICK_LOOK" "$PICK_APPROACH" |
+    curl -fsS --data-binary @- "127.0.0.1:$PORT/note" >/dev/null
+fi
 [ -n "$TOM" ] && echo "board up on port $PORT with the streaming author." || echo "board up on port $PORT. WAITING FOR THE HAND: start the author now, with SLIDES_PORT=$PORT in its turn.sh commands."
 T0FILE="$T0" node tools/record.cjs "$PORT" "$VID" > "$OUT/$NAME.record.log" 2>&1 &
 REC=$!

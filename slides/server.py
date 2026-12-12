@@ -47,7 +47,15 @@ AUTHOR_QUIET = ('still_moving', 'the_board_is_still_empty', 'room_to_grow', 'thi
 COLOURS = ['gold', 'coral', 'sky', 'mint', 'pink', 'violet', 'amber', 'white', 'red', 'blue', 'green', 'orange', 'teal', 'lime', 'grey']
 KINDS = ['text', 'point', 'big', 'formula', 'quote', 'sketch', 'art', 'model', 'chart', 'image', 'group', 'steps', 'cycle', 'timeline', 'cite', 'wait']
 LOOKS = ['night', 'chalk', 'blueprint', 'paper', 'whiteboard', 'neon', 'storybook', 'kraft', 'lecture', 'tablet', 'porcelain', 'cutout', 'transit', 'reef']
-NOTE = {'text': '', 'look': ''}   # a word from the speaker to the scribe, typed on the opening page; kept across talks until changed
+# A starting preference, separate from the surface and from anything said aloud.
+APPROACHES = {
+    'formal': 'Formal slides. Give each idea a clear claim, supported by the comparison, figure or evidence that makes it convincing. Leave time to read.',
+    'playful': 'Playful slides. Give the argument a little wit. A surprising comparison, a character or a reveal can make the point stick.',
+    'pictures': 'Lead with pictures. Paint the scene, find a striking point of view and let the illustration tell the story. Words can be sparse.',
+    'motion': 'Show it in motion. Let people watch cause become effect. Carry the same actors through the changes and let the result settle.',
+    'notes': 'Detailed notes. Let a page of well organised writing grow with the talk, keeping definitions, reasoning and worked examples easy to find.',
+}
+NOTE = {'text': '', 'look': '', 'approach': ''}   # a word from the speaker to the scribe, typed on the opening page; kept across talks until changed
 WRITING = ('text', 'point', 'big', 'quote', 'cite', 'steps', 'formula')     # kinds of thing that are read rather than looked at
 OPS = ['add', 'draw', 'edit', 'erase', 'move', 'tuck', 'swap', 'wipe', 'camera', 'mark', 'unmark', 'link', 'focus', 'lead', 'title', 'slide', 'show', 'ask', 'fill', 'clear', 'look', 'next', 'shed', 'view', 'labels', 'calm', 'fade']
 
@@ -2884,6 +2892,8 @@ def turn(b):
         if a.get('done'):
             out['done'] = a.pop('done')
         out['talk'] = S['sid']
+        if (a['first'] or b.get('bridge')) and NOTE.get('approach'):
+            out['starting_approach'] = APPROACHES[NOTE['approach']]
         if b.get('bridge'):
             out['heardThrough'] = len(S['heard'])
             if NOTE['text']:
@@ -3310,6 +3320,9 @@ class H(BaseHTTPRequestHandler):
                 return self.file(os.path.join(ROOT, p[1:]), 'text/javascript; charset=utf-8')
             if p in ('/scribe.js', '/kit.js', '/props.js'):   # the main Telestrator's handwriting, drawing parts and ready-made objects
                 return self.file(os.path.join(TELE, p[1:]), 'text/javascript; charset=utf-8')
+            m = re.fullmatch(r'/looks/way-([a-z]+)\.svg', p)
+            if m and (m.group(1) == 'auto' or m.group(1) in APPROACHES):
+                return self.file(os.path.join(ROOT, p[1:]), 'image/svg+xml', 'max-age=3600')
             m = re.fullmatch(r'/looks/([a-z]+)\.jpg', p)      # a small picture of each look, for the chooser on the opening page
             if m:
                 return self.file(os.path.join(ROOT, 'looks', m.group(1) + '.jpg'), 'image/jpeg', 'max-age=3600')
@@ -3540,6 +3553,8 @@ class H(BaseHTTPRequestHandler):
             if p == '/note':
                 with lock:
                     NOTE['text'] = clip(str(b.get('text') or ''), 300)
+                    approach = str(b.get('approach') or '')
+                    NOTE['approach'] = approach if approach in APPROACHES else ''
                     if 'look' in b:     # the look the speaker picked on the opening page: where the board starts, not where it must stay
                         NOTE['look'] = b['look'] if b['look'] in LOOKS else ''
                         if NOTE.get('look') and S.get('look_open') != NOTE['look']:

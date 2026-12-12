@@ -704,6 +704,7 @@ class Tom:
         retry = missed_address = None
         failures = 0
         delayed_refs = None
+        last_approach = None
         once = {}
         while not self.stopped.is_set():
             try:
@@ -741,6 +742,7 @@ class Tom:
                     self.issues = []
                     retry = missed_address = inspect = delayed_refs = None
                     once = {}
+                    last_approach = None
                     again = timed = False
                     quiet = failures = 0
                     self._record("reset", sid=self.sid)
@@ -810,8 +812,14 @@ class Tom:
                 retry = " ".join(
                     str(x) for x in (retry, settled, unfinished, extra) if x
                 )[-4000:]
+                # Silent polls mustn't eat the preference. Give it once to the
+                # conversation, so a later spoken request can take its place.
+                approach = data.get("starting_approach")
+                if approach == last_approach and "recovery" not in data:
+                    data.pop("starting_approach", None)
                 try:
                     due = self._turn(data, inspect, hear)
+                    last_approach = approach
                 finally:
                     # The room's sound is on disk only for the turn that asked for it.
                     if self.sound_dir is not None:

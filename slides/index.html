@@ -386,10 +386,22 @@ figcaption { color: var(--soft); font-size: .7em; text-align: center; margin-top
 #cap.off, #cap.quiet { opacity: 0; }
 body.demo #cap { font-size: .6em; }
 body.hello #cap { font-size: .8em; }
-#looks { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(7px); -webkit-backdrop-filter: blur(7px); font-family: var(--hand); color: var(--ink); }
-#looks[hidden] { display: none; }
-#looksIn { width: min(94vw, 66em); max-height: 96vh; overflow: auto; padding: 1em 1.4em; text-align: center; font-size: clamp(13px, 1.45vw, 21px); }
-#looksHead { margin: 0 0 .8em; font-size: 1.3em; }
+#looks, #ways { color: var(--ink); font: clamp(15px, 1.45vw, 21px)/1.4 var(--hand); border: 0; padding: 0; max-width: 100vw; max-height: 100dvh; background: none; overflow: visible; }
+#looks::backdrop, #ways::backdrop { background: color-mix(in srgb, var(--bg) 96%, transparent); backdrop-filter: blur(9px); }
+.picker { text-align: center; overflow: auto; max-height: 96dvh; width: min(94vw, 58em); padding: 1em; box-sizing: border-box; }
+.picker h2 { font: 1.35em/1.25 var(--hand); margin: 0 0 .4em; }
+.picker .close { background: none; color: var(--soft); border: 0; padding: .35em 1em; cursor: pointer; font: inherit; text-decoration: underline; text-underline-offset: .26em; }
+#waysGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1em 1.3em; margin: 1em auto .4em; width: min(100%, 143vh); }
+#waysGrid b { font-size: 1.04em; color: var(--ink); font-weight: normal; }
+#waysGrid small, #waysHint { font: .8em/1.35 system-ui, sans-serif; color: var(--soft); margin: 0; }
+#waysGrid small { font-size: max(.72em, 13px); }
+#waysGrid button { text-align: center; min-width: 0; }
+#waysGrid img { border-radius: .4em; }
+@media (max-width: 740px) { #waysGrid { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+@media (max-width: 380px) { #waysGrid { grid-template-columns: 1fr; } }
+
+#looksIn { width: min(96vw, 66em); }
+
 #looksGrid { display: grid; grid-template-columns: repeat(5, 1fr); gap: .8em 1em; }
 .lk { all: unset; cursor: pointer; display: flex; flex-direction: column; gap: .25em; align-items: center; color: var(--soft); transition: transform .15s ease, color .15s ease; }
 .lk img, .lk i { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: .45em; outline: .08em solid color-mix(in srgb, var(--ink) 24%, transparent); display: flex; align-items: center; justify-content: center; font-style: normal; font-size: .82em; line-height: 1.35; background: color-mix(in srgb, var(--ink) 7%, transparent); box-sizing: border-box; }
@@ -429,16 +441,26 @@ body.idle, body.idle * { cursor: none !important; }
 #start p { margin: 0; color: var(--soft); font-size: .9em; }
 #go { position: relative; font: inherit; font-family: var(--loud); font-size: 1.5em; color: var(--go, #ffd98a); background: none; border: 0; padding: .5em 1.3em; cursor: pointer; margin-top: .3em; }
 body.paper #go { color: #b07d0a; }
-#brief { font: inherit; font-size: .62em; width: min(60vw, 30em); padding: .3em .6em; background: none; color: var(--soft); border: 0; border-bottom: .07em dashed var(--faint); outline: none; text-align: center; } #brief::placeholder { color: var(--faint); }
+#brief { font: inherit; font-size: max(.62em, 16px); width: min(81vw, 30em); padding: .3em .6em; background: none; color: var(--ink); border: 0; border-bottom: .07em dashed var(--faint); text-align: center; }
+#brief::placeholder { color: var(--soft); }
+#start { box-sizing: border-box; overflow-y: auto; justify-content: safe center; padding: 1em .8em; }
+#start > * { flex-shrink: 0; }
+#start #line { max-width: 36em; text-align: center; font-size: max(.8em,16px); }
+#choices { display: flex; justify-content: center; flex-wrap: wrap; gap: .3em 1.6em; font-size: max(.74em, 16px); }
+#choices button, #more button { color: inherit; font: inherit; background: none; cursor: pointer; border: none; padding: .3em .12em; }
+#choices button::after { content: ""; display: inline-block; vertical-align: .18em; width: .34em; height: .34em; border: solid currentColor; border-width: 0 1.6px 1.6px 0; transform: rotate(45deg); margin-left: .65em; }
+#choices button:hover, #more button:hover { color: var(--go); }
+#more button[hidden] { display:none; }
+#start :focus-visible, .picker :focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
 #go svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-#more { display: flex; gap: 2em; font-size: .7em; color: var(--faint); margin-top: 1.2em; flex-wrap: wrap; justify-content: center; }
+#more { display: flex; align-items: center; gap: .4em 1.35em; color: var(--soft); font-size: max(.62em, 15px); flex-wrap: wrap; justify-content: center; }
 #more a { color: inherit; cursor: pointer; text-decoration: none; border-bottom: .06em dashed transparent; } #more a:hover { color: var(--soft); border-color: var(--soft); }
-#keys { position: fixed; left: 0; right: 0; bottom: 1.4em; text-align: center; font-size: min(1.25vw, 2.2vh, 15px); color: var(--faint); }
+#keys { text-align: center; font-size: clamp(12px, 1.1vw, 15px); }
 #note { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); font-size: .9em; color: var(--soft); text-align: center; max-width: 70%; pointer-events: none; transition: opacity .6s; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: var(--vt, 1.8s); animation-timing-function: ease-in-out; }
 /* The controls stay on the presenter display, in every board style. */
 #checkMic { font: inherit; background: none; border: 0; padding: 0; cursor: pointer; color: inherit; }
-#more { color: var(--soft); column-gap: 1.6em; row-gap: .6em; }
+
 #checkMic:hover, #more a:hover { color: var(--ink); }
 #keys { color: var(--soft); line-height: 1.7; padding: 0 1em; }
 #panel, #micCheck { font: 14px/1.45 -apple-system, BlinkMacSystemFont, sans-serif; color: #e9ebf0; background: #191d26; border: 1px solid #ffffff20; border-radius: 15px; box-shadow: 0 8px 45px #090b1254; }
@@ -770,13 +792,31 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
   </div>
 </dialog>
 <div id="skip" hidden>click anywhere to skip</div>
-<div id="looks" hidden><div id="looksIn"><p id="looksHead">where should the board begin?</p><div id="looksGrid"></div><p id="looksSay"></p><p id="looksFoot">only a starting point: Tom may change it as the talk goes, and you can ask him to at any time.</p></div></div>
+<dialog id="looks" aria-labelledby="looksHead"><div id="looksIn" class="picker">
+  <h2 id="looksHead">Where should the board begin?</h2><div id="looksGrid"></div>
+  <p id="looksSay"></p><p id="looksFoot">A starting look. Tom can change it as you go.</p>
+  <button class="close">back</button>
+</div></dialog>
+<dialog id="ways" aria-labelledby="waysHead" aria-describedby="waysHint"><div class="picker">
+  <h2 id="waysHead">How should Tom tell the story?</h2>
+  <p id="waysHint">Pick a starting point. Change it as you talk, just say “Tom, try more pictures.”</p>
+  <div id="waysGrid">
+    <button class="lk" data-way=""><img src="looks/way-auto.svg" alt=""><b>Tom’s choice</b><small>Follow the room and vary the form.</small></button>
+    <button class="lk" data-way="formal"><img src="looks/way-formal.svg" alt=""><b>Formal slides</b><small>Make a clear case, point by point.</small></button>
+    <button class="lk" data-way="playful"><img src="looks/way-playful.svg" alt=""><b>Playful slides</b><small>Try characters, surprises and wit.</small></button>
+    <button class="lk" data-way="pictures"><img src="looks/way-pictures.svg" alt=""><b>Picture book</b><small>Let the illustration do the talking.</small></button>
+    <button class="lk" data-way="motion"><img src="looks/way-motion.svg" alt=""><b>In motion</b><small>Watch a process unfold.</small></button>
+    <button class="lk" data-way="notes"><img src="looks/way-notes.svg" alt=""><b>Detailed notes</b><small>Keep the reasoning in view.</small></button>
+  </div>
+  <button class="close">back</button>
+</div></dialog>
 <div id="start">
-  <svg id="name"></svg>
-  <p id="line">talk. it draws.</p>
+  <svg id="name" role="img" aria-label="Telestrator Slides"></svg>
+  <p id="line" role="status">Press start, allow the mic and talk. Tom draws as you go.</p>
   <button id="go">start<svg id="ring"></svg></button>
-  <input id="brief" placeholder="tell Tom who’s listening or what style to use" autocomplete="off" maxlength="300">
-  <div id="more"><button id="checkMic" hidden>check mic</button><a id="show">just show the board</a><a id="projector" href="?go=1&amp;clean=1&amp;mic=0" target="_blank" rel="noopener">open projector</a><a id="demo" hidden>watch a demo</a><a id="paper">look: night</a><a id="capt">words shown: off</a><a id="priv" hidden>private session: off</a></div>
+  <input id="brief" aria-label="Optional note to Tom" placeholder="Tell Tom who’s listening (optional)" autocomplete="off" maxlength="300">
+  <div id="choices"><button id="paper" aria-haspopup="dialog" aria-controls="looks">starting look</button><button id="way" aria-haspopup="dialog" aria-controls="ways">approach</button></div>
+  <div id="more"><button id="checkMic" hidden>check mic</button><button id="show">just show the board</button><a id="projector" href="?go=1&amp;clean=1&amp;mic=0" target="_blank" rel="noopener">open projector</a><button id="demo" hidden>watch a demo</button><button id="capt">words shown: off</button><button id="priv" hidden>private session: off</button></div>
   <div id="keys">Share only the Projector window · double-click it for full screen<br>Space pauses listening · S opens sound &amp; status · T types a line · F full screen · ← → look back · N new talk</div>
 </div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -874,12 +914,46 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
   /* the starting look: a chooser with a small picture of a moment in each look. Only where the board begins: the author may change it as the talk goes (a look pinned in the address, ?look=NAME, is the one that stays) */
   const LOOKSAY = { night: 'lines of light on deep blue-black', chalk: 'a green slate and fat chalk', blueprint: 'fine white line on drafting blue', paper: 'ruled notebook paper and blue-black ink', whiteboard: 'gloss white and four bold markers', neon: 'glowing tubes on a dark wall', storybook: 'sepia ink and watercolour on old paper', kraft: 'brown paper and wax crayons', lecture: 'ivory, hairlines and serif type: the formal one', tablet: 'thin bright pens on black, written as you watch', porcelain: 'cobalt brushwork on a pale glaze', cutout: 'paper figures on deep plum', transit: 'a warm yellow sign with bold lines', reef: 'translucent colour in dark water' };
   const HOMELOOK = BOARD.look();
-  const looksShut = () => { $('looks').hidden = true; };
+  const looksShut = () => $('looks').close();
   const lookChoose = (name, quiet) => { L.chose = name; if (!quiet) { L.choseSet = true; try { name ? localStorage.setItem('tom-look', name) : localStorage.removeItem('tom-look'); } catch (e) {} } if (BOARD.look() !== (name || HOMELOOK)) { lookSet(name || HOMELOOK, false, { over: quiet ? 0 : .4 }); setTimeout(opening, quiet ? 60 : 650); } lookLabel(); looksShut(); manualLook = name || ''; styleBus?.postMessage({look: name || HOMELOOK, start: true}); };
   const looksOpen = () => { const g = $('looksGrid'); if (!g.childElementCount) for (const n of ['', ...BOARD.LOOKS]) { const b = document.createElement('button'); b.className = 'lk'; b.dataset.look = n; b.innerHTML = n ? '<img alt="" src="looks/' + n + '.jpg"><span>' + n + '</span>' : '<i>Tom picks one<br>to suit the talk</i><span>Tom’s choice</span>'; b.onclick = () => lookChoose(n); b.onmouseenter = b.onfocus = () => { $('looksSay').textContent = n ? n + ': ' + LOOKSAY[n] : 'Tom begins on a quiet neutral board and picks a look once he hears what kind of talk this is'; }; g.appendChild(b); }
-    for (const b of g.children) b.classList.toggle('on', b.dataset.look === (L.chose || '')); $('looksSay').textContent = ''; $('looks').hidden = false; };
-  $('paper').onclick = () => { if (L.pinned) { lookNext(); opening(); } else looksOpen(); }; $('looks').onclick = e => { if (e.target === $('looks')) looksShut(); };
-  addEventListener('keydown', e => { if ($('looks').hidden) return; if (e.key === 'Escape') looksShut(); e.stopPropagation(); }, true);
+    $('looksSay').textContent = '';
+    openPicker('looks', g, 'look', L.chose || '');
+  };
+  function openPicker(id, grid, key, value) {
+    for (const b of grid.children) {
+      const chosen = b.dataset[key] === value;
+      b.classList.toggle('on', chosen);
+      b.setAttribute('aria-pressed', String(chosen));
+    }
+    $(id).showModal();
+    grid.querySelector('.on').focus();
+  }
+  for (const dialog of [$('looks'), $('ways')]) {
+    dialog.querySelector('.close').onclick = () => dialog.close();
+    dialog.onclick = e => { if (e.target === dialog) dialog.close(); };
+  }
+  $('paper').onclick = () => { if (L.pinned) { lookNext(); opening(); } else looksOpen(); };
+  function chooseWay(button) {
+    L.approach = button.dataset.way;
+    $('way').textContent = 'approach: ' + button.querySelector('b').textContent;
+  }
+  const ways = $('waysGrid');
+  let savedWay = '';
+  if (!L.clean && !SEE && !L.auto) {
+    try { savedWay = localStorage.getItem('tom-approach') || ''; } catch (_) {}
+  }
+  chooseWay([...ways.children].find(b => b.dataset.way === savedWay) || ways.firstElementChild);
+  for (const b of ways.children) b.onclick = () => {
+    chooseWay(b);
+    try {
+      if (L.approach) localStorage.setItem('tom-approach', L.approach);
+      else localStorage.removeItem('tom-approach');
+    } catch (_) {}
+    $('ways').close();
+  };
+  $('way').onclick = () => openPicker('ways', ways, 'way', L.approach);
+
   if (!L.pinned && !L.clean && !SEE && !L.auto) { let kept = ''; try { kept = localStorage.getItem('tom-look') || ''; } catch (e) {} if (BOARD.LOOKS.includes(kept)) lookChoose(kept, true); }
   lookLabel();
   $('capt').onclick = () => { L.capOn = !L.capOn; $('capt').textContent = 'words shown: ' + (L.capOn ? 'on' : 'off'); };
@@ -1038,7 +1112,7 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     if (L.missed && now - L.missed < 12000) return ['check last words', 'some words may not have reached the board. repeat the point if needed.', 0];
     if (T === 'disconnected') return ['mic disconnected', 'press S to choose an input and reconnect, or Space to try the same mic again.', 1];
     if (L.on && L.inputMuted) return ['mic muted', 'check the mute switch on your microphone, or press S to choose another input.', 0];
-    if (T === 'blocked') return ['microphone blocked', 'allow the microphone in Chrome’s site settings, then press Space to retry.', 1];
+    if (T === 'blocked') return ['microphone blocked', 'allow the microphone in this site’s settings, then press Space to retry.', 1];
     if (T === 'nomic') return ['no microphone', 'plug in a microphone, then press S to choose an input and reconnect.', 1];
     if (T === 'nosr' || T === 'lang') return ['cannot listen here', 'this browser cannot write speech down by itself. open the page in Chrome' + (LOCAL ? ', or press r to have the Mac write it down (that uses ElevenLabs credits)' : '') + ', or press t and type.', 1];
     if (T === 'nostt') return ['cannot listen here', 'this screen cannot write speech down. open the page in Chrome, or press t and type.', 1];
@@ -1048,7 +1122,7 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     if (L.started && !L.on && !L.auto && st.ear !== 'other' && st.ear !== undefined) return ['nobody is listening', 'no screen is listening. press space, or tap "listen here".', 0];
     if (L.started && !L.on && st.ear === 'other' && st.heard_s_ago > 50 && st.words > 20) return ['the listening screen hears nothing', 'another screen is meant to be listening, but no words have come from it for ' + Math.round(st.heard_s_ago) + ' s. if someone is speaking, press space here (or tap "listen here") to listen on this screen instead.', 0];
     if (L.on && L.restartAt && now - L.restartAt < 6000 && L.restarts > 2) return ['listening again', 'the speech recogniser stalled and was begun again.', 0];
-    if (L.started && st.scribe === false && !st.author && !st.artist) return ['waiting for Tom', 'check the Telestrator window in Terminal.', 0];
+    if (L.started && st.scribe === false && !st.author && !st.artist) return ['waiting for Tom', 'ask your assistant to connect Tom to this board. You can keep talking.', 0];
     if (st.hand === 'quiet' && L.heardAt && now - L.heardAt < 60000 && st.words > 40) return ['the hand has gone quiet', 'words are arriving but the hand at the board has not taken a turn for over a minute. check the Telestrator window in Terminal.', 0];
     if ((st.scribe || st.author) && L.heardAt && now - L.heardAt < 60000 && st.words > 40 && now - Math.max(L.lastOp, L.t0) > 45000) return ['nothing drawn lately', 'words are arriving but nothing has been drawn for a while. check the Telestrator window in Terminal.', 0];
     return null; }
@@ -1174,7 +1248,7 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
   /* the first time this browser opens the board, Tom says hello and shows what he does, once; "what Tom does" plays it again */
   fetch('demos').then(r=>r.json()).then(names=>{ const hello = names.includes('welcome'); $('demo').hidden = !names.length; if (hello) $('demo').textContent = 'what Tom does';
     let met = true; try { met = !!localStorage.getItem('tom-met'); } catch (e) {}
-    if (hello && !met && !L.auto && !L.clean && !L.started && !Q.get('demo') && !navigator.webdriver) { try { localStorage.setItem('tom-met', '1'); } catch (e) {} demo('welcome', true); }
+    if (hello && !met && !L.auto && !L.clean && !L.started && !document.querySelector('dialog[open]') && !$('start').contains(document.activeElement) && !Q.get('demo') && !navigator.webdriver) { try { localStorage.setItem('tom-met', '1'); } catch (e) {} demo('welcome', true); }
   }).catch(()=>{});
   $('demo').onclick = async () => { const names = await (await fetch('demos')).json().catch(() => []); if (Q.get('demo')) demo(Q.get('demo')); else if (names.includes('welcome')) demo('welcome', true); else if (names.length) demo(names[0]); };
   let projectorWindow;
@@ -1190,15 +1264,49 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     else { note('Allow pop-ups to open the projector.'); setTimeout(() => note(''), 4000); }
   }
   $('projector').onclick = e => {e.preventDefault(); project();};
-  if(Q.get('engine')==='openai' && Q.get('stt')==='live') $('line').textContent = 'talk. Tom draws. · OpenAI Realtime';
+
 
 
   // ---- starting, and the keys
-  function start() { if (L.started || $('micCheck').open) return; L.started = true; $('start').inert = true; $('start').classList.add('away'); document.body.classList.add('started'); if (!L.demo && !SEE && !L.clean) post('note', Object.assign({ text: $('brief').value || Q.get('note') || '' }, L.pinned ? {} : { look: L.chose || '' })); L.t0 = performance.now(); life?.start(); feed();
-    if (L.wantMic) { /* a screen that starts by itself (?go=1) while another is listening becomes a second view, as one started by hand does; space moves the listening here */ const go = () => { if (L.ended || life?.away() || L.offline) return; L.on = true; post('ear', { pid: L.pid, how: 'browser' }); listen(); hud(); }; if (L.auto && !SEE) fetch('status?pid=' + L.pid).then(r => r.json()).then(st => { if (st.ear === 'other') { L.wantMic = false; L.st = st; hud(); } else go(); }).catch(go); else go(); } if (!SEE && !L.clean) setInterval(panel, 700); }
-  $('go').onclick = start; $('show').onclick = () => { L.wantMic = !L.wantMic; start(); };
+  function sendPreferences() {
+    const prefs = { text: $('brief').value || Q.get('note') || '', approach: L.approach };
+    if (!L.pinned) prefs.look = L.chose || '';
+    post('note', prefs);
+  }
+  function start() { if (L.started || L.demo || document.querySelector('dialog[open]')) return; L.started = true; $('start').inert = true; $('start').classList.add('away'); document.body.classList.add('started'); if (!L.demo && !SEE && !L.clean && !L.viewOnly && (!L.auto || (!L.wantMic && Q.has('note')))) sendPreferences(); L.t0 = performance.now(); life?.start(); feed();
+    if (L.wantMic) { /* a screen that starts by itself (?go=1) while another is listening becomes a second view, as one started by hand does; space moves the listening here */ const go = () => { if (L.ended || life?.away() || L.offline) return; L.on = true; post('ear', { pid: L.pid, how: 'browser' }); listen(); hud(); }; if (L.auto && !SEE) fetch('status?pid=' + L.pid).then(r => r.json()).then(st => { if (st.ear === 'other') { L.wantMic = false; L.st = st; hud(); } else { sendPreferences(); go(); } }).catch(go); else go(); } if (!SEE && !L.clean) setInterval(panel, 700); }
+  $('go').onclick = start; $('show').onclick = () => { L.wantMic = !L.wantMic; L.viewOnly = !L.wantMic; start(); };
   /* if another screen is already listening, this one offers to be a second view of the board and not a second microphone */
-  if (!L.auto && !Q.get('demo')) fetch('status?pid=' + L.pid).then(r => r.json()).then(st => { if (L.started) return; if (st.ear === 'other' && L.wantMic) { L.wantMic = false; $('line').textContent = 'another screen is listening. this one will show the board.'; $('show').textContent = 'listen here instead'; } else if (!L.wantMic) $('show').textContent = 'listen here'; }).catch(() => {});
+  if (!L.auto && !Q.get('demo')) {
+    const hint = $('line'), ready = hint.textContent;
+    async function checkStart() {
+      if (L.started) return;
+      let st;
+      try { st = await boardJSON('status?pid=' + L.pid); }
+      catch (_) {
+        if (L.started) return;
+        hint.textContent = 'Can’t reach the board. Ask your assistant to start Telestrator again.';
+        setTimeout(checkStart, 3000);
+        return;
+      }
+      if (L.started) return;
+      if (st.ear === 'other' && L.wantMic) {
+        L.wantMic = false;
+        L.viewOnly = true;
+        hint.textContent = 'Another screen is listening. This one will show the board.';
+        $('show').textContent = 'listen here instead';
+      } else if (st.author === false && !st.artist && !st.scribe) {
+        hint.textContent = 'Waiting for Tom. If this stays here, ask your assistant to connect Tom to this board.';
+        setTimeout(checkStart, 2500);
+      } else if (!L.wantMic) {
+        $('show').textContent = 'listen here';
+        hint.textContent = 'This screen will show the board with the microphone off.';
+      } else {
+        hint.textContent = ready;
+      }
+    }
+    checkStart();
+  }
   async function full() {
     const d = document.documentElement;
     try {
@@ -1223,7 +1331,7 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
   $('hud').onclick = () => { $('panel').classList.toggle('open'); panel(); }; addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') barUp(); });
   const type = $('type');
   addEventListener('keydown', e => {
-    if (e.metaKey || e.altKey || e.ctrlKey || e.isComposing || $('micCheck').open) return;
+    if (e.metaKey || e.altKey || e.ctrlKey || e.isComposing || document.querySelector('dialog[open]')) return;
     if (L.clean) { if (e.key.toLowerCase() === 'f' && !e.repeat) full(); return; }
     if (e.key === 'Escape' && $('panel').classList.contains('open')) { $('panel').classList.remove('open'); panel(); return; }
     if ($('panel').contains(document.activeElement) && e.key.toLowerCase() !== 's') return;
@@ -1231,7 +1339,7 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     if (!$('start').classList.contains('away')) {
       // Let focused controls handle activation. Checking the mic or opening
       // the projector with the keyboard must never start a live session.
-      if ($('more').contains(document.activeElement)) return;
+      if ($('more').contains(document.activeElement) || $('choices').contains(document.activeElement)) return;
       if (document.activeElement === $('brief')) { if (e.key === 'Enter') start(); return; }
       if (e.key === 'Enter' || e.key === ' ') start();
       if (e.key === 'd') $('demo').onclick();

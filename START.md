@@ -12,7 +12,11 @@ Open your assistant and say:
 
 It will ask your permission for a few steps as it goes, and may ask you to install Google Chrome if you have neither Chrome nor Edge. When the board opens, Tom (the board) introduces himself once; then click **start**, allow the microphone, and talk.
 
-After that first time, starting is one sentence, "start Telestrator", or with Codex a double-click on the Telestrator icon it leaves on your Desktop.
+You can leave both choices to Tom. **Starting look** chooses the paper and pens. **Approach** gives an idea of how to tell the story. Try “Picture book” to lead with illustrations, or “Detailed notes” for a worked example. You can type a short note before you start or just say “Tom, make it more formal” as you go.
+
+If the page says **Waiting for Tom**, ask the assistant to connect Tom to the open board. If the browser blocked the mic, allow microphone access in the site settings and press Space.
+
+Next time, say “start Telestrator”. If you asked for a Codex shortcut, you can also double-click it on your Desktop.
 
 While you present: **open projector** gives a clean window to share on a call or drag to the big screen; say "Tom, ..." to ask the board for something; **Space** pauses listening; **S** shows sound and status. `README.md`, "Presenting with it", has the rest.
 
@@ -37,7 +41,7 @@ Someone has asked you to set this up or start it. They may never have used a ter
 
 3. **Start a board:** `python3 ~/Telestrator/slides/go.py`. It starts the board, opens it in Chrome or Edge, and picks the author:
    - **Codex signed in on this computer:** the board brings its own streaming author, on the best model that Codex account offers. Nothing more for you to do.
-   - **Otherwise you provide the author, and the board draws nothing until you do.** It will look healthy and stay empty. The command prints an `AUTHOR PROMPT`. If you can start a background sub-agent, start one on your most capable model with that prompt (in Claude Code: the Agent tool, general-purpose, model `opus`, in the background) and keep this conversation free for the person. If you cannot, take the seat yourself and do what the prompt says. `go.py check` then prints "its author, K, is at the board"; wait for that before telling the person it is ready.
+   - **Otherwise you provide the author, and the board draws nothing until you do.** The opening screen says “Waiting for Tom” until an author arrives. The command prints an `AUTHOR PROMPT`. If you can start a background sub-agent, start one on your most capable model with that prompt (in Claude Code: the Agent tool, general-purpose, model `opus`, in the background) and keep this conversation free for the person. If you cannot, take the seat yourself and do what the prompt says. `go.py check` then prints "its author, K, is at the board"; wait for that before telling the person it is ready.
 
 4. **Tell the person** what the command printed under `FOR THE PERSON`, in a sentence or two. The microphone permission in the browser is theirs to give.
 
