@@ -177,6 +177,24 @@ class Tom:
         except Exception as exc:
             self._record("warm_error", message=str(exc)[:120])
 
+    def _spare(self):
+        """Opens the next talk's conversation ahead of time.
+
+        A new talk is a new conversation, and opening one takes three to five
+        seconds: the speaker's first sentences. With one kept ready, the first
+        turn of a talk is as quick as any other.
+        """
+        room = "tom:" + str(uuid.uuid4())
+        try:
+            fast_agent.warmup(room, self.system, self.model)
+        except Exception as exc:
+            self._record("warm_error", message=str(exc)[:120])
+            return
+        if self.stopped.is_set():
+            fast_agent.cancel(room)
+            return
+        self.spare = room
+
     def hear(self, text, final=True):
         return self.request(
             "say", {"text": str(text), "final": bool(final), "how": "realtime"}
@@ -233,6 +251,8 @@ class Tom:
             self.request("turn", dict(AUTHOR, post_only=True, ops=[]))
             self.timing = fast_agent.warmup(self.room, self.system, self.model)
             self._record("ready", **self.timing)
+            self.spare = None
+            threading.Thread(target=self._spare, daemon=True).start()
             # A model that takes audio may ask to hear the room; the page then keeps
             # the last minute and a half of sound in the server's memory for it.
             self.hears = bool(self.timing.get("audio")) and os.environ.get("TOM_HEAR") != "0"
@@ -694,7 +714,8 @@ class Tom:
                 if data["talk"] != self.sid:
                     self.sid = data["talk"]
                     fast_agent.cancel(self.room)
-                    self.room = "tom:" + str(uuid.uuid4())
+                    ready, self.spare = getattr(self, "spare", None), None
+                    self.room = ready or "tom:" + str(uuid.uuid4())
                     self.unfinished = None
                     self.last_elapsed = None
                     self.first_ink.clear()
@@ -708,10 +729,13 @@ class Tom:
                     again = timed = False
                     quiet = failures = 0
                     self._record("reset", sid=self.sid)
-                    # A new talk is a new conversation: have it open before the first words.
-                    threading.Thread(
-                        target=self._warm, args=(self.room,), daemon=True
-                    ).start()
+                    # A new talk is a new conversation: have it open before the first
+                    # words, and the one after it opened behind the scenes.
+                    if not ready:
+                        threading.Thread(
+                            target=self._warm, args=(self.room,), daemon=True
+                        ).start()
+                    threading.Thread(target=self._spare, daemon=True).start()
                 if self.issues:
                     data["warnings"] = (data.get("warnings", []) + self.issues)[:6]
                     self.issues = []
@@ -807,6 +831,8 @@ class Tom:
         if active:
             active.obsolete = True
         fast_agent.cancel(self.room)
+        if getattr(self, "spare", None):
+            fast_agent.cancel(self.spare)
         if self.server and self.server.poll() is None:
             try:
                 self.request("stop", timeout=0.6)
@@ -823,6 +849,8 @@ class Tom:
             if t and t != threading.current_thread():
                 t.join(timeout=1)
         fast_agent.cancel(self.room)
+        if getattr(self, "spare", None):
+            fast_agent.cancel(self.spare)
 
     def __enter__(self):
         return self.start()

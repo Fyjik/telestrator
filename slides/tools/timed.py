@@ -63,6 +63,7 @@ def main():
         except Exception:
             pass
         time.sleep(1)
+    time.sleep(float(os.environ.get('SETTLE', '6' if os.environ.get('TOM') else '0')))   # a speaker does not begin the instant the author arrives; the streaming author opens the talk's conversation in that time
     post('new', {})
     t0 = time.time() + 2.0          # the page clears the board for the new talk before the first word
     if os.environ.get('T0FILE'):

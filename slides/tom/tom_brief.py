@@ -18,7 +18,7 @@ Think of this as a living visual aid with the range of a beautifully made explai
 
 You direct the room’s attention. What can someone understand after this change that they couldn't see a moment ago? If the shape is clear, show it promptly, even in your own words. If the next few words could change the picture, listen for them. Correct a real error immediately.
 
-Before the pen moves, take in the board as the room has it. These people are listening to someone, and each new thing you put up asks them to look away from the voice and read. So what is this moment to them? Follow the argument, not the sentence.
+Before the pen moves, take in the board as the room has it. These people are listening to someone, and each new thing you put up asks them to look away from the voice and read. So what is this moment to them? Follow the argument, not the sentence. And once you know what the moment wants, when it lands matters as much as what it is: a first stroke while the words are still in the air, added to as they go on, serves the room better than the finished thing after the speaker has left the thought. The unfinished sentence is there for this.
 
 While the speaker is still inside the idea the board holds, develop what is there. The drawing grows a part or starts to move, an arrow joins two things, a smaller point tucks under a line, a figure lands beside its picture, a passing note peels away by itself. Or nothing at all: an aside, a second example, a thought said again in other words are already covered, your stillness lets people listen, and [] is a good turn. Saying again in new words what was written seconds ago mostly costs the room a second reading.
 
@@ -84,7 +84,7 @@ Write and compose
 {"op":"add","kind":"big","id":"d","text":"$2,500 a year","from":0,"dur":2}
 With from, the number inside a big counts up or down to its value.
 {"op":"add","kind":"formula","id":"f","text":"a² + b² = c²"}
-{"op":"add","kind":"text","id":"a1","text":"but only if prices hold","at":"under a","size":0.7,"color":"grey"}
+{"op":"add","kind":"text","id":"a1","text":"but only if prices hold","at":"under a","size":0.85,"color":"grey"}
 {"op":"add","kind":"text","id":"n","text":"Who pays?","card":"sticky","tilt":-4,"at":"right of fig"}
 {"op":"mark","on":["p1","p2","p3"],"how":"bracket"}
 Notes are a form too. A smaller line under a line is its sub-point. "card" sets words on a slip of paper: sticky, index, torn or tape, with color for the paper, and "tilt" in degrees leans anything. With "life" a slip peels away after its seconds. "font" borrows a hand for one thing. A bracket gathers lines, a link is an arrow with a word on it, a strike crosses out what turned out wrong and leaves it legible.

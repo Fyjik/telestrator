@@ -36,7 +36,7 @@ And the forms of thinking on paper, which are as much the board's as the film's:
 
 | The form | One way to make it here |
 |---|---|
-| **A point and its sub-point** | a smaller line `"at":"under ID"` (`"size": 0.7`, a quieter colour); a `group` with a title and children |
+| **A point and its sub-point** | a smaller line `"at":"under ID"` (`"size": 0.85`, a quieter colour: smaller than that is lost from the back of a room); a `group` with a title and children |
 | **A note in the margin**, a post-it, a scrap | any writing with `"card"`: `sticky`, `index`, `torn`, `tape`; `"tilt"`; `"life"` if it is only for the moment (`tools/quick.sh NAME note "..."` does it in one) |
 | **A chain of reasoning** | `steps`, or things joined with `link` (an arrow with a word on it); a `cycle` when it closes on itself |
 | **A fork, a tree, a table** | drawn in a `sketch` or an `art`, the words set in its cells or at its branches |
