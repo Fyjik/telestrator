@@ -1953,6 +1953,8 @@ class H(SimpleHTTPRequestHandler):
 
 if __name__ == '__main__':
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8822
+    for folder in ('looks', 'audio'):  # an unpacked copy has no recordings yet
+        os.makedirs(os.path.join(ROOT, folder), exist_ok=True)
     for f in os.listdir(os.path.join(ROOT, 'looks')):      # pictures are copied for each watcher as it takes them; yesterday's copies are of no use to anyone
         if f.startswith('w-') and time.time() - os.path.getmtime(os.path.join(ROOT, 'looks', f)) > 3600:
             try:

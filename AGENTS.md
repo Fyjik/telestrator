@@ -93,11 +93,20 @@ slides/tools/codex.sh CA artist     # and the artist, in another terminal
 tools/codex-watcher.sh CW           # a watcher for the glasses (TELE_PORT, TELE_DIR for the staging copy)
 ```
 
+For the glasses with Codex, use a Mac with Cloudflare’s `cloudflared` installed and Codex signed in. Run `./start.sh` to start the server and its public tunnel. Launch the watcher below in the background. For two watchers give each a different name. Give the wearer the link once `curl -s 127.0.0.1:8822/state` shows `watcher_waiting` above 0.
+
+```
+CODEX_MODEL=gpt-6.3-astra CODEX_TIER=priority tools/codex-watcher.sh CW
+```
+
+Claude and Codex watchers can wait together. Each look goes to one watcher. The field `earlier` carries the conversation forward. A watcher leaves by itself after twelve looks or two idle hours (its report then starts with RELAY). Start another under a new name. `./stop.sh` ends everything. Pictures handled by a Codex watcher go to OpenAI through the signed-in Codex account.
+
 What happened in three runs, each with a written talk or stored looks replayed at real pace (the first three were before the changes of 8 Dec afternoon):
 
 - **Scribe alone** (a three-minute lesson on completing the square): 41 turns, median 3.5 s a turn, 30 operations, a clean and correct board with no overlaps. About 63,000 tokens.
 - **Scribe and artist together** (a three-minute talk on the nerve impulse): the scribe took 51 turns at a median of 2.1 s, the artist 12 turns at 5.3 s; between them a labelled voltage trace, an animated axon with channels and a travelling impulse, and two spike trains. About 47,000 and 59,000 tokens. One pair of the scribe's own labels sat on each other; nothing else did.
 - **Scribe and artist on the fixed code** (8 Dec afternoon, a short test talk): both finished cleanly, medians 1.65 s for the scribe and 4.65 s for the artist, about 102,000 tokens together. Both used the newer tools without being told (the artist announced a drawing with its place and labels, the scribe marked the artist's named parts, parts were redrawn in place). The board was correct but thin: the talk's central trace was erased after a clash and never came back.
 - **Watcher** (two stored looks, each a photograph with a spoken question): first words went out 6.9 s and 4.9 s after the look, the rest by 19 s, three things drawn for each, no warnings from `draw.sh`. About 84,000 tokens, most of it reading the kit.
+- **Watcher on GPT-6.3 Astra, priority tier** (12 Dec, three stored looks from a walk, each a photograph with a spoken question): first words 4, 5 and 5 s after the look, a second piece at 8 to 11 s, the last by 16 s; a pipe traced and water sent down it, a twig model held close to ask about its leaves, a car built part by part in the empty spot it was asked for. No warnings. About 70,000 tokens. Not yet tried on the glasses.
 
 Things a Codex operative should know: the sandbox must have network access (the scripts switch it on), because the tools talk to the server on 127.0.0.1; `slides/tools/see.sh` (a screenshot of the board) starts a browser and does not run inside the default sandbox, so a Codex author or artist is told to skip it and judge the board from the replies (`board`, `free_room`, `look_again`), which carry everything a hand needs; write powers as `x^2` or `x²`, both are set properly; a look's picture, or a page of the speaker's material, has to be opened with the agent's image viewer before it is used.
