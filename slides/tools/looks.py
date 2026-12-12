@@ -37,13 +37,17 @@ MOMENTS = {
     # a teacher working it out: line under line, a wrong idea struck, the answer boxed
     'chalk': [
         {'op': 'title', 'text': 'why is June warm?'},
-        text('q', 'closer to the Sun?', [10, 20], size=1.5),
-        text('no', 'January: 147 million km (closest!)', [10, 32], size=1.1, color='sky'),
+        text('q', 'closer to the Sun?', [6, 16], size=1.45),
         {'op': 'mark', 'on': 'q', 'how': 'strike', 'color': 'coral', 'secs': 90},
-        text('so', 'so it is the tilt', [10, 48], size=1.7, color='gold'),
+        text('no', 'nearest in January!', [6, 27], size=1.1, color='sky'),
+        art('globe', [50, 12], 106, "<svg viewBox='0 0 220 150'>"
+            "<circle cx='30' cy='76' r='20' stroke='chalk:gold' fill='wash:gold'/><path d='M30 44 L30 36 M30 108 L30 116 M8 54 L2 48 M8 98 L2 104 M52 54 L58 48 M52 98 L58 104' stroke='chalk:gold' fill='none'/>"
+            "<path d='M62 52 L112 52 M62 76 L104 76 M62 100 L112 100' stroke='chalk:amber' fill='none'/><path d='M104 46 L113 52 L104 58 M96 70 L105 76 L96 82 M104 94 L113 100 L104 106' stroke='chalk:amber' fill='none'/>"
+            "<g transform='rotate(-23 160 76)'><circle cx='160' cy='76' r='44' stroke='chalk' fill='wash:sky'/><path d='M160 14 L160 138' stroke='chalk:gold' fill='none'/>"
+            "<path d='M116 76 Q160 92 204 76' stroke='chalk' fill='none' stroke-dasharray='5 5'/><path d='M128 46 Q160 58 192 46' stroke='chalk:pink' fill='none'/></g>"
+            "<path d='M160 22 L160 6' stroke='chalk' fill='none' stroke-dasharray='3 4'/><text x='168' y='12'>23.5°</text><text x='92' y='34'>north gets it full</text></svg>"),
+        text('so', "it's the tilt", [6, 58], size=1.9, color='gold'),
         {'op': 'mark', 'on': 'so', 'how': 'box', 'secs': 90},
-        art('globe', [98, 24], 52, "<svg viewBox='0 0 120 120'><circle cx='70' cy='62' r='34' stroke='chalk' fill='none'/><path d='M56 22 L84 102' stroke='chalk:gold' fill='none'/>"
-            "<path d='M40 74 Q70 88 102 62' stroke='chalk' fill='none' stroke-dasharray='4 5'/><path d='M4 40 L30 46 M4 62 L30 62 M4 84 L30 78' stroke='chalk:amber' fill='none'/><text x='86' y='20'>23.5°</text></svg>"),
     ],
     # how a thing is built: a section, dimensioned
     'blueprint': [
@@ -56,27 +60,33 @@ MOMENTS = {
     # someone's own notes: a list with points tucked under, a highlight, a sketch in the corner
     'paper': [
         {'op': 'title', 'text': 'seasons: why?'},
-        {'op': 'add', 'kind': 'point', 'id': 'a', 'n': 1, 'text': 'not distance', 'at': [8, 18], 'size': 1.5},
-        text('a2', 'closest in January!', [20, 29], size=1.15, color='grey'),
-        {'op': 'add', 'kind': 'point', 'id': 'b', 'n': 2, 'text': 'the tilt: 23.5°', 'at': [8, 42], 'size': 1.5},
-        text('b2', 'June: north leans in', [20, 53], size=1.15, color='teal'),
-        text('b3', 'December: leans away', [20, 62], size=1.15, color='teal'),
+        {'op': 'add', 'kind': 'point', 'id': 'a', 'n': 1, 'text': 'not distance', 'at': [6, 16], 'size': 1.6},
+        text('a2', 'closest in January!', [18, 27], size=1.2, color='grey'),
+        {'op': 'add', 'kind': 'point', 'id': 'b', 'n': 2, 'text': 'the tilt: 23.5°', 'at': [6, 40], 'size': 1.6},
         {'op': 'mark', 'on': 'b', 'how': 'highlight', 'secs': 90},
-        art('doodle', [100, 14], 48, "<svg viewBox='0 0 100 100'><circle cx='50' cy='52' r='30' stroke='nib' fill='water:sky'/><path d='M38 14 L62 90' stroke='nib:coral' fill='none'/><path d='M24 62 Q50 74 78 50' stroke='pencil' fill='none'/></svg>"),
-        text('note', 'south: the other way round!', [92, 66], card='sticky', tilt=-3, size=1.15),
+        text('b2', 'June: north leans in', [18, 52], size=1.25, color='teal'),
+        text('b3', 'December: leans away', [18, 62], size=1.25, color='coral'),
+        art('doodle', [72, 10], 86, "<svg viewBox='0 0 200 130'><ellipse cx='100' cy='66' rx='86' ry='40' stroke='pencil' fill='none'/>"
+            "<circle cx='100' cy='66' r='17' stroke='nib:amber' fill='water:gold'/><path d='M100 40 L100 33 M100 92 L100 99 M74 66 L67 66 M126 66 L133 66 M82 48 L77 43 M118 48 L123 43 M82 84 L77 89 M118 84 L123 89' stroke='nib:amber' fill='none'/>"
+            "<circle cx='22' cy='58' r='15' stroke='nib' fill='water:teal'/><path d='M15 38 L29 78' stroke='nib:coral' fill='none'/>"
+            "<circle cx='178' cy='74' r='15' stroke='nib' fill='water:sky'/><path d='M171 54 L185 94' stroke='nib:coral' fill='none'/>"
+            "<text x='22' y='96' text-anchor='middle'>Dec.</text><text x='178' y='112' text-anchor='middle'>June</text></svg>"),
+        text('note', 'south: the other way round!', [96, 70], card='sticky', tilt=-3, size=1.2),
     ],
-    # a meeting getting somewhere: boxes and arrows, the number circled
+    # a whiteboard comparison with bold marker arrows and the tilt circled
     'whiteboard': [
-        text('t', 'axis tilted 23.5°', [8, 10], size=1.3, color='blue'),
-        text('j', 'June: north leans in', [8, 36], color='red'),
-        text('d', 'December: leans away', [8, 62], color='blue'),
-        text('j2', 'high sun, long days', [92, 36], color='red'),
-        text('d2', 'low sun, short days', [92, 62], color='blue'),
-        text('j3', 'SUMMER', [100, 22], size=1.5, color='red'),
-        text('d3', 'WINTER', [100, 76], size=1.5, color='blue'),
-        {'op': 'link', 'from': 't', 'to': 'j', 'color': 'grey'}, {'op': 'link', 'from': 'j', 'to': 'j2', 'color': 'red'}, {'op': 'link', 'from': 'j2', 'to': 'j3', 'color': 'red'},
-        {'op': 'link', 'from': 'j', 'to': 'd', 'color': 'grey', 'label': '6 months'}, {'op': 'link', 'from': 'd', 'to': 'd2', 'color': 'blue'}, {'op': 'link', 'from': 'd2', 'to': 'd3', 'color': 'blue'},
+        text('t', 'axis tilted 23.5°', [58, 5], size=1.5, color='green'),
         {'op': 'mark', 'on': 't', 'how': 'ring', 'color': 'green', 'secs': 90},
+        art('pair', [10, 20], 140, "<svg viewBox='0 0 280 76'>"
+            "<circle cx='140' cy='38' r='16' stroke='marker:#d98a00' fill='marker:#f2b632'/><path d='M140 14 L140 6 M140 62 L140 70 M116 38 L108 38 M164 38 L172 38 M123 21 L117 15 M157 21 L163 15 M123 55 L117 61 M157 55 L163 61' stroke='marker:#d98a00' fill='none'/>"
+            "<g transform='rotate(23 52 38)'><circle cx='52' cy='38' r='24' stroke='marker:#c8102e' fill='tint:#c8102e'/><path d='M52 6 L52 70' stroke='marker:#c8102e' fill='none'/></g>"
+            "<g transform='rotate(23 228 38)'><circle cx='228' cy='38' r='24' stroke='marker:#0b5cab' fill='tint:#0b5cab'/><path d='M228 6 L228 70' stroke='marker:#0b5cab' fill='none'/></g>"
+            "<path d='M118 38 L84 38 M92 32 L84 38 L92 44' stroke='marker:#d98a00' fill='none'/><path d='M162 38 L196 38 M188 32 L196 38 L188 44' stroke='marker:#d98a00' fill='none'/></svg>"),
+        text('j', 'June: north leans in', [10, 62], color='red', size=1.15),
+        text('d', 'December: leans away', [104, 62], color='blue', size=1.15),
+        text('j3', 'SUMMER', [20, 76], size=1.6, color='red'),
+        text('d3', 'WINTER', [114, 76], size=1.6, color='blue'),
+        {'op': 'link', 'from': 'j', 'to': 'j3', 'color': 'red'}, {'op': 'link', 'from': 'd', 'to': 'd3', 'color': 'blue'},
     ],
     # a sign: one number, very large
     'neon': [
@@ -109,20 +119,28 @@ MOMENTS = {
     # the evidence, properly presented
     'lecture': [
         {'op': 'title', 'text': 'Day length through the year'},
-        {'op': 'add', 'kind': 'chart', 'id': 'c', 'type': 'line', 'at': [6, 16], 'w': 100, 'unit': ' h', 'title': 'Hours of daylight, London (51.5° N)',
-         'labels': ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'], 'values': [8.4, 10, 11.9, 13.9, 15.6, 16.6, 16.1, 14.6, 12.7, 10.7, 8.9, 7.9], 'source': 'approximate, from sunrise and sunset tables'},
-        text('f1', 'Axial tilt: 23.5°', [112, 26], size=1.4),
-        text('f2', 'Distance to the Sun varies by about 3%, and is least in January.', [112, 40], size=1, w=42, color='grey'),
+        art('fig', [6, 15], 104, "<svg viewBox='0 0 300 150'><path d='M30 108 C62 100 96 44 140 35 C186 30 232 100 272 113 L272 132 L30 132 Z' fill='tint:gold' stroke='none'/>"
+            "<path d='M30 12 L30 132 L284 132' stroke='nib' fill='none'/><path d='M30 76 L284 76' stroke='pencil' fill='none' stroke-dasharray='3 5'/>"
+            "<path d='M30 108 C62 100 96 44 140 35 C186 30 232 100 272 113' stroke='nib:coral' fill='none'/>"
+            "<circle cx='140' cy='35' r='4' fill='coral' stroke='none'/><circle cx='272' cy='113' r='4' fill='sky' stroke='none'/>"
+            "<text x='140' y='24' text-anchor='middle'>21 June · 16 h 38</text><text x='262' y='102' text-anchor='end'>21 Dec · 7 h 50</text><text x='36' y='72'>12 h</text>"
+            "<text x='30' y='146' text-anchor='middle'>J</text><text x='74' y='146' text-anchor='middle'>M</text><text x='118' y='146' text-anchor='middle'>M</text><text x='162' y='146' text-anchor='middle'>J</text><text x='206' y='146' text-anchor='middle'>S</text><text x='250' y='146' text-anchor='middle'>N</text></svg>"),
+        text('cap', 'Hours of daylight, London (51.5° N)', [22, 78], size=1, color='grey'),
+        {'op': 'add', 'kind': 'big', 'id': 'n', 'text': '23.5°', 'caption': 'axial tilt', 'at': [116, 20], 'w': 38, 'color': 'coral'},
+        text('f2', 'Not distance: the Earth is nearest the Sun in January.', [116, 54], size=1.05, w=40, color='grey'),
     ],
     # the lesson at a kitchen table: a sum worked by hand
     'tablet': [
-        text('l1', 'noon sun = 90° − latitude ± 23.5°', [6, 6], pen=True, size=1.6),
-        text('l2', 'London: 51.5° N', [6, 26], pen=True, color='sky', size=1.4),
-        text('l3', 'June: 90 − 51.5 + 23.5 = 62°', [6, 44], pen=True, color='gold', size=1.6),
-        text('l4', 'Dec: 90 − 51.5 − 23.5 = 15°', [6, 62], pen=True, color='coral', size=1.6),
-        {'op': 'mark', 'on': 'l3', 'how': 'box', 'secs': 90},
-        art('sky', [106, 26], 50, "<svg viewBox='0 0 100 80'><path d='M6 70 L96 70' stroke='nib' fill='none'/><path d='M50 70 L88 16' stroke='nib:gold' fill='none'/><path d='M50 70 L92 58' stroke='nib:coral' fill='none'/>"
-            "<circle cx='88' cy='16' r='6' stroke='nib:gold' fill='none'/><circle cx='92' cy='58' r='5' stroke='nib:coral' fill='none'/><text x='60' y='34'>62°</text><text x='66' y='68'>15°</text></svg>"),
+        text('l1', 'noon sun = 90° − latitude ± 23.5°', [5, 5], pen=True, size=1.3),
+        text('l2', 'London: 51.5° N', [5, 22], pen=True, color='sky', size=1.2),
+        text('l3', 'June: 90 − 51.5 + 23.5 = 62°', [5, 40], pen=True, color='gold', size=1.2),
+        text('l4', 'Dec: 90 − 51.5 − 23.5 = 15°', [5, 56], pen=True, color='coral', size=1.2),
+        art('sky', [84, 16], 72, "<svg viewBox='0 0 180 120'><path d='M6 100 L174 100' stroke='nib' fill='none'/>"
+            "<path d='M18 100 Q90 -44 162 100' stroke='nib:gold' fill='none'/><path d='M44 100 Q90 54 136 100' stroke='nib:coral' fill='none'/>"
+            "<circle cx='90' cy='28' r='10' stroke='nib:gold' fill='glow:gold'/><circle cx='90' cy='77' r='8' stroke='nib:coral' fill='glow:coral'/>"
+            "<path d='M84 100 L84 92 L90 86 L96 92 L96 100' stroke='nib:sky' fill='none'/>"
+            "<text x='106' y='30'>June, 62° up</text><text x='104' y='74'>Dec., 15°</text><text x='8' y='114'>east</text><text x='154' y='114'>west</text></svg>"),
+        {'op': 'mark', 'on': 'l3', 'how': 'underline', 'secs': 90},
     ],
     # a painted plate: the year as a medallion
     'porcelain': [
@@ -144,18 +162,25 @@ MOMENTS = {
     # a route map: the year as a line with four stations
     'transit': [
         {'op': 'title', 'text': 'The Year Line'},
-        art('line', [8, 20], 144, "<svg viewBox='0 0 288 90'><path d='M20 46 L268 46' stroke='#c8102e' stroke-width='7' fill='none'/><path d='M82 46 L82 70 L206 70 L206 46' stroke='#0b5cab' stroke-width='5' fill='none'/>"
-            "<circle cx='20' cy='46' r='8' fill='#ffffff' fill-opacity='1' stroke='#151a1e' stroke-width='3'/><circle cx='102' cy='46' r='8' fill='#ffffff' fill-opacity='1' stroke='#151a1e' stroke-width='3'/>"
-            "<circle cx='186' cy='46' r='8' fill='#ffffff' fill-opacity='1' stroke='#151a1e' stroke-width='3'/><circle cx='268' cy='46' r='8' fill='#ffffff' fill-opacity='1' stroke='#151a1e' stroke-width='3'/>"
-            "<text x='20' y='28' text-anchor='middle'>March</text><text x='102' y='28' text-anchor='middle'>June</text><text x='186' y='28' text-anchor='middle'>September</text><text x='268' y='28' text-anchor='middle'>December</text>"
-            "<text x='144' y='86' text-anchor='middle'>northern summer</text></svg>"),
-        text('t', 'Tilt 23.5°: change here for long days', [44, 72], size=1),
+        art('line', [14, 15], 132, "<svg viewBox='0 0 288 140'>"
+            "<path d='M90 28 H212 a44 44 0 0 1 0 88 H198' stroke='#0b5cab' stroke-width='5' fill='none'/><path d='M198 116 H76 a44 44 0 0 1 0 -88 H90' stroke='#00843d' stroke-width='5' fill='none'/>"
+            "<path d='M76 38 H212 a34 34 0 0 1 0 68 H76 a34 34 0 0 1 0 -68 Z' stroke='#c8102e' stroke-width='7' fill='none'/>"
+            "<circle cx='90' cy='33' r='9' %(W)s/><circle cx='198' cy='111' r='9' %(W)s/><circle cx='246' cy='72' r='7' %(W)s/><circle cx='42' cy='72' r='7' %(W)s/>"
+            "<circle cx='144' cy='72' r='13' fill='#151a1e' fill-opacity='1' stroke='none'/><circle cx='144' cy='72' r='5' fill='#ffffff' fill-opacity='1' stroke='none'/><text x='144' y='100' text-anchor='middle'>the Sun</text>"
+            "<text x='90' y='16' text-anchor='middle'>March</text><text x='198' y='134' text-anchor='middle'>September</text><text x='258' y='76'>June</text><text x='30' y='76' text-anchor='end'>Dec.</text></svg>" % {'W': W}),
+        text('k1', 'Long days line', [118, 20], size=1, color='blue'),
+        text('k2', 'Short days line', [10, 70], size=1, color='green'),
+        text('t', 'Tilt 23.5°: change at the equinox', [52, 80], size=1.05),
     ],
     # light in water: the same beam, spread thin or falling full
     'reef': [
-        art('light', [10, 4], 140, "<svg viewBox='0 0 280 150'><path d='M0 18 L188 44 L188 66 L0 54 Z' fill='glow:amber' stroke='none'/><path d='M0 66 L174 76 L174 98 L0 102 Z' fill='glow:gold' stroke='none'/><path d='M0 114 L196 108 L196 126 L0 146 Z' fill='glow:teal' stroke='none'/>"
-            "<g transform='rotate(23 214 82)'><circle cx='214' cy='82' r='48' stroke='glow:sky' fill='light:sky'/><path d='M214 22 L214 142' stroke='glow:white' fill='none'/><path d='M168 82 Q214 98 260 82' stroke='glow:mint' fill='none' stroke-dasharray='3 6'/></g></svg>"),
-        text('a', 'the same light, spread thin or falling full', [14, 76], size=1.25, color='gold', w=120),
+        art('light', [8, 3], 144, "<svg viewBox='0 0 288 150'><path d='M0 10 Q24 4 48 10 T96 10 T144 10 T192 10 T240 10 T288 10' stroke='glow:sky' fill='none'/>"
+            "<path d='M40 12 L166 50' stroke='glow:gold' fill='none'/><path d='M14 14 L158 66' stroke='glow:gold' fill='none'/><path d='M4 36 L156 86' stroke='glow:amber' fill='none'/><path d='M4 62 L162 106' stroke='glow:teal' fill='none'/><path d='M4 90 L176 126' stroke='glow:teal' fill='none'/>"
+            "<g transform='rotate(-23 210 84)'><circle cx='210' cy='84' r='46' stroke='glow:sky' fill='light:sky'/><path d='M210 26 L210 142' stroke='glow:white' fill='none'/><path d='M166 84 Q210 100 254 84' stroke='glow:mint' fill='none' stroke-dasharray='3 6'/></g>"
+            "<circle cx='270' cy='34' r='3' stroke='glow:mint' fill='none'/><circle cx='276' cy='22' r='2' stroke='glow:mint' fill='none'/>"
+            "<path d='M40 120 q9 -7 18 0 q-9 7 -18 0 M58 120 l6 -5 l0 10 Z' stroke='glow:coral' fill='none'/><path d='M84 138 q7 -5 14 0 q-7 5 -14 0 M98 138 l5 -4 l0 8 Z' stroke='glow:coral' fill='none'/>"
+            "<path d='M268 150 Q260 136 268 124 Q276 112 268 100 M280 150 Q286 140 280 130' stroke='glow:teal' fill='none'/></svg>"),
+        text('a', 'full on the north, thin on the south', [70, 80], size=1.3, color='gold', w=84),
     ],
 }
 LOOKS = [n for n in sys.argv[2:] if n in MOMENTS] or list(MOMENTS)
