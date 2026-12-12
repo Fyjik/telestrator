@@ -232,6 +232,7 @@ Words written as shapes inside a sketch (`"s":"text"`) stay exactly where you pu
 
 - `"flow": 3` on a line, arrow, curve, plot or trace: that many beads travel along it, three trips (`"speed"` 0.2 to 5, `"flowc"` their colour). Blood through a vessel, current in a wire, money round an economy, a signal down a nerve.
 - `"beat": 0.9` three pulses, so many seconds apart, then still. `"spin": 8` turns about its middle. `"sway": 3` rocks from its foot. `"bob": 2.5` floats.
+- A single `draw` can add strokes and move them when the pen finishes. Try `{"op":"draw","id":"scene","shapes":[{"s":"circle","id":"ball","p":[10,20,4]}],"motion":"travel","parts":["ball"],"by":[32,0],"dur":1.2,"stay":true}`. A named part stays at its destination with `stay`, even for someone who joins later. Omit `stay` for an out-and-back gesture.
 - `"go":[dx,dy]` travels that far from where it was drawn, over `"dur"` seconds, once; with `"loop":true` there and back for as long as it stands. A figure walks across; a ball rolls; a price climbs.
 
 What makes a sketch read from the back of a room: a few big shapes that use the whole box; every part named in one or two words (text size 2); each idea its own colour, axes and scaffolding in grey; names set in clear space. A typical graph: axes `line [12,6,12,52]` and `line [12,52,94,52]` in grey, their names as text near their ends, curves between x 16 and 88.

@@ -120,6 +120,31 @@ class Motion(unittest.TestCase):
         self.assertFalse(self.ev("wheel._w.getAnimations().some(a=>a.id==='board-arc')"))
         self.assertAlmostEqual(self.ev("pos(wheel)[0]"), 2*end[0]-x, delta=.6)
 
+    def test_a_new_shape_can_move_in_the_same_draw(self):
+        self.ev("""() => {
+          ink({op:'draw',id:'fig',shapes:[{s:'circle',id:'ball',p:[22,30,5]}],
+               motion:'hop',parts:['ball'],lift:7,dur:2});
+          window.ball=fig.shapes.ball;
+        }""")
+        self.assertTrue(self.ev("ball.getAnimations().some(a=>a.id==='board-motion')"))
+        self.assertFalse(self.ev("wheel.getAnimations().length"))
+
+    def test_permanent_travel_respects_parent_and_late_join(self):
+        self.ev("""() => {
+          BOARD.quickly(()=>ink({op:'add',kind:'sketch',id:'other',at:[105,20],w:38,
+              shapes:[{s:'circle',id:'wheel',p:[30,35,9]}]}));
+          window.other=BOARD.state.slides[0].things.other.shapes.wheel;
+          window.go={op:'draw',id:'fig',parts:['wheel'],motion:'travel',by:[8,0],stay:true};
+          ink(go);
+        }""")
+        self.assertEqual(self.ev("wheel._mv[0]"), 8)
+        self.assertFalse(self.ev("!!other._mv"))
+        self.ev("""() => BOARD.quickly(()=>ink({
+          ...go,id:'other',parts:['new'],shapes:[{s:'rect',id:'new',p:[10,10,3,3]}]
+        }))""")
+        self.assertEqual(self.ev("BOARD.state.slides[0].things.other.shapes.new._mv[0]"), 8)
+        self.assertFalse(self.ev("!!other._mv"))
+
     def test_travel_units_replacement_and_late_join(self):
         self.ev("BOARD.quickly(()=>motion('fig.wheel','sway'))")
         self.assertFalse(self.ev("wheel.getAnimations().length"))

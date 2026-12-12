@@ -825,17 +825,26 @@
   // A brief motion on existing ink. Add to the original transform, leave the
   // layout and labels alone, and never replay spent gestures on a late join.
   function motion(s, op) {
+    // A lasting move is part of the picture, including for a late arrival.
+    // Resolve relative names against the drawing before handing off to partMove.
+    const parent = op.id || op.in, parts = [];
+    if (Array.isArray(op.parts)) {
+      for (const q of op.parts.slice(0, 30)) {
+        const part = typeof q === 'string' ? { id:q } : q;
+        if (!part || typeof part.id !== 'string' || !part.id) continue;
+        const id = parent && parent !== 'board' && !part.id.includes('.') ? parent + '.' + part.id : part.id;
+        parts.push({ ...part, id });
+      }
+    } else parts.push({ id:parent });
+    if (op.motion === 'travel' && op.stay) {
+      partMove(s, { ...op, parts });
+      return;
+    }
     if (quick) return;
-    // A single gesture can ripple through named parts. The clock is shared
-    // so the timing is independent of how quickly the next words arrive.
+    // A single gesture can ripple through named parts on one shared clock.
     const lag = (B.fast ? 0 : Math.max(0, B.penAt - now())) + seconds(op.delay);
-    if (!Array.isArray(op.parts)) return gesture(s, op, lag);
-    const parent = op.id || op.in;
-    for (const [i, q] of op.parts.slice(0, 30).entries()) {
-      const part = typeof q === 'string' ? { id: q } : q;
-      if (!part || typeof part.id !== 'string' || !part.id) continue;
-      const id = parent && parent !== 'board' && !part.id.includes('.') ? parent + '.' + part.id : part.id;
-      gesture(s, { ...op, ...part, id }, lag + i * seconds(op.stagger) + seconds(part.delay));
+    for (const [i, part] of parts.entries()) {
+      gesture(s, { ...op, ...part }, lag + i * seconds(op.stagger) + seconds(part.delay));
     }
   }
   function seconds(value) { return 1000 * clamp(num(value, 0), 0, 60); }
@@ -1310,7 +1319,9 @@
         case 'fill': edit(op); break;
         case 'draw': {
           if (op.motion && !op.shapes && !op.svg && !op.animate) { motion(s, op); break; }
-          const th = s.things[op.id || op.in] || (s.free && (!(op.id || op.in) || (op.id || op.in) === 'board') ? inkOf(s) : null); if (th && th.kind === 'sketch' && th.id === 'board' && Array.isArray(op.shapes)) { const b0 = new Set(th.g ? th.g.children : []); for (const sh of op.shapes.slice(0, 40)) fill(s, th, { shapes: [sh && typeof sh === 'object' ? standClear(s, sh) : sh] }, false); if (th.g) for (const c of th.g.children) if (!b0.has(c)) c.dataset.by = B.by || ''; } else if (th && th.kind === 'sketch') fill(s, th, { shapes: op.shapes }, false); else if (th && th.kind === 'art' && op.svg) artDraw(th, op); else if (th && th.kind === 'art' && op.animate) artAnimate(th, op, quick ? 0 : Math.max(0, B.penAt - now())); changed(); break; }
+          const th = s.things[op.id || op.in] || (s.free && (!(op.id || op.in) || (op.id || op.in) === 'board') ? inkOf(s) : null); if (th && th.kind === 'sketch' && th.id === 'board' && Array.isArray(op.shapes)) { const b0 = new Set(th.g ? th.g.children : []); for (const sh of op.shapes.slice(0, 40)) fill(s, th, { shapes: [sh && typeof sh === 'object' ? standClear(s, sh) : sh] }, false); if (th.g) for (const c of th.g.children) if (!b0.has(c)) c.dataset.by = B.by || ''; } else if (th && th.kind === 'sketch') fill(s, th, { shapes: op.shapes }, false); else if (th && th.kind === 'art' && op.svg) artDraw(th, op); else if (th && th.kind === 'art' && op.animate) artAnimate(th, op, quick ? 0 : Math.max(0, B.penAt - now()));
+          if (op.motion) motion(s, op);   // newly drawn parts now exist and the pen clock includes their strokes
+          changed(); break; }
         case 'erase': for (const id of (op.id ? [op.id] : (Array.isArray(op.ids) ? op.ids : []))) erase(str(id, 50)); break;
         case 'mark': { if (Array.isArray(op.on)) { if (op.on.some(id => find(s, id))) markAdd(s, Object.assign({}, op, { on: op.on.filter(id => find(s, id)).map(String) })); break; } let o2 = op; const tg = s.things[str(op.on, 24)]; if (tg && Array.isArray(op.at) && op.at.length >= 2 && (tg.kind === 'image' || tg.svg)) { const nm = 'at' + (++B.nAuto); spotsSet(tg, { [nm]: [op.at[0], op.at[1], op.r !== undefined ? op.r : op.at[2] !== undefined ? op.at[2] : .03] }); o2 = Object.assign({}, op, { on: tg.id + '.' + nm, tmpOf: tg, tmpNm: nm }); } if (find(s, o2.on)) markAdd(s, o2); break; }   /* "at": [x, y] in fractions of the picture or drawing, from its top left: a ring on a place nobody named */
         case 'fade': { const dur = clamp(num(op.dur, .6), .1, 4), to = clamp(num(op.to, 0), 0, 1), back = num(op['for'], 0); for (const id of (Array.isArray(op.ids) ? op.ids : [op.id])) { const f = find(s, str(id, 50)); const e = f && (f.shape || f.el); if (!e) continue;

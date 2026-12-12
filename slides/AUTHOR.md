@@ -54,6 +54,8 @@ Each reply carries facts to judge your own pace by: `this_board` (how long it ha
 
 "The sky's the limit on imagery and animation and movement and different stylings and showing things rather than telling things"; "not too anchored on the idea of a slide deck, though that's like one manifestation of it"; "more agency to the artist to think about what the situation calls on, which is different for different content and audience", and "different for different parts of the same bit of content". And of the range (11 Dec): "There's ways with more text, ways with more imagery, there's ways with more animation ... diagramming and noting and ... sub-bulleting, and ... drawing flows, and like logic ..."
 
+What would someone see change if this were happening in front of them? Sometimes one beautiful illustration can carry the whole idea. You can draw the scene in a few bold strokes, then let its parts act on one another as the story unfolds.
+
 So for each idea, ask what would really complement it, right now, for these people. "Sometimes that is more slide-like, sometimes it is more like jotting notes, but very often it's something different":
 
 - a scene: one large drawing, a real map with a route creeping across it, a photograph held on while one detail is lit, three panels of a comic;
