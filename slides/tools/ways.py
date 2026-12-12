@@ -65,15 +65,15 @@ WAYS = {
     # Playful: the same fact with a character and a punchline
     'playful': [
         art('sheep', [6, 8], 148, "<svg viewBox='0 0 296 118'>"
-            "<path d='M96 104 L94 116 M120 108 L120 117 M158 108 L160 117 M184 102 L188 116' stroke='nib' fill='none'/>"
+            "<path d='M104 92 L102 116 M126 96 L126 117 M160 96 L162 117 M182 90 L186 116' stroke='nib' fill='none'/><g transform='translate(20 2) scale(.88)'>"
             "<path d='M84 62 Q70 40 96 36 Q104 16 130 28 Q150 12 168 30 Q196 26 196 52 Q214 68 196 84 Q192 106 164 100 Q142 114 120 100 Q92 108 88 86 Q70 78 84 62 Z' stroke='nib' fill='none'/>"
             "<path d='M190 40 Q222 30 234 54 Q238 80 214 84 Q194 82 190 62 Z' stroke='nib' fill='water:violet'/>"
             "<path d='M194 42 L180 32 M232 48 L246 40' stroke='nib' fill='none'/>"
             "<circle cx='210' cy='56' r='4.5' stroke='nib' fill='water:white'/><circle cx='224' cy='58' r='4.5' stroke='nib' fill='water:white'/><circle cx='211' cy='57' r='1.3' stroke='nib' fill='nib'/><circle cx='225' cy='59' r='1.3' stroke='nib' fill='nib'/>"
             "<g id='burr'><path d='M128 52 L135 38 L140 52 L154 47 L147 59 L159 68 L145 71 L145 85 L135 76 L124 85 L126 71 L112 67 L124 59 L117 47 Z' stroke='nib' fill='water:green'/>"
             "<circle cx='131' cy='62' r='1.7' stroke='nib' fill='nib'/><circle cx='140' cy='62' r='1.7' stroke='nib' fill='nib'/><path d='M130 68 Q136 73 142 68' stroke='nib' fill='none'/></g>"
-            "<path d='M6 6 Q2 30 24 32 L84 32 L112 50 L100 32 Q118 30 116 6 Z' stroke='nib' fill='water:amber'/><text x='60' y='24' text-anchor='middle'>going my way?</text>"
-            "<text x='262' y='104' text-anchor='middle'>a burr</text><path d='M246 98 Q200 96 160 76' stroke='pencil' fill='none'/></svg>",
+            "</g><path d='M6 4 Q2 28 24 30 L84 30 L124 48 L100 30 Q118 28 116 4 Z' stroke='nib' fill='water:amber'/><text x='60' y='22' text-anchor='middle'>going my way?</text>"
+            "<text x='262' y='104' text-anchor='middle'>a burr</text><path d='M246 98 Q200 94 156 70' stroke='pencil' fill='none'/></svg>",
             animate=[{'id': 'burr', 'rotate': [-8, 8], 'about': [136, 64], 'dur': 1.4, 'loop': True}]),
     ],
     # Picture book: one seed, large, mid-flight; the hill small beneath it; hardly a word
@@ -83,8 +83,8 @@ WAYS = {
             "<path d='M0 100 Q60 84 130 98 Q210 114 304 92 L304 122 L0 122 Z' stroke='none' fill='water:green'/><path d='M0 100 Q60 84 130 98 Q210 114 304 92' stroke='nib' fill='none'/>"
             "<path d='M0 112 Q90 100 170 114 Q240 124 304 108 L304 122 L0 122 Z' stroke='none' fill='water:teal'/>"
             "<path d='M26 98 L26 76 M26 76 L16 64 M26 76 L26 58 M26 76 L36 64' stroke='nib' fill='none'/>"
-            "<path d='M40 70 Q86 30 132 86' stroke='pencil:sky' fill='none' stroke-dasharray='3 7'/>"
-            + BIG + seed(246, 78, .42, 34) + seed(280, 62, .3, 40) + "</svg>"),
+            "<path d='M40 70 Q84 34 130 74' stroke='pencil:sky' fill='none' stroke-dasharray='3 7'/>"
+            + "<g transform='translate(22 0) scale(.8)'>" + BIG + "</g>" + seed(246, 78, .42, 34) + seed(280, 62, .3, 40) + "</svg>"),
     ],
     # In motion: the thing happens. A maple key spins down its path and lands
     'motion': [
@@ -93,23 +93,28 @@ WAYS = {
             "<path d='M26 0 L26 34 M26 14 L4 6 M26 24 L52 10' stroke='nib' fill='none'/>"
             "<path d='M54 12 Q104 14 122 44 Q138 74 190 80 Q228 86 244 108' stroke='pencil:sky' fill='none' stroke-dasharray='3 7'/>"
             "<g opacity='.3' transform='translate(88 20) rotate(35)'>" + KEY + "</g><g opacity='.45' transform='translate(132 62) rotate(160)'>" + KEY + "</g>"
-            "<g transform='translate(206 82)'><g id='key'>" + KEY + "</g></g>"
-            "<text x='222' y='30' text-anchor='middle'>the spin slows the fall</text><path d='M226 36 Q234 50 222 62' stroke='nib:coral' fill='none'/><path d='M221 54 L222 63 L230 59' stroke='nib:coral' fill='none'/></svg>",
-            animate=[{'id': 'key', 'rotate': [0, 360], 'about': [0, 0], 'dur': 1.6, 'loop': True}]),
+            "<g transform='translate(168 80) scale(.9)'><g id='key'>" + KEY + "</g></g>"
+            "<text x='222' y='30' text-anchor='middle'>the spin slows the fall</text><path d='M244 36 Q252 50 240 62' stroke='nib:coral' fill='none'/><path d='M239 54 L240 63 L248 59' stroke='nib:coral' fill='none'/></svg>",
+            animate=[{'id': 'key', 'rotate': [0, 360], 'about': [30, -10], 'dur': 1.6, 'loop': True}]),
     ],
     # Detailed notes: the reasoning kept in view, point under point, the key term marked
     'notes': [
         {'op': 'title', 'text': 'seed dispersal'},
         {'op': 'add', 'kind': 'point', 'id': 'a', 'n': 1, 'text': 'why leave the parent?', 'at': [8, 18], 'size': 1.5},
-        text('a2', 'less competition: light, water, space', [20, 29], size=1.15, color='grey'),
+        text('a2', 'less crowding, more light', [20, 29], size=1.15, color='grey'),
         {'op': 'add', 'kind': 'point', 'id': 'b', 'n': 2, 'text': 'how: wind, water, animals', 'at': [8, 42], 'size': 1.5},
         text('b2', 'wind: light, winged or tufted', [20, 53], size=1.15, color='teal'),
         text('b3', 'animals: hooks, or a tasty fruit', [20, 62], size=1.15, color='teal'),
         {'op': 'mark', 'on': 'b', 'how': 'highlight', 'secs': 90},
-        art('doodle', [116, 14], 34, "<svg viewBox='0 0 68 76'>" + seed(34, 62, 1.0, 10) + "</svg>"),
-        text('note', 'coconuts: by sea!', [104, 66], card='sticky', tilt=-3, size=1.25),
+        art('doodle', [112, 12], 40, "<svg viewBox='0 0 68 76'><g transform='translate(34 62) rotate(10)'><path d='M0 0 Q3 -16 0 -34' stroke='nib' fill='none'/><path d='M0 -34 L-17 -46 M0 -34 L-10 -51 M0 -34 L-3 -54 M0 -34 L5 -53 M0 -34 L12 -50 M0 -34 L18 -44' stroke='pencil' fill='none'/><ellipse cx='0' cy='3' rx='2.6' ry='6.5' stroke='nib' fill='water:coral'/></g></svg>"),
+        text('note', 'coconuts go by sea', [104, 66], card='sticky', tilt=-3, size=1.25),
     ],
 }
+# Leave a top margin around the scenes and the handwritten notes.
+for name in ('playful', 'pictures', 'motion', 'notes'):
+    for o in WAYS[name]:
+        if isinstance(o.get('at'), list):
+            o['at'] = [o['at'][0], o['at'][1] + 8]
 NAMES = [n for n in (sys.argv[2:] or WAYS) if n in WAYS]
 
 

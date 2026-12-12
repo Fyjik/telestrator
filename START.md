@@ -10,7 +10,7 @@ Open your assistant and say:
 
 > Set up Telestrator Slides from https://github.com/Fyjik/telestrator and start a board for me.
 
-It will ask your permission for a few steps as it goes, and may ask you to install Google Chrome if you have neither Chrome nor Edge. When the board opens, Tom (the board) introduces himself once; then click **start**, allow the microphone, and talk.
+It will ask your permission for a few steps as it goes, and may ask you to install Google Chrome if you have neither Chrome nor Edge. When the board opens, Tom, the board’s author, introduces himself. Click **start**, allow the microphone and talk.
 
 You can leave both choices to Tom. **Starting look** chooses the paper and pens. **How to tell it** gives an idea of how to tell the story. Try “Picture book” to lead with illustrations, or “Detailed notes” for a worked example. You can type a short note before you start or just say “Tom, make it more formal” as you go.
 
