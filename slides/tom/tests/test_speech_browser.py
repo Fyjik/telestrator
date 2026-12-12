@@ -22,6 +22,7 @@ window.fetch = async (path, opts={}) => {
  case 'feed': await sleep(20); return response({sid, seq:0, ops:window.queuedOps?.splice(0)||[], status:{author:true, ear:''}});
  case 'sttlive': while(holdToken) await sleep(10); return response({ws:'fake', token:'fake'});
  case 'demos': return response([]);
+ case 'status': return response(window.simStatus || {});
  case 'ear': requests.push(body.off?'off':'on'); return response({ear:body.off?'':'here'});
  case 'say':
    if (delay) {const ms=delay; delay=0; await sleep(ms)}

@@ -191,6 +191,17 @@ class Board(unittest.TestCase):
         stage.said("Hey Tom, draw this.", True)
         self.assertIn("addressed_to_you", self.pull())
 
+    def test_checking_on_a_student_leaves_the_decision_to_tom(self):
+        for words in ("Maggie, are you there?", "Can you hear me?", "are you still listening"):
+            stage.said(words, True)
+            turn = self.pull()
+            self.assertEqual(turn.get("perhaps_to_you"), words)
+            self.assertNotIn("addressed_to_you", turn)
+        self.assertFalse(any(f["op"].get("id") == "tom-hears" for f in stage.S["feed"]))
+        for words in ("Tom, are you there?", "Hey Tom can you hear me", "Next slide"):
+            stage.said(words, True)
+            self.assertEqual(self.pull().get("addressed_to_you"), words)
+
     def test_deliberate_wait_counts_words_across_boundaries(self):
         stage.said("A long and still unfinished phrase", False)
         self.pull()
@@ -419,6 +430,33 @@ class Board(unittest.TestCase):
         self.assertTrue(self.app.issues)
         self.assertEqual(stage.S["slides"][0]["title"], "Fine")
         self.assertIn("change it", self.pull()["new"])
+
+    def test_starting_approach_is_a_preference_once_per_conversation(self):
+        with patch.dict(stage.NOTE, approach="pictures", look="paper", text="For my class"):
+            first = self.pull()
+            self.assertEqual(first["the_speaker_typed_this_for_you"], "For my class")
+            self.assertIn("paper", first["the_speaker_chose_a_look_to_start_in"])
+            self.assertEqual(first["starting_approach"], stage.APPROACHES["pictures"])
+            # Quiet polls come before the first words, including after a reset.
+            responses = [first, dict(first, new="An oak tree"),
+                         dict(first, new="Tom, just give me notes now"),
+                         dict(first, talk="next"), dict(first, talk="next", new="Hello"),
+                         {"stop": True}]
+            self.app.spare = "ready"
+            with patch.object(self.app, "request", side_effect=responses), patch.object(
+                self.app, "_turn", return_value={}
+            ) as turn, patch.object(tom.fast_agent, "cancel"), patch.object(self.app, "_spare"):
+                self.app.run()
+            seen = [call.args[0] for call in turn.call_args_list]
+            self.assertEqual([d.get("starting_approach") for d in seen],
+                             [stage.APPROACHES["pictures"], None, stage.APPROACHES["pictures"]])
+            self.assertIn("just give me notes", seen[1]["new"])
+
+    def test_default_sends_no_approach_or_example(self):
+        self.assertNotIn("starting_approach", self.pull())
+        for approach in stage.APPROACHES:
+            with patch.dict(stage.NOTE, approach=approach):
+                self.assertEqual(self.pull()["starting_approach"], stage.APPROACHES[approach])
 
     def test_wait_wakes_once_in_silence(self):
         requests = []

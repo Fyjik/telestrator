@@ -188,8 +188,10 @@ def start(a):
         print('A board is already running at %s' % url)
         if not a.no_open:
             open_board(url, s['chrome'])
-        if not running.get('author') and author == 'agent':
-            say_agent(a.port)
+        # A previous launch may have opened a perfectly good board but no
+        # author. Give the assistant a way to connect without losing the talk.
+        if not running.get('author') and not running.get('scribe'):
+            say_agent(a.port, url if a.no_open else None)
         return 0
     env = dict(os.environ)
     if a.private:

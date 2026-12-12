@@ -77,6 +77,10 @@ def one_run(private):
             check('the page and its scripts are served', 'board.js' in page and len(get('/board.js')) > 10000 and len(get('/ink.js')) > 1000)
             check('the handwriting fonts are served', len(get('/fonts/coming-soon-400.woff2')) > 10000)
             check('the pictures of the looks are served', len(get('/looks/storybook.jpg')) > 5000)
+            code, out = go('--port', str(PORT), '--no-open')
+            check('reopening a board with no author explains how to connect', code == 0 and 'AUTHOR PROMPT' in out)
+            check('an approach preview is served', len(get('/looks/way-pictures.jpg')) > 1000)
+            post('/note', {'text': 'Grade 5', 'approach': 'pictures'})
         post('/say', {'text': 'Today I want to explain why the seasons happen.', 'final': True, 'pid': 'smoke'})
         ops = [{'op': 'add', 'kind': 'text', 'id': 't', 'text': 'Hello from the smoke test', 'at': 'top', 'size': 'large'},
                {'op': 'add', 'kind': 'map', 'id': 'm', 'of': 'France', 'at': 'left', 'w': 50},
@@ -92,6 +96,8 @@ def one_run(private):
                 r = {'error': reply[:300]}
             check(label + 'an author turn through tools/turn.sh', 'error' not in r and 'seasons' in json.dumps(r), json.dumps(r)[:400])
             if not private:
+                check('the author gets both the note and the approach',
+                      r.get('the_speaker_typed_this_for_you') == 'Grade 5' and 'Lead with pictures' in r.get('starting_approach', ''))
                 q = tool('quick.sh', ['K', 'note', 'a passing note'])
                 check('a passing note through tools/quick.sh', q is not None and 'error' not in q.lower(), (q or '')[:300])
         feed = json.loads(get('/feed?after=0&sid='))['ops']

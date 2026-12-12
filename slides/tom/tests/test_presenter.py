@@ -56,6 +56,79 @@ class Presenter(unittest.TestCase):
         self.wait("LIVE.L.micLabel==='USB Headset' && STT.stats().state==='listening'")
         self.assertEqual(self.ev("lastConstraint.deviceId.exact"), "usb")
 
+    def capture_notes(self):
+        self.ev("""() => {
+            const original = fetch;
+            window.notes = [];
+            window.fetch = (path, opts) => {
+              if (path === 'note') notes.push(JSON.parse(opts.body));
+              return original(path, opts);
+            };
+        }""")
+
+    def test_approach_keyboard_previews_and_opening_note(self):
+        self.p.locator("#way").press("Enter")
+        self.wait("document.querySelector('#ways').open")
+        self.wait("[...document.querySelectorAll('#ways img')].every(i=>i.naturalWidth)")
+        self.assertEqual(self.p.locator("#ways img").count(), 6)
+        self.p.keyboard.press("Escape")
+        self.assertTrue(self.ev("document.activeElement.id==='way'"))
+        self.p.keyboard.press("Space")
+        self.p.locator('[data-way="pictures"]').press("Enter")
+        self.p.click("#paper")
+        self.p.click('[data-look="chalk"]')
+        self.assertFalse(self.ev("LIVE.L.started || tracks.length || sockets.length"))
+        self.p.reload()
+        self.assertIn("Picture book", self.p.locator("#way").inner_text())
+        self.capture_notes()
+        self.p.fill("#brief", "Grade 5")
+        self.p.click("#go")
+        self.wait("notes.length===1")
+        self.assertEqual(self.ev("notes[0]"), dict(approach="pictures", look="chalk", text="Grade 5"))
+        self.assertFalse(self.ev("sent.length"))
+
+    def test_default_and_watch_only_do_not_override_the_speaker(self):
+        self.p.click("#way")
+        self.p.click('[data-way="motion"]')
+        self.p.click("#way")
+        self.p.click('[data-way=""]')
+        self.assertIsNone(self.ev("localStorage.getItem('tom-approach')"))
+        self.capture_notes()
+        self.p.click("#show")
+        self.wait("LIVE.L.sid")
+        self.assertFalse(self.ev("notes.length || tracks.length || sent.length"))
+
+    def test_picker_fits_a_phone_even_when_storage_is_blocked(self):
+        self.p.add_init_script("""Object.defineProperty(window, 'localStorage',
+          {get(){throw Error("unavailable")}})""")
+        self.p.set_viewport_size({"width": 375, "height": 650})
+        self.p.reload()
+        self.p.click("#way")
+        self.assertTrue(self.ev("document.querySelector('#ways .picker').scrollWidth <= innerWidth"))
+        self.p.click('[data-way="notes"]')
+        self.assertEqual(self.ev("LIVE.L.approach"), "notes")
+        self.assertFalse(self.ev("LIVE.L.started || tracks.length"))
+
+    def test_captions_in_status_and_keyboard_stay_in_sync(self):
+        self.p.goto("http://127.0.0.1:8351/")
+        self.p.click("#show")
+        self.p.keyboard.press("s")
+        self.p.click("#capt")
+        self.assertTrue(self.ev("LIVE.L.capOn"))
+        self.assertEqual(self.p.locator("#capt").get_attribute("aria-pressed"), "true")
+        self.p.keyboard.press("Escape")
+        self.p.keyboard.press("c")
+        self.assertFalse(self.ev("LIVE.L.capOn"))
+        self.assertEqual(self.p.locator("#capt").get_attribute("aria-pressed"), "false")
+
+    def test_missing_author_explains_what_to_do_and_recovers(self):
+        self.p.add_init_script("window.simStatus = {author: false}")
+        self.p.reload()
+        self.wait("document.querySelector('#line').textContent.includes('Waiting for Tom')")
+        self.ev("window.simStatus.author=true")
+        self.wait("document.querySelector('#line').textContent.includes('Press start')")
+        self.assertFalse(self.ev("LIVE.L.started || tracks.length"))
+
     def test_keyboard_setup_does_not_go_live(self):
         self.p.locator("#checkMic").press("Space")
         self.wait("document.querySelector('#micCheck').open && tracks.length===1")
@@ -160,7 +233,7 @@ class Presenter(unittest.TestCase):
         }""")
         initial = self.ev("BOARD.look()")
         self.p.click("#paper")      # the chooser: a small picture of each look
-        self.assertEqual(self.p.locator(".lk").count(), len(self.ev("BOARD.LOOKS")) + 1)
+        self.assertEqual(self.p.locator("#looksGrid [data-look]").count(), len(self.ev("BOARD.LOOKS")) + 1)
         self.p.click(".lk[data-look='storybook']")
         self.wait("window.received && BOARD.look() === received.look")
         chosen = self.ev("BOARD.look()")

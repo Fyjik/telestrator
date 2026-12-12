@@ -38,8 +38,10 @@ AUTHOR_NUDGES = os.environ.get('SLIDES_AUTHOR_NUDGES') == '1'     # 9 Dec, first
 AUTHOR_WORDS = int(os.environ.get('SLIDES_AUTHOR_WORDS', '14'))
 AUTHOR_MAXWAIT = float(os.environ.get('SLIDES_AUTHOR_MAXWAIT', '12'))     # 9 Dec night (the Judgement Bubble demo: an author asking for 20 to 30 words sat 30 to 70 s at a time while people talked): whatever an author waits for, once there is new talk it is back within this many seconds
 TOM = re.compile(r"\b(tom|thom|tommy|tomm|claude)\b", re.I)     # the board's name is Tom (9 Dec night); a recogniser may hear Claude, or a near miss
-TOM_MAYBE = re.compile(r"\b((want|need) you to (draw|show|put|write|sketch|add)|(can|could|would|will) (you|the board|we) (please )?(draw|show|sketch|illustrate|put|write|add|make|zoom|go back|bring|clear|erase|redo|fix|label|highlight|point|explain|give)|(hey|okay|ok|so) (board|telestrator)|telestrator|the board (should|could|can|is)|(show|draw|give) (us|me) (a|an|the|that|this|some)|(that|this) (drawing|picture|diagram|board|slide) (is|was|isn't|wasn't|looks)|thank you board|thanks board|nice drawing|good drawing)\b", re.I)     # perhaps to the board, perhaps not: the author is woken with the words and judges; no mark of having heard goes up
-TOM_META = re.compile(r"\b(are you (still )?(there|listening|awake|with us|following)|can you hear (us|me)|speed (it |things )?up|you're (too )?slow|next slide|previous slide|new slide|change (the )?slide|go back to (the )?(last|previous|first|other) (board|slide|one)|(write|put|draw) (that|this|it) (on|down|up)|on the board please)\b", re.I)
+# A check-in can be for someone else in the room. Wake the author just
+# as quickly, but let the author decide before putting anything on the board.
+TOM_MAYBE = re.compile(r"\b(are you (still )?(there|listening|awake|with us|following)|can you hear (us|me)|(want|need) you to (draw|show|put|write|sketch|add)|(can|could|would|will) (you|the board|we) (please )?(draw|show|sketch|illustrate|put|write|add|make|zoom|go back|bring|clear|erase|redo|fix|label|highlight|point|explain|give)|(hey|okay|ok|so) (board|telestrator)|telestrator|the board (should|could|can|is)|(show|draw|give) (us|me) (a|an|the|that|this|some)|(that|this) (drawing|picture|diagram|board|slide) (is|was|isn't|wasn't|looks)|thank you board|thanks board|nice drawing|good drawing)\b", re.I)     # perhaps to the board, perhaps not: the author is woken with the words and judges; no mark of having heard goes up
+TOM_META = re.compile(r"\b(speed (it |things )?up|you're (too )?slow|next slide|previous slide|new slide|change (the )?slide|go back to (the )?(last|previous|first|other) (board|slide|one)|(write|put|draw) (that|this|it) (on|down|up)|on the board please)\b", re.I)
 AUTHOR_PULL = os.environ.get('SLIDES_AUTHOR_WAKE') != 'server'     # 9 Dec: the author decides when it comes back (turn.sh: now, wait N, words N, pause, until PHRASE); SLIDES_AUTHOR_WAKE=server brings back the server's wake rule     # an author is woken on about a sentence of new talk unless it asks otherwise ("words" or "listen" on a turn)
 AUTHOR_QUIET = ('still_moving', 'the_board_is_still_empty', 'room_to_grow', 'this_board_has_stood', 'the_heading_has_stood', 'yours_standing_longest', 'an_idea_for_this_board',
                 'a_thought_for_a_long_talk', 'many_loose_lines', 'this_drawing_is_crowded', 'the_talk_names_something_on_the_shelf', 'a_look_for_this_talk', 'full', 'seeing_the_board')     # turns before a scribe hands over to the one standing by
@@ -3320,12 +3322,11 @@ class H(BaseHTTPRequestHandler):
                 return self.file(os.path.join(ROOT, p[1:]), 'text/javascript; charset=utf-8')
             if p in ('/scribe.js', '/kit.js', '/props.js'):   # the main Telestrator's handwriting, drawing parts and ready-made objects
                 return self.file(os.path.join(TELE, p[1:]), 'text/javascript; charset=utf-8')
-            m = re.fullmatch(r'/looks/way-([a-z]+)\.svg', p)
-            if m and (m.group(1) == 'auto' or m.group(1) in APPROACHES):
-                return self.file(os.path.join(ROOT, p[1:]), 'image/svg+xml', 'max-age=3600')
-            m = re.fullmatch(r'/looks/([a-z]+)\.jpg', p)      # a small picture of each look, for the chooser on the opening page
+            if p == '/looks/way-motion.webp':
+                return self.file(os.path.join(ROOT, p[1:]), 'image/webp', 'max-age=3600')
+            m = re.fullmatch(r'/looks/(?:way-)?[a-z]+\.jpg', p)      # a small picture of each look, for the chooser on the opening page
             if m:
-                return self.file(os.path.join(ROOT, 'looks', m.group(1) + '.jpg'), 'image/jpeg', 'max-age=3600')
+                return self.file(os.path.join(ROOT, p[1:]), 'image/jpeg', 'max-age=3600')
             m = re.fullmatch(r'/fonts/([A-Za-z0-9-]+\.(?:woff2|ttf))', p)
             if m:
                 return self.file(os.path.join(TELE, 'fonts', m.group(1)), 'font/woff2', 'max-age=86400')
