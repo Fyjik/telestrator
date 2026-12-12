@@ -11,11 +11,10 @@ import math
 import os
 import random
 import re
+import unicodedata
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 ATLAS = None
-MAPS = {}       # id -> projection of a map on the board
-CROWDS = {}     # id -> where each of a crowd's marks stands
 
 REGIONS = {     # lon0, lat0, lon1, lat1
     'world': (-168, -56, 180, 80), 'europe': (-12, 35, 42, 66), 'western europe': (-11, 35, 20, 60), 'eastern europe': (10, 39, 50, 62),
@@ -36,8 +35,16 @@ LAND_ROOM = 30000
 COLOURS = ['sky', 'coral', 'mint', 'gold', 'violet', 'amber', 'teal', 'pink']
 
 
+def plain(s):
+    return ''.join(c for c in unicodedata.normalize('NFKD', str(s).casefold()) if not unicodedata.combining(c))
+
+
 def slug(s):
-    return re.sub(r'[^a-z0-9]+', '-', str(s).lower()).strip('-')[:28] or 'x'
+    return re.sub(r'[^a-z0-9]+', '-', plain(s)).strip('-')[:24] or 'x'
+
+
+def city_key(s):
+    return ' '.join(re.findall(r'\w+', plain(s).replace('.', '').replace("'", '').replace('’', '')))
 
 
 def esc(s):
@@ -48,12 +55,19 @@ def atlas():
     global ATLAS
     if ATLAS is None:
         with gzip.open(os.path.join(ROOT, 'maps', 'atlas.json.gz'), 'rt', encoding='utf-8') as f:
-            ATLAS = json.load(f)
-        ATLAS['names'] = {}
+            data = json.load(f)
+        data['names'] = {}
         for layer in ('hi', 'states'):
-            for n in ATLAS[layer]:
-                ATLAS['names'].setdefault(n.lower(), (layer, n))
-        ATLAS['cities_l'] = {k.lower(): v for k, v in ATLAS['cities'].items()}
+            for n in data[layer]:
+                data['names'].setdefault(n.lower(), (layer, n))
+        with gzip.open(os.path.join(ROOT, 'maps', 'cities.json.gz'), 'rt', encoding='utf-8') as f:
+            cities = json.load(f)
+        # Preserve the historical atlas's choices (Plymouth, Canton, Waterloo, ...).
+        cities.update({city_key(k): v for k, v in data['cities'].items()})
+        cities['new york city'] = cities['new york']
+        cities['washington'] = cities['washington dc']
+        data['cities_l'] = cities
+        ATLAS = data
     return ATLAS
 
 
@@ -62,7 +76,8 @@ def place(name):
     A = atlas(); k = str(name).strip().lower()
     if k in ALIAS: return ('hi', ALIAS[k])
     if k in A['names']: return A['names'][k]
-    if k in A['cities_l']: return ('city', A['cities_l'][k])
+    point = A['cities_l'].get(city_key(k))
+    if point: return ('city', point)
     for n, v in A['names'].items():
         if n.startswith(k) and len(k) > 3: return v
     return None
@@ -130,6 +145,8 @@ class Frame:
     def __init__(self, box, W=400.0):
         x0, y0, x1, y1 = box
         self.box = box; self.W = W
+        self.points = {}
+        self.regions = {}
         self.k = max(.5, min(1, math.cos(math.radians((y0 + y1) / 2)))) if x1 - x0 < 200 else .78
         self.s = W / ((x1 - x0) * self.k)
         self.H = round((y1 - y0) * self.s, 1)
@@ -160,11 +177,15 @@ def frame_for(op):
     elif isinstance(of, (list, tuple)) and len(of) == 4 and all(isinstance(v, (int, float)) for v in of): box = tuple(of)
     else:
         want = ([of] if isinstance(of, str) else list(of or [])) + (names if not of else [])
-        for r in op.get('routes') or []:
-            if isinstance(r, dict): want += [r.get('from'), r.get('to')]
-            elif isinstance(r, (list, tuple)): want += list(r[:2])
-        want += [c.get('name') or c.get('at') if isinstance(c, dict) else c for c in op.get('cities') or []]
-        pts = []
+        pts, pins = [], set()
+        for c in (op.get('cities') or [])[:24]:
+            at = city_point(c)
+            if at:
+                pts.append(at)
+                pins.add(city_key(c.get('name') if isinstance(c, dict) else c))
+        for r in (op.get('routes') or [])[:16]:
+            ends = [r.get('from'), r.get('to')] if isinstance(r, dict) else r[:2]
+            want.extend(n for n in ends if not isinstance(n, str) or city_key(n) not in pins)
         for n in want:
             p = place(n) if isinstance(n, str) else None
             if p and p[0] != 'city':
@@ -187,7 +208,11 @@ def frame_for(op):
 
 def route_svg(F, r, i):
     if isinstance(r, (list, tuple)): r = dict(zip(('from', 'to', 'label', 'color'), r))
-    a, b = lonlat(r.get('from')), lonlat(r.get('to'))
+    def endpoint(name):
+        if isinstance(name, str) and city_key(name) in F.points:
+            return F.points[city_key(name)]
+        return lonlat(name)
+    a, b = endpoint(r.get('from')), endpoint(r.get('to'))
     if not a or not b: return '', 'no place called "%s"' % esc(r.get('to') if a else r.get('from'))
     (ax, ay), (bx, by) = F.xy(*a), F.xy(*b)
     col = esc(r.get('color') or 'coral'); bend = r.get('bend', .18 if bx >= ax else -.18)
@@ -199,14 +224,41 @@ def route_svg(F, r, i):
     return out + '</g>', None
 
 
+def city_point(c):
+    if isinstance(c, dict):
+        c = c.get('at') or c.get('name')
+    if not isinstance(c, str):
+        return lonlat(c) if isinstance(c, (tuple, list)) else None
+    # 'New York' in cities means the city, even though color names the state.
+    point = atlas()['cities_l'].get(city_key(c))
+    return tuple(point) if point else None
+
+
 def city_svg(F, c):
     name = c.get('name') if isinstance(c, dict) else c
-    at = lonlat(c.get('at') if isinstance(c, dict) and c.get('at') else name)
-    if not at: return '', 'no place called "%s"' % esc(name)
+    at = city_point(c)
+    if not at:
+        if city_key(name) in atlas()['cities_l']:
+            return '', 'several places called "%s": add a state or country, or give [lon, lat]' % esc(name)
+        return '', 'no place called "%s"' % esc(name)
+    if not (F.box[0] <= at[0] <= F.box[2] and F.box[1] <= at[1] <= F.box[3]):
+        return '', '"%s" is outside this map' % esc(name)
+    F.points[city_key(name)] = at
     x, y = F.xy(*at); col = esc(c.get('color', 'ink')) if isinstance(c, dict) else 'ink'
-    left = x > F.W * .8
-    return "<g id='%s'><circle cx='%g' cy='%g' r='3' fill='gouache:%s' fill-opacity='1' stroke='%s'/><text x='%g' y='%g' font-size='13'%s>%s</text></g>" % (
-        slug(name), x, y, col, col, x - 7 if left else x + 7, y + 4, " text-anchor='end'" if left else '', esc(name)), None
+    # A pin and a territory can coexist and can be pointed at separately.
+    part = slug(name)
+    if str(name).lower() in atlas()['names'] or str(name).lower() in ALIAS:
+        part = part[:19] + '-city'
+    # Near a border the label can fit on either side. Match a qualified
+    # name to the actual pin, allowing for the original atlas's rounding.
+    home = ''
+    for region, aid in F.regions.items():
+        match = city_point('%s %s' % (name, region))
+        if match and math.dist(match, at) < .2:
+            home = aid
+            break
+    return "<g id='%s'><circle data-city='%s' cx='%g' cy='%g' r='3.3' stroke-width='1.3' fill='gouache:%s' fill-opacity='1' stroke='bg'/><text x='%g' y='%g' font-size='13' text-anchor='start'>%s</text></g>" % (
+        part, home, x, y, col, x + 7, y + 4, esc(name)), None
 
 
 def country_svg(F, word, colour, label, layer_states=False, names=None):
@@ -215,7 +267,8 @@ def country_svg(F, word, colour, label, layer_states=False, names=None):
     tol = .9; d = F.path(*p, tol, True)
     while len(d) > 5600 and tol < 8: tol *= 1.4; d = F.path(*p, tol, True)
     if not d: return '', '"%s" is outside this map' % esc(word)
-    out = "<g id='%s'><path d='%s' fill='wash:%s' stroke-width='2.4'/>" % (slug(word), d, esc(colour))
+    F.regions[p[1]] = slug(word)
+    out = "<g id='%s'><path data-region='1' d='%s' fill='wash:%s' stroke-width='2.4'/>" % (slug(word), d, esc(colour))
     if label:
         c = centre(*p)
         if p[1] == 'United States of America': c = (-98, 39)
@@ -303,13 +356,12 @@ def map_art(op):
     art = {k: v for k, v in op.items() if k not in ('of', 'region', 'show', 'color', 'cities', 'routes', 'labels', 'states')}
     art.update(kind='art', svg=with_names(F, ''.join(svg), names))
     art.setdefault('w', 96)
-    if op.get('id'): MAPS[str(op['id'])] = F
-    return art, '; '.join(warn) or None
+    return art, '; '.join(warn) or None, F
 
 
-def map_draw(op):
+def map_draw(op, F):
     """A later layer on a map, in the map's own words: more countries coloured, cities, routes."""
-    F = MAPS[str(op['id'])]; warn = []; svg = ["<svg viewBox='0 0 %g %g'>" % (F.W, F.H)]
+    warn = []; svg = ["<svg viewBox='0 0 %g %g'>" % (F.W, F.H)]
     colour = op.get('color') if isinstance(op.get('color'), dict) else {}; names = []
     for i, (w, c) in enumerate(list(colour.items())[:24]):
         s, e = country_svg(F, w, c or COLOURS[i % len(COLOURS)], op.get('labels', True), names=names); svg.append(s); e and warn.append(e)
@@ -449,13 +501,12 @@ def crowd_art(op):
     svg.append(crowd_labels(spec, how, H)); svg.append('</svg>')
     art = {k: v for k, v in op.items() if k not in ('n', 'groups', 'arrange', 'mark', 'r', 'center', 'spread', 'cols', 'axis', 'color')}
     art.update(kind='art', svg=''.join(svg)); art.setdefault('w', 72)
-    if op.get('id'): CROWDS[str(op['id'])] = dict(spec=spec, pos=pos, H=H, how=how)
-    return art, None
+    return art, None, dict(spec=spec, pos=pos, H=H, how=how)
 
 
-def crowd_draw(op):
+def crowd_draw(op, c):
     """A crowd told to rearrange, or some of it tinted: ordinary moves and paint. Returns a list of ops."""
-    c = CROWDS[str(op['id'])]; spec = c['spec']; out = []; cid = str(op['id'])
+    spec = c['spec']; out = []; cid = str(op['id'])
     for j, g in enumerate(op.get('groups') or []):          # a group's own centre or spread changes by its label or its place in the list; a group not there yet joins the crowd
         if not isinstance(g, dict): continue
         hit = [old for i, old in enumerate(spec['groups']) if (g.get('label') is not None and g.get('label') == old.get('label')) or g.get('i') == i]

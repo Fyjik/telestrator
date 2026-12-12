@@ -1,11 +1,17 @@
 """Test the real board with fake inputs and no service connections."""
 
+import sys
 import unittest
+from unittest.mock import patch
 
 if __package__:
     from . import test_speech_browser as speech
 else:
     import test_speech_browser as speech
+
+
+with patch.object(sys, "path", [str(speech.ROOT / "slides"), *sys.path]):
+    import scenes
 
 
 @unittest.skipIf(not speech.sync_playwright, "Requires Playwright with Chromium")
@@ -31,6 +37,78 @@ class Attention(unittest.TestCase):
             ink({op:'add',kind:'text',id:'b',at:[105,36],text:'After'});
           });
           window.sheet=BOARD.state.slides[0];
+        }""")
+
+    def test_region_highlight_tracks_a_moving_map_and_leaves_text_alone(self):
+        art, _, _ = scenes.map_art(dict(op="add", id="m", of="us mexico border", at=[35, 12],
+                                        w=72, color={"United States": "sky", "Mexico": "coral"}))
+        self.ev("""art => BOARD.quickly(() => {
+            ink(art);
+            ink({op:'mark',on:'m.mexico',how:'highlight',stay:true});
+            ink({op:'mark',on:'a',how:'highlight',stay:true});
+        })""", art)
+        self.wait("sheet.marks[0]?.g.querySelector('clipPath path')")
+        self.assertFalse(self.ev("sheet.marks[1].g.hasAttribute('clip-path')"))
+        self.ev("""() => {
+            window.aligned = () => {
+                const m=sheet.marks[0], g=m.g, mask=g.querySelector('clipPath path');
+                const region=sheet.things.m.shapes.mexico.querySelector('path[data-region]');
+                if (!mask || g.getAttribute('clip-path')!=='url(#'+mask.parentNode.id+')' ||
+                    mask.getAttribute('d')!==region.getAttribute('d')) return false;
+                const a=region.getScreenCTM(), b=g.getScreenCTM().multiply(mask.transform.baseVal.getItem(0).matrix);
+                return ['a','b','c','d','e','f'].every(k=>Math.abs(a[k]-b[k])<0.02);
+            };
+            window.oldLeft=sheet.things.m.svg.getBoundingClientRect().left;
+            window.maskId=sheet.marks[0].clipId;
+        }""")
+        self.wait("aligned()")
+        self.ev("BOARD.quickly(()=>ink({op:'move',id:'m',at:[65,10],w:58}))")
+        self.wait("Math.abs(sheet.things.m.svg.getBoundingClientRect().left-oldLeft)>20 && aligned()")
+        self.ev("ink({op:'unmark',on:'m.mexico'})")
+        self.wait("!document.getElementById(maskId)")
+        self.ev("ink({op:'mark',on:['m.united-states','m.mexico'],how:'scribble',stay:true})")
+        self.wait("sheet.marks.at(-1).g.querySelectorAll('clipPath path').length===2")
+
+    def test_border_cities_added_later_stay_legible_in_geographic_order(self):
+        art, _, frame = scenes.map_art(dict(op="add", id="m", of="us mexico border", w=105,
+                                             color={"United States": "sky", "Mexico": "coral"},
+                                             cities=["San Diego", "El Paso", "Laredo"]))
+        layer, _ = scenes.map_draw(dict(op="draw", id="m", cities=["Tijuana", "Ciudad Juárez", "Nuevo Laredo"]), frame)
+        self.ev("""ops => {
+            BOARD.reset();
+            BOARD.quickly(()=>ops.forEach(ink));
+            window.sheet=BOARD.state.slides[0];
+        }""", [art, layer])
+        self.ev("document.fonts.ready")
+        self.wait("""() => {
+            const svg=sheet.things.m.svg, parts=sheet.things.m.shapes;
+            const box=e=>e.getBoundingClientRect(), labels=[...svg.querySelectorAll('text')].map(box);
+            const dots=[...svg.querySelectorAll('circle[data-city]')].map(box);
+            const apart=(a,b)=>a.right<=b.left||b.right<=a.left||a.bottom<=b.top||b.bottom<=a.top;
+            const label=id=>box(parts[id].querySelector('text'));
+            return dots.length===6 && labels.length===8 && labels.every((l,i)=>l.width>0 &&
+              [...labels.slice(i+1),...dots].every(o=>apart(l,o))) &&
+              label('el-paso').top<label('ciudad-juarez').top &&
+              label('san-diego').top<label('tijuana').top &&
+              label('nuevo-laredo').left<label('laredo').left;
+        }""")
+
+    def test_a_city_name_prefers_its_own_side_of_a_border(self):
+        art, warning, _ = scenes.map_art(dict(op="add", id="m", of=[-118, 24, -96, 35], w=120,
+                                              at=[20, 17], color={"Mexico": "orange", "United States": "teal"},
+                                              cities=["Tijuana", "Ciudad Juárez", "Nuevo Laredo"]))
+        self.assertIsNone(warning)
+        self.ev("""art => {
+            BOARD.reset();
+            BOARD.quickly(()=>{ ink({op:'look',name:'paper'}); ink(art); });
+            window.sheet=BOARD.state.slides[0];
+        }""", art)
+        self.ev("document.fonts.ready")
+        self.wait("""() => {
+            const parts=sheet.things.m.shapes, mexico=parts.mexico.querySelector('path[data-region]');
+            const b=parts['ciudad-juarez'].querySelector('text').getBoundingClientRect();
+            const center=new DOMPoint(b.left+b.width/2,b.top+b.height/2);
+            return mexico.isPointInFill(center.matrixTransform(mexico.getScreenCTM().inverse()));
         }""")
 
     def test_erased_stroke_releases_label_position(self):

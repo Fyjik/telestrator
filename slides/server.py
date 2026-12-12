@@ -13,6 +13,7 @@ the board and the record, and hands each to whoever needs it.
 import hashlib, json, os, random, re, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request
 import signal
 import socketserver
+from copy import deepcopy
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 if __package__:
@@ -1326,7 +1327,7 @@ def listing(who=None):
     boxes, far, wins = S['page'].get('boxes') or {}, away(sl), S['page'].get('wins') or {}
     return {'board': sl['n'], 'of': len(S['slides']), 'title': sl['title'],
             'look': (S.get('look') or {}).get('name') if S.get('look_chosen') or S.get('look_open') else 'none chosen yet: a plain neutral surface',
-            'things': [dict(id=i, **{('parts' if k == 'shapes' else k): (parts_for(i, v, who, sl['things'][i]) if k == 'shapes' else v) for k, v in sl['things'][i].items() if v and k not in ('pt', 'kids', 'overlays', 'labmap', 'kids_was', 'labfree', 'pinned')}, **({'box': boxes[i]} if i in boxes else {}), **win_of(wins.get(i))) for i in sl['order'] if i in sl['things'] and i not in far],
+            'things': [dict(id=i, **{('parts' if k == 'shapes' else k): (parts_for(i, v, who, sl['things'][i]) if k == 'shapes' else v) for k, v in sl['things'][i].items() if v and k not in ('pt', 'kids', 'overlays', 'labmap', 'kids_was', 'labfree', 'pinned', '_scene')}, **({'box': boxes[i]} if i in boxes else {}), **win_of(wins.get(i))) for i in sl['order'] if i in sl['things'] and i not in far],
             **({'view': view_note(sl)} if view_note(sl) else {}),
             'free_room': S['page'].get('free') or [],
             'earlier_slides': [dict({'n': s['n'], 'title': s['title']}, **({'stood_s': S['stood'][s['n']]} if s['n'] in S.get('stood', {}) else {})) for s in S['slides'] if s is not sl][-8:]}
@@ -2397,22 +2398,6 @@ def icons_in(b):
             art, w = icon_art(op, look)
             if w: warn.append(w)
             ops[i] = art
-        if isinstance(op, dict) and op.get('op') == 'add' and op.get('kind') not in ('map', 'crowd'):       # an id reused for something else is no longer a scene
-            scenes.MAPS.pop(str(op.get('id')), None); scenes.CROWDS.pop(str(op.get('id')), None)
-        elif isinstance(op, dict) and op.get('op') in ('add', 'swap', 'fill') and op.get('kind') in ('map', 'crowd'):       # ready-made scenes (scenes.py) become ordinary art
-            try:
-                ops[i], w = (scenes.map_art if op['kind'] == 'map' else scenes.crowd_art)(op)
-            except Exception as e:
-                ops[i], w = None, 'that %s could not be made (%s): say it more simply, or draw it yourself' % (op['kind'], clip(str(e), 60))
-            if w: warn.append(w)
-        elif isinstance(op, dict) and op.get('op') == 'draw' and not op.get('svg') and not op.get('shapes') and str(op.get('id')) in scenes.MAPS and any(k in op for k in ('color', 'cities', 'routes')):
-            try: ops[i], w = scenes.map_draw(op)
-            except Exception as e: ops[i], w = None, 'that could not be added to the map (%s)' % clip(str(e), 60)
-            if w: warn.append(w)
-        elif isinstance(op, dict) and op.get('op') == 'draw' and not op.get('svg') and str(op.get('id')) in scenes.CROWDS and any(k in op for k in ('arrange', 'tint', 'groups', 'center', 'spread')):
-            try: ops[i], w = scenes.crowd_draw(op)
-            except Exception as e: ops[i], w = None, 'the crowd could not do that (%s)' % clip(str(e), 60)
-            if w: warn.append(w)
     b['ops'] = [o for x in ops if x is not None for o in (x if isinstance(x, list) else [x])]
     if len(ICONS) != n0:
         try:
@@ -2422,6 +2407,51 @@ def icons_in(b):
         except Exception:
             pass
     return warn
+
+
+def scene_ops(ops, warnings):
+    """Expand one op at a time under the board lock. A preceding show, swap or
+    reveal in this very turn may have changed which drawing owns this id."""
+    room = 40
+    for op in ops[:40]:
+        if not room:
+            break
+        if not isinstance(op, dict):
+            room -= 1
+            yield op, None
+            continue
+        k, kind = op.get('op'), op.get('kind')
+        th = S['slides'][S['cur']]['things'].get(str(op.get('id')), {})
+        scene, w = None, None
+        try:
+            if k in ('add', 'swap', 'fill') and kind in ('map', 'crowd'):
+                art, w, state = (scenes.map_art if kind == 'map' else scenes.crowd_art)(op)
+                scene = dict(scene=kind, _scene=state)
+                if kind == 'map':
+                    scene['bounds'] = list(state.box)
+                out = [art]
+            elif (k == 'draw' and not op.get('svg') and not op.get('shapes')
+                  and th.get('scene') == 'map' and any(key in op for key in ('color', 'cities', 'routes'))):
+                frame = deepcopy(th['_scene'])
+                layer, w = scenes.map_draw(op, frame)
+                out, scene = [layer], dict(_scene=frame)
+            elif (k == 'draw' and not op.get('svg') and th.get('scene') == 'crowd'
+                  and any(key in op for key in ('arrange', 'tint', 'groups', 'center', 'spread'))):
+                crowd = deepcopy(th['_scene'])
+                out, w = scenes.crowd_draw(op, crowd)
+                if len(out) > room:   # never advance the whole crowd while moving only part of it
+                    warnings.append('the crowd would take this turn past 40 operations. Send its change again separately')
+                    continue
+                th['_scene'] = crowd
+            else:
+                out = [op]
+        except Exception as e:
+            warnings.append('could not draw that %s (%s)' % (th.get('scene') or kind, clip(str(e), 60)))
+            continue
+        if w: warnings.append(w)
+        room -= len(out)
+        for layer in out:
+            yield layer, scene
 
 
 def turn(b):
@@ -2593,14 +2623,6 @@ def turn(b):
                         if h.get('op') == 'add' and not h.get('enter') and op.get('enter', 'fade'): h['enter'] = op.get('enter', 'fade')
                         exp.append(h)
                 continue
-            if op.get('op') in ('add', 'draw', 'edit') and op.get('cues') and op.get('id') and isinstance(op.get('svg'), str):     # "cues": true on a drawing: each labelled part is pointed at whenever he names it
-                how = op['cues'] if isinstance(op['cues'], str) and op['cues'] in ('laser', 'scribble', 'highlight', 'ring', 'underline', 'spotlight') else 'scribble'
-                for gid, body in re.findall(r"<g[^>]*\bid=['\"]([\w-]+)['\"][^>]*>(.*?)</g>", op['svg'], re.S)[:24]:
-                    lab = ' '.join(re.findall(r'>([^<]{2,40})</text>', body)).strip()
-                    if len(cue_words(lab).strip()) >= 2 and not any(c['mark'].get('on') == '%s.%s' % (op['id'], gid) for c in S.get('cues', []) if not c.get('done')):
-                        S.setdefault('cues', []).append({'when': [cue_words(lab)], 'mark': {'on': '%s.%s' % (op['id'], gid), 'how': how, 'secs': 6}, 'note': '', 'by': name, 'armed': time.time(), 'sid': S['sid'], 'it': S['interim'], 'until': time.time() + 600, 'again': True})
-                log('cue_armed', by=name, on=op['id'], parts='labelled', how=how)
-                op = {k: v for k, v in op.items() if k != 'cues'}
             if op.get('op') == 'reply':     # Tom talks back, as a diary does: a line in flowing ink, written as if live, that soaks back into the page once read
                 tx = clip(str(op.get('text') or ''), 180).strip()
                 if not tx:
@@ -2646,10 +2668,10 @@ def turn(b):
             ops = [op for op in ops if not (isinstance(op, dict) and op.get('op') in ('move', 'lead', 'mark', 'camera', 'focus', 'view'))]     # arranging was meant for the board you last saw: it falls away rather than landing on the new one
             warnings.append('the board was wiped or changed for a new one while you were drawing: what you drew has gone onto the board as it is now%s (anything aimed at a thing that has gone is named below). Look at the listing, and move or drop what no longer belongs'
                             % ('; your moves and marks (%s) were meant for the old board and were not made' % ', '.join(map(str, late)) if late else ''))
-        if (S.get('next_up') or {}).get('by') == name and (any(isinstance(op, dict) and op.get('op') in ('add', 'draw', 'fill') and op.get('kind', 'sketch') in PICTURES + ('steps', 'timeline', 'cycle', 'group') for op in ops)):
+        if (S.get('next_up') or {}).get('by') == name and (any(isinstance(op, dict) and op.get('op') in ('add', 'draw', 'fill') and op.get('kind', 'sketch') in PICTURES + ('steps', 'timeline', 'cycle', 'group', 'map', 'crowd') for op in ops)):
             S['next_up'] = None            # the hand is back with it: what it said was next is now drawn, or dropped (the scribe, at its next picture)
         ask_refs = b.get('refs')
-        for op in ops[:40]:
+        for op, scene in scene_ops(ops, warnings):
             if isinstance(op, dict) and op.get('op') == 'see':     # a picture of the board taken now, by the server (see_now, after the turn): any hand can ask, sandboxed or not
                 continue
             if isinstance(op, dict) and op.get('op') == 'refs':     # the reference material listed again (all of it, or "deck": one)
@@ -2669,8 +2691,21 @@ def turn(b):
             if w:
                 warnings.append(w)
             if clean:
+                if clean.get('op') in ('add', 'draw', 'edit') and clean.get('cues') and clean.get('id') and isinstance(clean.get('svg'), str):     # "cues": true on a drawing: each labelled part is pointed at whenever he names it
+                    how = clean['cues'] if isinstance(clean['cues'], str) and clean['cues'] in ('laser', 'scribble', 'highlight', 'ring', 'underline', 'spotlight') else 'scribble'
+                    for gid, body in re.findall(r"<g[^>]*\bid=['\"]([\w-]+)['\"][^>]*>(.*?)</g>", clean['svg'], re.S)[:24]:
+                        lab = ' '.join(re.findall(r'>([^<]{2,40})</text>', body)).strip()
+                        if len(cue_words(lab).strip()) >= 2 and not any(c['mark'].get('on') == '%s.%s' % (clean['id'], gid) for c in S.get('cues', []) if not c.get('done')):
+                            S.setdefault('cues', []).append({'when': [cue_words(lab)], 'mark': {'on': '%s.%s' % (clean['id'], gid), 'how': how, 'secs': 6}, 'note': '', 'by': name, 'armed': time.time(), 'sid': S['sid'], 'it': S['interim'], 'until': time.time() + 600, 'again': True})
+                    log('cue_armed', by=name, on=clean['id'], parts='labelled', how=how)
+                    clean.pop('cues')
                 push(clean, name)
                 th_ = S['slides'][S['cur']]['things'].get(clean.get('id') if isinstance(clean.get('id'), str) else '')
+                if th_ is not None and clean['op'] == 'fill':
+                    for key in ('scene', 'bounds', '_scene'):
+                        th_.pop(key, None)
+                if th_ is not None and scene:
+                    th_.update(scene)   # only an accepted drawing acquires its projection or crowd
                 if th_ is not None and (isinstance(clean.get('spots'), dict) or (clean['op'] == 'add' and clean.get('from'))):     # named places in a picture, and the landmarks a second drawing takes from a first, are parts like any other
                     src = next((sl3['things'][clean['from']] for sl3 in S['slides'] if clean.get('from') in sl3['things']), {}) if clean.get('from') else {}
                     th_['shapes'] = list(dict.fromkeys((th_.get('shapes') or []) + list(src.get('shapes') or []) + [re.sub(r'[^\w-]', '', str(k))[:24] for k in list((clean.get('spots') or {}).keys())[:24]]))

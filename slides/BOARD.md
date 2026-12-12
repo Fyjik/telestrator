@@ -268,13 +268,14 @@ Write the drawing as SVG and the pen draws it: every `path`, `line`, `polyline`,
 
 ## Ready-made scenes: a real map, a crowd
 
-Two things that are hard to draw by hand and often exactly what a talk needs. Each becomes an ordinary `art`: its parts are named, and marks, cues, links, `move`, `fade`, `camera` and later layers all work on it.
+Each becomes an ordinary `art` with named parts. Marks, cues, links, `move`, `fade`, `camera` and later layers all work on it. The listing keeps `scene` (`map` or `crowd`) and a map’s `bounds` in degrees. Return to an earlier board with `show` and you can still add to its map or rearrange its crowd.
 
 **A map.** `{"op":"add","kind":"map","id":"m","of":"atlantic","at":"left","w":96,"color":{"Britain":"coral","France":"sky"},"cities":["Boston","Charleston"],"routes":[{"from":"London","to":"Boston","label":"cloth","flow":true}]}`
 
 - `of` frames it: a region (`world`, `europe`, `western europe`, `eastern europe`, `africa`, `asia`, `east asia`, `south asia`, `southeast asia`, `middle east`, `north america`, `central america`, `south america`, `latin america`, `caribbean`, `oceania`, `atlantic`, `north atlantic`, `mediterranean`, `indian ocean`, `pacific rim`, `british isles`, `usa`, `thirteen colonies`, `us mexico border`), a country or a list of places, or `[west, south, east, north]` in degrees. Left out, the map frames whatever `color`, `cities` and `routes` name.
 - The land round about is drawn at once in a faint line (part `land`). `color` names the countries, or US states (with `of` `"usa"` or `"states": true`), that the pen then draws and washes one by one in the order given, each lettered with its name (`"labels": false` for none, or a list of the ones to letter). A part is named for the word you used: `m.britain`, `m.texas`.
-- `cities`: names (about 280 are known: capitals, large cities, and places history talks go) or `{"name":"Fort Sumter","at":[-79.87,32.75]}` for anywhere else (longitude, latitude).
+- A `highlight` or `scribble` on `m.britain` follows the coastline. For the same effect in your own art, put `data-region="1"` on a closed path inside a named group and mark the group.
+- `cities` knows over 7,000 places offline. Accents are optional. Give a state or country for namesakes (`"Rochester, Minnesota"`), or pin any spot with `{"name":"Fort Sumter","at":[-79.87,32.75]}` (longitude, latitude). When a city shares a region’s name, its part takes `-city`, as in `m.new-york-city`. A route using a pin’s name goes to the pin, even on a later layer.
 - `routes`: `{"from","to"}` between any two places (cities, countries, or `[lon, lat]`), with `label`, `color`, `bend` and `"flow": true` for beads travelling along it. A route is the part `m.to-boston` (or its `id`).
 - Later, `{"op":"draw","id":"m","color":{...},"cities":[...],"routes":[...]}` adds to the same map in its own words: the empire spreads, the second voyage sails. A `draw` with `svg` works too, in the map's own frame (400 wide).
 
