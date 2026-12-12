@@ -161,7 +161,20 @@
     const S = (d, o) => stroke(g, d, c, w, Object.assign({ dash }, o || {}));
     const fill = (d) => { if (!sh.fill) return; if (sh.fill === 'solid') { const fo = clamp(num(sh.fill_opacity, .18), .05, .9), f = sv('path', { d, fill: c, opacity: fo, stroke: 'none', class: 'fl' }, g); if (!quick) { f.style.opacity = 0; f.style.setProperty('--o', fo); f.style.animation = 'fadein 500ms ' + penTake(120) + 'ms forwards'; } return; }
       const id = 'cp' + (++B.nAuto), cp = sv('clipPath', { id }, g); sv('path', { d }, cp); const hg = sv('g', { 'clip-path': 'url(#' + id + ')' }, g), bb = g.getBBox ? g.getBBox() : { x: 0, y: 0, width: 100, height: 60 }, step = 2.4; for (let t = -bb.height; t < bb.width; t += step) stroke(hg, wline(bb.x + t, bb.y + bb.height, bb.x + t + bb.height, bb.y, r, .5), c, w * .5, { opacity: .5, noglow: true, speed: 3 }); };
-    const txt = (x, y, t, size, anchor) => { const fs = [2.6, 3.4, 4.4, 6][clamp(Math.round(num(size, 1)), 0, 3)]; t = str(t, 60); anchor = anchor || 'middle';
+    const txt = (x, y, t, size, anchor) => { let fs = FS[clamp(Math.round(num(size, 1)), 0, 3)]; t = str(t, 60); anchor = anchor || 'middle';
+      // A caption just below a bar needs room for its ascenders. Keep it
+      // centred under that bar, including when a long name is near the edge.
+      if (th.id !== 'board' && anchor === 'middle' && (sh.s === 'text' || sh.s === 'label')) {
+        for (const part of th.g.children) {
+          const bar = part._bar;
+          if (!bar || part.classList.contains('gone') || x < bar[0] || x > bar[0]+bar[2]) continue;
+          const gap = y - bar[1] - bar[3];
+          if (gap > 0 && gap < fs) {
+            fs = Math.max(Math.min(fs, 3.4), gap * .9);
+            y += clamp(th.box[1] - y - fs * .3, 0, fs * .25);
+          }
+        }
+      }
       { const wd = t.length * fs * .5, W = th.box[0], H = th.box[1]; let a = anchor === 'start' ? x : anchor === 'end' ? x - wd : x - wd / 2; const a0 = a; a = clamp(a, .5, Math.max(.5, W - wd - .5)); x += a - a0; y = clamp(y, fs * .9, H - .4);
         // A replacement can reuse the space released by an erased label immediately.
         th.lb = (th.lb || []).filter(q => th.g.contains(q[4]) && !q[4].closest('.gone'));
@@ -228,6 +241,7 @@
       case 'ecg': ecg(sh, p, th, r, S, txt, flowOn); break;
       default: g.remove();
     }
+    if (sh.s === 'rect' || sh.s === 'box') g._bar = p;
     alive();
   }
   const POSES = { stand: {}, wave: { hr: [.25, .96], er: [.21, .68] }, point: { hr: [.38, .74], er: [.2, .7] }, cheer: { hl: [-.23, 1.02], hr: [.23, 1.02], el: [-.21, .74], er: [.21, .74] }, shrug: { hl: [-.31, .64], hr: [.31, .64], el: [-.18, .53], er: [.18, .53] }, think: { hr: [.05, .79], er: [.18, .56] }, walk: { hl: [-.15, .47], hr: [.16, .49], fl: [-.17, 0], fr: [.17, 0], kl: [-.05, .2], kr: [.13, .22] }, run: { hl: [-.2, .6], hr: [.24, .64], el: [-.17, .5], er: [.1, .52], fl: [-.28, .1], fr: [.21, 0], kl: [-.1, .24], kr: [.19, .27], lean: .06 }, sit: { hl: [.06, .3], hr: [.17, .32], fl: [.24, 0], fr: [.29, 0], kl: [.22, .27], kr: [.27, .27], hip: .27, drop: .13 }, carry: { hl: [.2, .58], hr: [.25, .6], el: [.02, .5], er: [.1, .5] }, slump: { hl: [-.08, .36], hr: [.08, .36], lean: .03, drop: .03 } };
@@ -637,7 +651,7 @@
     changed(); }
   // Choose a side of each pin using the actual lettering, including cities
   // added in later layers. Near twins should read in their geographic order.
-  function mapLabels(svg, ts) {
+  function mapLabels(svg, ts, pts, pe) {
     const pins = [];
     for (const dot of svg.querySelectorAll('circle[data-city]')) {
       const text = dot.parentNode.querySelector('text');
@@ -652,6 +666,14 @@
     const frame = svg._vb0 || svg.viewBox.baseVal;
     const W = frame.w || frame.width, H = frame.h || frame.height;
     const used = ts.filter(t => !pins.some(p => p.text === t)).map(t => boxIn(svg, t)).filter(Boolean);
+    // Reuse the points sampled for line avoidance. Routes can be added
+    // after the lettering, so reconsider the side of a pin on each layer.
+    const routes = [];
+    let last, route;
+    for (let i = 0; i < pe.length; i++) {
+      if (pe[i] !== last) { last = pe[i]; route = !!last.closest('[data-route]'); }
+      if (route) routes.push([pts[i*2], pts[i*2+1]]);
+    }
     for (const p of pins) {
       const {x, y, label:b} = p, w = b.width/2, h = b.height/2;
       let best = Infinity, dx, dy;
@@ -659,6 +681,7 @@
         const cx = x + i*(w+7), cy = y + j*(h+6);
         let cost = i && j ? 2 : 0;
         if (cx-w < 0 || cx+w > W || cy-h < 0 || cy+h > H) cost += 15;
+        if (routes.some(([a,b]) => Math.abs(a-cx) < w+3 && Math.abs(b-cy) < h+3)) cost += 20;
         if (p.inv) {   // keep the name on its own side of a border, if it fits
           for (const px of [cx-w*.7, cx, cx+w*.7]) {
             if (!p.home.isPointInFill(new DOMPoint(...mapPt(p.inv, px, cy)))) cost += px === cx ? 8 : 2;
@@ -679,9 +702,9 @@
   }
   function offLines(svg, wide, only) {   /* in a free drawing a label that lies across a line or another word may be nudged a little from where the hand put it: about its own height at most, or set a little smaller. If that does not clear it, it stays where the hand put it, and the hand is told in one line which label lies on what (it counts towards the drawing being crowded). The page never carries a label across a drawing */
     const ts = labelsOf(svg); let stuck = 0; if (!ts.length || ts.length > 40) return 0; const thEl = svg.closest('.thing'), tid = thEl ? thEl.dataset.id : 'the drawing';
-    mapLabels(svg, ts);
     const pts = [], pe = [], ends = []; let n = 0;   /* ends: the straight short strokes that may be a label's own leader */
     for (const e of svg.querySelectorAll('path,line,polyline,polygon,rect,circle,ellipse')) { if (++n > 260 || e.closest('.gone, defs, clipPath') || e.classList.contains('bead') || e.classList.contains('leader') || e.getAttribute('stroke') === 'none') continue; if (!e._pts) { e._pts = []; try { const L = e.getTotalLength(), k = clamp(Math.round(L / 3), 2, 90); for (let i = 0; i <= k; i++) { const q = e.getPointAtLength(L * i / k); e._pts.push(q.x, q.y); } } catch (er) {} } const m = e._pts.length && inRoot(svg, e); if (!m) continue; const p0 = mapPt(m, e._pts[0], e._pts[1]), p1 = mapPt(m, e._pts[e._pts.length - 2], e._pts[e._pts.length - 1]); if (e.localName === 'line' || (e.localName === 'path' && !/[CQSAcqsa]/.test(e.getAttribute('d') || '') && ((e.getAttribute('d') || '').match(/[LlHhVv]/g) || []).length <= 2)) ends.push([e, p0, p1]); for (let i = 0; i < e._pts.length; i += 2) { pts.push(...mapPt(m, e._pts[i], e._pts[i + 1])); pe.push(e); } }
+    mapLabels(svg, ts, pts, pe);
     const obs = []; try { const sl = B.slides[B.cur], rt = svg.querySelector(':scope > g') || svg, iv = rt.getScreenCTM().inverse(); for (const k in sl.things) { const o = sl.things[k]; if (k === 'board' || !o.free || o.over || o.tucked || !o.el || o.el.contains(svg) || o.el.classList.contains('gone')) continue; const r = (o.svg || o.frame || o.el).getBoundingClientRect(); if (r.width < 4 || r.height < 4) continue; obs.push([rQuad(r).map(p => mapPt(iv, p[0], p[1])), k]); } } catch (er) {}   /* the other things on the board: a label keeps off them too */
     const holders = Array.from(svg.querySelectorAll('rect, circle, ellipse, polygon, path')).filter(e => e.localName !== 'path' || /z\s*$/i.test(e.getAttribute('d') || '')).filter(e => !e.closest('.moving, .gone, defs, clipPath')).map(e => [e, boxIn(svg, e)]).filter(q => q[1]);
     const heldBy = b => new Set(holders.filter(([, h]) => { const m = b.height * .2; return b.x >= h.x - m && b.y >= h.y - m && b.x + b.width <= h.x + h.width + m && b.y + b.height <= h.y + h.height + m && h.width * h.height < b.width * b.height * 12; }).map(q => q[0]));   /* a sign, a box, a ring drawn round its words: its outline is not a line the words lie across */
@@ -1003,6 +1026,7 @@
         if (!ART_TAGS.includes(name)) continue;
         let host = into; const aid = str(c.getAttribute('id') || '', 24).replace(/[^\w.-]/g, ''); if (aid || c.hasAttribute('data-swing') || c.hasAttribute('data-along')) { host = sv('g', { class: c.hasAttribute('data-swing') || c.hasAttribute('data-along') ? 'mv moving' : 'mv' }, into); if (aid) { host.dataset.aid = aid; const old = th.shapes[aid]; if (old && old !== host && old.isConnected) { const h0 = old._w || old; h0.classList.add('gone'); setTimeout(() => h0.remove(), quick ? 0 : 450); } th.shapes[aid] = host; } }
         const e = sv(name, {}, host); for (const k of ART_ATTR) { const v = c.getAttribute(k); if (v !== null && v.length < 6000 && !/url\(|script|[<>]|expression/i.test(v)) e.setAttribute(k, v); }
+        if (name === 'g' && c.getAttribute('data-route') === '1') e.dataset.route = '1';
         if (name === 'circle' && c.hasAttribute('data-city')) e.dataset.city = str(c.getAttribute('data-city'), 24).replace(/[^a-z0-9-]/g, '');
         if (name === 'path' && c.getAttribute('data-region') === '1') e.dataset.region = '1';
         const dt = c.hasAttribute('data-t') ? clamp(num(parseFloat(c.getAttribute('data-t')), 0), 0, 120) * 1000 : undefined, inh = k => c.getAttribute(k) !== null ? c.getAttribute(k) : cx[k], c2 = { quick: cx.quick || c.hasAttribute('data-quick'), t: dt !== undefined ? dt : cx.t, stroke: inh('stroke'), fill: inh('fill'), 'fill-opacity': inh('fill-opacity'), 'stroke-width': inh('stroke-width'), 'font-size': inh('font-size') };   /* a group's stroke, fill, stroke-width and font-size, palette names included, reach what is inside it */

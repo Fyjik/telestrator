@@ -43,11 +43,30 @@ class MapTests(unittest.TestCase):
         })
         self.assertIsNone(warning)
         self.assertEqual(art["svg"].count("data-city="), 3)
+        self.assertIn(">Concord</text>", art["svg"])
+        self.assertIn(">Lexington</text>", art["svg"])
         self.assertEqual(frame.points["concord massachusetts"], scenes.city_point("Concord, MA"))
         self.assertLess(frame.points["concord massachusetts"][0], frame.points["lexington massachusetts"][0])
         self.assertLess(frame.points["lexington massachusetts"][0], frame.points["boston"][0])
         self.assertAlmostEqual(scenes.city_point("Paris, TX")[0], -95.55, delta=.05)
         self.assertAlmostEqual(scenes.city_point("Paris")[0], 2.35, delta=.05)
+
+    def test_historical_city_name_and_map_lettering_survive_a_later_layer(self):
+        art, warning, frame = scenes.map_art({
+            "of": [98, 7, 113, 24], "w": 60, "cities": ["Hanoi"], "color": {"Vietnam": "teal"},
+        })
+        self.assertIsNone(warning)
+        self.assertGreater(frame.letter, 13)
+        layer, warning = scenes.map_draw({
+            "cities": ["Saigon"], "routes": [{"from": "Hanoi", "to": "Saigon"}],
+        }, frame)
+        self.assertIsNone(warning)
+        self.assertIn(">Saigon</text>", layer["svg"])
+        self.assertEqual(frame.points["saigon"], scenes.city_point("Ho Chi Minh City"))
+        for op in [art, layer]:
+            self.assertIn("font-size='%g'" % frame.letter, op["svg"])
+        city, _ = scenes.city_svg(frame, {"name": "Saigon", "label": "Sài Gòn"})
+        self.assertIn(">Sài Gòn</text>", city)
 
     def test_city_index_preserves_history_and_accepts_qualified_places(self):
         self.assertEqual(scenes.city_point("Ciudad Juárez"), scenes.city_point("Ciudad Juarez"))

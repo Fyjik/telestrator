@@ -66,6 +66,12 @@ def atlas():
         cities.update({city_key(k): v for k, v in data['cities'].items()})
         cities['new york city'] = cities['new york']
         cities['washington'] = cities['washington dc']
+        # Let a history lesson use the period name on the pin and in routes.
+        for old, current, country in [('saigon', 'ho chi minh city', 'vietnam'),
+                                      ('peking', 'beijing', 'china'),
+                                      ('leningrad', 'st petersburg', 'russia'),
+                                      ('stalingrad', 'volgograd', 'russia')]:
+            cities[old] = cities[old + ' ' + country] = cities[current + ' ' + country]
         data['cities_l'] = cities
         ATLAS = data
     return ATLAS
@@ -142,7 +148,7 @@ def thin(pts, tol):
 
 
 class Frame:
-    def __init__(self, box, W=400.0):
+    def __init__(self, box, W=400.0, width=96):
         x0, y0, x1, y1 = box
         self.box = box; self.W = W
         self.points = {}
@@ -150,6 +156,9 @@ class Frame:
         self.k = max(.5, min(1, math.cos(math.radians((y0 + y1) / 2)))) if x1 - x0 < 200 else .78
         self.s = W / ((x1 - x0) * self.k)
         self.H = round((y1 - y0) * self.s, 1)
+        # Start small or tall maps at reading size, even during the pen stroke.
+        width = width if isinstance(width, (int, float)) and width > 0 else 96
+        self.letter = round(min(22, max(13, 2.8 * W / width, 2.8 * self.H / 76)), 1)
 
     def xy(self, lon, lat):
         return (round((lon - self.box[0]) * self.k * self.s, 1), round((self.box[3] - lat) * self.s, 1))
@@ -203,7 +212,7 @@ def frame_for(op):
     x0, y0, x1, y1 = box
     if (x1 - x0) * .8 < (y1 - y0) * .9:      # too tall for a board: widen
         cx = (x0 + x1) / 2; half = (y1 - y0) * .62; x0, x1 = cx - half, cx + half
-    return Frame((x0, y0, x1, y1))
+    return Frame((x0, y0, x1, y1), width=op.get('w', 96))
 
 
 def route_svg(F, r, i):
@@ -218,7 +227,7 @@ def route_svg(F, r, i):
     col = esc(r.get('color') or 'coral'); bend = r.get('bend', .18 if bx >= ax else -.18)
     rid = slug(r.get('id') or 'to-' + str(r.get('to')))
     mx, my = (ax + bx) / 2 - (by - ay) * bend, (ay + by) / 2 + (bx - ax) * bend
-    out = "<g id='%s'><part name='arrow' from='%g,%g' to='%g,%g' bend='%g' color='%s'%s/>" % (rid, ax, ay, bx, by, bend, col, " label='%s'" % esc(r['label']) if r.get('label') else '')
+    out = "<g id='%s' data-route='1'><part name='arrow' from='%g,%g' to='%g,%g' bend='%g' color='%s'%s/>" % (rid, ax, ay, bx, by, bend, col, " label='%s'" % esc(r['label']) if r.get('label') else '')
     if r.get('flow'):
         out += "<part name='beads' along='M%g %g Q%g %g %g %g' n='%d' dur='%g' color='%s'/>" % (ax, ay, mx, my, bx, by, int(r.get('n', 4)), float(r.get('dur', 2.6)), col)
     return out + '</g>', None
@@ -244,6 +253,10 @@ def city_svg(F, c):
     if not (F.box[0] <= at[0] <= F.box[2] and F.box[1] <= at[1] <= F.box[3]):
         return '', '"%s" is outside this map' % esc(name)
     F.points[city_key(name)] = at
+    # On local maps, keep the qualifier in the address, off the lettering.
+    label = c.get('label') if isinstance(c, dict) else None
+    if not label:
+        label = str(name).split(',', 1)[0] if F.box[2] - F.box[0] < 5 else name
     x, y = F.xy(*at); col = esc(c.get('color', 'ink')) if isinstance(c, dict) else 'ink'
     # A pin and a territory can coexist and can be pointed at separately.
     part = slug(name)
@@ -257,8 +270,8 @@ def city_svg(F, c):
         if match and math.dist(match, at) < .2:
             home = aid
             break
-    return "<g id='%s'><circle data-city='%s' cx='%g' cy='%g' r='3.3' stroke-width='1.3' fill='gouache:%s' fill-opacity='1' stroke='bg'/><text x='%g' y='%g' font-size='13' text-anchor='start'>%s</text></g>" % (
-        part, home, x, y, col, x + 7, y + 4, esc(name)), None
+    return "<g id='%s'><circle data-city='%s' cx='%g' cy='%g' r='3.3' stroke-width='1.3' fill='gouache:%s' fill-opacity='1' stroke='bg'/><text x='%g' y='%g' font-size='%g' text-anchor='start'>%s</text></g>" % (
+        part, home, x, y, col, x + 7, y + 4, F.letter, esc(label)), None
 
 
 def country_svg(F, word, colour, label, layer_states=False, names=None):
@@ -290,7 +303,7 @@ def name_spots(F, names):
     if not names: return {}
     mx, my = sum(n['x'] for n in names) / len(names), sum(n['y'] for n in names) / len(names)
     for n in names:
-        n['w'] = len(n['text']) * 8.4 + 6; n['h'] = 17
+        n['w'] = len(n['text']) * (F.letter + 2) * .56 + 6; n['h'] = F.letter + 4
         bw, bh = n['box'][2] - n['box'][0], n['box'][3] - n['box'][1]
         if len(names) > 1 and (bw < n['w'] or bh < n['h'] * 1.3):
             dx, dy = n['x'] - mx, n['y'] - my
@@ -308,7 +321,7 @@ def name_spots(F, names):
         if not moved: break
     for n in names:
         n['x'] = min(max(n['x'], n['w'] / 2 + 2), F.W - n['w'] / 2 - 2); n['y'] = min(max(n['y'], 14), F.H - 4)
-    return {n['i']: "<text x='%.1f' y='%.1f' text-anchor='middle' font-size='15'>%s</text>" % (n['x'], n['y'], esc(n['text'])) for n in names}
+    return {n['i']: "<text x='%.1f' y='%.1f' text-anchor='middle' font-size='%g'>%s</text>" % (n['x'], n['y'], F.letter + 2, esc(n['text'])) for n in names}
 
 
 def with_names(F, svg, names):

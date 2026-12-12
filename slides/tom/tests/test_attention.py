@@ -69,6 +69,47 @@ class Attention(unittest.TestCase):
         self.ev("ink({op:'mark',on:['m.united-states','m.mexico'],how:'scribble',stay:true})")
         self.wait("sheet.marks.at(-1).g.querySelectorAll('clipPath path').length===2")
 
+    def test_routes_added_later_leave_town_names_clear(self):
+        towns = ["Boston", "Lexington, Massachusetts", "Concord, Massachusetts"]
+        art, _, frame = scenes.map_art(dict(op="add", id="m", w=105, at=[15, 23],
+                                             of=[-71.46, 42.25, -70.9, 42.57], cities=towns[::-1]))
+        routes = [{"from": a, "to": b} for a, b in zip(towns, towns[1:])]
+        layer, warning = scenes.map_draw(dict(op="draw", id="m", routes=routes), frame)
+        self.assertIsNone(warning)
+        self.ev("""ops => {
+            BOARD.reset();
+            BOARD.quickly(()=>ops.forEach(ink));
+            window.sheet=BOARD.state.slides[0];
+        }""", [art, layer])
+        self.ev("document.fonts.ready")
+        self.wait("""() => {
+            const svg=sheet.things.m.svg;
+            const labels=[...svg.querySelectorAll('text')].map(t=>t.getBoundingClientRect());
+            const lines=[...svg.querySelectorAll('[data-route] path')];
+            return labels.length===3 && lines.length>=2 && lines.every(line=>{
+                const m=line.getScreenCTM();
+                for(let i=0; i<=50; i++) {
+                    const p=line.getPointAtLength(line.getTotalLength()*i/50).matrixTransform(m);
+                    if(labels.some(r=>p.x>r.left && p.x<r.right && p.y>r.top && p.y<r.bottom)) return false;
+                }
+                return true;
+            });
+        }""")
+
+    def test_captions_under_unequal_bars_keep_their_column(self):
+        self.ev("""() => BOARD.quickly(()=>ink({
+          op:'add',kind:'sketch',id:'bars',at:[11,50],w:54,box:[54,32],shapes:[
+            {s:'rect',p:[2,1,25,25]}, {s:'rect',p:[41,23.5,2.5,2.5]},
+            {s:'text',p:[14,30],t:'U.S.',size:3}, {s:'text',p:[42,30],t:'Mozambique',size:3}
+          ]}))""")
+        self.ev("document.fonts.ready")
+        self.wait("""() => {
+          const svg=sheet.things.bars.svg;
+          const [a,b]=[...svg.querySelectorAll('text')].map(e=>e.getBoundingClientRect());
+          const bottom=Math.max(...[...svg.querySelectorAll('path')].map(p=>p.getBoundingClientRect().bottom));
+          return a.right+4 < b.left && Math.min(a.top,b.top) > bottom-3;
+        }""")
+
     def test_border_cities_added_later_stay_legible_in_geographic_order(self):
         art, _, frame = scenes.map_art(dict(op="add", id="m", of="us mexico border", w=105,
                                              color={"United States": "sky", "Mexico": "coral"},
