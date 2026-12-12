@@ -269,15 +269,22 @@ class Attention(unittest.TestCase):
               {t:3,op:{op:'mark',on:'a',how:'spotlight',secs:5}},
               {t:4,op:{op:'camera',to:'a',for:6}},
               {t:4,op:{op:'fade',id:'a',to:.2,for:4}},
+              {t:5,op:{op:'add',kind:'sketch',id:'fig',at:[30,10],w:70}},
+              {t:6,op:{op:'draw',id:'fig',shapes:[{s:'circle',id:'ball',p:[10,20,4]}],
+                        motion:'hop',parts:['ball'],dur:1}},
+              {t:8,op:{op:'draw',id:'fig',motion:'travel',parts:['ball'],by:[32,0],stay:true,dur:2}},
               {t:18,op:{op:'add',kind:'text',id:'b',text:'Just arrived',life:8}}
             ];
-            return {ok:true,json:async()=>({sid:'late',seq:6,elapsed:20,
+            return {ok:true,json:async()=>({sid:'late',seq:9,elapsed:20,
               ops:path.includes('sid=late')?[]:events})};
           };
         }""")
         self.p.click("#show")
-        self.wait("LIVE.L.sid==='late' && LIVE.L.seq===6")
+        self.wait("LIVE.L.sid==='late' && LIVE.L.seq===9")
         self.ev("window.liveSlide=BOARD.state.slides[0]")
-        self.assertEqual(self.ev("Object.keys(liveSlide.things).sort()"), ["a", "b"])
+        self.assertEqual(self.ev("Object.keys(liveSlide.things).sort()"), ["a", "b", "fig"])
+        self.assertTrue(self.ev("!!liveSlide.things.fig.shapes.ball"))
+        self.assertEqual(self.ev("liveSlide.things.fig.shapes.ball._mv[0]"), 32)
+        self.assertFalse(self.ev("liveSlide.things.fig.shapes.ball.getAnimations().length"))
         self.assertFalse(self.ev("liveSlide.marks.length || liveSlide.zoomed"))
         self.assertEqual(self.ev("liveSlide.things.a.el.style.opacity"), "")

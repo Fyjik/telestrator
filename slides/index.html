@@ -1079,7 +1079,10 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
   function receive(f, elapsed) {
     // A projector joining midway must not replay every passing gesture.
     const op = f.op, age = elapsed - f.t;
-    if (age > .1 && op.op === 'draw' && op.motion && age >= (op.dur || 1.8) * (op.times || 1)) return;
+    if (age > .1 && op.op === 'draw' && op.motion && age >= (op.dur || 1.8) * (op.times || 1)) {
+      // Rebuild new strokes and permanent moves without replaying the gesture.
+      return BOARD.quickly(() => BOARD.apply(op, f.by));
+    }
     if (!(age > .1)) return BOARD.apply(op, f.by);
     let field;
     if (op.op === 'mark' && !(op.stay || op.auto || ['strike','check','cross'].includes(op.how))) field = 'secs';
