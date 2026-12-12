@@ -181,6 +181,25 @@ class Presenter(unittest.TestCase):
         self.wait("window.LIVE && LIVE.L.openingSid")
         self.assertFalse(self.p.locator("#firstInk").is_visible())
 
+    def test_automatic_openings_use_the_room_drawing_and_yield_to_ink(self):
+        self.p.goto("http://127.0.0.1:8351/?go=1&clean=1&mic=0")
+        self.wait("window.LIVE && LIVE.L.openingSid")
+        for name in ("harbour", "hills", "flight", "tale", "sunrise", "marker"):
+            self.p.evaluate("""opening => {
+              window.sid = opening;
+              window.queuedOps = [{op:{op:'look',name:'whiteboard',opening,over:0}}];
+            }""", name)
+            self.wait(f"LIVE.L.openingSid === '{name}'")
+            self.assertEqual(self.ev("""[...document.querySelectorAll('#firstInk svg > g')]
+                .filter(g => getComputedStyle(g).display !== 'none')
+                .map(g => g.getAttribute('class'))"""), [name])
+        self.p.emulate_media(reduced_motion="reduce")
+        self.ev("window.queuedOps = [{op:{op:'look',name:'whiteboard',opening:'harbour',over:0}}]")
+        self.wait("document.querySelector('#firstInk').dataset.opening === 'harbour'")
+        self.assertEqual(self.ev("document.querySelector('#firstInk').getAnimations({subtree:true}).length"), 0)
+        self.ev("window.queuedOps = [{op:{op:'add',kind:'art',id:'sun',svg:\"<svg><circle cx='30' cy='30' r='10'/></svg>\"}}]")
+        self.wait("document.querySelector('#firstInk').hidden")
+
     def test_opening_yields_once_even_if_the_connection_stalls(self):
         self.p.emulate_media(reduced_motion="reduce")
         self.p.goto("http://127.0.0.1:8351/?go=1&clean=1&mic=0")

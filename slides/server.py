@@ -51,8 +51,8 @@ KINDS = ['text', 'point', 'big', 'formula', 'quote', 'sketch', 'art', 'model', '
 LOOKS = ['night', 'chalk', 'blueprint', 'paper', 'whiteboard', 'neon', 'storybook', 'kraft', 'lecture', 'tablet', 'porcelain', 'cutout', 'transit', 'reef']
 # A starting preference, separate from the surface and from anything said aloud.
 APPROACHES = {
-    'formal': 'Formal slides. Give each idea a clear claim, supported by the comparison, figure or evidence that makes it convincing. Leave time to read.',
-    'playful': 'Playful slides. Give the argument a little wit. A surprising comparison, a character or a reveal can make the point stick.',
+    'formal': 'Formal. Think of a beautifully illustrated lecture. Let the eye see how the evidence supports the claim. Align related elements, give the type room to breathe. A spare drawing or a quiet shift of emphasis can carry the argument.',
+    'playful': 'Playful. Give the argument a little wit. A surprising comparison, a character or a reveal can make the point stick.',
     'pictures': 'Lead with pictures. Paint the scene, find a striking point of view and let the illustration tell the story. Words can be sparse.',
     'motion': 'Show it in motion. Let people watch cause become effect. Carry the same actors through the changes and let the result settle.',
     'notes': 'Detailed notes. Let a page of well organised writing grow with the talk, keeping definitions, reasoning and worked examples easy to find.',
@@ -195,6 +195,10 @@ def fresh(keep_agents=False):
 LOOK_CHOSEN = '%s. The speaker picked this look on the opening page for this talk, as a host might hand you their favourite pens: it is their taste, or what suits their room. The board is already in it. Begin there and make it yours (bend it, lean it toward another, mix one in); a different look is still yours to choose when the talk plainly wants one, or when they ask'
 
 
+OPENINGS = ('harbour', 'hills', 'flight', 'tale', 'sunrise', 'marker')
+recent_openings = []
+
+
 def opening_look():
     """A talk with an artist at the board opens in the look seeded for it, at once: the room does not watch a dark board while the artist listens and composes. The artist keeps it, bends it or changes it."""
     if S.get('look_seed_for') == S.get('sid') or S.get('heard_words') or not any(a.get('role') in ('aide', 'author') for a in S.get('agents', {}).values()):
@@ -212,6 +216,9 @@ def opening_look():
         S['look_open'] = None
         o, _ = tidy({'op': 'look', 'name': 'whiteboard', 'surface': '#e8e6e1', 'over': 0}, 'server')
         if o:
+            # Choose once per room so a second screen sees the same drawing.
+            o['opening'] = random.choice([k for k in OPENINGS if k not in recent_openings])
+            recent_openings[:] = recent_openings[-2:] + [o['opening']]
             push(o, 'server')
         return
     k = S['look_open'] = look_seed()

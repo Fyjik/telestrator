@@ -120,6 +120,29 @@ class Motion(unittest.TestCase):
         self.assertFalse(self.ev("wheel._w.getAnimations().some(a=>a.id==='board-arc')"))
         self.assertAlmostEqual(self.ev("pos(wheel)[0]"), 2*end[0]-x, delta=.6)
 
+    def test_new_art_layer_carries_a_moving_part_with_its_parent(self):
+        result = self.ev("""() => {
+          BOARD.quickly(() => {
+            ink({op:'add',kind:'art',id:'scene',at:[104,20],w:42,
+              svg:"<svg viewBox='0 0 100 60'><path d='M0 55H100'/></svg>"});
+            ink({op:'draw',id:'scene',
+              svg:"<svg><g id='cart'><path d='M10 35H45'/><g id='box'><rect x='18' y='22' width='12' height='12'/></g></g></svg>",
+              animate:[{id:'cart',move:[[0,0],[30,0]],dur:2,loop:true},
+                       {id:'box',move:[[0,0],[0,-8]],dur:2,loop:true}]});
+          });
+          const {cart,box}=BOARD.state.slides[0].things.scene.shapes;
+          const moves=[cart,box].map(g=>g.getAnimations()[0]);
+          for(const m of moves){ m.pause(); m.currentTime=0; }
+          const start=box.getCTM();
+          moves[0].currentTime=1000;
+          const middle=box.getCTM();
+          moves[1].currentTime=1000;
+          const end=box.getCTM();
+          return [(middle.e-start.e)/start.a, (end.e-start.e)/start.a, (end.f-start.f)/start.d];
+        }""")
+        for got, expected in zip(result, [15, 15, -4]):
+            self.assertAlmostEqual(got, expected, delta=.1)
+
     def test_a_new_shape_can_move_in_the_same_draw(self):
         self.ev("""() => {
           ink({op:'draw',id:'fig',shapes:[{s:'circle',id:'ball',p:[22,30,5]}],

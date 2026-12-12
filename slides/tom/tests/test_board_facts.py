@@ -26,6 +26,7 @@ class BoardFacts(unittest.TestCase):
                 log=Mock(),
                 look_seed=lambda: "whiteboard",
                 random=random.Random(1),
+                recent_openings=[],
                 S={},
                 TOUCH={},
                 PAGES={},
@@ -41,6 +42,23 @@ class BoardFacts(unittest.TestCase):
 
     def post(self, *ops, **more):
         return stage.turn(dict(tom.AUTHOR, ops=list(ops), post_only=True, **more))
+
+    @patch.dict("os.environ", SLIDES_OPENING_LOOK="")
+    def test_opening_varies_between_talks_and_respects_a_chosen_look(self):
+        for _ in range(10):
+            previous = stage.recent_openings[:]
+            self.clock.time.return_value += 10
+            stage.fresh(keep_agents=True)
+            op = stage.S["feed"][-1]["op"]
+            self.assertIn(op["opening"], stage.OPENINGS)
+            self.assertNotIn(op["opening"], previous)
+            self.assertIsNone(stage.S["look_open"])
+            stage.opening_look()
+            self.assertEqual(stage.S["feed"][-1]["op"], op)
+        stage.NOTE["look"] = "paper"
+        stage.fresh(keep_agents=True)
+        self.assertEqual(stage.S["look_open"], "paper")
+        self.assertNotIn("opening", stage.S["feed"][-1]["op"])
 
     def test_a_page_turn_works_and_records_how_long_the_board_stood(self):
         self.post({"op": "add", "kind": "text", "id": "a", "text": "one"})

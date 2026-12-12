@@ -497,18 +497,31 @@ body.clean #stage { height: 100dvh; }
 body.clean #slides { pointer-events: none; }
 body.clean { user-select: none; }
 @media (max-height: 540px) { #start { gap: .55em; } #more { margin-top: .5em; } }
-/* An untouched board has a small signature in its own materials. No script,
-   fonts, timers or asset requests. Only the selected drawing animates. */
+/* Only the selected drawing animates. No extra fonts, timers or requests. */
 #firstInk { position:absolute; top:50%; left:50%; width:clamp(88px,16vmin,220px); transform:translate(-50%,-50%); color:var(--ink); pointer-events:none }
 #firstInk[hidden], #firstInk svg > g { display:none }
 #firstInk svg { display:block; width:100%; overflow:visible }
 body.night #firstInk .sky, body.chalk #firstInk .dust, body.paper #firstInk .flight,
-body.blueprint #firstInk .compass, body.whiteboard #firstInk .marker, body.kraft #firstInk .seed,
+body.blueprint #firstInk .compass, body.whiteboard #firstInk:not([data-opening]) .marker, body.kraft #firstInk .seed,
 body.storybook #firstInk .tale, body.lecture #firstInk .fleur, body.tablet #firstInk .wave,
 body.neon #firstInk .prism, body.porcelain #firstInk .blossom { display:inline }
 #firstInk .spark, #firstInk .rule { transform-box:fill-box; transform-origin:center }
 body.reef #firstInk .jellyfish { display:inline }
+body.whiteboard #firstInk[data-opening="marker"] .marker,
+body.whiteboard #firstInk[data-opening="tale"] .tale,
+body.whiteboard #firstInk[data-opening="flight"] .flight,
+body.whiteboard #firstInk[data-opening="sunrise"] .sunrise,
+body.whiteboard #firstInk[data-opening="harbour"] .harbour,
+body.whiteboard #firstInk[data-opening="hills"] .hills { display:inline }
+body.whiteboard #firstInk[data-opening="harbour"],
+body.whiteboard #firstInk[data-opening="hills"] { width:55% }
 @media (prefers-reduced-motion:no-preference) {
+  #firstInk .crossing { animation: fiCross 24s linear infinite }
+  #firstInk .skiff { transform-origin:87px 62px; animation: fiRock 4s ease-in-out infinite }
+  #firstInk .wake { transform-box:fill-box; transform-origin:center; animation:fiRule 4s ease-in-out infinite }
+  #firstInk .kites { animation:fiGlide 9s ease-in-out infinite }
+  #firstInk .clouds { animation:fiBreeze 18s ease-in-out infinite }
+  #firstInk .grass { transform-origin:44px 75px; animation:fiSway 5s ease-in-out infinite }
   #firstInk svg { animation: fiAppear .72s ease-out }
   #firstInk .spark { animation: fiStar 4.8s ease-in-out infinite }
   #firstInk .later { animation-delay:-2.5s }
@@ -530,6 +543,9 @@ body.reef #firstInk .jellyfish { display:inline }
   #firstInk .drift { animation-delay:-5.27s }
   #firstInk .filaments { animation-delay:-4.96s }
 }
+@keyframes fiCross { 0% { transform:translateX(-40px); opacity:0 } 6%,94% { opacity:1 } 100% { transform:translateX(50px); opacity:0 } }
+@keyframes fiRock { 0%,100% { transform:rotate(-4deg) } 50% { transform:translateY(-1px) rotate(4deg) } }
+@keyframes fiBreeze { 0%,100% { transform:translateX(-8px) } 50% { transform:translateX(8px) } }
 @keyframes fiSwim {
   0%,100% { transform:translate(-1px,2.5px) rotate(-5deg) }
   36% { transform:translate(1.5px,-5px) rotate(3deg) }
@@ -581,6 +597,45 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
   <div id="slides"></div>
   <div id="firstInk" hidden aria-hidden="true">
     <svg viewBox="0 0 180 100" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+      <!-- A wash of evening light. The hull, mast and sails ride the same swell. -->
+      <g class="harbour" stroke="none">
+        <circle cx="114" cy="43" r="16" fill="#f4ad65"/>
+        <path fill="#d0dada" d="M12 55Q31 53 44 45T79 48Q93 51 107 52L155 55Z"/>
+        <path fill="#89aab3" d="M24 55Q42 54 58 50T101 55M95 55Q118 54 132 46T165 55Z"/>
+        <path fill="#437984" d="M119 55L132 52L139 48L144 48L151 51L173 55Z"/>
+        <path fill="#34485b" d="M138 49L139 39H143L144 49ZM137 38L141 35L145 38Z"/>
+        <path fill="#fff2bd" d="M140 39H142V42H140Z"/>
+        <path fill="#bcd6d8" d="M6 56H173L134 60L158 62L117 66L134 68L72 78L94 71L33 68L54 65L15 62L45 60Z"/>
+        <path fill="#fff2bd" d="M101 56H128L115 59L126 60L109 62L121 63L104 68L112 64L102 63L112 60L104 59L110 58Z"/>
+        <path class="wake" d="M23 61h15m37-3h16m40 3h15M53 68h23m-9 4h9m37-4h10" stroke="#69939c" stroke-width=".65"/>
+        <g class="crossing">
+          <g class="skiff">
+            <path d="M87 61V33" stroke="#2d4656" stroke-width=".85"/>
+            <path fill="#d36547" d="M85.7 35Q76 47 75 57L86 56Z"/>
+            <path fill="#fffaf0" d="M88 40L99 56L88 56Z"/>
+            <path fill="#2d4656" d="M72 59Q87 61 102 58L97 63H78Z"/>
+            <path fill="#b64b38" d="M87 33L80 34L87 35Z"/>
+          </g>
+          <path class="wake" stroke="#fffdf6" stroke-width=".9" d="M65 64h36m-48 2h23m5-1h9"/>
+        </g>
+        <path class="kites" d="M49 34q4-1 6 2 1-3 5-4m4-4q3 0 4 2 1-3 4-3" stroke="#354859" stroke-width="1"/>
+      </g>
+      <!-- Fields in late summer. -->
+      <g class="hills" stroke="none">
+        <circle fill="#efbe5e" cx="73" cy="35" r="11"/>
+        <path class="clouds" fill="#fffdf6" d="M23 36Q27 33 33 33Q40 23 48 31Q52 30 56 34L80 36ZM101 29Q108 27 111 24Q117 17 124 25Q130 24 133 27L144 29Z"/>
+        <path fill="#b9cdbe" d="M7 60Q37 43 65 46T112 43T171 54L95 65Z"/>
+        <path fill="#658e7d" d="M43 66Q81 50 118 48Q145 47 176 60L128 67Z"/>
+        <path fill="#fef3db" d="M109 50V42L114 37L119 42V51ZM121 51V46H130V51Z"/>
+        <path fill="#ae5935" d="M107 43L114 36L121 43L114 38ZM120 46L123 43H129L132 46Z"/>
+        <path fill="#294f4e" d="M112 50V46H115V50ZM103 51Q98 50 103 34Q108 50 103 51ZM134 52Q130 50 134 39Q138 50 134 52Z"/>
+        <path fill="#df9c4c" d="M4 59Q66 37 143 74Q90 80 4 59Z"/>
+        <path fill="#f5ce72" d="M35 70Q99 40 171 60Q124 77 35 70Z"/>
+        <path fill="#fff2c9" d="M109 51Q87 54 105 58T84 72L69 72Q121 63 99 59T109 51Z"/>
+        <path fill="#396657" d="M15 66Q43 61 82 77Q56 77 15 66ZM98 75Q129 61 165 65Q130 75 98 75Z"/>
+        <path class="grass" stroke="#294f4e" stroke-width="1" d="M44 73Q43 62 37 53M40 61l-6-3m8 8 2-9m1 15 5-11m-11 9-8-9M49 71l7-5"/>
+        <path class="kites" stroke="#345a58" stroke-width=".9" d="M82 25q3 0 5 2 1-3 4-4m0 9q2-1 4 1 1-2 3-3m-22 1q2 0 3 1 1-2 3-2"/>
+      </g>
       <!-- Cutout · a sunrise behind three layers of paper. -->
       <g class="sunrise" stroke="none">
         <g class="daybreak">
@@ -876,6 +931,7 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
   const lookSet = (name, pin, o) => { o = o || {}; const run = () => lookNow(name, pin, o), same = name === BOARD.look(), secs = Math.max(0, Math.min(20, typeof o.over === 'number' ? o.over : same ? 4 : 1.8));   /* a change of look dissolves in; a lean within the same look more slowly still */
     if (document.startViewTransition && secs > .05 && !document.hidden) { document.documentElement.style.setProperty('--vt', secs + 's'); try { document.startViewTransition(run); return; } catch (e) {} } run(); };
   const lookNow = (name, pin, o) => { const st = document.body.style; for (const k of ['--bg', '--bg2', '--ink', '--soft', '--faint', '--hand', '--loud', '--title']) st.removeProperty(k); BOARD.setTheme(name, o); if (pin) { L.pinned = true; } lookLabel();
+    if (o.opening) $('firstInk').dataset.opening = o.opening; else delete $('firstInk').dataset.opening;
     const ln = BOARD.state.lean; if (ln) { const a = lookVars(name), b = lookVars(ln.toward); LVARS.forEach((v, i) => { if (HEX.test(a[i]) && HEX.test(b[i])) st.setProperty(v, BOARD.lean(a[i], b[i], ln.mix, ln.hold)); }); }
     if (HEX.test(o.surface || '')) { st.setProperty('--bg', o.surface); st.setProperty('--bg2', shade(o.surface, 1.25)); } if (HEX.test(o.ink || '')) st.setProperty('--ink', o.ink); if (o.font && BOARD.FONTS[o.font]) st.setProperty('--hand', BOARD.FONTS[o.font]); if (o.title_font && BOARD.FONTS[o.title_font]) { st.setProperty('--title', BOARD.FONTS[o.title_font]); st.setProperty('--loud', BOARD.FONTS[o.title_font]); } };
   BOARD.state.onLook = (name, o) => { if (!L.pinned && BOARD.LOOKS.includes(name)) lookSet(name, false, o); };
