@@ -36,6 +36,19 @@ class MapTests(unittest.TestCase):
         self.assertIn("Atlantis", warning)
         self.assertEqual(len(scenes.homeland("hi", "France")), 2)  # the mainland and Corsica, not Guiana
 
+    def test_state_qualified_towns_on_a_local_map(self):
+        art, warning, frame = scenes.map_art({
+            "of": [-71.47, 42.24, -70.9, 42.56],
+            "cities": ["Boston", "Lexington, Massachusetts", "Concord, Massachusetts"],
+        })
+        self.assertIsNone(warning)
+        self.assertEqual(art["svg"].count("data-city="), 3)
+        self.assertEqual(frame.points["concord massachusetts"], scenes.city_point("Concord, MA"))
+        self.assertLess(frame.points["concord massachusetts"][0], frame.points["lexington massachusetts"][0])
+        self.assertLess(frame.points["lexington massachusetts"][0], frame.points["boston"][0])
+        self.assertAlmostEqual(scenes.city_point("Paris, TX")[0], -95.55, delta=.05)
+        self.assertAlmostEqual(scenes.city_point("Paris")[0], 2.35, delta=.05)
+
     def test_city_index_preserves_history_and_accepts_qualified_places(self):
         self.assertEqual(scenes.city_point("Ciudad Juárez"), scenes.city_point("Ciudad Juarez"))
         self.assertEqual(scenes.city_point("Waterloo"), (4.4, 50.68))
