@@ -117,6 +117,8 @@ class Tom:
         self.refs = Path(refs).resolve() if refs else None
         self.log = Path(log).resolve() if log else None
         self.room = "tom:" + str(uuid.uuid4())
+        self.spare = self._warming_spare = None
+        self._spare_lock = threading.Lock()
         self.opening_look = opening_look
         self.system = instructions(commons, opening_look)
         self.search = PictureSearch(self.request, ROOT) if commons else None
@@ -172,10 +174,15 @@ class Tom:
             )
 
     def _warm(self, room):
+        if self.stopped.is_set() or room != self.room:
+            return
         try:
             fast_agent.warmup(room, self.system, self.model)
         except Exception as exc:
             self._record("warm_error", message=str(exc)[:120])
+        finally:
+            if self.stopped.is_set() or room != self.room:
+                fast_agent.cancel(room)
 
     def _spare(self):
         """Opens the next talk's conversation ahead of time.
@@ -184,16 +191,24 @@ class Tom:
         seconds: the speaker's first sentences. With one kept ready, the first
         turn of a talk is as quick as any other.
         """
-        room = "tom:" + str(uuid.uuid4())
+        # A reset can arrive while the last warmup is still in flight. Only
+        # one worker may own the spare, even before it is ready to use.
+        with self._spare_lock:
+            if self.stopped.is_set() or self.spare or self._warming_spare:
+                return
+            room = self._warming_spare = "tom:" + str(uuid.uuid4())
+        ready = False
         try:
             fast_agent.warmup(room, self.system, self.model)
+            ready = True
         except Exception as exc:
             self._record("warm_error", message=str(exc)[:120])
-            return
-        if self.stopped.is_set():
-            fast_agent.cancel(room)
-            return
-        self.spare = room
+        with self._spare_lock:
+            self._warming_spare = None
+            if ready and not self.stopped.is_set():
+                self.spare = room
+                return
+        fast_agent.cancel(room)
 
     def hear(self, text, final=True):
         return self.request(
@@ -251,7 +266,6 @@ class Tom:
             self.request("turn", dict(AUTHOR, post_only=True, ops=[]))
             self.timing = fast_agent.warmup(self.room, self.system, self.model)
             self._record("ready", **self.timing)
-            self.spare = None
             threading.Thread(target=self._spare, daemon=True).start()
             # A model that takes audio may ask to hear the room; the page then keeps
             # the last minute and a half of sound in the server's memory for it.
@@ -714,8 +728,9 @@ class Tom:
                 if data["talk"] != self.sid:
                     self.sid = data["talk"]
                     fast_agent.cancel(self.room)
-                    ready, self.spare = getattr(self, "spare", None), None
-                    self.room = ready or "tom:" + str(uuid.uuid4())
+                    with self._spare_lock:
+                        ready, self.spare = self.spare, None
+                        self.room = ready or "tom:" + str(uuid.uuid4())
                     self.unfinished = None
                     self.last_elapsed = None
                     self.first_ink.clear()
@@ -830,9 +845,12 @@ class Tom:
         active = self.flight
         if active:
             active.obsolete = True
+        with self._spare_lock:
+            spare = self.spare or self._warming_spare
+            self.spare = None
         fast_agent.cancel(self.room)
-        if getattr(self, "spare", None):
-            fast_agent.cancel(self.spare)
+        if spare:
+            fast_agent.cancel(spare)
         if self.server and self.server.poll() is None:
             try:
                 self.request("stop", timeout=0.6)
@@ -849,8 +867,6 @@ class Tom:
             if t and t != threading.current_thread():
                 t.join(timeout=1)
         fast_agent.cancel(self.room)
-        if getattr(self, "spare", None):
-            fast_agent.cancel(self.spare)
 
     def __enter__(self):
         return self.start()

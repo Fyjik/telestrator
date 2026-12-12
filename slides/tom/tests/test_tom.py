@@ -3,6 +3,7 @@
 import sys
 import subprocess
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -24,6 +25,55 @@ def add(name):
 
 def reply(n, *text):
     return {"next": n, "phrases": [{"text": t} for t in text]}
+
+
+class Spare(unittest.TestCase):
+    def test_reset_during_warmup_keeps_one_spare_and_closes_it(self):
+        app = tom.Tom(commons=False)
+        started, finish = threading.Event(), threading.Event()
+
+        def slow(room, *_):
+            started.set()
+            finish.wait(2)
+
+        with patch.object(tom.fast_agent, "warmup", side_effect=slow) as warm, \
+             patch.object(tom.fast_agent, "cancel") as cancel:
+            worker = threading.Thread(target=app._spare)
+            worker.start()
+            try:
+                self.assertTrue(started.wait(2))
+                app._spare()  # another reset while the first is opening
+                self.assertIsNone(app.spare)
+            finally:
+                finish.set()
+                worker.join(2)
+            app._spare()  # or after it became ready
+            warm.assert_called_once()
+            room = warm.call_args.args[0]
+            self.assertEqual(app.spare, room)
+            app.close()
+            cancel.assert_any_call(room)
+
+    def test_failed_warmup_frees_the_room_and_allows_a_retry(self):
+        app = tom.Tom(commons=False)
+        with patch.object(tom.fast_agent, "warmup", side_effect=[RuntimeError(), None]) as warm, \
+             patch.object(tom.fast_agent, "cancel") as cancel:
+            app._spare()
+            cancel.assert_called_once_with(warm.call_args.args[0])
+            self.assertIsNone(app.spare)
+            app._spare()
+            self.assertIsNotNone(app.spare)
+            app.close()
+
+    def test_shutdown_cancels_a_spare_even_before_it_is_ready(self):
+        app = tom.Tom(commons=False)
+        with patch.object(tom.fast_agent, "warmup", side_effect=lambda *_: app.close()) as warm, \
+             patch.object(tom.fast_agent, "cancel") as cancel:
+            app._spare()
+            app._spare()
+            warm.assert_called_once()
+            cancel.assert_any_call(warm.call_args.args[0])
+            self.assertIsNone(app.spare)
 
 
 class Board(unittest.TestCase):
