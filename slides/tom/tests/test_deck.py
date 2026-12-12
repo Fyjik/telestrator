@@ -84,6 +84,17 @@ class Saving(unittest.TestCase):
         self.assertIsNone(stage.save_deck().result(timeout=4))
         self.assertFalse(list(Path(self.folder).glob('*.pdf')))
 
+    def test_quick_restart_preserves_the_previous_talk(self):
+        previous = '1212-123456' + ('' if stage.PORT == 8830 else '-%d' % stage.PORT)
+        record = Path(self.folder, previous + '.jsonl')
+        record.write_text('Earlier talk')
+        self.state.clear()  # a fresh server has forgotten the previous sid
+        with patch.object(stage.time, 'strftime', return_value='1212-123456'), patch.object(stage, 'opening_look'):
+            stage.fresh()
+        self.assertNotEqual(self.state['sid'], previous)
+        stage.private_set(True)
+        self.assertEqual(record.read_text(), 'Earlier talk')
+
     def test_disabled(self):
         with patch.dict(os.environ, SLIDES_DECK='0'):
             self.assertIsNone(stage.save_deck())

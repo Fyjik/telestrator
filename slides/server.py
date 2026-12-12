@@ -187,7 +187,9 @@ def fresh(keep_agents=False):
     EAR['said'] = 0
     S.update(t0=time.time(), heard=[], interim='', interim_t=0, feed=[], seq=0, slides=[new_slide(1)], cur=0, agents=old, scribe=None,
              page={'used': 0, 'overflow': False, 'seen': 0}, asks={}, held_ops={}, nid=0, sid=time.strftime('%m%d-%H%M%S') + ('' if PORT == 8830 else '-%d' % PORT), stop=False, heard_words=0, voices={})
-    if previous and previous.split('-', 2)[:2] == S['sid'].split('-', 2)[:2]:
+    # A restarted process can reuse the same port in the very same second.
+    if ((previous and previous.split('-', 2)[:2] == S['sid'].split('-', 2)[:2]) or
+            any(os.path.exists(os.path.join(SESS, S['sid'] + ext)) for ext in ('.jsonl', '.pdf'))):
         S['sid'] += '-%d' % time.time_ns()
     for a in old.values():
         # A waiting pull owns this dict. Keep its identity, never its previous
