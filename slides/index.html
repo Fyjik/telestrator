@@ -960,15 +960,20 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
   if (SEE && L.clean && Q.has('sheet') && parent !== window) {
     const sheet = parent.sheets[Number(Q.get('sheet'))];
     document.documentElement.style.webkitPrintColorAdjust = 'exact';
-    Promise.allSettled(Array.from(document.fonts, face => face.load())).then(() => {
+    function drawSheet() {
+      if (document.querySelector('.slide.cur')) return;
       BOARD.reset();
       BOARD.quickly(() => {
         for (const f of sheet.events) BOARD.apply(f.op, f.by);
       });
+      // Printing can happen before the first animation frame, especially at shutdown.
+      document.querySelector('.slide.cur')?.classList.remove('in');
       const head = document.querySelector('.slide.cur header');
       if (head) head.dataset.n = sheet.number;
       BOARD.fit();
-    });
+    }
+    window.addEventListener('beforeprint', drawSheet, {once:true});
+    Promise.allSettled(Array.from(document.fonts, face => face.load())).then(drawSheet);
     return;
   }
 
