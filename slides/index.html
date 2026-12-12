@@ -167,6 +167,12 @@ body.transit .pageno { font-weight:700; font-variant-numeric:tabular-nums }
 /* shared by the looks */
 body.paper .gl, body.whiteboard .gl, body.storybook .gl, body.kraft .gl, body.lecture .gl { display: none; }
 body.chalk .canvas .txt, body.whiteboard .canvas .txt, body.kraft .canvas .txt, body.chalk .ttx, body.whiteboard .ttx, body.kraft .ttx { -webkit-text-stroke: var(--tw, 0) currentColor; }
+/* A little more ink on the fine hand keeps notes beside a drawing legible
+   when the projector is scaled down. Leave line breaks and headings alone. */
+body:is(.night, .paper, .reef) .canvas > .thing.text:not([data-font]) .main,
+body:is(.night, .paper, .reef) .canvas > .thing:not([data-font]) :is(.sub, figcaption) {
+  -webkit-text-stroke: .019em currentColor;
+}
 #stage::after { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 6; display: none; }
 .slide header .ttx { font-family: var(--title); font-size: 2.2em; line-height: 1.12; white-space: nowrap; display: none; }
 .slide header .tun { display: block; height: .9em; width: 0; overflow: visible; margin-top: -.15em; }

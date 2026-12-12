@@ -12,6 +12,21 @@ import scenes  # noqa: E402
 
 
 class MapTests(unittest.TestCase):
+    def test_date_line_keeps_both_coasts_and_distant_regional_crops(self):
+        # The same mainland outline reaches all three windows. It used to
+        # disappear, leaving only offshore islands on the regional maps.
+        for layer in ('hi', 'lo'):
+            for box in [(34, 50, 45, 56), (166, 63, 180, 72), (-180, 63, -165, 72)]:
+                with self.subTest(layer=layer, box=box):
+                    frame = scenes.Frame(box)
+                    self.assertIn('M', frame.path(layer, 'Russia', near=True))
+            for country in ('Russia', 'Fiji'):
+                for r in scenes.rings(layer, country):
+                    self.assertTrue(all(abs(p[0] - r[i-1][0]) <= 180 for i, p in enumerate(r)))
+        box = scenes.frame_for({'of': 'Russia'}).box
+        self.assertGreater(box[0], 0)
+        self.assertEqual(box[2], 180)
+
     def test_a_map_fits_what_the_page_reads(self):
         for op in (
             {"of": "world", "color": {"China": "coral", "India": "gold", "Brazil": "mint"}},

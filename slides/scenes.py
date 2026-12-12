@@ -90,7 +90,20 @@ def place(name):
 
 
 def rings(layer, name):
-    return [[(r[i] / 100.0, r[i + 1] / 100.0) for i in range(0, len(r), 2)] for r in atlas()[layer].get(name, [])]
+    out = []
+    for raw in atlas()[layer].get(name, []):
+        ring = [(raw[i] / 100.0, raw[i + 1] / 100.0) for i in range(0, len(raw), 2)]
+        # Unroll an outline across the date line, then cut it into two pieces.
+        # Even a European crop needs the western end of the same long ring.
+        if name != 'Antarctica' and any(abs(p[0] - ring[i - 1][0]) > 180 for i, p in enumerate(ring)):
+            east = [(x + 360 if x < 0 else x, y) for x, y in ring]
+            for side in (east, [(x - 360, y) for x, y in east]):
+                piece = clip(side, (-180, -90, 180, 90))
+                if len(set(piece)) >= 3:
+                    out.append(piece)
+        else:
+            out.append(ring)
+    return out
 
 
 def homeland(layer, name):
@@ -99,7 +112,11 @@ def homeland(layer, name):
     if len(rs) < 2: return rs
     def box(r): xs = [p[0] for p in r]; ys = [p[1] for p in r]; return (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2, max(xs) - min(xs), max(ys) - min(ys)
     m = max(map(box, rs), key=lambda b: b[2] * b[3])
-    return [r for r in rs if (lambda b: b[2] * b[3] > m[2] * m[3] * .12 or (abs(b[0] - m[0]) < m[2] / 2 + 16 and abs(b[1] - m[1]) < m[3] / 2 + 12))(box(r))]
+    def nearby(b):
+        dx = abs(b[0] - m[0])
+        return (b[2] * b[3] > m[2] * m[3] * .12 or
+                (min(dx, 360 - dx) < m[2] / 2 + 16 and abs(b[1] - m[1]) < m[3] / 2 + 12))
+    return [r for r in rs if nearby(box(r))]
 
 
 def centre(layer, name):
@@ -166,8 +183,6 @@ class Frame:
     def path(self, layer, name, tol=.9, near=False):
         d = []
         for r in (homeland if near else rings)(layer, name):
-            lons = [q[0] for q in r]
-            if max(lons) - min(lons) > 300 and abs(self.box[2] - self.box[0]) < 300: continue      # a ring that crosses the date line (Fiji, Russia's far east) would draw a line right across a regional map
             c = clip(r, self.box)
             if len(c) < 3: continue
             pts = thin([self.xy(*p) for p in c], tol)
