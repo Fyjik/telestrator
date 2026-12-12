@@ -10,7 +10,7 @@ the board and the record, and hands each to whoever needs it.
 
     python3 server.py [port]        (8830 unless given)
 """
-import base64, hashlib, json, os, random, re, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request
+import hashlib, json, os, random, re, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request
 import signal
 import socketserver
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -41,12 +41,13 @@ TOM_MAYBE = re.compile(r"\b((want|need) you to (draw|show|put|write|sketch|add)|
 TOM_META = re.compile(r"\b(are you (still )?(there|listening|awake|with us|following)|can you hear (us|me)|speed (it |things )?up|you're (too )?slow|next slide|previous slide|new slide|change (the )?slide|go back to (the )?(last|previous|first|other) (board|slide|one)|(write|put|draw) (that|this|it) (on|down|up)|on the board please)\b", re.I)
 AUTHOR_PULL = os.environ.get('SLIDES_AUTHOR_WAKE') != 'server'     # 9 Dec: the author decides when it comes back (turn.sh: now, wait N, words N, pause, until PHRASE); SLIDES_AUTHOR_WAKE=server brings back the server's wake rule     # an author is woken on about a sentence of new talk unless it asks otherwise ("words" or "listen" on a turn)
 AUTHOR_QUIET = ('still_moving', 'the_board_is_still_empty', 'room_to_grow', 'this_board_has_stood', 'the_heading_has_stood', 'yours_standing_longest', 'an_idea_for_this_board',
-                'a_thought_for_a_long_talk', 'many_loose_lines', 'this_drawing_is_crowded', 'the_talk_names_something_on_the_shelf', 'a_look_for_this_talk', 'full', 'one_colour', 'seeing_the_board')     # turns before a scribe hands over to the one standing by
+                'a_thought_for_a_long_talk', 'many_loose_lines', 'this_drawing_is_crowded', 'the_talk_names_something_on_the_shelf', 'a_look_for_this_talk', 'full', 'seeing_the_board')     # turns before a scribe hands over to the one standing by
 
 COLOURS = ['gold', 'coral', 'sky', 'mint', 'pink', 'violet', 'amber', 'white', 'red', 'blue', 'green', 'orange', 'teal', 'lime', 'grey']
 KINDS = ['text', 'point', 'big', 'formula', 'quote', 'sketch', 'art', 'model', 'chart', 'image', 'group', 'steps', 'cycle', 'timeline', 'cite', 'wait']
 LOOKS = ['night', 'chalk', 'blueprint', 'paper', 'whiteboard', 'neon', 'storybook', 'kraft', 'lecture', 'tablet', 'porcelain', 'cutout', 'transit', 'reef']
 NOTE = {'text': '', 'look': ''}   # a word from the speaker to the scribe, typed on the opening page; kept across talks until changed
+WRITING = ('text', 'point', 'big', 'quote', 'cite', 'steps', 'formula')     # kinds of thing that are read rather than looked at
 OPS = ['add', 'draw', 'edit', 'erase', 'move', 'tuck', 'swap', 'wipe', 'camera', 'mark', 'unmark', 'link', 'focus', 'lead', 'title', 'slide', 'show', 'ask', 'fill', 'clear', 'look', 'next', 'shed', 'view', 'labels', 'calm', 'fade']
 
 lock = threading.Condition()
@@ -257,7 +258,7 @@ def away(sl):
 
 NUDGES = ('still_moving', 'full', 'look_again', 'gone', 'yours_standing_longest', 'this_board_has_stood', 'the_heading_has_stood', 'this_drawing_is_crowded', 'many_loose_lines', 'the_talk_names_something_on_the_shelf',
           'the_room_is_quiet', 'the_view_moved', 'in_view', 'the_board_is_still_empty', 'the_artist_is_drawing', 'the_artist_is_composing', 'the_scribe_is_drawing', 'the_scribe_has_begun', 'room_to_grow', 'a_thought_for_a_long_talk', 'an_idea_for_this_board',
-          'a_look_for_this_talk', 'one_colour', 'references_new', 'the_speaker_typed_this_for_you', 'relay', 'no_talk_yet')
+          'a_look_for_this_talk', 'references_new', 'the_speaker_typed_this_for_you', 'relay', 'no_talk_yet')
 
 
 def next_door(sl):
@@ -528,6 +529,19 @@ def win_of(w):
         x, y, cw, ch = w['shows']
         w['coords'] = 'px, spots, "at" and an overlay\'s viewBox are all in the WHOLE page (%dx%d), not the crop: the crop shows page fractions x %.2f-%.2f, y %.2f-%.2f, so a point at u,v of what is shown is [%.2f+u*%.2f, %.2f+v*%.2f]' % (w['px'][0], w['px'][1], x, x + cw, y, y + ch, x, cw, y, ch)
     return w
+
+
+def no_room(notes):
+    """Several "A and B overlap" notes about one thing are one fact: that thing has no clear room on this board. Said once, with the ways out."""
+    pairs = [m.groups() for m in (re.match(r'(\S+) and (\S+) overlap:', z) for z in notes) if m]
+    count = {}
+    for x, y in pairs:
+        count[x] = count.get(x, 0) + 1; count[y] = count.get(y, 0) + 1
+    big = [i for i, n in sorted(count.items(), key=lambda c: -c[1]) if n >= 3][:1]
+    if not big:
+        return notes
+    rest = [z for z in notes if not any(big[0] in g for g in [m.groups() for m in [re.match(r'(\S+) and (\S+) overlap:', z)] if m])]
+    return ['%s has no clear room on this board and lies across %d other things. It could have a board of its own ({"op":"slide"}, and this one comes back with "show"), or room made for it first (wipe with "keep", tuck, shrink or erase what has served)' % (big[0], count[big[0]])] + rest
 
 
 def note_owner(z):
@@ -1067,6 +1081,8 @@ def tidy(op, by):
         return o, None
     if k == 'look':
         lk = S.setdefault('look', {})
+        if by != 'server':
+            S['look_chosen'] = True
         if o.get('toward') is not None and o.get('toward') not in LOOKS:
             return None, 'look: "toward" is one of %s' % ', '.join(LOOKS)
         if not o.get('name') and o.get('toward'):
@@ -1309,10 +1325,11 @@ def listing(who=None):
     sl = S['slides'][S['cur']]
     boxes, far, wins = S['page'].get('boxes') or {}, away(sl), S['page'].get('wins') or {}
     return {'board': sl['n'], 'of': len(S['slides']), 'title': sl['title'],
+            'look': (S.get('look') or {}).get('name') if S.get('look_chosen') or S.get('look_open') else 'none chosen yet: a plain neutral surface',
             'things': [dict(id=i, **{('parts' if k == 'shapes' else k): (parts_for(i, v, who, sl['things'][i]) if k == 'shapes' else v) for k, v in sl['things'][i].items() if v and k not in ('pt', 'kids', 'overlays', 'labmap', 'kids_was', 'labfree', 'pinned')}, **({'box': boxes[i]} if i in boxes else {}), **win_of(wins.get(i))) for i in sl['order'] if i in sl['things'] and i not in far],
             **({'view': view_note(sl)} if view_note(sl) else {}),
             'free_room': S['page'].get('free') or [],
-            'earlier_slides': [{'n': s['n'], 'title': s['title']} for s in S['slides'] if s is not sl][-8:]}
+            'earlier_slides': [dict({'n': s['n'], 'title': s['title']}, **({'stood_s': S['stood'][s['n']]} if s['n'] in S.get('stood', {}) else {})) for s in S['slides'] if s is not sl][-8:]}
 
 
 def recent_ink():
@@ -1342,6 +1359,11 @@ def recent_ink():
 def push(op, by):
     """Puts one operation into the feed the page reads."""
     if isinstance(op, dict) and op.get('op') in ('slide', 'show', 'wipe'):
+        was = S.get('board_since') or (S['t0'], 0)     # how long the board being left stood (all its visits together), a fact the author can weigh its own pace by
+        left = S.get('board_n', S['slides'][0]['n'])
+        stood = S.setdefault('stood', {})
+        stood[left] = stood.get(left, 0) + int(time.time() - max(was[0], S['t0']))
+        S['board_n'] = S['slides'][S['cur']]['n']
         S['board_since'] = (time.time(), S.get('heard_words', 0))
         S.pop('view_clock', None)
     # These are observations for the hand. No action waits on them.
@@ -2844,7 +2866,8 @@ def turn(b):
         if a['role'] == 'author':
             bs = S.get('board_since') or (S['t0'], 0)
             if bs[0] < S['t0']: bs = (S['t0'], 0)
-            out['this_board'] = {'up_s': int(time.time() - bs[0]), 'words_said_since': S['heard_words'] - bs[1], 'things': len(S['slides'][S['cur']]['things'])}     # facts for choosing when to turn to a fresh board
+            th_ = [x for x in S['slides'][S['cur']]['things'].values() if not x.get('tucked')]
+            out['this_board'] = {'up_s': int(time.time() - bs[0]), 'words_said_since': S['heard_words'] - bs[1], 'things': len(th_), 'writing': sum(1 for x in th_ if x.get('kind') in WRITING)}     # facts for choosing when to turn to a fresh board
         if a.get('streamed', 0) > a['seen']:     # words the stream (tools/words.sh) already delivered are not handed again
             a['seen'], a['given'] = min(a['streamed'], len(S['heard'])), ''
         new = S['heard'][a['seen']:]
@@ -3004,6 +3027,7 @@ def turn(b):
             out['the_heading_has_stood'] = hn + next_door(S['slides'][S['cur']])
         mine_n = list(dict.fromkeys(a.pop('pend_n', []) + [z for z in S['page'].get('notes') or [] if note_owner(z) in (name, '', 'server') or note_owner(z) not in S['agents']]))     # a note goes to the hand whose thing it is about, and waits for it
         if mine_n:
+            mine_n = no_room(mine_n)
             out['look_again'] = mine_n[:4]
             if out['look_again'] != a.get('told_look'):
                 a['told_look'] = out['look_again']
@@ -3011,7 +3035,7 @@ def turn(b):
         if a['role'] == 'author' and not a.get('propose'):     # a gentle word, once a board, when one board has come to hold a great deal: a fresh board is normal and often clearer
             slc = S['slides'][S['cur']]
             live = [i for i in slc['order'] if i != 'board' and i in slc['things'] and not slc['things'][i].get('tucked')]
-            words_n = sum(1 for i in live if slc['things'][i].get('kind') in ('text', 'point', 'big', 'quote', 'cite', 'steps', 'formula'))
+            words_n = sum(1 for i in live if slc['things'][i].get('kind') in WRITING)
             if (len(live) >= 12 or words_n >= 8) and a.get('crowd_told') != (S['sid'], slc['n']):
                 a['crowd_told'] = (S['sid'], slc['n'])
                 out['crowded'] = 'board %d now holds %d things (%d of them writing). Clearing it for the next idea is normal and often clearer: {"op":"slide"} (or "wipe" keeping the picture), and this board can come back later ({"op":"show"}, or "lead" on a part) or lend a part to the next' % (slc['n'], len(live), words_n)

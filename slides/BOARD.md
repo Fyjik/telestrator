@@ -32,6 +32,19 @@ A good explainer film has a vocabulary, and the board has a ready way to make ea
 | **The real thing** | `tools/picture.sh` (Wikipedia, or all of Wikimedia Commons) with `"enter":"develop"`; an `art` laid `on` the photograph to trace or label it; a `map` of the real place |
 | **Data, exactly** | `chart` with real figures and a `cite`; a `plot` of a function; an `ecg` |
 
+And the forms of thinking on paper, which are as much the board's as the film's:
+
+| The form | One way to make it here |
+|---|---|
+| **A point and its sub-point** | a smaller line `"at":"under ID"` (`"size": 0.7`, a quieter colour); a `group` with a title and children |
+| **A note in the margin**, a post-it, a scrap | any writing with `"card"`: `sticky`, `index`, `torn`, `tape`; `"tilt"`; `"life"` if it is only for the moment (`tools/quick.sh NAME note "..."` does it in one) |
+| **A chain of reasoning** | `steps`, or things joined with `link` (an arrow with a word on it); a `cycle` when it closes on itself |
+| **A fork, a tree, a table** | drawn in a `sketch` or an `art`, the words set in its cells or at its branches |
+| **A worked sum** | `formula` lines one under another, the step that matters marked; a `big` for the answer |
+| **A correction** | `mark` with `strike` and the right word beside it; `edit` with `"keep_old": true` |
+| **Gathering, weighing, contrasting** | a `bracket` round several lines; two columns of your own placing; a balance or a tug-of-war drawn as art |
+| **A second voice** | a balloon in a `sketch`; a `quote` with `by`; a slip in another hand (`"font"`) |
+
 ## Where things go
 
 The board is **160 wide and 90 tall**; x runs to the right, y **downward**; `[0,0]` is the top left corner. Every thing you add may say where it goes with `"at"`:
@@ -50,9 +63,15 @@ The board is **160 wide and 90 tall**; x runs to the right, y **downward**; `[0,
 - `free_room`: the parts of the board that are still empty (`["top right","bottom"]`).
 - `look_again`: what the board moved for you (`"t3 was lying across sun and has been moved clear"`: check it still sits by what it belongs to), and what it could not settle and still looks wrong from the back of the room (`"t3 and sun overlap"`, when there is no room left). Fix that as a person at a board would: tuck something away, shrink one, wipe.
 - `gone`: things of yours that are no longer there (rubbed out by the page, or with two hands by the other, or a photograph could not be found).
-- in `board` (your first turn, and whenever you ask), each thing's `box`: `[x, y, width, height]`.
+- in `board` (your first turn, and whenever you ask), each thing's `box`: `[x, y, width, height]`; `look`, the look the room is seeing (or that none has been chosen yet); and `earlier_slides`, each past board's number, title and `stood_s`, how long it stood.
+- `this_board`: `up_s` (how long this board has stood), `words_said_since`, `things` and `writing` (how many things it holds, and how many of them are writing). Facts to judge your own pace by.
+- `new` (settled words since your last turn; `ended` finishes the sentence you had as `unfinished`), `unfinished` (the half-heard sentence: the live edge), `said_before` on your first turn.
+- `addressed_to_you`, `perhaps_to_you` (speech to the board: see "Tom talks back"), `the_speaker_typed_this_for_you` (take it seriously), `the_speaker_chose_a_look_to_start_in` (their taste or their room; the board is already in it, yours to bend, or to leave when the talk plainly wants another).
+- `the_talk_moved_on` (after a `check`), `held` (what waits off the board), `proposals` (rare: options other hands have prepared off the board, to reveal, adapt or let go), `warnings`, `used`, `view` and `in_view`, `references`.
+- `crowded`, once a board, when it has come to hold a great deal.
+- `quiet_s`, `the_room_is_quiet`, and `stop` with its `why`. `private_session` means the speaker asked that nothing of this talk be kept on the computer: the server writes no record, and you keep no notes or files of it either.
 - `what_a_viewer_sees`: one line, when it has changed: the main picture's real size on the board, how many labels it has and how small the smallest is, and whether anything overlaps (`"a-ra (the main picture) stands 46 of 160 wide and 40 of 90 high, 21 labels, the smallest 1.6% of the board high (too small for the back row); 2 overlaps between things"`).
-- `a_picture_of_the_board` (artist or author): the path of a picture of the board as the room sees it, taken in the background at most once a minute when it has changed. Read it if you want to look; `tools/see.sh NAME` takes one now (about 2 s).
+- `a_picture_of_the_board` (artist or author): the path of a picture of the board as the room sees it, taken in the background at most once a minute when it has changed. Read it if you want to look; `tools/see.sh NAME` takes one now (well under a second).
 
 **The plan.** `{"op":"plan","text":"..."}` is never drawn. The board keeps the latest one and puts it at the top of every reply to every hand as `the_plan` (`text`, `by`: you or the other hand, `age_s`) until someone sends another.
 
@@ -131,7 +150,7 @@ This makes it a board, not a slide.
 {"op":"slide","title":"..."}                                a fresh board; the old one slides away and is kept. A picture the other hand put up in the last seconds, and the room it is holding, come along to the new board, and it is told.   {"op":"show","slide":2} brings an old board back to draw on
 {"op":"title","text":"what money is for"}                   a heading in the pen's joined-up script, top left. Many boards want none
 {"op":"mark","on":["board.k1","board.k2","t3"],"how":"box"}   one ring or box round several things or strokes together
-{"op":"mark","on":"t1","how":"ring","color":"pink"}         how: ring | underline | double | box | bracket | star | check | cross | arrow | highlight | strike. Each is drawn on by hand, stroke after stroke; a highlight sizes itself to what it covers (a broad sweep over a picture, a narrow pass over a word), and `size` (0.5 to 3) overrides.  "on": a thing, or a named part of a drawing; with "at": [x, y] (fractions of a picture or drawing) a place in it
+{"op":"mark","on":"t1","how":"ring","color":"pink"}         how: ring | underline | double | box | bracket | star | check | cross | arrow | highlight | scribble | strike | laser | spotlight. Each is drawn on by hand, stroke after stroke; a highlight sizes itself to what it covers (a broad sweep over a picture, a narrow pass over a word), and `size` (0.5 to 3) overrides.  "on": a thing, or a named part of a drawing; with "at": [x, y] (fractions of a picture or drawing) a place in it
                                                             (a ring goes round the part's strokes, not its label; "words": true takes the label in). A mark is a gesture timed to the word: it fades after
                                                             about ten seconds ("secs"), and a new mark on the same thing takes over from it; "stay": true keeps it ("we are here"). Strike, check and cross stay.
 {"op":"unmark","on":"t1"}
@@ -151,7 +170,7 @@ This makes it a board, not a slide.
                                                             reach across regions ({"op":"link",...,"follow":true} takes the view along the arrow). A view move is never refused: the other hand's
                                                             writing of the last few seconds comes along to the same place on the screen, its older work stays where it was, and it is told. Pulled back, writing is drawn smaller in proportion
                                                             (four regions: half size), so "all" is for seeing the shape of the whole, not for reading it. Replies say where the view is ("view")
-{"op":"look","name":"chalk"}                                the whole manner of the board: night | chalk | blueprint | paper | whiteboard | neon | storybook | kraft | lecture | tablet.
+{"op":"look","name":"chalk"}                                the whole manner of the board: night | chalk | blueprint | paper | whiteboard | neon | storybook | kraft | lecture | tablet | porcelain | cutout | transit | reef.
                                                             Each is a surface, a pen, a lettering, a box of colours and an attitude; LOOKS.md describes them and how to bend and mix them
                                                             ("surface":"#16181c", "ink", "font", "title_font"). Everything already drawn changes with it, in a slow dissolve
                                                             ("over": seconds; 0 is a cut).
@@ -310,7 +329,7 @@ On the model: `"spin"` seconds for a whole turn (16; `0` holds it still), `"rock
 
 His words: "it also should be able to draw on existing resources. So like if somebody could have their slide deck, they'd give it to it in some way, or it could be made available in some folders ... here are some slide decks which have some relevant thing, maybe some relevant images, maybe some relevant diagrams, and or a paper or whatever, and that way ... if it deems relevant, it could pull something from them, like, oh, we need to pull this case slide, I'm going to pull this one, and oh, this one for me needs to be like very similar to how it was in the slide deck, or it could be refactored in a different way ... or I can just take this image and use it in my style".
 
-If the first reply has `references`, the speaker left material for this talk: decks, papers, pictures, notes. Each page comes with what it says, how it `looks` (`words`, `words and a picture`, `mostly a picture`: a rough guess from the page, not a reading of it) and its picture on disk (the deck's `page_images` folder and the page's `img`), which you can Read to see it before deciding anything. The list comes once; `{"op":"refs"}` in a turn (or `turn.sh NAME ROLE refs`) brings it again, and `"deck"` on that op brings one deck. Material put in while the talk runs arrives once as `references_new`. A file that could not be turned into pages (a Keynote or PowerPoint file with no converter on the Mac) is listed with `unread` and whatever words could be read from it.
+If the first reply has `references`, the speaker left material for this talk: decks, papers, pictures, notes; its `contact_sheet` is one picture of every page, worth a Read before a page's own image. Each page comes with what it says, how it `looks` (`words`, `words and a picture`, `mostly a picture`: a rough guess from the page, not a reading of it) and its picture on disk (the deck's `page_images` folder and the page's `img`), which you can Read to see it before deciding anything. The list comes once; `{"op":"refs"}` in a turn (or `turn.sh NAME ROLE refs`) brings it again, and `"deck"` on that op brings one deck. Material put in while the talk runs arrives once as `references_new`. A file that could not be turned into pages (a Keynote or PowerPoint file with no converter on the Mac) is listed with `unread` and whatever words could be read from it.
 
 Three ways to use a page, all yours to choose or not:
 

@@ -25,6 +25,7 @@ from picture_search import PictureSearch
 from tom_address import ADDRESS, CORRECTION
 
 AUTHOR = {"name": "Tom", "role": "author", "bridge": True}
+ONCE = ("crowded",)  # server notes given a single time, which a silent poll must not swallow
 
 # Interrupt for direct addresses and clear requests for visual changes.
 # The server still delivers softer cues to the author on its next normal pull.
@@ -669,6 +670,7 @@ class Tom:
         retry = missed_address = None
         failures = 0
         delayed_refs = None
+        once = {}
         while not self.stopped.is_set():
             try:
                 again = due.pop("force", False)
@@ -702,6 +704,7 @@ class Tom:
                     self.pages.clear()
                     self.issues = []
                     retry = missed_address = inspect = delayed_refs = None
+                    once = {}
                     again = timed = False
                     quiet = failures = 0
                     self._record("reset", sid=self.sid)
@@ -739,12 +742,16 @@ class Tom:
                         or data.get("references")
                         or delayed_refs
                     )
+                    # A note the server gives once (this board is filling up) is kept for the next turn the model sees.
+                    once.update({k: data[k] for k in ONCE if k in data})
                     continue
                 if delayed_refs is not None and not (
                     data.get("references_new") or data.get("references")
                 ):
                     data["references"] = delayed_refs
                 delayed_refs = None
+                while once:
+                    data.setdefault(*once.popitem())
                 quiet = 0 if new else quiet + 1
                 address = data.get("addressed_to_you")
                 if retry is not None:
