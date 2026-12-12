@@ -358,9 +358,16 @@
       else if (how === 'flourish') stroke(g, smooth([[W * .08, 4], [W * .3, 2.6], [W * .55, 4.6], [W * .8, 2.8], [W + 2, 3.4], [W + 4.6, 1.6], [W + 3.2, .6], [W + 1.8, 2.4], [W + 4, 5.4]]), uc, .42, {});
     }); }
   }
-  /* borrowed manners: any thing may be lettered in another face ("font"), sit on a slip of paper ("card": sticky | index | torn | tape; veil: no card, only a soft wash of the board under the words, so a line over a drawing stays legible), or lean ("tilt" in degrees) */
+  /* borrowed manners: any thing may be lettered in another face ("font"), sit on a slip of paper ("card": sticky | index | torn | tape, and small paper goods: tag | ticket | label | badge | stamp; veil: no card, only a soft wash of the board under the words, so a line over a drawing stays legible), or lean ("tilt" in degrees) */
   function dress(th, o) { if (o.font && FONTS[o.font]) { th.el.style.setProperty('--hand', FONTS[o.font]); th.el.style.setProperty('--loud', FONTS[o.font]); th.el.dataset.font = o.font; }
-    if (o.card !== undefined) { for (const k of ['sticky', 'index', 'torn', 'tape', 'veil']) th.el.classList.toggle('card-' + k, o.card === k); th.el.classList.toggle('card', ['sticky', 'index', 'torn', 'tape'].includes(o.card)); if (o.card_color || o.color) th.el.style.setProperty('--cardc', PAL.kraft[o.card_color || o.color] || '#ffe27a'); }
+    if (o.card !== undefined) {
+      const paper = ['sticky', 'index', 'torn', 'tape', 'tag', 'ticket', 'label', 'badge'];
+      for (const k of [...paper, 'veil', 'stamp']) th.el.classList.toggle('card-' + k, o.card === k);
+      th.el.classList.toggle('card', paper.includes(o.card));
+      // A stamp is ink on the board. Use its changing palette, even if the speaker switches looks.
+      if (o.card === 'stamp') th.el.style.setProperty('--c', col(o.card_color || o.color || 'red'));
+      else if (o.card_color || o.color) th.el.style.setProperty('--cardc', PAL.kraft[o.card_color || o.color] || '#ffe27a');
+    }
     if (typeof o.tilt === 'number') th.el.style.setProperty('--tilt', clamp(o.tilt, -20, 20) + 'deg'); }
   const nextColor = s => CYCLE[(++s.colorAt) % CYCLE.length];
 
@@ -1312,7 +1319,7 @@
       switch (op.op) {
         case 'slide': slideNew(op); break;
         case 'title': s.tTok = (s.tTok | 0) + 1; if (s.head) { s.head.style.transition = 'none'; s.head.style.transform = ''; s.head.style.opacity = ''; } titleSet(s, op.text, op.color); if (s.free && s.title) { const go = () => makeWay(s); if (quick) go(); else setTimeout(go, 80); } break;
-        case 'add': if (['stamp', 'fade', 'develop', 'grow'].includes(op.enter) && !quick && s) { /* not everything is written out: a thing can be set down whole, like a stamp or a card, or come up softly */ const had = new Set(Object.keys(s.things)); quick = true; try { add(op); } finally { quick = false; } for (const k in s.things) if (!had.has(k) && s.things[k].el) s.things[k].el.classList.add('enter-' + op.enter); } else add(op); break;
+        case 'add': if (['stamp', 'fade', 'develop', 'grow', 'stick'].includes(op.enter) && !quick && s) { /* not everything is written out: a thing can be set down whole, like a stamp or a card, or come up softly */ const had = new Set(Object.keys(s.things)); quick = true; try { add(op); } finally { quick = false; } for (const k in s.things) if (!had.has(k) && s.things[k].el) s.things[k].el.classList.add('enter-' + op.enter); } else add(op); break;
         case 'ask': add(Object.assign({}, op, { kind: 'wait' })); break;
         case 'edit': if (!s.things[op.id] && find(s, op.id)) partEdit(s, op); else edit(op); break;
         case 'hold': hold(s, op); break;
