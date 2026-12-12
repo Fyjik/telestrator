@@ -495,7 +495,7 @@ body.paper #go { color: #b07d0a; }
 #checkPrivacy { margin-bottom: 0; }
 #micTools { margin: 15px 0; }
 #inputRow { display: flex; align-items: center; gap: 8px; }
-#micTools select, #micTools button, #checkDone, #capt, #finish, #privBtn, #panelClose { min-width: 0; padding: 8px 10px; border: 1px solid #ffffff30; font: inherit; color: inherit; cursor: pointer; border-radius: 8px; background: #282d38; }
+#micTools select, #micTools button, #checkDone, #capt, #finish, #deckLink, #privBtn, #panelClose { min-width: 0; padding: 8px 10px; border: 1px solid #ffffff30; font: inherit; color: inherit; cursor: pointer; border-radius: 8px; background: #282d38; }
 #micTools select { flex: 1; text-overflow: ellipsis; color-scheme: dark; }
 #micTools button, #checkDone { background: #ffdc91; color: #181c23; font-weight: 550; white-space: nowrap; }
 #checkDone { width: 100%; margin-top: 18px; }
@@ -601,6 +601,13 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
 @keyframes fiTurn { 0%,17% { transform:scaleX(1); opacity:0 } 27%,64% { opacity:1 } 74%,100% { transform:scaleX(-1); opacity:0 } }
 @keyframes fiRule { 0%,100% { transform:scaleX(.72); opacity:.66 } 50% { transform:scaleX(1); opacity:1 } }
 @keyframes fiLight { 0% { stroke-dashoffset:.17 } 75%,100% { stroke-dashoffset:-.99 } }
+#deckStatus, #deckLink { margin-top:8px }
+#deckLink:not([hidden]) { display:inline-block; text-decoration:none }
+@media print {
+  body.clean:is(.paper,.chalk,.kraft,.storybook,.lecture) #stage::after { display:none }
+  body.clean #stage .txt, body.clean #stage .txt * { -webkit-text-stroke:0 !important; text-shadow:none }
+  body.clean #stage * { transition:none !important }
+}
 </style>
 </head>
 <body>
@@ -842,6 +849,8 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     <div id="rows"></div><div id="phelp"></div>
     <button id="capt" aria-pressed="false">Show words</button>
     <button id="finish" style="margin-top:12px">End presentation</button>
+    <div id="deckStatus" role="status" hidden></div>
+    <a id="deckLink" hidden>Download PDF</a>
     <button id="privBtn" style="margin-top:8px" hidden>Private session: off</button>
   </div>
   <div id="bar"><a data-a="listen">pause listening</a><a data-a="type">type a line</a><a data-a="look">change the look</a><a data-a="status">status</a><a data-a="project">open projector</a><a data-a="full">full screen</a></div>
@@ -946,6 +955,22 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     const ln = BOARD.state.lean; if (ln) { const a = lookVars(name), b = lookVars(ln.toward); LVARS.forEach((v, i) => { if (HEX.test(a[i]) && HEX.test(b[i])) st.setProperty(v, BOARD.lean(a[i], b[i], ln.mix, ln.hold)); }); }
     if (HEX.test(o.surface || '')) { st.setProperty('--bg', o.surface); st.setProperty('--bg2', shade(o.surface, 1.25)); } if (HEX.test(o.ink || '')) st.setProperty('--ink', o.ink); if (o.font && BOARD.FONTS[o.font]) st.setProperty('--hand', BOARD.FONTS[o.font]); if (o.title_font && BOARD.FONTS[o.title_font]) { st.setProperty('--title', BOARD.FONTS[o.title_font]); st.setProperty('--loud', BOARD.FONTS[o.title_font]); } };
   BOARD.state.onLook = (name, o) => { if (!L.pinned && BOARD.LOOKS.includes(name)) lookSet(name, false, o); };
+
+  // A handout reuses the projector and its catch-up path, without joining the talk.
+  if (SEE && L.clean && Q.has('sheet') && parent !== window) {
+    const sheet = parent.sheets[Number(Q.get('sheet'))];
+    document.documentElement.style.webkitPrintColorAdjust = 'exact';
+    Promise.allSettled(Array.from(document.fonts, face => face.load())).then(() => {
+      BOARD.reset();
+      BOARD.quickly(() => {
+        for (const f of sheet.events) BOARD.apply(f.op, f.by);
+      });
+      const head = document.querySelector('.slide.cur header');
+      if (head) head.dataset.n = sheet.number;
+      BOARD.fit();
+    });
+    return;
+  }
 
   function lookLabel() { $('paper').textContent = L.pinned ? 'look: ' + BOARD.look() : L.chose ? 'starting look · ' + L.chose : 'starting look'; }
   // ---- the opening page: the name written by the pen, the word start with a ring thrown round it
@@ -1214,6 +1239,9 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     if (!visible) return; const now = performance.now(), st = L.st, ago = t => Math.max(0, Math.round((now - t) / 1000)) + ' s ago';
     const engine = L.how === 'live' ? (window.STT?.name() || 'Starting') : L.how === 'record' ? 'Recorded segments' : 'Browser recognition';
     const state = L.how === 'live' && window.STT?.stats()?.state;
+    if (st.private) delete $('deckLink').dataset.talk;
+    $('deckStatus').hidden = !L.ended || st.private || !$('deckStatus').textContent;
+    $('deckLink').hidden = !L.ended || st.private || $('deckLink').dataset.talk !== L.sid;
     $('finish').textContent = L.ended ? 'Resume presentation' : 'End presentation';
     const rows = [
       ['Display', life?.status() || 'Preview'],

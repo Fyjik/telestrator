@@ -271,6 +271,22 @@ function presentationLife({L, $, resume, stopMic, refresh}) {
         finish(true);
         /* A private session ends here: the server takes away what the talk put on disk. */
         if (L.st && L.st.private) boardJSON('private', {method:'POST', body:JSON.stringify({end:true})}).catch(() => {});
+        else if (L.st?.handout && !L.clean && ['localhost','127.0.0.1','[::1]'].includes(location.hostname)) {
+          const note = $('deckStatus'), link = $('deckLink');
+          delete link.dataset.talk;
+          link.hidden = true;
+          note.hidden = false;
+          note.textContent = 'Saving PDF…';
+          boardJSON('deck', {method:'POST', body:JSON.stringify({talk:L.sid}), keepalive:true}, 55000).then(({saved}) => {
+            if (saved && saved === L.sid) {
+              link.href = 'deck.pdf?talk=' + encodeURIComponent(saved);
+              link.download = 'Telestrator-' + saved + '.pdf';
+              link.dataset.talk = saved;
+              link.hidden = !L.ended || L.st.private;
+              note.textContent = '';
+            } else note.textContent = 'No PDF saved. A handout needs a board and Chrome or Edge.';
+          }).catch(() => { note.textContent = 'Could not confirm the PDF was saved.'; });
+        }
       }
       $('finish').blur();
     };

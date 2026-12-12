@@ -13,16 +13,19 @@ the board and the record, and hands each to whoever needs it.
 import hashlib, json, os, random, re, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request
 import signal
 import socketserver
+from concurrent.futures import ThreadPoolExecutor
+import tempfile
 from copy import deepcopy
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 if __package__:
     from .tom_address import ADDRESS, CORRECTION
-    from . import scenes
+    from . import scenes, deck as handout
 else:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from tom_address import ADDRESS, CORRECTION
     import scenes
+    import deck as handout
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 TELE = os.path.dirname(ROOT)
@@ -112,10 +115,14 @@ def private_set(on):
     if on == PRIVATE['on']:
         return 0
     if on:
+        job = S.pop('handout', None)
+        if job:
+            job['cancelled'] = True
         PRIVATE.update(on=True, since=time.time())
         private_mark()
         return private_sweep('turned on')
     n = private_sweep()
+    S['public_from'] = len(S.get('feed', ()))
     PRIVATE['on'] = False
     print('private session turned off: a record of the talk is kept from here on', flush=True)
     try:
@@ -2021,7 +2028,7 @@ def status(pid=''):
     now = time.time()
     roles = [a['role'] for a in S['agents'].values() if now - a.get('last', 0) < 400]
     return {'hear': HEAR['want'], 'scribe': bool(S['scribe']), 'artist': 'aide' in roles, 'author': 'author' in roles, 'ear': 'here' if EAR['pid'] and EAR['pid'] == pid else ('other' if ear_live() else ''),
-            'heard_s_ago': round(now - max(EAR['said'], EAR.get('at') or 0), 1) if EAR['said'] else None, 'hand': hand_state(now), 'tom_n': (S.get('addr') or {}).get('n', 0) if (S.get('addr') or {}).get('sure') else 0, 'screens': sum(1 for v in PAGES.values() if now - v['seen'] < 30), 'words': S['heard_words'], 'eye': bool(EYE['pid'] and EYE['pid'] == pid), 'private': PRIVATE['on']}
+            'heard_s_ago': round(now - max(EAR['said'], EAR.get('at') or 0), 1) if EAR['said'] else None, 'hand': hand_state(now), 'tom_n': (S.get('addr') or {}).get('n', 0) if (S.get('addr') or {}).get('sure') else 0, 'screens': sum(1 for v in PAGES.values() if now - v['seen'] < 30), 'words': S['heard_words'], 'eye': bool(EYE['pid'] and EYE['pid'] == pid), 'private': PRIVATE['on'], 'handout': os.environ.get('SLIDES_DECK') != '0'}
 
 
 def said(text, final, pid='', claim=False, typed=False, how='', speaker=''):
@@ -3276,6 +3283,43 @@ DISPLAY = (PresentationPower() if LOCAL_ONLY and sys.platform == 'darwin'
            and os.environ.get('SLIDES_PRESENTING') == '1' else None)
 
 
+printing = ThreadPoolExecutor(max_workers=1, thread_name_prefix='handout')
+
+
+def print_deck(job, sid, feed):
+    try:
+        os.makedirs(SESS, exist_ok=True)
+        path = os.path.join(SESS, sid + '.pdf')
+        with tempfile.TemporaryDirectory(dir=SESS) as folder:
+            tmp = os.path.join(folder, 'boards.pdf')
+            if not handout.render(feed, tmp, H):
+                return None
+            with lock:
+                if job.get('cancelled'):
+                    return None
+                os.replace(tmp, path)
+                if S.get('sid') == sid:
+                    made(path)
+                return path
+    except Exception as exc:
+        print('Could not save the boards as a PDF:', exc, flush=True)
+        return None
+
+
+def save_deck():
+    """Take a snapshot under the normal board lock. Print once, outside it."""
+    with lock:
+        if PRIVATE['on'] or os.environ.get('SLIDES_DECK') == '0' or not S.get('feed'):
+            return None
+        job = S.setdefault('handout', {})
+        if job.get('seq') != S['seq']:
+            feed = S['feed'][S.get('public_from', 0):]
+            if not feed:
+                return None
+            job.update(seq=S['seq'], task=printing.submit(print_deck, job, S['sid'], feed))
+        return job['task']
+
+
 class H(BaseHTTPRequestHandler):
     protocol_version = 'HTTP/1.1'
 
@@ -3388,6 +3432,16 @@ class H(BaseHTTPRequestHandler):
                 except ValueError: secs = 15
                 wav = heard_wav(secs)
                 return self.send(200, wav, 'audio/wav') if wav else self.send(200, {'none': True})
+            if p == '/deck.pdf':
+                if not self.local():
+                    return self.send(403, {'error': 'only on the presenting computer'})
+                with lock:
+                    path = os.path.join(SESS, S['sid'] + '.pdf')
+                    if PRIVATE['on'] or path not in MADE or q.get('talk') != [S['sid']]:
+                        return self.send(404, {'error': 'No saved handout for this talk.'})
+                    with open(path, 'rb') as file:
+                        pdf = file.read()
+                return self.send(200, pdf, 'application/pdf')
             if p == '/status':
                 with lock:
                     return self.send(200, status(clip((q.get('pid') or [''])[0], 16)))
@@ -3432,6 +3486,7 @@ class H(BaseHTTPRequestHandler):
                     return self.send(403, {'error': 'only on the Mac'})
                 with lock:
                     S['stop'] = True
+                    save_deck()
                     lock.notify_all()
                 return self.send(200, {'ok': True})
             return self.send(404, {'error': 'not found'})
@@ -3585,8 +3640,18 @@ class H(BaseHTTPRequestHandler):
                         except OSError:
                             pass
                     return self.send(200, {'private': PRIVATE['on'], 'removed': n})
+            if p == '/deck':
+                if not self.local():
+                    return self.send(403, {'error': 'only on the presenting computer'})
+                with lock:
+                    sid = S['sid']
+                    if b.get('talk') and b['talk'] != sid:
+                        return self.send(409, {'error': 'The talk changed.'})
+                    task = save_deck()
+                return self.send(200, {'saved': sid if task and task.result() else None})
             if p == '/new':
                 with lock:
+                    save_deck()
                     fresh(keep_agents=True)
                     lock.notify_all()
                 threading.Thread(target=scan_refs, daemon=True).start()
@@ -3673,6 +3738,9 @@ if __name__ == '__main__':
     except KeyboardInterrupt:
         pass
     finally:
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+        save_deck()
+        printing.shutdown(wait=True)
         if PRIVATE['on']:
             private_sweep('the server stopped')
             try:

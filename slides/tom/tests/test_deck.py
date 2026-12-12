@@ -1,0 +1,90 @@
+"""End-of-talk handouts. No browser or screenshot service needed for these tests."""
+import os
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+with (patch.object(sys, 'path', [str(Path(__file__).resolve().parents[2]), *sys.path]),
+      patch.object(sys, 'argv', ['server.py'])):
+    import server as stage
+
+deck = stage.handout
+
+
+def feed(*ops):
+    return [dict(op=op, by='Tom', t=i) for i, op in enumerate(ops)]
+
+
+class PageSelection(unittest.TestCase):
+    def test_revisit_updates_the_original_and_keeps_single_drawings(self):
+        pages = deck.pages(feed(
+            dict(op='look', name='paper'), dict(op='add', kind='art', id='plant'),
+            dict(op='slide'), dict(op='add', kind='text', id='words'),
+            dict(op='show', slide=1), dict(op='draw', id='plant'),
+            dict(op='mark', how='spot'), dict(op='fade', **{'for': 6}),
+            dict(op='add', life=3), dict(op='slide')))
+        self.assertEqual([p['number'] for p in pages], [1, 2])
+        self.assertEqual([[e['op']['op'] for e in p['events']] for p in pages],
+                         [['look', 'add', 'draw'], ['look', 'slide', 'add']])
+
+    def test_wipe_keeps_finished_ink_and_skips_an_empty_last_page(self):
+        pages = deck.pages(feed(dict(op='add', id='a'), dict(op='wipe'),
+                                dict(op='add', id='b'), dict(op='erase', id='b'), dict(op='clear')))
+        self.assertEqual([p['events'][-1]['op']['id'] for p in pages], ['a', 'b'])
+        self.assertFalse(deck.pages(feed(dict(op='look'), dict(op='ask'), dict(op='mark'))))
+
+    def test_long_talk_keeps_beginning_and_end(self):
+        pages = deck.pages(feed(*(dict(op='slide', title=str(i)) for i in range(80))))
+        self.assertEqual(len(pages), deck.MOST)
+        self.assertEqual([pages[i]['events'][0]['op']['title'] for i in (0, -1)], ['0', '79'])
+
+
+class Saving(unittest.TestCase):
+    def setUp(self):
+        self.folder = self.enterContext(tempfile.TemporaryDirectory())
+        self.state = dict(sid='test', seq=1, feed=feed(dict(op='add', id='first')))
+        self.enterContext(patch.multiple(stage, S=self.state, PRIVATE=dict(on=False, since=0),
+                                         MADE=set(), SESS=self.folder, TIMELINE=None,
+                                         PRIVATE_MARK=os.path.join(self.folder, '.private')))
+        self.enterContext(patch.dict(os.environ, SLIDES_DECK='1'))
+        self.render = self.enterContext(patch.object(deck, 'render', side_effect=self.write))
+
+    @staticmethod
+    def write(events, tmp, handler):
+        return Path(tmp).write_bytes(b'%PDF-test')
+
+    def test_end_resume_and_shutdown(self):
+        first = stage.save_deck()
+        path = Path(first.result(timeout=4))
+        self.assertTrue(path.is_file())
+        self.assertIs(stage.save_deck(), first)
+        self.state['seq'] += 1
+        self.assertEqual(stage.save_deck().result(timeout=4), str(path))
+        self.assertEqual(self.render.call_count, 2)
+        stage.private_set(True)
+        self.assertFalse(path.exists())
+        self.assertIsNone(stage.save_deck())
+        self.state['feed'] += feed(dict(op='add', id='private'))
+        stage.private_set(False)
+        self.assertIsNone(stage.save_deck())
+        self.state['feed'] += feed(dict(op='add', id='after'))
+        self.state['seq'] += 2
+        stage.save_deck().result(timeout=4)
+        self.assertEqual([f['op']['id'] for f in self.render.call_args.args[0]], ['after'])
+
+    def test_switch_during_print_cancels_even_if_a_new_talk_starts(self):
+        def switch(*args):
+            stage.private_set(True)
+            stage.private_set(False)
+            self.state['sid'] = 'next'
+            return self.write(*args)
+        self.render.side_effect = switch
+        self.assertIsNone(stage.save_deck().result(timeout=4))
+        self.assertFalse(list(Path(self.folder).glob('*.pdf')))
+
+    def test_disabled(self):
+        with patch.dict(os.environ, SLIDES_DECK='0'):
+            self.assertIsNone(stage.save_deck())
+        self.render.assert_not_called()

@@ -294,6 +294,11 @@ def stop(a):
         urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:%d/private' % port, data=b'{"end": true, "leaving": true}'), timeout=5).read()     # a private session tidies up now, however the process ends
     except Exception:
         pass
+    if WIN:  # taskkill has no graceful shutdown on which to finish the PDF
+        try:
+            urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:%d/deck' % port, data=b'{}'), timeout=50).read()
+        except OSError:
+            pass
     time.sleep(1)
     pid = info.get('pid')
     if pid:

@@ -862,11 +862,13 @@ class Tom:
         if self.server and self.server.poll() is None:
             try:
                 self.request("stop", timeout=0.6)
+                if sys.platform == "win32":  # terminate() won't run server cleanup
+                    self.request("deck", {}, timeout=50)
             except Exception:
                 pass
             self.server.terminate()
             try:
-                self.server.wait(timeout=2)
+                self.server.wait(timeout=50)  # give the final PDF time to finish
             except subprocess.TimeoutExpired:
                 self.server.kill()
                 self.server.wait()
