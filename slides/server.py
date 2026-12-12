@@ -3739,6 +3739,7 @@ if __name__ == '__main__':
         pass
     finally:
         signal.signal(signal.SIGTERM, signal.SIG_IGN)
+        srv.server_close()  # free the presentation port before the last PDF finishes
         save_deck()
         printing.shutdown(wait=True)
         if PRIVATE['on']:
