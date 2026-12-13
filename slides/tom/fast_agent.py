@@ -302,7 +302,10 @@ def _images(paths):
 
 
 class _Session:
-    def __init__(self):
+    def __init__(self, *, policy=_POLICY, tools=(), on_tool=None, tier=None, effort=EFFORT):
+        # Slides exposes no dynamic tools. The AR watcher supplies its own set.
+        self.policy, self.tools, self.on_tool = policy, tools, on_tool
+        self.requested_tier, self.effort = tier, effort
         self.lock = threading.Lock()
         self.users = 0
         self.last = time.monotonic()
@@ -322,7 +325,7 @@ class _Session:
             raise AgentError("Drawing session cancelled.")
         print(json.dumps(obj, separators=(",", ":")), file=self.proc.stdin, flush=True)
 
-    def _event(self):
+    def _event(self, turn_id=None):
         while True:
             if self.cancelled:
                 raise AgentError("Drawing session cancelled.")
@@ -372,6 +375,23 @@ class _Session:
                     with _lock:
                         self.pending = None
                     pending.reply.set_result(accepted)
+                continue
+            if (event and event.get("method") == "item/tool/call" and "id" in event
+                    and self.on_tool and self.in_turn and turn_id):
+                call = event["params"]
+                if call.get("threadId") != self.thread or call.get("turnId") != turn_id:
+                    raise AgentError("Tool call from another turn.")
+                result, photos = self.on_tool(call["tool"], call.get("arguments") or {})
+                if photos:
+                    # Some clients turn inputImage tool results into truncated
+                    # base64 text. Attach the actual crop while the tool waits.
+                    ack = self._request("turn/steer", {
+                        "threadId": self.thread, "expectedTurnId": turn_id,
+                        "input": [{"type": "text", "text": "View from " + call["tool"]}, *photos],
+                    })
+                    if ack.get("turnId") != turn_id:
+                        raise AgentError("Could not deliver the new view.")
+                self._send({"id": event["id"], "result": result})
                 continue
             if event and event.get("method") == "error":
                 info = event.get("params", {})
@@ -452,7 +472,7 @@ class _Session:
             # A model newer than this Codex's catalogue can still be served (GPT-6.3 Astra
             # was, a day before any list named it). Ask for it and let the first turn say.
             listed = False
-        wanted = os.environ.get("TOM_TIER")
+        wanted = self.requested_tier or os.environ.get("TOM_TIER")
         # The picker calls the priority tier "Fast". Keep an explicit request
         # strict: neither Standard nor Ultrafast is a substitute for Fast.
         if wanted and wanted.lower() == "fast":
@@ -472,7 +492,8 @@ class _Session:
                 "model": model,
                 "serviceTier": None if self.tier == "default" else self.tier,
                 "baseInstructions": instructions,
-                "developerInstructions": _POLICY,
+                "developerInstructions": self.policy,
+                **({"dynamicTools": self.tools} if self.tools else {}),
                 "cwd": self.directory.name,
                 "sandbox": "read-only",
                 "approvalPolicy": "never",
@@ -543,7 +564,7 @@ class _Session:
         params = {
             "threadId": self.thread,
             "serviceTier": None if self.tier == "default" else self.tier,
-            "effort": EFFORT,
+            "effort": self.effort,
             "environments": [],
             "input": [{"type": "text", "text": text}, *images],
         }
@@ -558,7 +579,7 @@ class _Session:
         self.reported_retries = 0
         while True:
             try:
-                event = self._event()
+                event = self._event(turn_id)
             except queue.Empty:
                 if turn_id and self.idle_timeout:
                     self._interrupt_stalled_turn(turn_id, last_event)
@@ -607,6 +628,8 @@ class _Session:
                 continue
             if method in ("item/started", "item/completed"):
                 item = data["item"]
+                if self.on_tool and item["type"] == "dynamicToolCall":
+                    continue
                 if item["type"] not in (
                     "agentMessage",
                     "userMessage",

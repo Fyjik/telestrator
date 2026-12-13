@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Telestrator server. The glasses page posts a picture ("look"); a watcher (Claude) takes it with /next and answers with /draw;
+# Telestrator server. The glasses page posts a picture ("look"); a watcher takes it with /next and answers with /draw;
 # the page collects the drawing from /feed. /next, /draw and /state answer only on this Mac, never through the tunnel.
 # python3 server.py [port]   (default 8822)
 import difflib, colorsys
@@ -28,7 +28,7 @@ class Feed(list):
 
 feed = Feed()       # commands for the glasses, each with a seq
 history = []        # the last few looks: what he asked and what was said back, so any watcher can pick up the thread
-state = {'seq': 0, 'n': 0, 'watcher': 0.0, 'waiting': 0, 'stop': False, 'page': 0.0}
+state = {'seq': 0, 'n': 0, 'watcher': 0.0, 'waiting': 0, 'stop_epoch': 0, 'page': 0.0}
 live = []           # questions still wanted: the one being answered, and any he pinched for while it was (those wait their turn)
 dead = set()        # questions he has moved on from: a watcher still on one is told so
 RUN = time.strftime('%H%M%S')
@@ -1240,6 +1240,7 @@ class H(SimpleHTTPRequestHandler):
             except OSError:
                 pass
             with cv:
+                epoch = state['stop_epoch']
                 state['waiting'] += 1
                 state['watcher'] = time.time()
                 ww = state.setdefault('ww', {})
@@ -1255,12 +1256,11 @@ class H(SimpleHTTPRequestHandler):
                         if bh and bh.get('of') in meta and not meta[bh['of']].get('parts_spoken') and time.time() - meta[c].get('t', 0) < 16 and bh['of'] not in dead:
                             return False                     # the answer it came in behind has not said a word yet: wait for its opening (run 26: two watchers answered one football at once, each not knowing of the other)
                         return not pf or pf == who or time.time() - meta[c].get('t', 0) > 1.5 or ww.get(pf, 0) <= 0
-                    while not mine() and not state['stop'] and time.time() < end:
+                    while not mine() and epoch == state['stop_epoch'] and time.time() < end:
                         cv.wait(min(.5 if looks else 5, max(.05, end - time.time())))
-                    if not mine() and looks and not state['stop']:
+                    if not mine() and looks and epoch == state['stop_epoch']:
                         return self.js({'none': True, 'next_picture': handed(ks.get(who, 0) + 1, who)})
-                    if state['stop']:
-                        state['stop'] = False
+                    if epoch != state['stop_epoch']:
                         return self.js({'stop': True})
                     if not looks:
                         return self.js({'none': True, 'next_picture': handed(ks.get(who, 0) + 1, who)})
@@ -1306,13 +1306,13 @@ class H(SimpleHTTPRequestHandler):
                     if m.get('why') != 'glance':
                         m['try'] = roll()
                         log('roll', look=take, **m['try'])
-                    if not m.get('test'):
+                    if not meta[take].get('test'):
                         t_look = meta[take].get('t', time.time())
                         hf = meta[take].get('heard_from')            # how far back the look's own sound reaches; talk before that was written down as it was said
                         earlier = talk_between(t_look - 150, t_look - 32 if hf is None else t_look - float(meta[take].get('held_s') or 0) - 1.5 - float(hf))
                         if earlier:
                             m['said_earlier'] = earlier[-700:]
-                    if not m.get('test'):                     # memory, for asked and unasked looks alike
+                    if not meta[take].get('test'):            # memory, for asked and unasked looks alike
                         told = [q['line'] for q in told_list()[-18:] if q.get('line')]
                         if told:
                             m['told_before'] = told
@@ -1461,13 +1461,14 @@ class H(SimpleHTTPRequestHandler):
             if not self.local():
                 return self.send_error(403)
             with cv:
-                return self.js({'queued': list(looks), 'looks': state['n'], 'seq': state['seq'], 'watcher_waiting': state['waiting'], 'voice': voice_state.get('fault') or 'ok',
+                return self.js({'queued': list(looks), 'looks': state['n'], 'seq': state['seq'], 'watcher_waiting': state['waiting'],
+                                'watchers_waiting': [who for who, n in state.get('ww', {}).items() if n], 'voice': voice_state.get('fault') or 'ok',
                                 'page_seen_s_ago': round(time.time() - state['page'], 1) if state['page'] else None})
         if u.path == '/stop':
             if not self.local():
                 return self.send_error(403)
             with cv:
-                state['stop'] = state['waiting'] > 0    # only a watcher that is there can be told to stop
+                state['stop_epoch'] += 1   # release every current waiter, including one from a different app
                 cv.notify_all()
             return self.js({'ok': True})
         ma = re.fullmatch(r'/audio/([a-z0-9-]+)\.mp3', u.path)

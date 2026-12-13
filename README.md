@@ -2,7 +2,7 @@
 
 **Here for the live slides that draw as you speak?** [Start Telestrator Slides on Mac or Windows](START.md). No glasses needed.
 
-A telestrator for everyday life. You wear AR glasses, pinch at something, and Claude draws on the real room in three dimensions and talks you through it: a ring round the thing, heat radiating from a fireplace toward you, a mechanism built in the air beside it with a lever that really swings.
+A telestrator for everyday life. You wear AR glasses, pinch at something, and Claude or Astra draws on the real room in three dimensions and talks you through it: a ring round the thing, heat radiating from a fireplace toward you, a mechanism built in the air beside it with a lever that really swings.
 
 ![The start page](docs/start-page.png)
 
@@ -103,7 +103,7 @@ All of the above has been tested with stand-in microphones and several headless 
 
 - `index.html` (with `scribe.js`, `kit.js`, `props.js`, `three.min.js`) is a WebXR page that runs in the glasses' browser. A pinch takes a picture at the camera's full size, with the pose of the head, and posts it to the server. Answers come back in small pieces as drawing commands, which the page places in the room (using depth sensing where the glasses grant it) and plays with a voice that starts as soon as its first sound arrives.
 - `server.py` is a small Python server with no dependencies. It queues the pictures, hands them to the watchers, checks their answers, makes the voice (ElevenLabs; failing that an offline neural voice, Kokoro, if you set it up with `tools/localvoice.py`; failing that the Mac's own `say`), transcribes speech, and keeps a journal.
-- The watchers are Claude sub-agents started from a Claude Code session. Each loops on `tools/wait.sh` (wait for a picture) and `tools/draw.sh` (answer it), and may look closer (`zoom.sh`), look again (`peek.sh`), listen back (`hear.sh`), search its own journal (`recall.sh`) or the web when an answer needs it. `WATCHER.md` is their brief, written as nudges with reasons and not as rules: what to say, what to draw, in what order and whether to speak at all are theirs to judge. `KIT.md` lists everything they can draw.
+- The watchers can be Claude Code sub-agents or Astra through a signed-in Codex app. Claude loops on `tools/wait.sh` (wait for a picture) and `tools/draw.sh` (answer it), and may look closer (`zoom.sh`), look again (`peek.sh`), listen back (`hear.sh`), search its own journal (`recall.sh`) or the web when an answer needs it. `WATCHER.md` is their brief, written as nudges with reasons and not as rules: what to say, what to draw, in what order and whether to speak at all are theirs to judge. `KIT.md` lists everything they can draw.
 - `showcase.json` holds the tutorial's pre-made examples and spoken lines, in the same form as a live answer.
 - `sounds/` holds the music and sound: a start-up motif, the tutorial's underscore, thirty-nine sparse atmospheres for the seconds spent waiting (a far guitar note, rain, a singing bowl; quiet enough to talk over, and there is a switch for them on the start page) and sixteen fuller ones with a tune that take a wait now and then, thirteen fuller loops, forty-three short motifs and one-note samples of thirty-two instruments, all written note by note in `sounds/make.py` and rendered through a soundfont. A watcher may put a sound effect, a named motif, a few bars of its own (`tune`) or an underscore under the steps of an answer.
 - While a watcher thinks, a few small things in lines of light keep the wearer company (`companyPlan` in `index.html`): little in front of them, more to the sides and behind, and often a small wordless story (a cloud rains on a sprout and a rainbow comes; a rabbit catches a falling star) with a few notes of its own. `tools/tales.cjs` films them.
@@ -115,11 +115,14 @@ Gestures: a quick pinch asks about what you are looking at; pinch and hold to as
 
 ## Running it
 
-You need Python 3, [cloudflared](https://github.com/cloudflare/cloudflared) (for a public https link the glasses can open), Claude Code, and glasses or a headset whose browser supports WebXR `immersive-ar` with hand tracking. Without glasses the page also runs in an ordinary browser window using the webcam.
+You need Python 3, [cloudflared](https://github.com/cloudflare/cloudflared) (for a public https link the glasses can open), a signed-in Codex app or Claude Code, and glasses or a headset whose browser supports WebXR `immersive-ar` with hand tracking. Without glasses the page also runs in an ordinary browser window using the webcam.
 
-1. `./start.sh` starts the server on port 8822 and a tunnel, and prints the link.
-2. In Claude Code, start two watcher sub-agents with the prompt in `CLAUDE.md` ("Booting it up").
-3. Open the link on the glasses and press Start.
+1. For **Astra**, run `python3 tools/astra.py --check` on the Mac. This checks GPT-6.3 Fast with a real tool call on your Codex plan before you open a link. If you prefer Standard, add `--tier default` to both Astra commands. For **Claude**, skip this step.
+2. Run `./start.sh` to start the server and its public tunnel. Keep the Mac awake. Only give the link to the wearer.
+3. Run `python3 tools/astra.py` and leave it open, or use the Claude watcher prompt in `CLAUDE.md` (“Booting it up”). You can run both. Each pinch goes to just one of them.
+4. Open the link on the glasses and press **Start**. When finished, run `./stop.sh`.
+
+Astra receives the photo and question together, then sends the drawing in pieces while it explains. It can ask for a closer view and see that image directly. This experimental path requires a recent Codex app. The earlier shell watcher remains available in [AGENTS.md](AGENTS.md).
 
 Optional: put an ElevenLabs API key in a file called `elevenlabs.key` next to `server.py` for the voice and for transcribing spoken questions. Without it the Mac's `say` voice is used and spoken questions are not understood.
 

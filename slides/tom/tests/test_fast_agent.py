@@ -248,11 +248,11 @@ class BridgeTests(unittest.TestCase):
             now = 0
             clock.monotonic.side_effect = lambda: now
 
-            def read():
+            def read(*args):
                 nonlocal now
                 gaps.append(self.s.end - now)
                 now += 5
-                return original()
+                return original(*args)
 
             def prepare():
                 for kind in ("reasoning", "contextCompaction"):

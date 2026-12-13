@@ -50,7 +50,11 @@ What else is worth knowing early:
 
 ## Being an operative for Telestrator (the glasses)
 
-Start the server and tunnel (`./start.sh`), open the printed link on the glasses. A watcher reads `WATCHER.md` and `KIT.md` (the kit is long: read it in two halves if your reader truncates files), then loops:
+For GPT-6.3 Astra Fast, run `python3 tools/astra.py --check` first. This asks the signed-in model to call the readiness tool and does not touch the live queue. If Fast is unavailable, offer `--tier default` for Standard. Apply it to both the check and the watcher. The speed applies to the watcher independently of the setup chat.
+
+With the wearer's permission, start the server and tunnel (`./start.sh`). Run `python3 tools/astra.py` in a separate terminal. Wait until `curl -s 127.0.0.1:8822/state` includes Astra in `watchers_waiting`, then give the wearer the link. The list shows idle watchers. Use distinct names (`--name A2`) when mixing watchers. Use `--port` and `TELE_DIR` for a staging server. This watcher stops on server shutdown, Ctrl+C or after about two idle hours. It uses the same brief and drawing kit as Claude. It receives the camera image directly, with the existing speech transcript if available. It has tools for drawing, closer views, listening, journal recall and reference pictures.
+
+For a shell watcher, open the printed link on the glasses. A watcher reads `WATCHER.md` and `KIT.md` (the kit is long: read it in two halves if your reader truncates files), then loops:
 
 ```bash
 tools/wait.sh NAME            # blocks until the wearer pinches; prints the look as JSON, with the path of a picture to read
@@ -99,7 +103,7 @@ For the glasses with Codex, use a Mac with Cloudflare’s `cloudflared` installe
 CODEX_MODEL=gpt-6.3-astra CODEX_TIER=priority tools/codex-watcher.sh CW
 ```
 
-Claude and Codex watchers can wait together. Each look goes to one watcher. The field `earlier` carries the conversation forward. A watcher leaves by itself after twelve looks or two idle hours (its report then starts with RELAY). Start another under a new name. `./stop.sh` ends everything. Pictures handled by a Codex watcher go to OpenAI through the signed-in Codex account.
+Claude and Codex watchers can wait together. Each look goes to one watcher. The field `earlier` carries the conversation forward. The shell watcher leaves by itself after twelve looks or two idle hours (its report then starts with RELAY). Start another under a new name. `./stop.sh` ends everything. Pictures handled by a Codex watcher go to OpenAI through the signed-in Codex account.
 
 What happened in three runs, each with a written talk or stored looks replayed at real pace (the first three were before the changes of 8 Dec afternoon):
 
