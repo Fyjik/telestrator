@@ -29,6 +29,8 @@ def client(args):
     def emit(**fields):
         print(json.dumps(fields), flush=True)
 
+    mode = Path(os.environ["CODEX_HOME"], "mode")
+    problem = mode.read_text() if mode.exists() else ""
     for line in sys.stdin:
         req = json.loads(line)
         method = req["method"]
@@ -36,10 +38,16 @@ def client(args):
         if method == "initialized":
             continue
         if method == "model/list":
-            result = {"data": [{"id": "gpt-6.2-sol"}]}
+            tiers = [{"id": "priority"}] if problem else []
+            result = {"data": [{"id": "gpt-6.2-sol", "serviceTiers": tiers}]}
         if method == "thread/start":
             result = {"model": "gpt-6.2-sol", "thread": {"id": "one"}}
+            if problem != "downgrade":
+                result["serviceTier"] = req["params"]["serviceTier"]
         if method == "turn/start":
+            if problem == "refuse" and req["params"]["serviceTier"]:
+                emit(id=req["id"], error={"message": "The priority service tier is not available on your plan."})
+                continue
             assert json.loads(req["params"]["input"][0]["text"]) == {"_warmup": True}
             time.sleep(0.7)   # longer than one launcher poll
             Path(os.environ["CODEX_HOME"], "replied").touch()
@@ -84,6 +92,27 @@ class Launch(unittest.TestCase):
         finally:
             if (self.root / ".go.json").exists():
                 self.go("stop")
+
+    def test_automatic_retry_at_standard_on_refused_or_missing_tier(self):
+        for issue in ["downgrade", "refuse"]:
+            with self.subTest(issue=issue):
+                (self.root / "mode").write_text(issue)
+                try:
+                    run = self.go("--no-open", "--author", "codex", "--private")
+                    self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+                    self.assertIn("at Standard speed", run.stdout)
+                    self.assertIn("faster speed was unavailable", run.stdout)
+                finally:
+                    if (self.root / ".go.json").exists():
+                        self.go("stop")
+
+    def test_no_substitution_for_explicit_fast(self):
+        self.env["TOM_TIER"] = "fast"
+        (self.root / "mode").write_text("refuse")
+        run = self.go("--no-open", "--author", "codex", "--private")
+        self.assertNotEqual(run.returncode, 0)
+        self.assertIn("rejected the requested speed", run.stdout)
+        self.assertNotIn("FOR THE PERSON", run.stdout)
 
     def test_broken_database_has_a_reason_and_no_success_message(self):
         (self.root / "broken").touch()

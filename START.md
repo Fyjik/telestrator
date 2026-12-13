@@ -46,6 +46,8 @@ Yes, with an explicit second-device setup. The presenting browser supplies the m
 
 For a phone or a second computer, the separate `./slides/start.sh link` workflow on a Mac uses `cloudflared` and needs a local agent attached to the board (see `CLAUDE.md`). Stop any local-only session first. Get permission before creating the public link. Anyone with it can control that board. Test the microphone and ask for a drawing from the second device, then run `./slides/stop.sh` when finished.
 
+**Already have a remote computer with SSH access?** Run `python3 slides/go.py --no-open` on that computer, with Codex installed and signed in there. On the presenting computer run `ssh -N -L 127.0.0.1:8830:127.0.0.1:8830 user@host` with the correct login and host, then open `http://127.0.0.1:8830` in Chrome or Edge. Keep the connection open. No public link is needed. Both computers must stay awake. A web chat alone does not provide SSH access.
+
 If Codex reports **SQLite 14**, it could not open its own state database. Check that Codex can run and write to its state directory on the host. In a restricted cloud workspace, switch to a working local installation. Keep the existing database and sign-in intact.
 
 ### What it needs, and what it does not
@@ -84,7 +86,7 @@ Installing software on someone's computer is theirs to agree to: say what you ar
 
 Leave the model and speed on automatic unless the person asked for a particular one. A speed option missing from the setup chat is no reason to stop.
 
-- **With Codex**, Tom starts a separate conversation. The setup chat’s model and speed do not tell you which ones Tom got. He prefers GPT-6.3 Astra, then GPT-6.2 Sol, then GPT-6.2 Astra, and chooses the fastest tier offered for the selected model. Faster tiers can use more of the plan. Standard works too. To request Standard explicitly, set `TOM_TIER=default` for the launch. To check a running board, run `python3 slides/go.py check` from this folder.
+- **With Codex**, Tom starts a separate conversation. The setup chat’s model and speed do not tell you which ones Tom got. He prefers GPT-6.3 Astra, then GPT-6.2 Sol, then GPT-6.2 Astra, and chooses the fastest tier offered for the selected model. Faster tiers can use more of the plan. If Codex refuses an automatically selected speed, Tom tries Standard once. An explicit choice is respected. To request Standard explicitly, set `TOM_TIER=default` for the launch. To check a running board, run `python3 slides/go.py check` from this folder.
 - **With Claude Code**, start the author sub-agent on the most capable model (`opus`). A lighter model keeps up with the words but draws noticeably worse. Fast mode is the person's own switch in their app and is billed differently, so mention it rather than turn it on.
 - A Claude author needs **your session to stay open** for the length of the talk: the author lives in it.
 - An author can also **look at its own board** when the computer has Node with Playwright. Without them it works from the board's listing in each reply, which is enough; nothing needs installing for it.

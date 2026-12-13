@@ -228,6 +228,7 @@ class Tom:
         env = dict(
             os.environ,
             SLIDES_LOCAL_ONLY="1",
+            SLIDES_MANAGED_TOM="1",
             SLIDES_OPENING_LOOK=self.opening_look or "",
             SLIDES_PYTHON=sys.executable,
             SLIDES_PORT=str(self.port),
@@ -244,7 +245,7 @@ class Tom:
             import imageio_ffmpeg
 
             env["SLIDES_FFMPEG"] = imageio_ffmpeg.get_ffmpeg_exe()
-        except ImportError:
+        except (ImportError, RuntimeError):
             pass
         self.server = subprocess.Popen(
             [sys.executable, "-B", str(ROOT / "server.py"), str(self.port)],
@@ -272,6 +273,8 @@ class Tom:
             # Register only after a real reply. Both the presenter and go.py
             # take the author's presence as permission to start talking.
             engine = {k: self.timing[k] for k in ("model", "tier")}
+            if self.timing.get("speed_fallback"):
+                engine["speed_fallback"] = True
             self.request("turn", dict(AUTHOR, post_only=True, ops=[], engine=engine))
             self._record("ready", **self.timing)
             threading.Thread(target=self._spare, daemon=True).start()
