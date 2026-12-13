@@ -5,7 +5,7 @@ const Site = (() => {
   const prompt = "Use the Telestrator board_turn tool to illustrate my live talk until I end the presentation or ask you to stop. Start with ops=[] and keep passing back session, cursor and after. Use wait_s=8 while listening, even through pauses. Follow my direction, show what helps and let good drawings breathe. Use only this tool. Stop when ended is true."
   const dialog = $('connect')
   const nativeFetch = window.fetch.bind(window)
-  let session, state, pending, nextFeed = 0
+  let session, state, pending, layout, nextFeed = 0, claim = Promise.resolve()
   const delay = ms => new Promise(resolve => setTimeout(resolve, ms))
 
   async function api(action, data={}, signal) {
@@ -97,11 +97,20 @@ const Site = (() => {
     if (action === 'feed') {
       if (nextFeed > Date.now()) await delay(nextFeed - Date.now())
       nextFeed = Date.now() + (document.hidden ? 2400 : 800)
-      const r = await api('feed',{pid,session:q.get('sid'),after:Number(q.get('after'))},signal)
+      const L = window.LIVE?.L
+      const r = await api('feed',{pid,session:q.get('sid'),after:Number(q.get('after')),
+        listening:L?.on, layout:L?.clean ? undefined : layout},signal)
       if (!signal?.aborted) reflect(r.status)
       return Response.json(r)
     }
-    if (action === 'page') return Response.json({})
+    if (action === 'page') {
+      const p = JSON.parse(options.body)
+      if (p.talk === session && p.boxes && !window.LIVE?.L.clean) {
+        layout = {seq:p.seq, visible:Object.keys(p.boxes).slice(0,22),
+          room:p.free?.slice(0,4), warnings:p.notes?.slice(0,3)}
+      }
+      return Response.json({})
+    }
     if (action === 'new') {
       await reset()
       return Response.json({})
@@ -109,6 +118,13 @@ const Site = (() => {
     const data = JSON.parse(options.body || '{}')
     if (action === 'say' && !data.final && !data.typed) return Response.json({ok:true})
     if (!session) await status(data.pid,signal)
+    if (action === 'ear') {
+      // Serialize claims and releases so a quick pause/restart can't
+      // turn off a new microphone or race its first words.
+      claim = claim.catch(() => {}).then(() => api(action,{...data,session},signal))
+      return Response.json(await claim)
+    }
+    if (action === 'say' && !data.typed) await claim
     return Response.json(await api(action,{...data,session:data.expected_talk || session},signal))
   }
   window.fetch = (path, options) =>

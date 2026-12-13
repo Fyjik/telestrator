@@ -2,6 +2,7 @@
 // own Vinext Site starter, with its original identity and runtime.
 import {readFileSync, writeFileSync, existsSync, cpSync, mkdirSync, readdirSync} from 'node:fs'
 import {resolve, dirname, join} from 'node:path'
+import {guide} from './guide.mjs'
 import {fileURLToPath} from 'node:url'
 
 const src = dirname(fileURLToPath(import.meta.url))
@@ -30,12 +31,15 @@ function patch(from, to) {
 }
 patch('<script src="presenter.js"></script>', read(join(src,'ui/connect.html')) +
   '<script src="presenter.js"></script>\n<script src="site.js"></script>')
+patch('<title>live slides</title>','<title>Telestrator Slides</title><link rel="icon" href="data:,">')
 patch('<div id="more">','<div id="more"><button id="newTalk" hidden>new talk</button>')
 patch('<button id="finish"', '<button id="reconnect" hidden>Connect Tom</button><button id="finish"')
 patch("const LOCAL = ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)", 'const LOCAL = false')
 patch('  const L = { on: false', "  for (const key of ['keep','stt','engine','see','private']) Q.delete(key);\n  const L = { on: false")
 patch("else if (e.key === 'l' && !L.demo) liveToggle();", '')
 patch("navigator.sendBeacon?.('ear', JSON.stringify({pid:L.pid, off:true}))","Site.release(L.pid)")
+patch("if (on && L.ended) life?.begin(true);", "if (on && L.ended) { $('finish').click(); return; }")
+patch("if (L.started && !L.on && !L.auto && st.ear !== 'other'", "if (L.started && !L.on && !L.viewOnly && !L.auto && st.ear !== 'other'")
 patch('    L.started = true;', '    if (!Site.ready(L)) return;\n    L.started = true;')
 patch("if (hello && !met", "if (hello && Q.has('welcome') && !met")
 patch("if (st.ear === 'other' && L.wantMic) {", "setTimeout(checkStart, 3000);\n      if (st.ear === 'other' && L.wantMic) {")
@@ -50,6 +54,15 @@ patch('Kept on this computer', 'Recent words and pages saved on this Site')
 patch('    if (presenter && (!L.auto', '    if ((presenter || (!L.auto && !L.clean && !L.wantMic && !L.otherScreen)) && (!L.auto')
 patch("        L.viewOnly = true;", "        L.viewOnly = true; L.otherScreen = true;")
 
+patch('const op = f.op, age = elapsed - f.t;', `const op = f.op, age = elapsed - f.t;
+    if (age < 0) {
+      const talk = L.sid;
+      setTimeout(() => {
+        if (talk === L.sid && !L.ended) BOARD.apply(op, f.by);
+      }, -age * 1000);
+      return;
+    }`)
+const instructions = guide(read(join(slides,'tom/tom_brief.py')))
 const pen = join(dest,'public/pen')
 mkdirSync(pen,{recursive:true})
 for (const f of ['app','db','drizzle']) cpSync(join(src,f),join(dest,f),{recursive:true})
@@ -57,6 +70,9 @@ for (const f of ['scribe.js','kit.js','props.js','fonts','LICENSE'])
   cpSync(join(root,f),join(pen,f),{recursive:true})
 for (const f of ['board.js','ink.js','presenter.js','looks'])
   cpSync(join(slides,f),join(pen,f),{recursive:true})
+writeFileSync(join(dest,'app/guide.json'),JSON.stringify(instructions))
+cpSync(join(slides,'lucide.json'),join(dest,'app/lucide.json'))
+cpSync(join(slides,'lucide-license.txt'),join(pen,'lucide-license.txt'))
 cpSync(join(slides,'demos/welcome.json'), join(pen,'welcome.json'))
 cpSync(join(src,'ui/site.js'), join(pen,'site.js'))
 writeFileSync(join(pen,'index.html'), html)

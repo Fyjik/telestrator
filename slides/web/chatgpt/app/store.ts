@@ -7,6 +7,11 @@ export const json = (d:unknown,status=200) =>
 export async function board(owner:string, action:string, args:Record<string,unknown>): Promise<Record<string,any>> {
   if (!owner) throw Error('Sign in to open your board.')
   const db = env.DB!
+  if (action === 'probe') {
+    // Confirm the schema exists, even before a new owner has a board.
+    await db.prepare('SELECT rev FROM boards WHERE owner=?').bind(owner).first()
+    return {connected:true,version:3}
+  }
   for (let i=0; i<6; i++) {
     const row = await db.prepare('SELECT session,rev,data FROM boards WHERE owner=?').bind(owner).first<Row>()
     if (!row) {
