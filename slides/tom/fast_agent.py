@@ -35,7 +35,7 @@ MODELS = tuple(
     )
 )
 # Fastest first. A session takes the first tier its model offers; TOM_TIER names one outright.
-TIERS = ("ultrafast", "priority")
+TIERS = ("ultrafast", "priority", "fast")
 EFFORT = os.environ.get("TOM_EFFORT") or "low"
 
 
@@ -105,6 +105,17 @@ def available():
 
 class AgentError(RuntimeError):
     """A sanitized failure. No automatic model substitutions."""
+
+
+class TierUnavailable(AgentError):
+    """Retry only an automatic speed choice, only during warmup."""
+
+
+def _rejected_tier(error):
+    message = str(error).lower()
+    return (any(t in message for t in ("service tier", "service_tier", "priority tier", "fast mode"))
+            and any(t in message for t in ("not available", "unavailable", "not allowed", "not supported",
+                                           "unsupported", "denied", "not eligible", "not enabled")))
 
 
 class TurnFailed(AgentError):
@@ -411,6 +422,8 @@ class _Session:
                 self.proc.diagnostics.join(timeout=0.25)
                 if self.proc.startup_issue:
                     raise AgentError(self.proc.startup_issue)
+            if _rejected_tier(event):
+                raise TierUnavailable(f"Codex rejected the requested speed for {self.model}.")
             issue = _diagnosis(str(event)) if event else None
             if issue:
                 raise AgentError(issue)
@@ -486,6 +499,8 @@ class _Session:
                 "Remove TOM_TIER to let Tom choose, or use TOM_TIER=default for Standard."
             )
         self.tier = wanted or next((t for t in TIERS if t in offered), "default")
+        if getattr(self, "standard_retry", False):
+            self.tier = "default"
         result = self._request(
             "thread/start",
             {
@@ -504,7 +519,7 @@ class _Session:
         if result.get("model") != model:
             raise AgentError(f"Codex did not accept {model}.")
         if (result.get("serviceTier") or "default") != self.tier:
-            raise AgentError(f"Codex did not accept the requested speed for {model}.")
+            raise TierUnavailable(f"Codex did not accept the requested speed for {model}.")
         self.thread = result["thread"]["id"]
         self.turns = 0
 
@@ -679,6 +694,8 @@ class _Session:
             elif method == "turn/completed":
                 if data["turn"]["id"] != turn_id:
                     continue
+                if _rejected_tier(data["turn"].get("error")):
+                    raise TierUnavailable(f"Codex rejected the requested speed for {self.model}.")
                 if (
                     data["turn"]["status"] != "completed"
                     or not answer
@@ -804,7 +821,8 @@ def _use(room, instructions, model, timeout):
             if isinstance(exc, AgentError):
                 raise
             if isinstance(exc, queue.Empty):
-                raise AgentError(f"{model} timed out.") from None
+                label = getattr(session, "model", model)
+                raise AgentError(f"{'Codex' if label == 'auto' else label} timed out.") from None
             raise AgentError(
                 f"Could not run {model}. Check the signed-in Codex installation."
             ) from None
@@ -831,7 +849,22 @@ def _use(room, instructions, model, timeout):
 
 def warmup(room, instructions, model=None):
     """Prime one new room with a tiny handshake. Safe to call repeatedly."""
-    with _use(room, instructions, model, 20) as session:
+    try:
+        return _warmup(room, instructions, model)
+    except TierUnavailable:
+        if os.environ.get("TOM_TIER"):
+            raise
+        # Only the initial handshake can retry. Never repeat a drawing.
+        with _lock:
+            session = _pool.get(room)
+            if not session or getattr(session, "tier", "default") == "default":
+                raise
+            session.standard_retry = True
+        return _warmup(room, instructions, model)
+
+
+def _warmup(room, instructions, model):
+    with _use(room, instructions, model, 40) as session:
         if not session.turns:
             if (
                 json.loads(session.turn('{"_warmup":true}', _READY, None)).get("ready")
@@ -841,6 +874,7 @@ def warmup(room, instructions, model=None):
         return {
             "model": session.model,
             "tier": session.tier,
+            "speed_fallback": bool(getattr(session, "standard_retry", False)),
             "effort": EFFORT,
             "audio": bool(getattr(session, "hears", False)),
         }

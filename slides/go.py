@@ -112,8 +112,10 @@ def survey():
 def say_engine(st):
     engine = st.get('agents', {}).get(st.get('author'), {}).get('engine')
     if engine:
-        speed = {'default': 'Standard', 'priority': 'Fast', 'ultrafast': 'Ultrafast'}.get(engine['tier'], engine['tier'])
+        speed = {'default': 'Standard', 'priority': 'Fast', 'fast': 'Fast', 'ultrafast': 'Ultrafast'}.get(engine['tier'], engine['tier'])
         print('Tom connected through Codex with %s at %s speed.' % (engine['model'], speed))
+        if engine.get('speed_fallback'):
+            print('The faster speed was unavailable on this account.')
     elif st.get('author'):
         print('This author did not report a model or speed.')
 
@@ -224,6 +226,9 @@ def start(a):
     running = state(a.port)
     if running is not None:
         print('A board is already running at %s' % url)
+        if running.get('managed_tom') and not running.get('author'):
+            print('Tom is still connecting. Check the first launch window or run go.py check in a moment.')
+            return 1
         say_engine(running)
         if not a.no_open:
             open_board(url, s['chrome'])
@@ -256,7 +261,7 @@ def start(a):
             print('Starting Telestrator. Keep this window open while you present; close it (or press Control-C) to stop.\n', flush=True)
             return subprocess.call(cmd + ([] if a.no_open else ['--open']), cwd=HERE, env=env)
         proc = spawn(cmd, env, log)
-        print('Getting the board ready and connecting its author (about ten seconds) ...', flush=True)
+        print('Getting the board ready. The first connection can take up to a minute.', flush=True)
         ready = wait_for(a.port, proc, 60, want_author=True)
     else:
         env['SLIDES_PORT'] = str(a.port)
