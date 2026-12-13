@@ -1,5 +1,7 @@
 # Telestrator
 
+**Here for the live slides that draw as you speak?** [Start Telestrator Slides on Mac or Windows](START.md). No glasses needed.
+
 A telestrator for everyday life. You wear AR glasses, pinch at something, and Claude draws on the real room in three dimensions and talks you through it: a ring round the thing, heat radiating from a fireplace toward you, a mechanism built in the air beside it with a lever that really swings.
 
 ![The start page](docs/start-page.png)
@@ -26,7 +28,11 @@ There is a second piece in `slides/`, for a screen instead of a room: **Telestra
 
 ## Telestrator Slides: a board that draws itself while you talk
 
-**To try it on your own computer** (Mac or Windows), open the Claude desktop app or the Codex app and say: *"Set up Telestrator Slides from https://github.com/Fyjik/telestrator and start a board for me."* That is the whole set-up: no GitHub account, nothing to install by hand. [START.md](START.md) is the page your assistant follows, and one command, `python3 slides/go.py`, does the starting. The first time the board opens, Tom introduces himself and shows what he does in half a minute.
+**Try it on Mac or Windows.** Open a signed-in assistant that can run commands on your computer, such as Codex or Claude Code. Paste this into a local session.
+
+> Set up Telestrator Slides from https://github.com/Fyjik/telestrator and start a board for me. Check that Tom is connected.
+
+You can leave the model and speed alone. When the board opens in Chrome or Edge, click **Start**, allow the microphone and try “Tom, draw a circle.” No GitHub account is needed. [Start here](START.md) covers setup, the Mac security warning and how to tell where a delay is happening.
 
 You talk to a room with no slides prepared. On the screen behind you a board listens and sketches itself into existence as you go: a picture of what you are describing, a map, a chart with its source, a photograph, a question set large, a highlighter dragged over the part you have just named. When you move on, what was there is tucked into a corner, faded, rubbed out, or swapped for something better; when the talk turns, a new board comes in and the old one can come back later. Say "keep this one loose and fun" or "now a bit more formal" at any point, in plain words, and it changes manner.
 

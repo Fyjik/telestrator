@@ -4,15 +4,19 @@ Telestrator Slides is a board that draws itself while you talk. You speak with n
 
 ## If you are the person
 
-You need one thing: **an AI assistant that can work on your computer**, signed in. That is the Claude desktop app (its Code tab) or the Codex app from ChatGPT. The board's author runs on your own plan. You do not need a GitHub account, and you do not need to know what Python is.
+Use a signed-in assistant that can run commands **on this computer**, such as Codex or Claude Code. If your app offers several modes, choose one that can work in a local folder. You can leave its model and speed alone. No GitHub account or API key is needed.
 
 Open your assistant and say:
 
-> Set up Telestrator Slides from https://github.com/Fyjik/telestrator and start a board for me.
+> Set up Telestrator Slides from https://github.com/Fyjik/telestrator and start a board for me. Check that Tom is connected.
 
-It will ask your permission for a few steps as it goes, and may ask you to install Google Chrome if you have neither Chrome nor Edge. When the board opens, Tom, the board’s author, introduces himself. Click **start**, allow the microphone and talk.
+It will ask your permission for a few steps as it goes, and may ask you to install Google Chrome if you have neither Chrome nor Edge. When the board opens, Tom, the board’s author, introduces himself. Click **Start**, allow the microphone and try “Tom, draw a circle.”
+
+**If your Mac says an app “will damage your computer,” stop there.** Leave that copy closed and have IT or the app’s support team check it before trying again. Never bypass this warning. [Apple explains what it means](https://support.apple.com/en-us/102445).
 
 You can leave both choices to Tom. **Starting look** chooses the paper and pens. **How to tell it** gives an idea of how to tell the story. Try “Picture book” to lead with illustrations, or “Detailed notes” for a worked example. You can type a short note before you start or just say “Tom, make it more formal” as you go.
+
+**If it feels slow**, press **C** in the presenter window to see the words Tom hears. Say “Tom, draw a triangle.” If the words arrive late, press **S** to check the microphone and connection. If they arrive promptly but the drawing lags, ask your assistant to check Tom. You can also press **T** and type a request to skip the microphone.
 
 If the page says **Waiting for Tom**, ask the assistant to connect Tom to the open board. If the browser blocked the mic, allow microphone access in the site settings and press Space.
 
@@ -40,7 +44,7 @@ Someone has asked you to set this up or start it. They may never have used a ter
 2. **See what is there:** `python3 ~/Telestrator/slides/go.py check` (on Windows `python` or `py -3` in place of `python3`). It says in plain words whether Python and a listening browser are present and which author it will use.
 
 3. **Start a board:** `python3 ~/Telestrator/slides/go.py`. It starts the board, opens it in Chrome or Edge, and picks the author:
-   - **Codex signed in on this computer:** the board brings its own streaming author, on the best model that Codex account offers. Nothing more for you to do.
+   - **Codex signed in on this computer:** the board brings its own streaming author, using that account. Wait for the launcher to report the model and speed Tom connected with.
    - **Otherwise you provide the author, and the board draws nothing until you do.** The opening screen says “Waiting for Tom” until an author arrives. The command prints an `AUTHOR PROMPT`. If you can start a background sub-agent, start one on your most capable model with that prompt (in Claude Code: the Agent tool, general-purpose, model `opus`, in the background) and keep this conversation free for the person. If you cannot, take the seat yourself and do what the prompt says. `go.py check` then prints "its author, K, is at the board"; wait for that before telling the person it is ready.
 
 4. **Tell the person** what the command printed under `FOR THE PERSON`, in a sentence or two. The microphone permission in the browser is theirs to give.
@@ -58,9 +62,9 @@ Installing software on someone's computer is theirs to agree to: say what you ar
 
 ### The author: which model
 
-The author is what makes the board good, so use the best model the person has, on its fast setting where there is one.
+Leave the model and speed on automatic unless the person asked for a particular one. A speed option missing from the setup chat is no reason to stop.
 
-- **With Codex**, the streaming author chooses by itself: the newest model the account lists, on its fast ("priority") tier. On 11 Dec 2026 that was GPT-6.3 Astra, which needs a recent Codex (0.177.1 or later; if the Codex app is old, updating it is worth suggesting). `go.py --model gpt-6.2-sol` picks the quicker, plainer one.
+- **With Codex**, Tom starts a separate conversation. The setup chat’s model and speed do not tell you which ones Tom got. He prefers GPT-6.3 Astra, then GPT-6.2 Sol, then GPT-6.2 Astra, and chooses the fastest tier offered for the selected model. Faster tiers can use more of the plan. Standard works too. To request Standard explicitly, set `TOM_TIER=default` for the launch. To check a running board, run `python3 slides/go.py check` from this folder.
 - **With Claude Code**, start the author sub-agent on the most capable model (`opus`). A lighter model keeps up with the words but draws noticeably worse. Fast mode is the person's own switch in their app and is billed differently, so mention it rather than turn it on.
 - A Claude author needs **your session to stay open** for the length of the talk: the author lives in it.
 - An author can also **look at its own board** when the computer has Node with Playwright. Without them it works from the board's listing in each reply, which is enough; nothing needs installing for it.
@@ -89,13 +93,13 @@ The board, the launcher and the streaming Codex author are plain Python and run 
 
 ### If something is not working
 
-- **The board stays empty, or says it is waiting for Tom:** no author is at the board. `go.py check` says who is there; start the author again from step 3.
+- **Waiting for Tom.** Run `python3 slides/go.py check`. If there is no author, follow step 3. If the launch failed, read its error first. Never override a Mac security warning.
+- **Fast was refused.** Check whether the message came from the chat or the board launcher. For a normal launch, leave `TOM_TIER` and `TOM_MODEL` unset and omit `--model`. Ask before relaxing a speed or model the person specifically requested.
+- **Slow drawing.** Ask when the words appeared with **C** and whether typing a similar request with **T** helped. Run `python3 slides/go.py check` while the board is open. Report the author, the model and speed if shown, and whether words arrived. A few seconds of thought can be normal. You do not need the talk or a full log.
 - **Nothing appears when they talk:** press **S** on the board. It says whether the microphone is heard and when words last arrived. Listening needs Chrome or Edge, and a network connection (the browser's recogniser is a web service).
-- **The command says a board is already running:** it opens that one. `go.py stop` first for a fresh start.
-- **To check an installation end to end:** `python3 slides/tools/smoke.py` starts a board, draws on it through the author's own tools, checks a private session and stops, printing one line per check.
-
-What has been tried: all of the above on a Mac, by fresh assistants following this page with nothing else to go on. On Windows the code was written and reviewed for it but had not been run when this was written, and no real newcomer has tried either yet. If a step fails there, `smoke.py` shows which.
+- **Already running.** Starting again opens the existing board with its original settings. To change the model or speed, wait until the person is finished before stopping and restarting it.
+- **To test the installation** with no talk in progress, run `python3 slides/tools/smoke.py` in a fresh copy. It starts the server, draws through the assistant’s tools, checks a private session and stops. This runs on macOS, Windows and Linux in [GitHub Actions](https://github.com/Fyjik/telestrator/actions/workflows/smoke.yml). Check the actual microphone and signed-in model separately.
 
 ## What runs where
 
-The board and its record are on your computer. Your words go to two services you already use: the browser's speech recognition, to be written down, and your assistant's model (Claude or ChatGPT), which is the author. Nothing is sent to the people who made Telestrator. `AGENTS.md` describes how the pieces fit for an agent that wants to go further, and `CLAUDE.md` is the long working notebook of the build.
+The board runs on this computer. Listening uses a speech recognition service. The author’s model receives the words and, on supported setups, can request short audio clips. The private session switch controls the board’s local records. [The README](README.md) explains the choices and which services are involved.

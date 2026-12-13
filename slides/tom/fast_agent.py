@@ -390,10 +390,18 @@ class _Session:
             # was, a day before any list named it). Ask for it and let the first turn say.
             listed = False
         wanted = os.environ.get("TOM_TIER")
+        # The picker calls the priority tier "Fast". Keep an explicit request
+        # strict: neither Standard nor Ultrafast is a substitute for Fast.
+        if wanted and wanted.lower() == "fast":
+            wanted = "fast" if "fast" in offered else "priority"
         if not listed:
             offered = (wanted,) if wanted and wanted != "default" else ("priority",)
         if wanted and wanted != "default" and wanted not in offered:
-            raise AgentError(f"{model} has no {wanted} speed here.")
+            speed = "Fast" if wanted == "priority" else wanted
+            raise AgentError(
+                f"{model} does not offer {speed} here. "
+                "Remove TOM_TIER to let Tom choose, or use TOM_TIER=default for Standard."
+            )
         self.tier = wanted or next((t for t in TIERS if t in offered), "default")
         result = self._request(
             "thread/start",
@@ -471,7 +479,7 @@ class _Session:
         self.serial += 1
         params = {
             "threadId": self.thread,
-            "serviceTier": self.tier,
+            "serviceTier": None if self.tier == "default" else self.tier,
             "effort": EFFORT,
             "environments": [],
             "input": [{"type": "text", "text": text}, *images],

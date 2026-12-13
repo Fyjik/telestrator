@@ -89,24 +89,38 @@ def survey():
             'node': shutil.which('node')}
 
 
-def say_survey(s):
+def say_engine(st):
+    engine = st.get('agents', {}).get(st.get('author'), {}).get('engine')
+    if engine:
+        speed = {'default': 'Standard', 'priority': 'Fast', 'ultrafast': 'Ultrafast'}.get(engine['tier'], engine['tier'])
+        print('Tom connected through Codex with %s at %s speed.' % (engine['model'], speed))
+    elif st.get('author'):
+        print('This author did not report a model or speed.')
+
+
+def say_survey(s, port=None):
     print('Python %s: %s' % (sys.version.split()[0], 'fine' if s['python'] else 'too old. Telestrator needs Python 3.9 or later'))
     print('Browser: %s' % (('%s, which can listen with its own speech recognition' % os.path.basename(str(s['chrome'])).replace('.exe', '')) if s['chrome']
                            else 'no Chrome or Edge found. The board listens through one of them; install Google Chrome'))
-    if s['codex_in']:
-        print('Author: Codex is signed in here, so a board started with no choice made brings its own streaming author. Nothing more to set up.')
-    elif s['codex']:
-        print('Author: Codex is installed but not signed in. Sign in to it for the streaming author, or let the assistant running this be the author.')
-    else:
-        print('Author: no Codex here, so the assistant that runs this command will be the author (a Claude Code session does this well).')
-    try:
-        port = json.load(open(PIDS)).get('port')
-    except (OSError, ValueError):
-        port = None
-    st = state(port) if port else None
+    if port is None:
+        try:
+            with open(PIDS) as f:
+                port = json.load(f).get('port')
+        except (OSError, ValueError):
+            pass
+    port = port or 8830
+    st = state(port)
     if st:
         who = st.get('author')
         print('A board is running on port %d: %s' % (port, ('its author, %s, is at the board' % who) if who else 'NO AUTHOR is at the board yet, so nothing will be drawn (start one: see START.md, step 3)'))
+        say_engine(st)
+        print('Words received this talk: %d. Press S in the presenter window to check the microphone and connection.' % st.get('words_heard', 0))
+    elif s['codex_in']:
+        print('Codex is signed in. A new board can start its own author. The board will report its model and speed once connected.')
+    elif s['codex']:
+        print('Could not confirm Codex sign-in. Check the app, or let the assistant running this be the author.')
+    else:
+        print('No Codex found. The assistant that runs this command supplies the author.')
     if not s['node']:
         print('Optional: Node is not installed. Everything works without it; with it the author can also look at a picture of its own board.')
     return s['python'] and bool(s['chrome'])
@@ -186,6 +200,7 @@ def start(a):
     running = state(a.port)
     if running is not None:
         print('A board is already running at %s' % url)
+        say_engine(running)
         if not a.no_open:
             open_board(url, s['chrome'])
         # A previous launch may have opened a perfectly good board but no
@@ -206,6 +221,7 @@ def start(a):
     except OSError:
         pass
     log = os.path.join(HERE, 'go.log')
+    offset = os.path.getsize(log) if os.path.exists(log) else 0
     if author == 'codex':
         cmd = [sys.executable, '-Bu', os.path.join(HERE, 'tom', 'tom.py'), '--port', str(a.port)]
         cmd += (['--private'] if a.private else []) + (['--no-search'] if a.no_search else [])
@@ -229,9 +245,16 @@ def start(a):
             subprocess.run(['taskkill', '/PID', str(proc.pid), '/T', '/F'], capture_output=True) if WIN else os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
         except (OSError, ProcessLookupError):
             pass
-        print('The board did not start. The last lines of %s:' % log)
+        print('The board did not start.')
         try:
-            print(''.join(open(log, errors='replace').readlines()[-12:]))
+            with open(log, 'rb') as f:
+                f.seek(offset)
+                lines = f.read().decode(errors='replace').splitlines()
+            if lines and lines[-1].startswith('Tom could not connect:'):
+                print(lines[-1])
+            else:
+                print('Last lines of %s' % log)
+                print('\n'.join(lines[-12:]))
         except OSError:
             pass
         return 1
@@ -247,7 +270,7 @@ def start(a):
     if a.private:
         print('Private session: nothing of this talk will be kept on this computer.')
     if author == 'codex':
-        print('Its author is connected (the streaming author, through Codex).')
+        say_engine(ready)
         say_person(None if not a.no_open else url)
     else:
         say_agent(a.port, None if not a.no_open else url)
@@ -261,10 +284,10 @@ def wait_for(port, proc, seconds, want_author=False):
         if proc.poll() is not None:
             return False
         st = state(port, 0.6)
-        if st is not None and (not want_author or st.get('author') or st.get('agents')):
-            return True
+        if st and (not want_author or st.get('author') == 'Tom'):
+            return st
         time.sleep(0.4)
-    return state(port) is not None
+    return False
 
 
 def say_person(url=None):
@@ -347,12 +370,14 @@ def main():
     p.add_argument('--model', help='for the streaming author: a Codex model other than its default')
     p.add_argument('--no-search', action='store_true', help='for the streaming author: no public look-ups, for a confidential subject')
     p.add_argument('--hear', choices=['ask', 'always', 'off'], default='ask', help='with an author that takes sound (GPT-6.3 Astra): ask = it may ask to hear a moment (the default); always = every turn carries the sound as well as the words, for talks full of names and terms or a recogniser that struggles (about half a second slower a turn, and more of the plan\'s allowance); off = words only')
-    p.add_argument('--port', type=int, default=8830)
+    p.add_argument('--port', type=int, help='board port (default 8830)')
     p.add_argument('--no-open', action='store_true', help='do not open the browser')
     p.add_argument('--stay', action='store_true', help='stay in this window until it is closed (the Desktop launcher)')
     a = p.parse_args()
     if a.what == 'check':
-        return 0 if say_survey(survey()) else 1
+        return 0 if say_survey(survey(), a.port) else 1
+    if a.port is None:
+        a.port = 8830
     if a.what == 'stop':
         return stop(a)
     if a.what == 'shortcut':

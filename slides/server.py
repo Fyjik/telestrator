@@ -194,9 +194,9 @@ def fresh(keep_agents=False):
     for a in old.values():
         # A waiting pull owns this dict. Keep its identity, never its previous
         # transcript cursor, address number, board state or prepared work.
-        role, propose, bridge = a.get('role'), a.get('propose'), a.get('bridge')
+        identity = {k: a[k] for k in ('role', 'propose', 'bridge', 'engine') if k in a}
         a.clear()
-        a.update(role=role, propose=propose, bridge=bridge, sid=previous, seen=0, seen_ops=0,
+        a.update(**identity, sid=previous, seen=0, seen_ops=0,
                  given='', first=True, born=time.time(), turns=0, last=time.time())
     opening_look()
 
@@ -2525,6 +2525,10 @@ def turn(b):
                 role = 'standby'
         a['role'] = role
         if b.get('bridge'): a['bridge'] = True
+        if b.get('bridge') and role == 'author' and isinstance(b.get('engine'), dict):
+            engine = b['engine']
+            if all(isinstance(engine.get(k), str) and re.fullmatch(r'[A-Za-z0-9._-]{1,80}', engine[k]) for k in ('model', 'tier')):
+                a['engine'] = {k: engine[k] for k in ('model', 'tier')}
         if role in ('aide', 'author'):
             opening_look()      # the artist has come to a board with no talk yet: it opens in the seeded look
         ops = b.get('ops') if isinstance(b.get('ops'), list) else []
@@ -3481,7 +3485,7 @@ class H(BaseHTTPRequestHandler):
                 with lock:
                     return self.send(200, {'talk': S['sid'], 'private': PRIVATE['on'], 'words_heard': S['heard_words'], 'ops': S['seq'], 'slide': S['cur'] + 1, 'slides': len(S['slides']), 'scribe': S['scribe'],
                                            'author': next((n for n, a in S['agents'].items() if a['role'] == 'author' and time.time() - a.get('last', 0) < 400), None),
-                                           'agents': {n: {'role': a['role'], 'turns': a['turns'], 'idle_s': int(time.time() - a.get('last', 0))} for n, a in S['agents'].items()},
+                                           'agents': {n: {'role': a['role'], 'turns': a['turns'], 'idle_s': int(time.time() - a.get('last', 0)), 'engine': a.get('engine')} for n, a in S['agents'].items()},
                                            'page_seen_s_ago': round(time.time() - S['page']['seen'], 1) if S['page']['seen'] else None, 'screens': sum(1 for v in PAGES.values() if time.time() - v['seen'] < 30), 'listening': ('a page, by ' + (EAR.get('how') or '?')) if ear_live() else None, 'heard_s_ago': round(time.time() - EAR['said'], 1) if EAR['said'] else None, 'used': S['page'].get('used'), 'boxes': S['page'].get('boxes') or {}, 'refs': [d['deck'] for d in REF['decks']], 'stopped': S['stop']})
             if p == '/stop':
                 if not self.local():

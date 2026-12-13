@@ -263,15 +263,18 @@ class Tom:
                     time.sleep(0.1)
             else:
                 raise RuntimeError("Telestrator startup timed out.")
-            self.request("turn", dict(AUTHOR, post_only=True, ops=[]))
             self.timing = fast_agent.warmup(self.room, self.system, self.model)
-            self._record("ready", **self.timing)
-            threading.Thread(target=self._spare, daemon=True).start()
             # A model that takes audio may ask to hear the room; the page then keeps
             # the last minute and a half of sound in the server's memory for it.
             self.hears = bool(self.timing.get("audio")) and os.environ.get("TOM_HEAR") != "0"
             if self.hears:
                 self.request("hearing", {"on": True})
+            # Register only after a real reply. Both the presenter and go.py
+            # take the author's presence as permission to start talking.
+            engine = {k: self.timing[k] for k in ("model", "tier")}
+            self.request("turn", dict(AUTHOR, post_only=True, ops=[], engine=engine))
+            self._record("ready", **self.timing)
+            threading.Thread(target=self._spare, daemon=True).start()
             self.available = True
             self.worker = threading.Thread(
                 target=self.run, daemon=True, name=f"tom-{self.port}"
@@ -1020,4 +1023,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except fast_agent.AgentError as exc:
+        sys.exit(f"Tom could not connect: {exc}")
