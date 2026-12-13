@@ -1,0 +1,26 @@
+<style>
+  #connect { border: 0; padding: 0; color: var(--ink); background: none;
+    font: clamp(16px, 1.55vw, 22px)/1.45 var(--hand); }
+  #connect::backdrop { background: color-mix(in srgb, var(--bg) 96%, transparent); backdrop-filter: blur(9px); }
+  #connect .picker { width: min(90vw, 28em); }
+  #connect h2 { font: 1.75em var(--loud); color: var(--go); }
+  #connect p { margin: .7em 0; }
+  #connect small { color: var(--soft); display: block; margin: 1em auto; }
+  #connect button { cursor: pointer; font: inherit; }
+  #copyTom { background: none; border: 2px solid var(--go); border-radius: 2em; padding: .48em 1.5em; color: var(--go); }
+  #connect button:hover { color: var(--ink); }
+  #manual { box-sizing: border-box; width: 100%; height: 7em; font: 15px/1.4 system-ui; }
+  #panel #reconnect { margin-top: 8px; }
+  #more #newTalk { color: var(--go); }
+</style>
+<dialog id="connect" aria-labelledby="connectTitle">
+  <div class="picker">
+    <h2 id="connectTitle">Bring Tom to the board</h2>
+    <p>Paste this prompt into ChatGPT Work with your Telestrator plugin connected. Keep this tab open.</p>
+    <button id="copyTom">Copy prompt</button>
+    <textarea id="manual" aria-label="Prompt for Work" readonly hidden></textarea>
+    <p role="status" id="workState">Waiting for Tom…</p>
+    <small id="helpTom">Missing the tool? Open Plugins → Personal → Created by you. Install or connect the Site’s plugin, then try a new Work chat.</small>
+    <button class="close">Back to the board</button>
+  </div>
+</dialog>

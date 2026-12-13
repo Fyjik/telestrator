@@ -1,6 +1,6 @@
 # Telestrator
 
-**Here for the live slides that draw as you speak?** [Start Telestrator Slides on Mac or Windows](START.md). No glasses needed.
+**Here for the live slides that draw as you speak?** [Start on Mac or Windows](START.md) or [try Slides in ChatGPT Work on the web](slides/web/chatgpt/). No glasses needed.
 
 A telestrator for everyday life. You wear AR glasses, pinch at something, and Claude or Astra draws on the real room in three dimensions and talks you through it: a ring round the thing, heat radiating from a fireplace toward you, a mechanism built in the air beside it with a lever that really swings.
 
@@ -27,6 +27,12 @@ This is a personal prototype, built in a few days of conversation between Hemant
 There is a second piece in `slides/`, for a screen instead of a room: **Telestrator Slides**, described below. And `AGENTS.md` is written for any other AI agent (Codex, ChatGPT, another Claude) that is asked to run or adapt either piece.
 
 ## Telestrator Slides: a board that draws itself while you talk
+
+**Try it on ChatGPT web.** Choose **Work** and paste this.
+
+> Use @Sites to make my own private Telestrator Slides Site from https://github.com/Fyjik/telestrator following slides/web/chatgpt/README.md. Connect and verify its plugin, then give me the link and help me start.
+
+[Browser setup and limits](slides/web/chatgpt/). This version uses browser dictation and a Work chat. It needs access to Sites and hosted plugins.
 
 **Try it on Mac or Windows.** Paste this into ChatGPT, Codex or Claude Code. You can start on the website and use the same prompt in the desktop app.
 

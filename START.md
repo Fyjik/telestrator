@@ -8,7 +8,9 @@ Paste this into ChatGPT, Codex or Claude Code. You can start on the web.
 
 > Set up Telestrator Slides from https://github.com/Fyjik/telestrator on my computer, check for updates and verify Tom connects. If you can’t run commands on my computer, walk me through opening the right ChatGPT desktop app first.
 
-**Starting on the website?** For the simplest setup, run the board on the computer with your microphone. If the chat can only work in the cloud, open the [ChatGPT desktop app for Mac or Windows](https://chatgpt.com/download/), sign in and choose **Work** or **Codex**. Choose **This computer** or **Local** if asked where to work. Paste the same prompt in a new chat there.
+**Want to stay in the browser?** [Set up your own private Slides Site in ChatGPT Work](slides/web/chatgpt/). It uses browser dictation and your account’s Site plugin.
+
+**Starting the computer version from the website?** For the simplest setup, run the board on the computer with your microphone. If the chat can only work in the cloud, open the [ChatGPT desktop app for Mac or Windows](https://chatgpt.com/download/), sign in and choose **Work** or **Codex**. Choose **This computer** or **Local** if asked where to work. Paste the same prompt in a new chat there.
 
 **Already have the app?** A current Codex installation works, even if it still opens in Codex. If yours is old, check for updates. ChatGPT Classic and the new app can coexist. [OpenAI’s desktop guide](https://help.openai.com/en/articles/20001276-moving-to-the-new-chatgpt-desktop-app) explains how to tell them apart.
 
@@ -33,6 +35,8 @@ While you present: **open projector** gives a clean window to share on a call or
 Someone has asked you to set this up or start it. They may never have used a terminal, so do the work yourself and tell them only what they need to do or decide. Everything runs through one script, `slides/go.py`, which uses Python's standard library and nothing else. What follows is the usual path and what is known; where their computer differs, use your judgment.
 
 ### First check where you can work
+
+For a request to create a Site or use browser-only Slides, follow [the web instructions](slides/web/chatgpt/) instead. For the computer version, continue below.
 
 Can you run a command **on the person’s computer** and open a browser there? A shell in a cloud workspace, access to GitHub, or a Work label alone does not establish that. A local board opened in a cloud container is out of reach of their microphone.
 
