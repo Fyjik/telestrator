@@ -19,7 +19,7 @@ window.fetch = async (path, opts={}) => {
  const response = data => ({ok:true, json:async()=>data});
  switch(path.split('?')[0]) {
  case 'new': sid='new'; return response({sid});
- case 'feed': await sleep(20); return response({sid, seq:0, ops:window.queuedOps?.splice(0)||[], status:{author:true, ear:''}});
+ case 'feed': await sleep(20); return response({sid, seq:0, ops:window.queuedOps?.splice(0)||[], status:{author:true, ear:'', ...window.feedStatus}});
  case 'sttlive': while(holdToken) await sleep(10); return response({ws:'fake', token:'fake'});
  case 'demos': return response([]);
  case 'status': return response(window.simStatus || {});

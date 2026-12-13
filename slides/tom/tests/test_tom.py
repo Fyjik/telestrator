@@ -101,6 +101,26 @@ class Board(unittest.TestCase):
         kw.setdefault("immediate", True)
         return stage.turn(dict(tom.AUTHOR, ops=[], expected_talk=stage.S["sid"], **kw))
 
+    def test_next_mark_clock_ignores_acknowledgement_and_resets_between_talks(self):
+        with patch.object(stage.time, "time", return_value=time.time()) as clock:
+            stage.said("Tom, draw a circle.", True, typed=True)
+            self.assertEqual(stage.status()["next_mark_s"], {})
+            clock.return_value += 1
+            self.post({"op": "erase", "ids": ["tom-hears"]})
+            self.assertEqual(stage.status()["next_mark_s"], {})
+            clock.return_value += 1
+            self.post(add("circle"))
+            clock.return_value += 2
+            self.post(add("extra"))
+            stage.said("Tom, draw a triangle.", False)
+            clock.return_value += 1
+            stage.said("Tom, draw a triangle.", True)
+            clock.return_value += 2
+            self.post(add("triangle"))
+            self.assertEqual(stage.status()["next_mark_s"], {"typed": 2, "spoken": 3})
+            stage.fresh(keep_agents=True)
+            self.assertEqual(stage.status()["next_mark_s"], {})
+
     def test_opening_style_sets_the_first_surface_without_locking_it(self):
         self.assertEqual(set(tom.LOOKS), set(stage.LOOKS))
         for name in tom.LOOKS:

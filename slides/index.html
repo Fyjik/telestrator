@@ -854,7 +854,7 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     <button id="privBtn" style="margin-top:8px" hidden>Private session: off</button>
   </div>
   <div id="bar"><a data-a="listen">pause listening</a><a data-a="type">type a line</a><a data-a="look">change the look</a><a data-a="status">status</a><a data-a="project">open projector</a><a data-a="full">full screen</a></div>
-  <input id="type" placeholder="type a line as if you had said it, then Enter" autocomplete="off">
+  <input id="type" placeholder="Type a line · Enter to send · Esc to close" autocomplete="off">
 </div>
 <dialog id="micCheck" aria-labelledby="checkTitle">
   <div>
@@ -1252,10 +1252,12 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
       ['Display', life?.status() || 'Preview'],
       ['Listening', L.on ? engine + (state ? ' · ' + state : '') : st.ear === 'other' ? 'On another screen' : 'Paused'],
       ['Microphone', L.on ? L.micLabel || 'Browser default' : 'Off'],
-      ['Last heard', L.heardText ? '“' + L.heardText.split(/\s+/).slice(-10).join(' ') + '”  ' + ago(L.heardAt) : 'No words yet'],
-      ['Tom', st.hand === 'listening' ? 'Listening' : st.hand === 'drawing' ? 'Drawing' : st.hand === 'quiet' ? 'Quiet for over a minute' : 'Waiting'],
+      ['Last words', L.heardText ? '“' + L.heardText.split(/\s+/).slice(-10).join(' ') + '”  ' + ago(L.heardAt) : 'No words yet'],
+      ['Tom', st.hand === 'listening' ? (L.on || st.ear === 'other' ? 'Listening' : 'Ready') : st.hand === 'drawing' ? 'Drawing' : st.hand === 'quiet' ? 'Quiet for over a minute' : 'Waiting'],
       ['Board', L.connBad ? 'Disconnected' : L.lastOp ? 'Updated ' + ago(L.lastOp) : 'Ready'],
       ['Record', st.private ? 'Private · nothing of this talk is kept on this computer' : 'Kept on this computer']];
+    const times = Object.entries(st.next_mark_s || {}).map(([source, sec]) => source + ' ' + sec.toFixed(1) + ' s');
+    if (times.length) rows.push(['Next mark', times.join(' · ')]);
     if (!$('privBtn').hidden && $('privBtn').textContent.endsWith(st.private ? 'off' : 'on')) privShow();
     $('ptr').textContent = tr ? tr[1] : ''; const R = $('rows'); R.textContent = ''; for (const [k, v] of rows) { const d = document.createElement('div'); d.className = 'r'; const a = document.createElement('span'); a.className = 'k'; a.textContent = k; const c = document.createElement('span'); c.className = 'v'; c.textContent = v; d.append(a, c); R.append(d); }
     $('phelp').textContent = 'Share only Telestrator — Projector. Double-click there for full screen.' +

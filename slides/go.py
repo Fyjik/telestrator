@@ -19,6 +19,7 @@ Written for Python 3.9 and later, with nothing to install.
 import argparse
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -54,8 +55,12 @@ def find_chrome():
 
 
 def find_codex():
-    places = [os.environ.get('CODEX'), shutil.which('codex'), '/Applications/Codex.app/Contents/Resources/codex-cli/bin/codex',
-              os.path.expanduser('~/Applications/Codex.app/Contents/Resources/codex-cli/bin/codex')]
+    places = [os.environ.get('CODEX'), shutil.which('codex')]
+    if MAC:
+        for base in ('/Applications', os.path.expanduser('~/Applications')):
+            for app in ('Codex.app', 'ChatGPT.app'):
+                root = os.path.join(base, app, 'Contents', 'Resources', 'codex-cli')
+                places.extend(os.path.join(root, tail) for tail in ('bin/codex', 'CodexCLI.app/Contents/MacOS/codex'))
     if WIN:     # the Codex app's own copy, where its installer usually puts it (a guess: `CODEX=path` settles it if these miss)
         for base in (os.environ.get('LOCALAPPDATA'), os.environ.get('PROGRAMFILES')):
             for app in ('Programs\\Codex', 'Codex', 'Programs\\ChatGPT', 'OpenAI\\Codex'):
@@ -65,6 +70,21 @@ def find_codex():
         if c and os.path.isfile(c):
             return c
     return None
+
+
+def check_version(cli):
+    """Inspect the actual client chosen for a new board. Never require an upgrade."""
+    try:
+        result = subprocess.run([cli, '--version'], stdin=subprocess.DEVNULL,
+                                capture_output=True, text=True, timeout=4)
+        match = re.search(r'\b(\d+)\.(\d+)\.(\d+)\b', result.stdout) if result.returncode == 0 else None
+    except (OSError, subprocess.SubprocessError, UnicodeError):
+        match = None
+    print('Codex CLI for a new board: %s (%s)' % (match[0] if match else 'version unknown', cli))
+    # A known working version for Astra, not a claim about today's latest release.
+    if match and tuple(map(int, match.groups())) < (0, 177, 1):
+        print('This predates the client tested with GPT-6.3 Astra (0.177.1). Check for an update. '
+              'A separate command-line installation can take precedence over the desktop app.')
 
 
 def codex_signed_in(cli):
@@ -102,6 +122,8 @@ def say_survey(s, port=None):
     print('Python %s: %s' % (sys.version.split()[0], 'fine' if s['python'] else 'too old. Telestrator needs Python 3.9 or later'))
     print('Browser: %s' % (('%s, which can listen with its own speech recognition' % os.path.basename(str(s['chrome'])).replace('.exe', '')) if s['chrome']
                            else 'no Chrome or Edge found. The board listens through one of them; install Google Chrome'))
+    if s['codex'] and s['codex_in']:
+        check_version(s['codex'])
     if port is None:
         try:
             with open(PIDS) as f:
@@ -115,6 +137,8 @@ def say_survey(s, port=None):
         print('A board is running on port %d: %s' % (port, ('its author, %s, is at the board' % who) if who else 'NO AUTHOR is at the board yet, so nothing will be drawn (start one: see START.md, step 3)'))
         say_engine(st)
         print('Words received this talk: %d. Press S in the presenter window to check the microphone and connection.' % st.get('words_heard', 0))
+        for source, delay in st.get('next_mark_s', {}).items():
+            print('Last %s request to Tom: %.1f s from recognized words to the next mark.' % (source, delay))
     elif s['codex_in']:
         print('Codex is signed in. A new board can start its own author. The board will report its model and speed once connected.')
     elif s['codex']:

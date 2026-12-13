@@ -13,6 +13,27 @@ import go
 
 
 class Startup(unittest.TestCase):
+    def test_version_advice_uses_the_selected_client_and_is_optional(self):
+        for version, old in (("0.174.0", True), ("0.177.1", False), ("0.180.0", False)):
+            result = Mock(returncode=0, stdout="codex-cli " + version)
+            with patch.object(go.subprocess, "run", return_value=result) as run, \
+                 patch("sys.stdout", new_callable=io.StringIO) as out:
+                go.check_version("chosen")
+                self.assertEqual(run.call_args.args[0], ["chosen", "--version"])
+                self.assertIn(version, out.getvalue())
+                self.assertEqual("Check for an update" in out.getvalue(), old)
+        with patch.object(go.subprocess, "run", side_effect=OSError()), \
+             patch("sys.stdout", new_callable=io.StringIO) as out:
+            go.check_version("unavailable")
+            self.assertIn("version unknown", out.getvalue())
+
+    def test_mac_finds_bundled_cli_even_without_a_shell_shortcut(self):
+        path = os.path.join("/Applications", "ChatGPT.app", "Contents", "Resources", "codex-cli",
+                            "CodexCLI.app/Contents/MacOS/codex")
+        with patch.object(go, "MAC", True), patch.object(go, "WIN", False), \
+             patch.object(go.os.path, "isfile", side_effect=lambda p: p == path):
+            self.assertEqual(go.find_codex(), path)
+
     def choose(self, requested, tiers):
         bridge = tom.fast_agent
         session = bridge._Session()

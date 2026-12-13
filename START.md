@@ -4,19 +4,23 @@ Telestrator Slides is a board that draws itself while you talk. You speak with n
 
 ## If you are the person
 
-Use a signed-in assistant that can run commands **on this computer**, such as Codex or Claude Code. If your app offers several modes, choose one that can work in a local folder. You can leave its model and speed alone. No GitHub account or API key is needed.
+Paste this into ChatGPT, Codex or Claude Code. You can start on the web.
 
-Open your assistant and say:
+> Set up Telestrator Slides from https://github.com/Fyjik/telestrator on my computer, check for updates and verify Tom connects. If you can’t run commands on my computer, walk me through opening the right ChatGPT desktop app first.
 
-> Set up Telestrator Slides from https://github.com/Fyjik/telestrator and start a board for me. Check that Tom is connected.
+**Starting on the website?** The board needs to run on the computer with your microphone. If the chat can only work in the cloud, open the [ChatGPT desktop app for Mac or Windows](https://chatgpt.com/download/), sign in and choose **Work** or **Codex**. Choose **This computer** or **Local** if asked where to work. Paste the same prompt in a new chat there.
 
-It will ask your permission for a few steps as it goes, and may ask you to install Google Chrome if you have neither Chrome nor Edge. When the board opens, Tom, the board’s author, introduces himself. Click **Start**, allow the microphone and try “Tom, draw a circle.”
+**Already have the app?** A current Codex installation works, even if it still opens in Codex. If yours is old, check for updates. ChatGPT Classic and the new app can coexist. [OpenAI’s desktop guide](https://help.openai.com/en/articles/20001276-moving-to-the-new-chatgpt-desktop-app) explains how to tell them apart.
+
+You can leave the model and speed alone. No GitHub account or API key is needed.
+
+Your assistant may ask permission to install Python or a browser. Use Chrome or Edge for the microphone. When the board opens, Tom, the board’s author, introduces himself. Click **Start**, allow the microphone and try “Tom, draw a circle.”
 
 **If your Mac says an app “will damage your computer,” stop there.** Leave that copy closed and have IT or the app’s support team check it before trying again. Never bypass this warning. [Apple explains what it means](https://support.apple.com/en-us/102445).
 
-You can leave both choices to Tom. **Starting look** chooses the paper and pens. **How to tell it** gives an idea of how to tell the story. Try “Picture book” to lead with illustrations, or “Detailed notes” for a worked example. You can type a short note before you start or just say “Tom, make it more formal” as you go.
+The two creative choices are optional. **Starting look** chooses the paper and pens. **How to tell it** gives an idea of how to tell the story. Try “Picture book” to lead with illustrations, or “Detailed notes” for a worked example. You can type a short note before you start or just say “Tom, make it more formal” as you go.
 
-**If it feels slow**, press **C** in the presenter window to see the words Tom hears. Say “Tom, draw a triangle.” If the words arrive late, press **S** to check the microphone and connection. If they arrive promptly but the drawing lags, ask your assistant to check Tom. You can also press **T** and type a request to skip the microphone.
+**If it feels slow**, press **C** in the presenter window to see the words Tom hears. Say “Tom, draw a triangle.” If the words arrive late, press **S** to check the microphone and connection. If they arrive promptly but the drawing lags, ask your assistant to check Tom. To skip the microphone, press **T**, type “Tom, draw a square,” press **Enter** to send, then **Esc** to close the box. Press **S** to compare the two times from recognized words to the next mark.
 
 If the page says **Waiting for Tom**, ask the assistant to connect Tom to the open board. If the browser blocked the mic, allow microphone access in the site settings and press Space.
 
@@ -27,6 +31,14 @@ While you present: **open projector** gives a clean window to share on a call or
 ## If you are the assistant
 
 Someone has asked you to set this up or start it. They may never have used a terminal, so do the work yourself and tell them only what they need to do or decide. Everything runs through one script, `slides/go.py`, which uses Python's standard library and nothing else. What follows is the usual path and what is known; where their computer differs, use your judgment.
+
+### First check where you can work
+
+Can you run a command **on the person’s computer** and open a browser there? A shell in a cloud workspace, access to GitHub, or a Work label alone does not establish that. A local board opened in a cloud container is out of reach of their microphone.
+
+- **Web or cloud only.** Guide the person one step at a time. Ask Mac or Windows if you cannot tell. If they already have a local assistant, help them open it. Otherwise link to [OpenAI’s download page](https://chatgpt.com/download/) and guide them through installing or updating the desktop app. Have them sign in, choose Work or Codex, select This computer or Local if offered, and paste the same prompt into a new local chat. Give them that prompt to copy. Stop here until you have local access.
+- **Connected computer.** An eligible [Work Cloud conversation started on desktop](https://learn.chatgpt.com/docs/get-started-with-work#continue-work-across-devices) can continue on the web. Confirm the connected computer is online and the tools actually target it before proceeding.
+- **Local access.** Continue below. If macOS says an app “will damage your computer”, stop before running more commands through that app and refer the person to IT or the vendor.
 
 ### What it needs, and what it does not
 
@@ -41,7 +53,7 @@ Someone has asked you to set this up or start it. They may never have used a ter
 
 1. **Get the code**, unless you are already inside a copy. With git: `git clone --depth 1 https://github.com/Fyjik/telestrator ~/Telestrator`. Without git: download `https://github.com/Fyjik/telestrator/archive/refs/heads/main.zip` and unpack it (`curl -L -o t.zip URL` then `python3 -m zipfile -e t.zip .`, or on Windows `Expand-Archive t.zip .`; it unpacks to `telestrator-main`, and any folder name works). Neither asks for a login. About 80 MB. For someone who already has it, `git -C ~/Telestrator pull --ff-only` brings it up to date; without git, download the zip again and unpack it over the old folder.
 
-2. **See what is there:** `python3 ~/Telestrator/slides/go.py check` (on Windows `python` or `py -3` in place of `python3`). It says in plain words whether Python and a listening browser are present and which author it will use.
+2. **See what is there:** `python3 ~/Telestrator/slides/go.py check` (on Windows `python` or `py -3` in place of `python3`). Check Python, a listening browser, and which author it will use. For signed-in Codex, read the version and path of the client the launcher actually found. If it looks old, check for an update to that installation. A separate command-line copy can take precedence over the app. Ask before updating, then run the check again. A working setup can continue on its existing version. Never infer the version from an app name or model choice alone.
 
 3. **Start a board:** `python3 ~/Telestrator/slides/go.py`. It starts the board, opens it in Chrome or Edge, and picks the author:
    - **Codex signed in on this computer:** the board brings its own streaming author, using that account. Wait for the launcher to report the model and speed Tom connected with.
@@ -95,7 +107,7 @@ The board, the launcher and the streaming Codex author are plain Python and run 
 
 - **Waiting for Tom.** Run `python3 slides/go.py check`. If there is no author, follow step 3. If the launch failed, read its error first. Never override a Mac security warning.
 - **Fast was refused.** Check whether the message came from the chat or the board launcher. For a normal launch, leave `TOM_TIER` and `TOM_MODEL` unset and omit `--model`. Ask before relaxing a speed or model the person specifically requested.
-- **Slow drawing.** Ask when the words appeared with **C** and whether typing a similar request with **T** helped. Run `python3 slides/go.py check` while the board is open. Report the author, the model and speed if shown, and whether words arrived. A few seconds of thought can be normal. You do not need the talk or a full log.
+- **Slow drawing.** Ask when the words appeared with **C** and whether typing a similar request with **T** helped. Run `python3 slides/go.py check` while the board is open. Report the author, the model and speed if shown, and whether words arrived. After a direct “Tom, …” request, **S** and `check` show how long it took from the first recognized address to the next mark. Try “Tom, draw a circle” aloud and “Tom, draw a square” by typing. Wait for each drawing before the next request. The times exclude the wait for speech recognition before the address and the animation after the mark. A drawing already in progress can also be the next mark. A few seconds of thought can be normal. You do not need the talk or a full log.
 - **Nothing appears when they talk:** press **S** on the board. It says whether the microphone is heard and when words last arrived. Listening needs Chrome or Edge, and a network connection (the browser's recogniser is a web service).
 - **Already running.** Starting again opens the existing board with its original settings. To change the model or speed, wait until the person is finished before stopping and restarting it.
 - **To test the installation** with no talk in progress, run `python3 slides/tools/smoke.py` in a fresh copy. It starts the server, draws through the assistant’s tools, checks a private session and stops. This runs on macOS, Windows and Linux in [GitHub Actions](https://github.com/Fyjik/telestrator/actions/workflows/smoke.yml). Check the actual microphone and signed-in model separately.

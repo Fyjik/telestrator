@@ -121,6 +121,22 @@ class Presenter(unittest.TestCase):
         self.assertFalse(self.ev("LIVE.L.capOn"))
         self.assertEqual(self.p.locator("#capt").get_attribute("aria-pressed"), "false")
 
+    def test_typed_request_and_spoken_timings_are_in_presenter_status(self):
+        self.p.click("#show")
+        self.p.keyboard.press("t")
+        self.p.fill("#type", "Tom, draw a square.")
+        self.p.keyboard.press("Enter")
+        self.wait("sent.some(x=>x.typed && x.text.includes('square'))")
+        self.p.keyboard.press("Escape")
+        self.ev("window.feedStatus={hand:'listening',next_mark_s:{spoken:2,typed:1.5}}")
+        self.wait("LIVE.L.st.next_mark_s")
+        self.p.keyboard.press("s")
+        rows = self.p.locator("#rows").inner_text()
+        self.assertIn("spoken 2.0 s", rows)
+        self.assertIn("typed 1.5 s", rows)
+        self.assertIn("Next mark", rows)
+        self.assertFalse(self.ev("tracks.length || sockets.length"))
+
     def test_missing_author_explains_what_to_do_and_recovers(self):
         self.p.add_init_script("window.simStatus = {author: false}")
         self.p.reload()

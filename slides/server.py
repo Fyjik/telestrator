@@ -1397,6 +1397,13 @@ def push(op, by):
     if isinstance(op, dict):
         kind = op.get('op')
         clock = S.setdefault('view_clock', {})
+        # In the status panel, time a direct request from its first recognized
+        # address to the next author mark. The server's dots and erases don't count.
+        address = S.get('addr') or {}
+        if (address.get('source') and S['agents'].get(by, {}).get('role') == 'author'
+                and kind in ('add', 'draw', 'fill', 'edit', 'swap', 'title', 'link', 'show')):
+            source = address.pop('source')
+            S.setdefault('next_mark_s', {})[source] = round(max(0, time.time() - address['t']), 2)
         if (kind in ('add','fill','swap','link','draw','title','show') or op.get('title') or
                 (kind == 'wipe' and (op.get('keep') or op.get('stay')))):
             clock.setdefault('first_ink_ago_s', time.time())
@@ -2029,7 +2036,8 @@ def status(pid=''):
     """What any open page may know about the set-up, for its status view: nothing here is private to the Mac."""
     now = time.time()
     roles = [a['role'] for a in S['agents'].values() if now - a.get('last', 0) < 400]
-    return {'hear': HEAR['want'], 'scribe': bool(S['scribe']), 'artist': 'aide' in roles, 'author': 'author' in roles, 'ear': 'here' if EAR['pid'] and EAR['pid'] == pid else ('other' if ear_live() else ''),
+    return {'next_mark_s': dict(S.get('next_mark_s', {})),
+            'hear': HEAR['want'], 'scribe': bool(S['scribe']), 'artist': 'aide' in roles, 'author': 'author' in roles, 'ear': 'here' if EAR['pid'] and EAR['pid'] == pid else ('other' if ear_live() else ''),
             'heard_s_ago': round(now - max(EAR['said'], EAR.get('at') or 0), 1) if EAR['said'] else None, 'hand': hand_state(now), 'tom_n': (S.get('addr') or {}).get('n', 0) if (S.get('addr') or {}).get('sure') else 0, 'screens': sum(1 for v in PAGES.values() if now - v['seen'] < 30), 'words': S['heard_words'], 'eye': bool(EYE['pid'] and EYE['pid'] == pid), 'private': PRIVATE['on'], 'handout': os.environ.get('SLIDES_DECK') != '0'}
 
 
@@ -2084,6 +2092,8 @@ def said(text, final, pid='', claim=False, typed=False, how='', speaker=''):
                 ad = {'n': ad['n'] + 1, 'key': key, 't': time.time(), 'sure': sure}
                 log('addressed' if sure else 'maybe_addressed', text=text[:120], interim=not final)
                 if sure and any(x.get('role') == 'author' for x in S['agents'].values()):     # a drop of ink at once, so the room sees Tom heard; the author's answer replaces it
+                    ad['source'] = 'typed' if typed else 'spoken'
+                    S.get('next_mark_s', {}).pop(ad['source'], None)
                     ack = {'op': 'add', 'kind': 'text', 'id': 'tom-hears', 'text': '...', 'pen': True, 'size': 'huge', 'at': 'bottom', 'life': 10, 'leave': 'sink', 'fast': True, 'over': True}
                     tidy(ack, 'server'); push(ack, 'server')
             ad.update(text=text, final=final, sid=S['sid'])
@@ -3484,6 +3494,7 @@ class H(BaseHTTPRequestHandler):
                     return self.send(403, {'error': 'only on the Mac'})
                 with lock:
                     return self.send(200, {'talk': S['sid'], 'private': PRIVATE['on'], 'words_heard': S['heard_words'], 'ops': S['seq'], 'slide': S['cur'] + 1, 'slides': len(S['slides']), 'scribe': S['scribe'],
+                                           'next_mark_s': dict(S.get('next_mark_s', {})),
                                            'author': next((n for n, a in S['agents'].items() if a['role'] == 'author' and time.time() - a.get('last', 0) < 400), None),
                                            'agents': {n: {'role': a['role'], 'turns': a['turns'], 'idle_s': int(time.time() - a.get('last', 0)), 'engine': a.get('engine')} for n, a in S['agents'].items()},
                                            'page_seen_s_ago': round(time.time() - S['page']['seen'], 1) if S['page']['seen'] else None, 'screens': sum(1 for v in PAGES.values() if time.time() - v['seen'] < 30), 'listening': ('a page, by ' + (EAR.get('how') or '?')) if ear_live() else None, 'heard_s_ago': round(time.time() - EAR['said'], 1) if EAR['said'] else None, 'used': S['page'].get('used'), 'boxes': S['page'].get('boxes') or {}, 'refs': [d['deck'] for d in REF['decks']], 'stopped': S['stop']})

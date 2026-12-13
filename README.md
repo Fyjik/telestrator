@@ -28,11 +28,11 @@ There is a second piece in `slides/`, for a screen instead of a room: **Telestra
 
 ## Telestrator Slides: a board that draws itself while you talk
 
-**Try it on Mac or Windows.** Open a signed-in assistant that can run commands on your computer, such as Codex or Claude Code. Paste this into a local session.
+**Try it on Mac or Windows.** Paste this into ChatGPT, Codex or Claude Code. You can start on the website and use the same prompt in the desktop app.
 
-> Set up Telestrator Slides from https://github.com/Fyjik/telestrator and start a board for me. Check that Tom is connected.
+> Set up Telestrator Slides from https://github.com/Fyjik/telestrator on my computer, check for updates and verify Tom connects. If you can’t run commands on my computer, walk me through opening the right ChatGPT desktop app first.
 
-You can leave the model and speed alone. When the board opens in Chrome or Edge, click **Start**, allow the microphone and try “Tom, draw a circle.” No GitHub account is needed. [Start here](START.md) covers setup, the Mac security warning and how to tell where a delay is happening.
+The board runs on the computer with your microphone. You can leave the model and speed alone. When the board opens in Chrome or Edge, click **Start**, allow the microphone and try “Tom, draw a circle.” No GitHub account is needed. [Start here](START.md) covers setup, the Mac security warning and how to tell where a delay is happening.
 
 You talk to a room with no slides prepared. On the screen behind you a board listens and sketches itself into existence as you go: a picture of what you are describing, a map, a chart with its source, a photograph, a question set large, a highlighter dragged over the part you have just named. When you move on, what was there is tucked into a corner, faded, rubbed out, or swapped for something better; when the talk turns, a new board comes in and the old one can come back later. Say "keep this one loose and fun" or "now a bit more formal" at any point, in plain words, and it changes manner.
 
