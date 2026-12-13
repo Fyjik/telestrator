@@ -124,6 +124,33 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(chunks, ["old ", "reset", "new", " drawing"])
         self.assertFalse(bridge.steer(self.room, "late", turn_key="active"))
 
+    def test_windows_wrapper_exits_before_directory_cleanup(self):
+        proc = self.s.proc
+        events = []
+        proc.stdin.close.side_effect = lambda: events.append("eof")
+        def wait(timeout):
+            events.append("wait")
+            proc.poll.return_value = 0
+        proc.wait.side_effect = wait
+        locked = PermissionError("in use")
+        locked.winerror = 32
+        directory = self.s.directory = Mock()
+        directory.cleanup.side_effect = [locked, None]
+        with patch.object(bridge.os, "name", "nt"), patch.object(bridge.time, "sleep"):
+            self.s.stop()
+        self.assertEqual(events, ["eof", "wait"])
+        proc.terminate.assert_not_called()
+        self.assertEqual(directory.cleanup.call_count, 2)
+
+    def test_persistent_windows_lock_does_not_hide_startup_error(self):
+        locked = PermissionError("directory still open")
+        locked.winerror = 32
+        directory = self.s.directory = Mock()
+        directory.cleanup.side_effect = locked
+        with patch.object(bridge.time, "sleep"), self.assertWarnsRegex(UserWarning, "temporary folder"):
+            self.s.stop()
+        self.assertEqual(directory.cleanup.call_count, 6)
+
     def test_cancel_unblocks_and_preserves_other_rooms(self):
         other = FakeSession()
         with bridge._lock:

@@ -20,6 +20,7 @@ import subprocess
 import tempfile
 import threading
 import time
+import warnings
 
 
 # The models a board may ask for, by Codex id. TOM_MODELS adds others (comma separated).
@@ -708,6 +709,22 @@ class _Session:
     def stop(self):
         proc, self.proc = self.proc, None
         if proc:
+            # On Windows a .cmd launcher may own a second process. Terminating
+            # the wrapper first leaves its child holding the scratch directory.
+            # Here the writer is done. Close its input and let both exit.
+            def close_input():
+                try:
+                    proc.stdin.close()
+                except OSError:
+                    pass
+
+            if os.name == "nt":
+                close_input()
+                if proc.poll() is None:
+                    try:
+                        proc.wait(timeout=2)
+                    except subprocess.TimeoutExpired:
+                        pass
             if proc.poll() is None:
                 proc.terminate()
                 try:
@@ -715,12 +732,21 @@ class _Session:
                 except subprocess.TimeoutExpired:
                     proc.kill()
                     proc.wait()
-            try:
-                proc.stdin.close()
-            except OSError:
-                pass
+            if os.name != "nt":
+                close_input()
         if self.directory:
-            self.directory.cleanup()
+            # A cancelled wrapper can exit just before its child's last handle.
+            for attempt in range(6):
+                try:
+                    self.directory.cleanup()
+                    break
+                except PermissionError as exc:
+                    if getattr(exc, "winerror", None) != 32:
+                        raise
+                    if attempt == 5:
+                        warnings.warn("Codex still has its temporary folder open. Windows will need to release it before cleanup.")
+                        break
+                    time.sleep(.05 * (attempt + 1))
             self.directory = None
 
 
