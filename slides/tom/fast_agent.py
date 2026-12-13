@@ -14,6 +14,7 @@ import json
 import os
 from pathlib import Path
 import queue
+import re
 import shutil
 import subprocess
 import tempfile
@@ -54,8 +55,8 @@ CLI = _cli()
 IDLE_SECONDS = 900
 LIVE_STREAM_IDLE = 20
 MAX_ROOMS = 6
-# The author only writes: every Codex tool is switched off, so the prompt stays
-# short and nothing but text can come back. An unknown name here is harmless.
+# Only disable features this particular client recognizes. The CLI rejects
+# unknown --disable names, even for optional features such as pets.
 _DISABLED = (
     "apps",
     "plugins",
@@ -159,13 +160,56 @@ def steer(room, payload, *, timeout=2.0, turn_key=None):
         raise AgentError("Codex has not confirmed the correction.") from None
 
 
-def _launch(directory):
+def _diagnosis(message):
+    """Keep actionable causes, never paths, credentials or raw server logs."""
+    msg = message.lower()
+    if "unable to open database" in msg or "cannot open database" in msg or (
+        "sqlite" in msg and re.search(r"\b14\b", msg)
+    ):
+        return ("Codex cannot open its state database (SQLite 14). Check that its "
+                "state directory is writable on the host, or use a working local installation.")
+    if "invalid transport" in msg or "mcp_servers." in msg:
+        return "Codex rejected an MCP server configuration. Check the installed tools in Codex."
+    flag = re.search(r"unknown feature flag: ([a-z0-9_]+)", msg)
+    if flag:
+        return f"Codex rejected the feature flag {flag[1]}."
+    if "permission denied" in msg or "read-only file system" in msg:
+        return "Codex could not access its local files. Check permissions on the host."
+    if "not logged in" in msg or "authentication required" in msg:
+        return "Sign in to Codex on the computer running the board."
+
+
+def _client_args(directory, env):
+    def probe(*args, output=False):
+        try:
+            return subprocess.run(
+                [str(CLI), *args], cwd=directory, env=env, timeout=5,
+                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE if output else subprocess.DEVNULL,
+                stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace",
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            raise AgentError("Could not check this Codex installation. Run codex --version.") from None
+
+    listing = probe("features", "list", output=True)
+    names = {line.split()[0] for line in listing.stdout.splitlines() if line.strip()}
+    if listing.returncode or not names.intersection(_DISABLED):
+        raise AgentError(_diagnosis(listing.stderr) or "Could not read Codex features. Check for an update.")
     args = [str(CLI), "app-server"]
     for feature in _DISABLED:
-        args += ["--disable", feature]
+        if feature in names:
+            args += ["--disable", feature]
+    # Creating an entry with only enabled=false is invalid on a fresh install.
+    # Discard the tool's configuration, which can contain private details.
     for server in _MCP:
-        args += ["-c", f"mcp_servers.{server}.enabled=false"]
-    args += ["-c", 'web_search="disabled"']
+        found = probe("mcp", "get", server, "--json")
+        if found.returncode == 0:
+            args += ["-c", f"mcp_servers.{server}.enabled=false"]
+        elif "no mcp server named" not in found.stderr.lower():
+            raise AgentError(_diagnosis(found.stderr) or "Could not check the configured Codex tools.")
+    return args + ["-c", 'web_search="disabled"']
+
+
+def _launch(directory):
     # Leave shell secrets, including OPENAI_API_KEY, out of the child process.
     keep = (
         "HOME",
@@ -192,16 +236,28 @@ def _launch(directory):
         "USERNAME",
     )
     env = {k: os.environ[k] for k in keep if k in os.environ}
-    return subprocess.Popen(
-        args,
+    proc = subprocess.Popen(
+        _client_args(directory, env),
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
-        stderr=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
         text=True,
+        errors="replace",
         encoding="utf-8",
         cwd=directory,
         env=env,
     )
+
+    # Drain stderr continuously so a verbose client never blocks stdout.
+    proc.startup_issue = None
+    def drain():
+        with proc.stderr:
+            for line in proc.stderr:
+                if not proc.startup_issue:
+                    proc.startup_issue = _diagnosis(line)
+    proc.diagnostics = threading.Thread(target=drain, daemon=True)
+    proc.diagnostics.start()
+    return proc
 
 
 def _reader(pipe, events):
@@ -331,6 +387,13 @@ class _Session:
                     continue
             break
         if not event or "error" in event or event.get("method") == "error":
+            if not event and isinstance(getattr(self.proc, "diagnostics", None), threading.Thread):
+                self.proc.diagnostics.join(timeout=0.25)
+                if self.proc.startup_issue:
+                    raise AgentError(self.proc.startup_issue)
+            issue = _diagnosis(str(event)) if event else None
+            if issue:
+                raise AgentError(issue)
             raise AgentError(
                 f"{self.model} could not finish. Check Codex access and connection."
             )

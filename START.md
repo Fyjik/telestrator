@@ -8,7 +8,7 @@ Paste this into ChatGPT, Codex or Claude Code. You can start on the web.
 
 > Set up Telestrator Slides from https://github.com/Fyjik/telestrator on my computer, check for updates and verify Tom connects. If you can’t run commands on my computer, walk me through opening the right ChatGPT desktop app first.
 
-**Starting on the website?** The board needs to run on the computer with your microphone. If the chat can only work in the cloud, open the [ChatGPT desktop app for Mac or Windows](https://chatgpt.com/download/), sign in and choose **Work** or **Codex**. Choose **This computer** or **Local** if asked where to work. Paste the same prompt in a new chat there.
+**Starting on the website?** For the simplest setup, run the board on the computer with your microphone. If the chat can only work in the cloud, open the [ChatGPT desktop app for Mac or Windows](https://chatgpt.com/download/), sign in and choose **Work** or **Codex**. Choose **This computer** or **Local** if asked where to work. Paste the same prompt in a new chat there.
 
 **Already have the app?** A current Codex installation works, even if it still opens in Codex. If yours is old, check for updates. ChatGPT Classic and the new app can coexist. [OpenAI’s desktop guide](https://help.openai.com/en/articles/20001276-moving-to-the-new-chatgpt-desktop-app) explains how to tell them apart.
 
@@ -39,6 +39,14 @@ Can you run a command **on the person’s computer** and open a browser there? A
 - **Web or cloud only.** Guide the person one step at a time. Ask Mac or Windows if you cannot tell. If they already have a local assistant, help them open it. Otherwise link to [OpenAI’s download page](https://chatgpt.com/download/) and guide them through installing or updating the desktop app. Have them sign in, choose Work or Codex, select This computer or Local if offered, and paste the same prompt into a new local chat. Give them that prompt to copy. Stop here until you have local access.
 - **Connected computer.** An eligible [Work Cloud conversation started on desktop](https://learn.chatgpt.com/docs/get-started-with-work#continue-work-across-devices) can continue on the web. Confirm the connected computer is online and the tools actually target it before proceeding.
 - **Local access.** Continue below. If macOS says an app “will damage your computer”, stop before running more commands through that app and refer the person to IT or the vendor.
+
+### Can the presenter use another device?
+
+Yes, with an explicit second-device setup. The presenting browser supplies the microphone. The computer running the board and its author must stay awake and connected. The normal `slides/go.py` streaming setup accepts local requests only.
+
+For a phone or a second computer, the separate `./slides/start.sh link` workflow on a Mac uses `cloudflared` and needs a local agent attached to the board (see `CLAUDE.md`). Stop any local-only session first. Get permission before creating the public link. Anyone with it can control that board. Test the microphone and ask for a drawing from the second device, then run `./slides/stop.sh` when finished.
+
+If Codex reports **SQLite 14**, it could not open its own state database. Check that Codex can run and write to its state directory on the host. In a restricted cloud workspace, switch to a working local installation. Keep the existing database and sign-in intact.
 
 ### What it needs, and what it does not
 

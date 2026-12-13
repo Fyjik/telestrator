@@ -22,3 +22,4 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python slides/tools/smoke.py
+      - run: python -m unittest discover -s slides/tom/tests -p "test_stream_start.py"
