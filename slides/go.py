@@ -322,7 +322,7 @@ def wait_for(port, proc, seconds, want_author=False):
 def say_person(url=None):
     print('\nFOR THE PERSON: ' + ('Open %s in Chrome.' % url if url else 'The board is open in the browser.') + ' Click "start" and allow the microphone, then talk. Tom draws as you speak. '
           'For a call, click "Audience window" and share only that window. Say "Tom, ..." to ask the board for something. '
-          'Settings on the first screen includes "Private session".')
+          'Choose "mic & privacy" on the first screen for a private session.')
 
 
 def say_agent(port, url=None):

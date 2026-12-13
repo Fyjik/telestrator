@@ -12,10 +12,10 @@ You need access to [Sites](https://help.openai.com/en/articles/20001339-creating
 
 ### Give a talk
 
-1. Open your Site in Chrome. Try **Watch an example** for a short example. You can skip **Choose a style**. You can tell Tom what you want as you speak.
+1. Open your Site in Chrome. You can go straight to **Start**. For a preview, choose **Watch an example**. **Choose a style** opens **Colors & fonts** first. The second tab, **Presentation style**, changes how Tom illustrates your talk.
 2. Press **start**. If prompted, copy the prompt into a Work chat with your plugin enabled. Leave that chat running.
-3. When Tom connects, press **start** again and allow the microphone. Try “What would happen if the Moon stopped moving sideways?” For typing, choose **Settings → Start without a mic**, press **T**, type a line and press Enter. Use **Esc** to return.
-4. For a video call, click **Audience window** at the bottom and share **Telestrator — Audience**. Keep the first window open. For a big screen, double-click the drawing or press **F**. Move the mouse or tap to bring the controls back. Space pauses the microphone. **S** opens status, captions and **End presentation**.
+3. When Tom connects, press **start** again and allow the microphone. Try “What would happen if the Moon stopped moving sideways?” For typing, choose **Start without a mic**, press **T**, type a line and press Enter. Use **Esc** to return.
+4. For a video call, choose **Open audience window** before starting or **Audience window** while speaking and share **Telestrator — Audience**. Keep the first window open. For a big screen, double-click the drawing or press **F**. Move the mouse or tap to bring the controls back. Space pauses the microphone. **S** opens status, captions and **End presentation**.
 
 There’s no one-minute timer. The drawing chat counts toward your own Work usage. Work takes turns, so drawing may lag and a chat can pause, hit usage limits or finish. If Tom goes quiet, check Work. If the chat ended, use **Status → Connect Tom** and paste the prompt into a fresh Work chat. Run one illustrator per talk. **Resume presentation** keeps the board. **New talk** clears the saved words and drawings for that account on this Site. The Work chat has its own history.
 

@@ -24,7 +24,7 @@ You can skip **Choose a style**. Inside it, **Colors & fonts** changes the board
 
 For a big screen, click **Full screen** or double-click the drawing. For a call, click **Audience window** and share just **Telestrator — Audience** in Zoom or Meet. Move your mouse or tap to bring the controls back.
 
-Before you start, **Settings** includes **Start without a mic**, a microphone check, the private session switch and **Open audience window**.
+You can also choose **Open audience window** before you start. **Mic & privacy** lets you check the microphone, start without one or turn on a private session.
 
 **If it feels slow**, press **C** in the presenter window to see the words Tom hears. Say “Tom, draw a triangle.” If the words arrive late, press **S** to check the microphone and connection. If they arrive promptly but the drawing lags, ask your assistant to check Tom. To skip the microphone, press **T**, type “Tom, draw a square,” press **Enter** to send, then **Esc** to close the box. Press **S** to compare the two times from recognized words to the next mark.
 
@@ -115,7 +115,7 @@ The board, the launcher and the streaming Codex author are plain Python and run 
 
 | They want | Do this |
 |---|---|
-| No record kept of the talk | `go.py --private`, or **Settings → Private session** (see `README.md`, "A private session") |
+| No record kept of the talk | `go.py --private`, or **Mic & privacy → Private session** (see `README.md`, "A private session") |
 | A particular surface to open on | `go.py --look chalk` (also paper, night, whiteboard, blueprint and nine more; the author may change it as the talk goes) |
 | A confidential subject, with the streaming author | `go.py --no-search`: nothing is looked up on the public web |
 | The board to know their own slides or notes | put PDFs, pictures or short notes in `slides/refs/` before starting |

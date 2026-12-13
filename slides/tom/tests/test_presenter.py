@@ -70,14 +70,20 @@ class Presenter(unittest.TestCase):
     def test_style_previews_without_a_startup_form(self):
         self.p.locator("#way").press("Enter")
         self.wait("document.querySelector('#ways').open")
-        self.wait("[...document.querySelectorAll('#ways img')].every(i=>i.naturalWidth)")
-        self.assertEqual(self.p.locator("#ways img").count(), 6)
+        self.assertTrue(self.p.is_visible("#looks"))
+        self.assertTrue(self.ev("document.querySelector('#switchStyle button').id === 'paper'"))
+        self.assertTrue(self.ev("document.activeElement.id === 'paper'"))
+        self.assertFalse(self.p.is_visible("#waysPage"))
+        self.p.keyboard.press("Tab")
+        self.p.keyboard.press("Enter")
+        self.wait("[...document.querySelectorAll('#waysGrid img')].every(i=>i.naturalWidth)")
+        self.assertEqual(self.p.locator("#waysGrid img").count(), 6)
         self.p.keyboard.press("Escape")
         self.assertTrue(self.ev("document.activeElement.id==='way'"))
         self.p.keyboard.press("Space")
+        self.p.click("#approach")
         self.p.locator('[data-way="pictures"]').press("Enter")
         self.p.click("#way")
-        self.p.click("#paper")
         self.p.click('[data-look="chalk"]')
         self.assertFalse(self.ev("LIVE.L.started || tracks.length || sockets.length"))
         self.p.reload()
@@ -91,8 +97,10 @@ class Presenter(unittest.TestCase):
 
     def test_default_and_watch_only_do_not_override_the_speaker(self):
         self.p.click("#way")
+        self.p.click("#approach")
         self.p.click('[data-way="motion"]')
         self.p.click("#way")
+        self.p.click("#approach")
         self.p.click('[data-way=""]')
         self.assertIsNone(self.ev("localStorage.getItem('tom-approach')"))
         self.capture_notes()
@@ -108,6 +116,7 @@ class Presenter(unittest.TestCase):
         self.p.reload()
         self.p.click("#way")
         self.assertTrue(self.ev("document.querySelector('#ways .picker').scrollWidth <= innerWidth"))
+        self.p.click("#approach")
         self.p.click('[data-way="notes"]')
         self.assertEqual(self.ev("LIVE.L.approach"), "notes")
         self.assertFalse(self.ev("LIVE.L.started || tracks.length"))
@@ -328,7 +337,6 @@ class Presenter(unittest.TestCase):
         }""")
         initial = self.ev("BOARD.look()")
         self.p.click("#way")
-        self.p.click("#paper")      # the chooser: a small picture of each look
         self.assertEqual(self.p.locator("#looksGrid [data-look]").count(), len(self.ev("BOARD.LOOKS")) + 1)
         self.p.click(".lk[data-look='storybook']")
         self.wait("window.received && BOARD.look() === received.look")
@@ -466,7 +474,6 @@ class Presenter(unittest.TestCase):
           };
         }""")
         self.p.click("#way")
-        self.p.click("#paper")
         self.p.keyboard.press("Escape")
         self.assertEqual(self.ev("tracks.length"), 0)
         self.f.start()
@@ -479,7 +486,7 @@ class Presenter(unittest.TestCase):
           window.opens=0;window.focuses=0;
           window.open=()=>{opens++;return {closed:false,location:location,LIVE:{L:{clean:true}},focus:()=>focuses++}};
         }""")
-        self.p.click("#options")
+        self.assertFalse(self.p.is_visible("#extras"))
         self.p.click("#projector")
         self.p.click("#projector")
         self.assertEqual(self.ev("[opens,focuses]"), [1, 2])

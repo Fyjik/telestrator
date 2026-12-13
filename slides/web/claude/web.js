@@ -22,7 +22,7 @@
     $('go').disabled = !ready;
     $('show').hidden = !ready || !W.dictation;
     $('show').textContent = 'type instead';
-    $('more').appendChild($('show'));
+    $('choices').appendChild($('show'));
   }
   W.bind = L => {
     $('type').addEventListener('focus', () => {
@@ -256,7 +256,7 @@
       } catch (_) { /* typing is always available */ }
       if (!W.dictation) {
         document.querySelector('#bar [data-a="listen"]').hidden = true;
-        $('spokenTip').textContent = 'You can type “Tom, use more pictures” at any time.';
+        $('spokenTip').querySelector('span').textContent = 'You can guide Tom by typing.';
       }
       W.ready = true;
       W.tom = 'here';
