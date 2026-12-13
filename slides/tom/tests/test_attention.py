@@ -279,6 +279,7 @@ class Attention(unittest.TestCase):
               ops:path.includes('sid=late')?[]:events})};
           };
         }""")
+        self.p.click("#options")
         self.p.click("#show")
         self.wait("LIVE.L.sid==='late' && LIVE.L.seq===9")
         self.ev("window.liveSlide=BOARD.state.slides[0]")

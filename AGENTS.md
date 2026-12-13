@@ -1,6 +1,6 @@
 # For any agent picking this up
 
-**For browser-only Slides or a ChatGPT Site, follow [the web setup](slides/web/chatgpt/README.md).**
+**For browser-only Slides, a ChatGPT Site or a Claude Artifact, follow [the web setup](slides/web/README.md).**
 
 **If someone has just asked you to set up or start Telestrator Slides for them, read [START.md](START.md) and follow it; that is all you need.** The rest of this page is for an agent that wants to understand, adapt or extend the project.
 

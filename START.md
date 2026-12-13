@@ -8,7 +8,7 @@ Paste this into ChatGPT, Codex or Claude Code. You can start on the web.
 
 > Set up Telestrator Slides from https://github.com/Fyjik/telestrator on my computer, check for updates and verify Tom connects. If you can’t run commands on my computer, walk me through opening the right ChatGPT desktop app first.
 
-**Want to stay in the browser?** [Set up your own private Slides Site in ChatGPT Work](slides/web/chatgpt/). It uses browser dictation and your account’s Site plugin.
+**Want to stay in the browser?** [Try ChatGPT Work or a private Claude Artifact](slides/web/).
 
 **Starting the computer version from the website?** For the simplest setup, run the board on the computer with your microphone. If the chat can only work in the cloud, open the [ChatGPT desktop app for Mac or Windows](https://chatgpt.com/download/), sign in and choose **Work** or **Codex**. Choose **This computer** or **Local** if asked where to work. Paste the same prompt in a new chat there.
 
@@ -16,11 +16,15 @@ Paste this into ChatGPT, Codex or Claude Code. You can start on the web.
 
 You can leave the model and speed alone. No GitHub account or API key is needed.
 
-Your assistant may ask permission to install Python or a browser. Use Chrome or Edge for the microphone. When the board opens, Tom, the board’s author, introduces himself. Click **Start**, allow the microphone and try “Tom, draw a circle.”
+Your assistant may ask permission to install Python or a browser. Use Chrome or Edge for the microphone. When the board opens, click **Start**, allow the microphone and try “Tom, draw a sun.”
 
 **If your Mac says an app “will damage your computer,” stop there.** Leave that copy closed and have IT or the app’s support team check it before trying again. Never bypass this warning. [Apple explains what it means](https://support.apple.com/en-us/102445).
 
-The two creative choices are optional. **Starting look** chooses the paper and pens. **How to tell it** gives an idea of how to tell the story. Try “Picture book” to lead with illustrations, or “Detailed notes” for a worked example. You can type a short note before you start or just say “Tom, make it more formal” as you go.
+You can skip **Choose a style**. Inside it, **Colors & fonts** changes the board’s appearance. **Presentation style** lets you try a formal talk, a picture book or detailed notes. You can simply say “Tom, use more pictures” at any point.
+
+For a big screen, click **Full screen** or double-click the drawing. For a call, click **Audience window** and share just **Telestrator — Audience** in Zoom or Meet. Move your mouse or tap to bring the controls back.
+
+Before you start, **Settings** includes **Start without a mic**, a microphone check, the private session switch and **Open audience window**.
 
 **If it feels slow**, press **C** in the presenter window to see the words Tom hears. Say “Tom, draw a triangle.” If the words arrive late, press **S** to check the microphone and connection. If they arrive promptly but the drawing lags, ask your assistant to check Tom. To skip the microphone, press **T**, type “Tom, draw a square,” press **Enter** to send, then **Esc** to close the box. Press **S** to compare the two times from recognized words to the next mark.
 
@@ -28,7 +32,7 @@ If the page says **Waiting for Tom**, ask the assistant to connect Tom to the op
 
 Next time, say “start Telestrator”. If you asked for a Codex shortcut, you can also double-click it on your Desktop.
 
-While you present: **open projector** gives a clean window to share on a call or drag to the big screen; say "Tom, ..." to ask the board for something; **Space** pauses listening; **S** shows sound and status. `README.md`, "Presenting with it", has the rest.
+During a talk, say “Tom, …” to ask for a drawing. **Space** pauses listening. **S** opens sound and status. Choose **End presentation** there when you finish.
 
 ## If you are the assistant
 
@@ -36,7 +40,7 @@ Someone has asked you to set this up or start it. They may never have used a ter
 
 ### First check where you can work
 
-For a request to create a Site or use browser-only Slides, follow [the web instructions](slides/web/chatgpt/) instead. For the computer version, continue below.
+For a request to create a Site, a Claude Artifact or browser-only Slides, follow [the web instructions](slides/web/) instead. For the computer version, continue below.
 
 Can you run a command **on the person’s computer** and open a browser there? A shell in a cloud workspace, access to GitHub, or a Work label alone does not establish that. A local board opened in a cloud container is out of reach of their microphone.
 
@@ -105,13 +109,13 @@ The board, the launcher and the streaming Codex author are plain Python and run 
 - **Staying awake.** While someone is talking, the board keeps the computer from going to sleep (nobody touches the keyboard mid-lecture). A closed laptop lid still sleeps; on battery, suggest plugging in.
 - **Which browser.** Chrome if present, else Edge, else the default browser, and `check` says when that one cannot listen.
 - **Already running.** A second start opens the board that is already there.
-- **The first launch.** Tom introduces himself for half a minute, once per browser; "what Tom does" on the opening page plays it again.
+- **The first launch.** Choose **Watch an example** for a short introduction. It uses no microphone.
 
 ### Choices worth knowing
 
 | They want | Do this |
 |---|---|
-| No record kept of the talk | `go.py --private`, or the **private session** switch on the board's first screen (see `README.md`, "A private session") |
+| No record kept of the talk | `go.py --private`, or **Settings → Private session** (see `README.md`, "A private session") |
 | A particular surface to open on | `go.py --look chalk` (also paper, night, whiteboard, blueprint and nine more; the author may change it as the talk goes) |
 | A confidential subject, with the streaming author | `go.py --no-search`: nothing is looked up on the public web |
 | The board to know their own slides or notes | put PDFs, pictures or short notes in `slides/refs/` before starting |

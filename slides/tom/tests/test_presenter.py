@@ -37,6 +37,7 @@ class Presenter(unittest.TestCase):
         }""")
 
     def test_check_is_local_and_closes_before_talk(self):
+        self.p.click("#options")
         self.p.click("#checkMic")
         self.wait(
             "document.querySelector('#checkHint').textContent.includes('Sound detected')"
@@ -66,7 +67,7 @@ class Presenter(unittest.TestCase):
             };
         }""")
 
-    def test_approach_keyboard_previews_and_opening_note(self):
+    def test_style_previews_without_a_startup_form(self):
         self.p.locator("#way").press("Enter")
         self.wait("document.querySelector('#ways').open")
         self.wait("[...document.querySelectorAll('#ways img')].every(i=>i.naturalWidth)")
@@ -75,16 +76,17 @@ class Presenter(unittest.TestCase):
         self.assertTrue(self.ev("document.activeElement.id==='way'"))
         self.p.keyboard.press("Space")
         self.p.locator('[data-way="pictures"]').press("Enter")
+        self.p.click("#way")
         self.p.click("#paper")
         self.p.click('[data-look="chalk"]')
         self.assertFalse(self.ev("LIVE.L.started || tracks.length || sockets.length"))
         self.p.reload()
-        self.assertIn("Picture book", self.p.locator("#way").inner_text())
+        self.assertIn("Picture book", self.p.locator("#approach").text_content())
         self.capture_notes()
-        self.p.fill("#brief", "Grade 5")
+        self.assertEqual(self.p.locator("#start input").count(), 0)
         self.p.click("#go")
         self.wait("notes.length===1")
-        self.assertEqual(self.ev("notes[0]"), dict(approach="pictures", look="chalk", text="Grade 5"))
+        self.assertEqual(self.ev("notes[0]"), dict(approach="pictures", look="chalk", text=""))
         self.assertFalse(self.ev("sent.length"))
 
     def test_default_and_watch_only_do_not_override_the_speaker(self):
@@ -94,6 +96,7 @@ class Presenter(unittest.TestCase):
         self.p.click('[data-way=""]')
         self.assertIsNone(self.ev("localStorage.getItem('tom-approach')"))
         self.capture_notes()
+        self.p.click("#options")
         self.p.click("#show")
         self.wait("LIVE.L.sid")
         self.assertFalse(self.ev("notes.length || tracks.length || sent.length"))
@@ -111,6 +114,7 @@ class Presenter(unittest.TestCase):
 
     def test_captions_in_status_and_keyboard_stay_in_sync(self):
         self.p.goto("http://127.0.0.1:8351/")
+        self.p.click("#options")
         self.p.click("#show")
         self.p.keyboard.press("s")
         self.p.click("#capt")
@@ -122,6 +126,7 @@ class Presenter(unittest.TestCase):
         self.assertEqual(self.p.locator("#capt").get_attribute("aria-pressed"), "false")
 
     def test_typed_request_and_spoken_timings_are_in_presenter_status(self):
+        self.p.click("#options")
         self.p.click("#show")
         self.p.keyboard.press("t")
         self.p.fill("#type", "Tom, draw a square.")
@@ -142,10 +147,11 @@ class Presenter(unittest.TestCase):
         self.p.reload()
         self.wait("document.querySelector('#line').textContent.includes('Waiting for Tom')")
         self.ev("window.simStatus.author=true")
-        self.wait("document.querySelector('#line').textContent.includes('Press start')")
+        self.wait("document.querySelector('#line').textContent.includes('Tom draws')")
         self.assertFalse(self.ev("LIVE.L.started || tracks.length"))
 
     def test_keyboard_setup_does_not_go_live(self):
+        self.p.locator("#options").press("Enter")
         self.p.locator("#checkMic").press("Space")
         self.wait("document.querySelector('#micCheck').open && tracks.length===1")
         self.p.keyboard.press("Escape")
@@ -159,12 +165,15 @@ class Presenter(unittest.TestCase):
         self.ev("window.deny=true")
         self.p.click("#go")
         self.wait("LIVE.L.trouble==='blocked' && !LIVE.L.on && LIVE.L.sid")
+        self.assertTrue(self.p.is_visible('#type'))
+        self.assertFalse(self.ev("document.activeElement.id==='type'"))
         self.p.keyboard.press("s")
         self.assertIn("allow", self.p.locator("#ptr").inner_text())
         self.ev("window.deny=false")
         self.p.click("#micAction")
         self.wait("LIVE.L.on && STT.stats().state==='listening'")
         self.assertEqual(self.ev("LIVE.L.sid"), "old")
+        self.assertFalse(self.p.is_visible("#type"))
         self.assertEqual(self.ev("sent.length"), 0)
         self.p.select_option("#inputSource", "usb")
         self.wait("LIVE.L.micLabel==='USB Headset' && STT.stats().state==='listening'")
@@ -234,6 +243,57 @@ class Presenter(unittest.TestCase):
         self.assertFalse(self.p.locator("#firstInk").is_visible())
         self.assertIn("A calm board", self.p.locator("#slides").text_content())
 
+    def test_typing_and_bottom_reply_clear_the_controls(self):
+        self.f.start()
+        self.ev("""() => {
+          BOARD.apply({op:'add',kind:'text',id:'answer',text:'Here you go.',at:'bottom',card:'veil'});
+          Object.assign(LIVE.L,{audioAt:performance.now()-12000, soundAt:0});
+        }""")
+        self.assertFalse(self.ev("LIVE.trouble()?.[0] === 'microphone silent'"))
+        self.ev("LIVE.L.audioAt = performance.now() - 21000")
+        self.assertTrue(self.ev("LIVE.trouble()?.[0] === 'microphone silent'"))
+        self.p.keyboard.press("t")
+        self.wait("""() => {
+          const bottom = document.querySelector('.bottom-reply').getBoundingClientRect().bottom;
+          return bottom > 0 && bottom < document.querySelector('#type').getBoundingClientRect().top;
+        }""")
+        self.assertFalse(self.ev("LIVE.trouble()?.[0] === 'microphone silent'"))
+        self.p.fill("#type", "a little higher")
+        self.p.keyboard.press("Enter")
+        self.p.keyboard.press("Escape")
+        self.assertFalse(self.ev("LIVE.trouble()?.[0] === 'microphone silent'"))
+
+    def test_first_screen_and_full_window_controls(self):
+        p = self.p
+        self.assertFalse(p.locator("#bar").is_visible())
+        self.assertFalse(p.locator("#hud").is_visible())
+        self.assertEqual(p.locator("#start :is(input,textarea)").count(), 0)
+        self.assertIn("Coming Soon", self.ev("getComputedStyle(document.getElementById('line')).fontFamily"))
+        p.click("#go")
+        self.wait("LIVE.L.sid && document.querySelector('#bar.up')")
+        self.assertTrue(self.ev("""() => {
+          const box = document.querySelector('#stage').getBoundingClientRect();
+          return box.width === innerWidth && box.height === innerHeight;
+        }"""))
+        p.click('#bar [data-a="full"]')
+        self.wait("!!document.fullscreenElement")
+        self.assertEqual(p.inner_text('#bar [data-a="full"]'), "Exit full screen")
+        p.keyboard.press("f")
+        self.wait("!document.fullscreenElement")
+        p.click('#bar [data-a="type"]')
+        p.fill('#type', 'keep this drawing')
+        p.keyboard.press('Enter')
+        p.keyboard.press('Escape')
+        self.wait("sent.some(s=>s.text==='keep this drawing' && s.typed)")
+        self.assertFalse(p.locator("#type").is_visible())
+        self.wait("!document.querySelector('#bar.up')", timeout=6500)
+        p.mouse.move(240, 270)
+        self.wait("!!document.querySelector('#bar.up')")
+        p.click('#bar [data-a="finish"]')
+        self.wait("LIVE.L.ended && !LIVE.L.on")
+        p.click('#bar [data-a="finish"]')
+        self.wait("!LIVE.L.ended && !LIVE.L.on")
+
     def test_projector_fullscreen_and_private_elements(self):
         self.p.goto("http://127.0.0.1:8351/?go=1&clean=1&mic=1&keep=1&cap=1")
         self.wait("window.LIVE && LIVE.L.sid")
@@ -267,6 +327,7 @@ class Presenter(unittest.TestCase):
           testBus.onmessage = e => window.received = e.data;
         }""")
         initial = self.ev("BOARD.look()")
+        self.p.click("#way")
         self.p.click("#paper")      # the chooser: a small picture of each look
         self.assertEqual(self.p.locator("#looksGrid [data-look]").count(), len(self.ev("BOARD.LOOKS")) + 1)
         self.p.click(".lk[data-look='storybook']")
@@ -283,6 +344,7 @@ class Presenter(unittest.TestCase):
         self.ev("testBus.close()")
 
     def test_muted_meeting_key_does_not_start_a_board_mic(self):
+        self.p.click("#options")
         self.p.click("#show")
         self.p.keyboard.press("Meta+Space")
         self.p.keyboard.press("Control+m")
@@ -403,6 +465,7 @@ class Presenter(unittest.TestCase):
             stop(){this.state='inactive'}
           };
         }""")
+        self.p.click("#way")
         self.p.click("#paper")
         self.p.keyboard.press("Escape")
         self.assertEqual(self.ev("tracks.length"), 0)
@@ -416,6 +479,7 @@ class Presenter(unittest.TestCase):
           window.opens=0;window.focuses=0;
           window.open=()=>{opens++;return {closed:false,location:location,LIVE:{L:{clean:true}},focus:()=>focuses++}};
         }""")
+        self.p.click("#options")
         self.p.click("#projector")
         self.p.click("#projector")
         self.assertEqual(self.ev("[opens,focuses]"), [1, 2])

@@ -151,6 +151,11 @@
   function ensureSketch(th) { if (th.svg) return; const W = th.box[0], H = th.box[1]; th.svg = sv('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'sk' }); th.svg.style.aspectRatio = W + ' / ' + H; th.svg.style.setProperty('--ar', (W / H).toFixed(3)); th.svg.dataset.speed = .16; th.body.insertBefore(th.svg, th.body.firstChild); th.g = sv('g', {}, th.svg); }
   function shape(th, sh, k) {
     if (!sh || typeof sh !== 'object') return;
+    // Accept the short form {circle:[x,y,r],stroke:'gold'} on every host.
+    if (!sh.s) {
+      const s = ['line','arrow','circle','ellipse','poly','curve','rect','box','dot'].find(name => Array.isArray(sh[name]));
+      if (s) sh = {...sh, s, p:sh[s], c:sh.c || sh.color || sh.stroke};
+    }
     const g = sv('g', { class: 'shape' }, th.g), r = rng(th.id + ':' + k + ':' + (sh.s || '')), p = Array.isArray(sh.p) ? sh.p.map(v => num(v, 0)) : [], c = col(sh.c || sh.color || th.color || 'white'), w = [.35, .55, .8, 1.15][clamp(num(sh.w, 2), 0, 3)], j = .9, dash = sh.dash ? '1.6 1.5' : null;
     if (sh.id) { g.dataset.sid = str(sh.id, 24); const old = th.shapes[g.dataset.sid]; if (old && old !== g && old.isConnected) { const h0 = old._w || old; h0.classList.add('gone'); setTimeout(() => h0.remove(), quick ? 0 : 450); } th.shapes[g.dataset.sid] = g; }
     if (sh.s === 'line' || sh.s === 'arrow' || ((sh.s === 'curve' || sh.s === 'poly') && !sh.close && !sh.fill)) g.dataset.thin = 1;   /* a line is not in the way of anything; a closed shape or a word is */
@@ -361,6 +366,7 @@
   /* borrowed manners: any thing may be lettered in another face ("font"), sit on a slip of paper ("card": sticky | index | torn | tape, and small paper goods: tag | ticket | label | badge | stamp; veil: no card, only a soft wash of the board under the words, so a line over a drawing stays legible), or lean ("tilt" in degrees) */
   function dress(th, o) { if (o.font && FONTS[o.font]) { th.el.style.setProperty('--hand', FONTS[o.font]); th.el.style.setProperty('--loud', FONTS[o.font]); th.el.dataset.font = o.font; }
     if (o.card !== undefined) {
+      th.el.classList.toggle('bottom-reply', o.card === 'veil' && o.at === 'bottom');
       const paper = ['sticky', 'index', 'torn', 'tape', 'tag', 'ticket', 'label', 'badge'];
       for (const k of [...paper, 'veil', 'stamp']) th.el.classList.toggle('card-' + k, o.card === k);
       th.el.classList.toggle('card', paper.includes(o.card));

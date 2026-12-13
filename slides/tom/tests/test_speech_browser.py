@@ -117,7 +117,7 @@ class NativeMicrophone(unittest.TestCase):
         self.wait("LIVE.L.started")
         self.page.keyboard.press("Space")
         self.page.keyboard.press("t")
-        self.assertEqual(self.page.title(), "Telestrator — Projector")
+        self.assertEqual(self.page.title(), "Telestrator — Audience")
         self.assertFalse(self.run_js("LIVE.L.on || LIVE.L.wantMic || LIVE.L.capOn"))
         for selector in ("#bar", "#panel", "#hud", "#type"):
             self.assertFalse(self.page.locator(selector).is_visible())

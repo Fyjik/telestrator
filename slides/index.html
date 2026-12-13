@@ -397,11 +397,14 @@ figcaption { color: var(--soft); font-size: .7em; text-align: center; margin-top
 #cap.off, #cap.quiet { opacity: 0; }
 body.demo #cap { font-size: .6em; }
 body.hello #cap { font-size: .8em; }
-#looks, #ways { color: var(--ink); font: clamp(15px, 1.45vw, 21px)/1.4 var(--hand); border: 0; padding: 0; max-width: 100vw; max-height: 100dvh; background: none; overflow: visible; }
-#looks::backdrop, #ways::backdrop { background: color-mix(in srgb, var(--bg) 96%, transparent); backdrop-filter: blur(9px); }
+#ways { color: var(--ink); font: clamp(15px, 1.45vw, 21px)/1.4 var(--hand); border: 0; padding: 0; max-width: 100vw; max-height: 100dvh; background: none; overflow: visible; }
+#ways::backdrop { background: color-mix(in srgb, var(--bg) 96%, transparent); backdrop-filter: blur(9px); }
 .picker { text-align: center; overflow: auto; max-height: 96dvh; width: min(94vw, 58em); padding: 1em; box-sizing: border-box; }
 .picker h2 { font: 1.35em/1.25 var(--hand); margin: 0 0 .4em; }
 .picker .close { background: none; color: var(--soft); border: 0; padding: .35em 1em; cursor: pointer; font: inherit; text-decoration: underline; text-underline-offset: .26em; }
+#ways .close { border:1.5px solid var(--go); border-radius:53% 47% 48% 52% / 51% 47% 53% 49%; min-height:44px;
+  color:var(--ink); text-decoration:none; font:1.2em var(--loud); padding:.25em 1.15em; margin-top:.4em; }
+#ways .close:hover { color:var(--go); }
 #waysGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1em 1.3em; margin: 1em auto .4em; width: min(100%, 143vh); }
 #waysGrid b { font-size: 1.04em; color: var(--ink); font-weight: normal; }
 #waysGrid small, #waysHint { font: .93em/1.35 var(--hand); color: var(--soft); margin: 0; }
@@ -436,14 +439,35 @@ body.clean :is(#hud, #bar, #panel, #note, #type, #cap, #start) { display: none !
 #ptr { color: #ffb86b; margin-bottom: .5em; } body.paper #ptr, body.whiteboard #ptr, body.storybook #ptr, body.lecture #ptr { color: #a85a00; } #ptr:empty { display: none; }
 #phelp { color: var(--faint); margin-top: .6em; font-size: .86em; }
 /* the same controls as the keys, as words to tap: for a phone or a tablet, and for a mouse on a shared screen */
-#bar { position: absolute; left: 0; right: 0; bottom: 2.4em; display: flex; justify-content: center; flex-wrap: wrap; gap: .5em 1.1em; font-size: max(.56em, 14px); color: var(--soft); opacity: 0; pointer-events: none; transition: opacity .4s; z-index: 7; }
-#bar.up { opacity: 1; pointer-events: auto; } #bar a { cursor: pointer; padding: .35em .7em; background: color-mix(in srgb, var(--bg) 84%, transparent); border-radius: .4em; white-space: nowrap; } #bar a:hover { color: var(--ink); }
-body.idle, body.idle * { cursor: none !important; }
+#bar { position:absolute; left:0; right:0; display:flex; justify-content:center; flex-wrap:wrap; opacity:0; pointer-events: none; transition: opacity .4s; z-index: 7; }
+body:not(.started) :is(#bar,#panel) { visibility:hidden; }
+#bar button:focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
+#bar.up, #bar:has(:focus-visible) { opacity: 1; pointer-events: auto; } #bar button { color:inherit; font:inherit; border:0; cursor: pointer; padding: .35em .7em; white-space:nowrap; }
+body:not(.started) #hud { visibility:hidden; }
+#hud { min-height:32px; min-width:32px; align-items:center; justify-content:center; }
+#hud:focus-visible { outline:2px solid var(--ink); opacity:1 !important; }
+@media (min-width:801px), (orientation:landscape) {
+  body.idle #hud:not(:focus-visible,:has(.bad,.warn)) #who { display:none; }
+  body.idle #hud:not(:focus-visible,:has(.bad,.warn)) { opacity:.5 !important; }
+
+}
+#bar { width:fit-content; max-width:calc(100% - 1.5rem); margin:auto; bottom:max(1rem, env(safe-area-inset-bottom)); gap:0 .25em;
+  padding:.25rem; border-radius:1rem; font:400 clamp(16px,1.35vw,1.25rem)/1.25 var(--hand);
+  box-shadow:0 3px 22px #0002; background:color-mix(in srgb,var(--bg2) 94%,transparent); border:1px solid color-mix(in srgb,var(--ink) 20%,transparent); color:var(--ink); }
+#bar button { background:none; min-height:44px; border-radius:.75rem; }
+#bar button:hover { background:color-mix(in srgb,var(--ink) 12%,transparent); }
+#bar button[data-a="full"]::before { content:""; display:inline-block; margin-right:.45em; width:1.1em; height:.85em;
+  background:linear-gradient(currentColor,currentColor) left top,linear-gradient(currentColor,currentColor) right top,
+    linear-gradient(currentColor,currentColor) left bottom,linear-gradient(currentColor,currentColor) right bottom;
+  background-repeat:no-repeat; background-size:33% 2px; border-inline:2px solid currentColor;
+  clip-path:polygon(0 0,100% 0,100% 38%,90% 38%,90% 62%,100% 62%,100% 100%,0 100%,0 62%,10% 62%,10% 38%,0 38%); }
+@media (prefers-reduced-motion:reduce) { #bar, #start, #hud { transition:none; } }
+body.idle:not(:has(dialog[open],#type:focus,#panel.open)), body.idle:not(:has(dialog[open],#type:focus,#panel.open)) * { cursor: none !important; }
 @media (orientation: portrait) and (max-width: 800px) {   /* a phone held upright: the board across the top, the status and the controls under it. This is the phone as the talk's microphone and remote */
   #stage { bottom: auto; height: calc(56.25vw + 1em); }
   #panel, #panel.open { display: block; position: fixed; left: 0; right: 0; top: calc(56.25vw + 1.4em); bottom: 5.6em; max-width: none; font-size: clamp(13px, 3.7vw, 19px); background: none; overflow: auto; padding: .4em 1.1em; }
-  #bar { position: fixed; bottom: .9em; opacity: 1; pointer-events: auto; font-size: clamp(14px, 4vw, 20px); } #bar a[data-a="status"], #bar a[data-a="full"] { display: none; }
-  #cap { display: none; } #hud { display: none; } #type { position: fixed; bottom: 5.8em; left: 6%; right: 6%; }
+  #bar { position: fixed; bottom: .9em; opacity: 1; pointer-events: auto; font-size: clamp(14px, 4vw, 20px); } #bar button[data-a="status"], #bar button[data-a="full"] { display: none; }
+  #cap { display: none; } #hud { display: none; }
 }
 #type { position: absolute; left: 12%; right: 12%; bottom: 2.2em; z-index: 9; font: inherit; font-size: max(.7em, 16px); padding: .35em .7em; background: rgba(127, 127, 127, .12); color: var(--ink); border: 0; border-bottom: .08em dashed var(--soft); outline: none; display: none; }
 #start { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.1em; font-size: clamp(13px, min(2.2vw, 4vh), 28px); background: radial-gradient(120% 90% at 50% 40%, var(--bg2), var(--bg) 70%); transition: opacity .6s; z-index: 5; }
@@ -452,14 +476,71 @@ body.idle, body.idle * { cursor: none !important; }
 #start p { margin: 0; color: var(--soft); font-size: .9em; }
 #go { position: relative; font: inherit; font-family: var(--loud); font-size: 1.5em; color: var(--go, #ffd98a); background: none; border: 0; padding: .5em 1.3em; cursor: pointer; margin-top: .3em; }
 body.paper #go { color: #b07d0a; }
-#brief { font: inherit; font-size: max(.62em, 16px); width: min(81vw, 30em); padding: .3em .6em; background: none; color: var(--ink); border: 0; border-bottom: .07em dashed var(--faint); text-align: center; }
-#brief::placeholder { color: var(--soft); }
-#start { box-sizing: border-box; overflow-y: auto; justify-content: safe center; padding: 1em .8em; }
+/* A chosen slide theme never changes the controls or the welcome lettering. */
+#start, #ways, #bar, #connect {
+  --hand:'Coming Soon', 'Architects Daughter', cursive;
+  --loud:'Gaegu', 'Coming Soon', cursive;
+}
+#start { font-family:var(--hand); box-sizing: border-box; overflow-y: auto; justify-content: safe center; padding: 1em .8em; }
 #start > * { flex-shrink: 0; }
-#start #line { max-width: 36em; text-align: center; font-size: max(.8em,16px); }
+#start #line { max-width: min(92vw, 32em); text-align:center; text-wrap:balance;
+  font: 400 clamp(1.125rem, 1.8vw, 1.5rem)/1.45 var(--hand); color:var(--ink); }
+#type:not([hidden]) { display:block; }
+#type { background:color-mix(in srgb, var(--bg) 96%, transparent); font-family:system-ui,sans-serif; }
+#type:focus { outline: 2px solid var(--ink); outline-offset:3px; }
+#type::placeholder { color:var(--soft); }
+/* Keep the transient controls off the audience copy. Let a bottom reply
+   clear the actual height of the controls, even when they wrap at zoom. */
+#controls { display:contents; }
+@media (min-width:801px), (orientation:landscape) {
+  body.started:not(.clean) #controls {
+    display:flex; flex-direction:column-reverse; align-items:center; gap:.7rem;
+    position:absolute; inset:auto 0 0; z-index:7; pointer-events:none;
+    padding:0 0 max(1rem,env(safe-area-inset-bottom));
+  }
+  #controls #bar { position:relative; inset:auto; margin:0; }
+  #controls #type { position:static; box-sizing:border-box; width:min(85%,50rem); min-height:44px; pointer-events:auto; }
+  #controls::before {
+    content:""; position:absolute; z-index:-1; inset:-2rem 0 0;
+    background:linear-gradient(transparent, color-mix(in srgb,var(--bg) 94%,transparent) 2rem);
+    opacity:0; transition:opacity .25s;
+  }
+  #controls:has(#type:focus) #bar { position:absolute; bottom:0; opacity:0; pointer-events:none; }
+  #controls:has(#type:not([hidden])) #bar:not(.up,:has(:focus-visible)) { position:absolute; bottom:0; }
+  #controls:has(#bar.up,:focus-visible,#type:not([hidden]))::before { opacity:1; }
+  body.started:not(.clean) #stage:has(#bar.up,#bar :focus-visible,#type:not([hidden])) :is(.bottom-reply,#cap) {
+    translate:0 calc(-1 * var(--controls-height,5rem));
+  }
+}
+#start #go { min-height:48px; font-size: max(1.5em, 1.6rem); }
+#start #go.waiting { opacity:.56; }
+#start #go:focus-visible { border-radius:50%; }
+#start #more :is(button,a), #start #choices button { min-height:44px; box-sizing:border-box; }
+#start #more [hidden] { display:none; }
+@media (max-width:560px) {
+  #start { gap:.75em; }
+  #start #more { row-gap:0; max-width:22em; }
+  #start #line { max-width:19em; }
+}
+#start #spokenTip { font:400 clamp(1rem,1.3vw,1.125rem)/1.45 var(--hand); text-align:center; text-wrap:balance; margin-top:-.5em; }
+#start #more { display:contents; font:inherit; }
+#start #choices { max-width:96%; gap:.25em 1.8em; font-size:clamp(1.125rem,1.7vw,1.45rem); }
+#start #extras a { display:block; margin:.45em auto .15em; }
+#switchStyle { display:flex; gap:1.45em; justify-content:center; align-items:stretch; margin-bottom:1em; }
+#switchStyle button { cursor:pointer; border:0; border-bottom:2px solid transparent; padding:.35em .15em; font:1.08em var(--hand); background:none; color:var(--soft); }
+#switchStyle button[aria-pressed=true] { color:var(--ink); border-color:var(--go); }
+@media (max-width:480px) { #choices { flex-direction:column; align-items:center; } }
+#start #options::after { content:""; display:inline-block; width:.34em; height:.34em; margin:0 .3em .18em .55em; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(45deg); }
+#start #options[aria-expanded=true]::after { transform:rotate(225deg); margin-bottom:-.08em; }
+#start #extras { font:400 clamp(1rem,1.3vw,1.125rem)/1.45 system-ui,sans-serif; text-align:center; border-top:1px solid var(--faint); padding-top:1em; max-width:94vw; }
+#start #extras a { color:var(--ink); text-underline-offset:.22em; }
+#start #extras p { margin-top:.45em; text-wrap:balance; font-size:1em; }
+#start #extras button { font:inherit; border:0; background:none; color:var(--ink); padding:.5em 1em; cursor:pointer; min-height:44px; }
+#start #extras button:hover { text-decoration:underline; }
+#start #extras div:has(button:not([hidden])) { margin-top:.6em; }
 #choices { display: flex; justify-content: center; flex-wrap: wrap; gap: .3em 1.6em; font-size: max(.74em, 16px); }
 #choices button, #more button { color: inherit; font: inherit; background: none; cursor: pointer; border: none; padding: .3em .12em; }
-#choices button::after { content: ""; display: inline-block; vertical-align: .18em; width: .34em; height: .34em; border: solid currentColor; border-width: 0 1.6px 1.6px 0; transform: rotate(45deg); margin-left: .65em; }
+#choices #way::after { content: ""; display: inline-block; vertical-align: .18em; width: .34em; height: .34em; border: solid currentColor; border-width: 0 1.6px 1.6px 0; transform: rotate(45deg); margin-left: .65em; }
 #choices button:hover, #more button:hover { color: var(--go); }
 #more button[hidden] { display:none; }
 #start :focus-visible, .picker :focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
@@ -467,6 +548,12 @@ body.paper #go { color: #b07d0a; }
 #more { display: flex; align-items: center; gap: .4em 1.35em; color: var(--soft); font-size: max(.62em, 15px); flex-wrap: wrap; justify-content: center; }
 #more a { color: inherit; cursor: pointer; text-decoration: none; border-bottom: .06em dashed transparent; } #more a:hover { color: var(--soft); border-color: var(--soft); }
 #note { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); font-size: .9em; color: var(--soft); text-align: center; max-width: 70%; pointer-events: none; transition: opacity .6s; }
+body.started #note:not(:empty) {
+  top:.75rem; transform:translateX(-50%); z-index:7; box-sizing:border-box;
+  width:max-content; max-width:min(63%,35rem); border-radius:.8em; padding:.5em 1em;
+  font:clamp(15px,1.3vw,18px)/1.4 system-ui,sans-serif; color:var(--ink);
+  background:color-mix(in srgb,var(--bg2) 96%,transparent); box-shadow:0 3px 16px #0002;
+}
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: var(--vt, 1.8s); animation-timing-function: ease-in-out; }
 /* The controls stay on the presenter display, in every board style. */
 #checkMic { font: inherit; background: none; border: 0; padding: 0; cursor: pointer; color: inherit; }
@@ -484,7 +571,10 @@ body.paper #go { color: #b07d0a; }
 }
 @media (orientation: portrait) and (max-width: 800px) {
   #panelClose { display: none; }
-  #panel { top: calc(56.25vw + 14px); }
+  #panel { top: calc(56.25vw + 14px); bottom:7.75rem; }
+  #type { position:fixed; top:calc(56.25vw + 16px); bottom:auto; left:4%; right:4%; min-height:44px; }
+  #stage:has(#type:not([hidden])) #panel { top:calc(56.25vw + 76px); }
+  #phelp { display:none; }
 }
 #panel .r { margin: .4em 0; gap: 10px; }
 #panel .k { color: #a0a8b9; }
@@ -495,7 +585,7 @@ body.paper #go { color: #b07d0a; }
 #checkPrivacy { margin-bottom: 0; }
 #micTools { margin: 15px 0; }
 #inputRow { display: flex; align-items: center; gap: 8px; }
-#micTools select, #micTools button, #checkDone, #capt, #finish, #deckLink, #privBtn, #panelClose { min-width: 0; padding: 8px 10px; border: 1px solid #ffffff30; font: inherit; color: inherit; cursor: pointer; border-radius: 8px; background: #282d38; }
+#micTools select, #micTools button, #checkDone, #liveLook, #capt, #finish, #deckLink, #privBtn, #panelClose { min-width: 0; padding: 8px 10px; border: 1px solid #ffffff30; font: inherit; color: inherit; cursor: pointer; border-radius: 8px; background: #282d38; }
 #micTools select { flex: 1; text-overflow: ellipsis; color-scheme: dark; }
 #micTools button, #checkDone { background: #ffdc91; color: #181c23; font-weight: 550; white-space: nowrap; }
 #checkDone { width: 100%; margin-top: 18px; }
@@ -836,9 +926,9 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
       </g>
     </svg>
   </div>
-  <div id="note"></div>
+  <div id="note" role="status"></div>
   <div id="cap"><span></span></div>
-  <div id="hud" title="status"><span id="who"></span><span id="mic"></span></div>
+  <div id="hud" role="button" tabindex="0" aria-label="Sound and status" title="Sound and status"><span id="who"></span><span id="mic"></span></div>
   <div id="panel" aria-label="Presenter status">
     <div id="panelHeading">Sound &amp; status<button id="panelClose" aria-label="Close status">×</button></div>
     <div id="ptr" role="status"></div>
@@ -847,14 +937,23 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
       <div id="levelBar" aria-label="Input level"><div id="inputLevel"></div></div>
     </div></div>
     <div id="rows"></div><div id="phelp"></div>
+    <button id="liveLook" aria-haspopup="dialog">Colors &amp; fonts</button>
     <button id="capt" aria-pressed="false">Show words</button>
     <button id="finish" style="margin-top:12px">End presentation</button>
     <div id="deckStatus" role="status" hidden></div>
     <a id="deckLink" hidden>Download PDF</a>
     <button id="privBtn" style="margin-top:8px" hidden>Private session: off</button>
   </div>
-  <div id="bar"><a data-a="listen">pause listening</a><a data-a="type">type a line</a><a data-a="look">change the look</a><a data-a="status">status</a><a data-a="project">open projector</a><a data-a="full">full screen</a></div>
-  <input id="type" placeholder="Type a line · Enter to send · Esc to close" autocomplete="off">
+  <div id="controls">
+  <div id="bar" role="group" aria-label="Presentation controls">
+    <button data-a="listen">Pause mic</button>
+    <button data-a="type">Type</button>
+    <button data-a="full" title="Double-click the board or press F">Full screen</button>
+    <button data-a="project" title="Open a second window showing only the drawings">Audience window</button>
+    <button data-a="finish">End</button>
+  </div>
+  <input id="type" hidden enterkeyhint="send" aria-label="Type a line for Tom. Press Enter to send, Escape to close." placeholder="Type a line · Enter to send" autocomplete="off">
+  </div>
 </div>
 <dialog id="micCheck" aria-labelledby="checkTitle">
   <div>
@@ -866,31 +965,43 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
   </div>
 </dialog>
 <div id="skip" hidden>click anywhere to skip</div>
-<dialog id="looks" aria-labelledby="looksHead"><div id="looksIn" class="picker">
-  <h2 id="looksHead">Where should the board begin?</h2><div id="looksGrid"></div>
-  <p id="looksSay"></p><p id="looksFoot">A starting look. Tom can change it as you go.</p>
-  <button class="close">back</button>
-</div></dialog>
-<dialog id="ways" aria-labelledby="waysHead" aria-describedby="waysHint"><div class="picker">
-  <h2 id="waysHead">How should Tom tell the story?</h2>
-  <p id="waysHint">Start anywhere. You can always say “Tom, try more pictures.”</p>
+<dialog id="ways" aria-label="Choose a style"><div class="picker" id="looksIn">
+  <div id="switchStyle">
+    <button id="approach" aria-controls="waysPage">Presentation style</button>
+    <button id="paper" aria-controls="looks">Colors &amp; fonts</button>
+  </div>
+  <section id="looks" hidden><div id="looksGrid"></div>
+  <p id="looksSay"></p><p id="looksFoot">These are starting choices. You can ask Tom to change them anytime.</p>
+  </section>
+  <section id="waysPage">
+  <p id="waysHint">A starting point. You can change it as you speak.</p>
   <div id="waysGrid">
-    <button class="lk" data-way=""><img src="looks/way-auto.jpg" alt=""><b>Tom’s choice</b><small>Follow the room and vary the form.</small></button>
+    <button class="lk" data-way=""><img src="looks/way-auto.jpg" alt=""><b>Tom’s choice</b><small>Tom picks what fits as you speak.</small></button>
     <button class="lk" data-way="formal"><img src="looks/way-formal.jpg" alt=""><b>Formal</b><small>Make a clear case, point by point.</small></button>
     <button class="lk" data-way="playful"><img src="looks/way-playful.jpg" alt=""><b>Playful</b><small>Try characters, surprises and wit.</small></button>
     <button class="lk" data-way="pictures"><img src="looks/way-pictures.jpg" alt=""><b>Picture book</b><small>Let the illustration do the talking.</small></button>
     <button class="lk" data-way="motion"><picture><source media="(prefers-reduced-motion: no-preference)" srcset="looks/way-motion.webp" type="image/webp"><img src="looks/way-motion.jpg" alt=""></picture><b>In motion</b><small>Watch a process unfold.</small></button>
     <button class="lk" data-way="notes"><img src="looks/way-notes.jpg" alt=""><b>Detailed notes</b><small>Keep the reasoning in view.</small></button>
   </div>
-  <button class="close">back</button>
+  </section>
+  <button class="close">done</button>
 </div></dialog>
 <div id="start">
   <svg id="name" role="img" aria-label="Telestrator Slides"></svg>
-  <p id="line" role="status">Press start, allow the mic and talk. Tom draws as you go.</p>
-  <button id="go">start<svg id="ring"></svg></button>
-  <input id="brief" aria-label="Optional note to Tom" placeholder="Tell Tom who’s listening (optional)" autocomplete="off" maxlength="300">
-  <div id="choices"><button id="paper" aria-haspopup="dialog" aria-controls="looks">starting look</button><button id="way" aria-haspopup="dialog" aria-controls="ways">how to tell it</button></div>
-  <div id="more"><button id="checkMic" hidden>check mic</button><button id="show">just show the board</button><a id="projector" href="?go=1&amp;clean=1&amp;mic=0" target="_blank" rel="noopener">open projector</a><button id="demo" hidden>watch a demo</button><button id="priv" hidden>private session: off</button></div>
+  <p id="line" role="status">Tom draws as you talk.</p>
+  <button id="go">start<svg id="ring" aria-hidden="true"></svg></button>
+  <div id="choices">
+    <button id="way" aria-haspopup="dialog" aria-controls="ways">choose a style</button>
+    <button id="demo" hidden>watch an example</button>
+    <div id="more"><button id="options" aria-expanded="false" aria-controls="extras">settings</button></div>
+  </div>
+  <p id="spokenTip">Say “Tom, more pictures” anytime.</p>
+  <div id="extras" hidden>
+    <button id="show">Start without a mic</button>
+    <a id="projector" href="?go=1&amp;clean=1&amp;mic=0" target="_blank" rel="noopener" aria-describedby="audienceHint">Open audience window</a>
+    <p id="audienceHint">Just the drawings, for a second screen or a video call.</p>
+    <div><button id="checkMic" hidden>Check microphone</button><button id="priv" hidden>Private session off</button></div>
+  </div>
 </div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <filter id="hand-night" x="-8%" y="-8%" width="116%" height="116%"><feTurbulence type="fractalNoise" baseFrequency=".03" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3.2" xChannelSelector="R" yChannelSelector="G" result="d"/><feGaussianBlur in="d" stdDeviation="2.6" result="b"/><feComponentTransfer in="b" result="g"><feFuncA type="linear" slope=".45"/></feComponentTransfer><feMerge><feMergeNode in="g"/><feMergeNode in="d"/></feMerge></filter>
@@ -923,7 +1034,7 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
   const LOCAL = ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname), SEE = Q.get('see') === '1';
   L.clean = Q.get('clean') === '1'; if (L.clean) document.body.classList.add('clean');   /* a recording of the board (tools/record.cjs): no status light or words about the page itself in the picture; a real screen keeps them */
   // Make it unambiguous which Chrome window to pick in a call.
-  document.title = SEE ? 'Telestrator — Board preview' : L.clean ? 'Telestrator — Projector' : 'Telestrator — Presenter (private)';
+  document.title = SEE ? 'Telestrator — Board preview' : L.clean ? 'Telestrator — Audience' : 'Telestrator — Presenter (private)';
   if (L.clean) { L.wantMic = false; L.capOn = false; $('start').hidden = true; }
   const keepAudio = !L.clean && !SEE && Q.get('keep') === '1' ? talkRecorder(L) : null;
   const liveControls = !SEE && !L.clean && Q.get('engine') === 'openai' && Q.get('stt') === 'live' && window.installPresenter
@@ -977,22 +1088,27 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     return;
   }
 
-  function lookLabel() { $('paper').textContent = L.pinned ? 'look: ' + BOARD.look() : L.chose ? 'starting look · ' + L.chose : 'starting look'; }
+  function lookLabel() {
+    const selected = L.pinned ? BOARD.look() : L.chose;
+    $('paper').textContent = selected ? 'Colors & fonts · ' + selected : 'Colors & fonts';
+  }
+
   // ---- the opening page: the name written by the pen, the word start with a ring thrown round it
   function opening() {
     BOARD.script($('name'), 'telestrator slides', BOARD.col('gold')); document.body.style.setProperty('--go', BOARD.col('gold'));   /* the word start in the look's own gold, so it reads on a pale page as on a dark one */
     const b = $('go'), r = b.getBoundingClientRect(), ring = $('ring'); ring.setAttribute('viewBox', '0 0 ' + r.width + ' ' + r.height); ring.textContent = '';
-    setTimeout(() => BOARD.stroke(ring, BOARD.wellipse(r.width / 2, r.height / 2, r.width / 2 - 4, r.height / 2 - 5, BOARD.rng('go'), 3), BOARD.col('coral'), 2.2, { speed: 1.1, delay: 0 }), 900);
+    BOARD.stroke(ring, BOARD.wellipse(r.width / 2, r.height / 2, r.width / 2 - 4, r.height / 2 - 5, BOARD.rng('go'), 3), BOARD.col('coral'), 2.2, { speed: 1.1, delay: 0 });
   }
   document.fonts.ready.then(opening);
   // A manual choice belongs to this presentation. Only exchange a style
-  // name between the private and projector tabs, never the private brief.
+  // name between the private and projector tabs, never share any startup note.
   let manualLook = L.pinned ? look0 : '';
   const styleBus = !SEE && 'BroadcastChannel' in window ? new BroadcastChannel('telestrator-look') : null;
   if (styleBus) {
     styleBus.onmessage = ({data}) => {
       if (L.clean && BOARD.LOOKS.includes(data?.look)) {
-        if (data.start) { if (!L.pinned && BOARD.look() !== data.look) lookSet(data.look, false, {over: .4}); }   /* a starting look from the chooser: shown, not pinned, so the author's later changes still arrive */
+        if (data.release) { L.pinned = false; lookSet(data.look, false, {over:.4}); }
+        else if (data.start) { if (!L.pinned && BOARD.look() !== data.look) lookSet(data.look, false, {over: .4}); }   /* a starting look from the chooser: shown, not pinned, so the author's later changes still arrive */
         else if (!L.pinned || BOARD.look() !== data.look) lookSet(data.look, true, {over: .4});
       } else if (!L.clean && data?.request && manualLook) {
         styleBus.postMessage(L.pinned ? {look: manualLook} : {look: manualLook, start: true});
@@ -1009,11 +1125,21 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
   /* the starting look: a chooser with a small picture of a moment in each look. Only where the board begins: the author may change it as the talk goes (a look pinned in the address, ?look=NAME, is the one that stays) */
   const LOOKSAY = { night: 'lines of light on deep blue-black', chalk: 'a green slate and fat chalk', blueprint: 'fine white line on drafting blue', paper: 'ruled notebook paper and blue-black ink', whiteboard: 'gloss white and four bold markers', neon: 'glowing tubes on a dark wall', storybook: 'sepia ink and watercolour on old paper', kraft: 'brown paper and wax crayons', lecture: 'ivory, hairlines and serif type: the formal one', tablet: 'thin bright pens on black, written as you watch', porcelain: 'cobalt brushwork on a pale glaze', cutout: 'paper figures on deep plum', transit: 'a warm yellow sign with bold lines', reef: 'translucent colour in dark water' };
   const HOMELOOK = BOARD.look();
-  const looksShut = () => $('looks').close();
-  const lookChoose = (name, quiet) => { L.chose = name; if (!quiet) { L.choseSet = true; try { name ? localStorage.setItem('tom-look', name) : localStorage.removeItem('tom-look'); } catch (e) {} } if (BOARD.look() !== (name || HOMELOOK)) { lookSet(name || HOMELOOK, false, { over: quiet ? 0 : .4 }); setTimeout(opening, quiet ? 60 : 650); } lookLabel(); looksShut(); manualLook = name || ''; styleBus?.postMessage({look: name || HOMELOOK, start: true}); };
+  const looksShut = () => $('ways').close();
+  const lookChoose = (name, quiet) => {
+    if (L.started && !quiet) {
+      manualLook = name;
+      L.pinned = !!name;
+      lookSet(name || HOMELOOK, !!name, {over:.4});
+      styleBus?.postMessage(name ? {look:name} : {look:HOMELOOK, release:true});
+      looksShut();
+      return;
+    }
+    L.chose = name; if (!quiet) { L.choseSet = true; try { name ? localStorage.setItem('tom-look', name) : localStorage.removeItem('tom-look'); } catch (e) {} } if (BOARD.look() !== (name || HOMELOOK)) { lookSet(name || HOMELOOK, false, { over: quiet ? 0 : .4 }); setTimeout(opening, quiet ? 60 : 650); } lookLabel(); looksShut(); manualLook = name || ''; styleBus?.postMessage({look: name || HOMELOOK, start: true}); };
   const looksOpen = () => { const g = $('looksGrid'); if (!g.childElementCount) for (const n of ['', ...BOARD.LOOKS]) { const b = document.createElement('button'); b.className = 'lk'; b.dataset.look = n; b.innerHTML = n ? '<img alt="" src="looks/' + n + '.jpg"><span>' + n + '</span>' : '<i>Tom picks one<br>to suit the talk</i><span>Tom’s choice</span>'; b.onclick = () => lookChoose(n); b.onmouseenter = b.onfocus = () => { $('looksSay').textContent = n ? n + ': ' + LOOKSAY[n] : 'Tom begins on a quiet neutral board and picks a look once he hears what kind of talk this is'; }; g.appendChild(b); }
     $('looksSay').textContent = '';
-    openPicker('looks', g, 'look', L.chose || '');
+    $('looksFoot').textContent = L.started ? 'Choose a look to keep, or let Tom choose again.' : 'These are starting choices. You can ask Tom to change them anytime.';
+    openPicker('looks', g, 'look', L.started ? (L.pinned ? BOARD.look() : '') : (L.chose || ''));
   };
   function openPicker(id, grid, key, value) {
     for (const b of grid.children) {
@@ -1021,17 +1147,25 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
       b.classList.toggle('on', chosen);
       b.setAttribute('aria-pressed', String(chosen));
     }
-    $(id).showModal();
-    grid.querySelector('.on').focus();
+    const colors = id === 'looks';
+    $('looks').hidden = !colors;
+    $('waysPage').hidden = colors;
+    $('approach').hidden = L.started;
+    $('approach').setAttribute('aria-pressed', String(!colors));
+    $('paper').setAttribute('aria-pressed', String(colors));
+    if (!$('ways').open) $('ways').showModal();
+    grid.querySelector('.on')?.focus();
   }
-  for (const dialog of [$('looks'), $('ways')]) {
+  {
+    const dialog = $('ways');
     dialog.querySelector('.close').onclick = () => dialog.close();
     dialog.onclick = e => { if (e.target === dialog) dialog.close(); };
   }
-  $('paper').onclick = () => { if (L.pinned) { lookNext(); opening(); } else looksOpen(); };
+  $('paper').onclick = looksOpen;
+  $('liveLook').onclick = looksOpen;
   function chooseWay(button) {
     L.approach = button.dataset.way;
-    $('way').textContent = L.approach ? 'how to tell it · ' + button.querySelector('b').textContent : 'how to tell it';
+    $('approach').textContent = L.approach ? 'Presentation style · ' + button.querySelector('b').textContent : 'Presentation style';
   }
   const ways = $('waysGrid');
   let savedWay = '';
@@ -1047,7 +1181,7 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     } catch (_) {}
     $('ways').close();
   };
-  $('way').onclick = () => openPicker('ways', ways, 'way', L.approach);
+  $('way').onclick = $('approach').onclick = () => openPicker('ways', ways, 'way', L.approach);
 
   if (!L.pinned && !L.clean && !SEE && !L.auto) { let kept = ''; try { kept = localStorage.getItem('tom-look') || ''; } catch (e) {} if (BOARD.LOOKS.includes(kept)) lookChoose(kept, true); }
   lookLabel();
@@ -1076,6 +1210,11 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     text = text.trim(); if (!text && !final) return;
     caption(text, final);
     const now = performance.now(), epoch = generation;
+    if (typed) L.typedAt = now;
+    if (typed && !L.on) {
+      L.viewOnly = true;
+      if (['blocked','nomic','nosr','nostt'].includes(L.trouble)) L.trouble = '';
+    }
     if (text) { L.heardAt = now; L.heardText = text; }
     clearTimeout(trailing);
     const send = () => {
@@ -1188,6 +1327,9 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     L.on = on;
     const id = ++listenId;
     if (on) {
+      L.viewOnly = false;
+      if (type.dataset.fallback && !type.value) type.hidden = true;
+      delete type.dataset.fallback;
       if (!['nosr', 'nostt'].includes(L.trouble)) L.trouble = '';
       post('ear', {pid: L.pid, how: L.how || 'browser'});
       if (L.how === 'live' && window.STT) { STT.stop(); L.rec = null; }
@@ -1214,14 +1356,19 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     if (L.missed && now - L.missed < 12000) return ['check last words', 'some words may not have reached the board. repeat the point if needed.', 0];
     if (T === 'disconnected') return ['mic disconnected', 'press S to choose an input and reconnect, or Space to try the same mic again.', 1];
     if (L.on && L.inputMuted) return ['mic muted', 'check the mute switch on your microphone, or press S to choose another input.', 0];
-    if (T === 'blocked') return ['microphone blocked', 'allow the microphone in this site’s settings, then press Space to retry.', 1];
-    if (T === 'nomic') return ['no microphone', 'plug in a microphone, then press S to choose an input and reconnect.', 1];
+    if (T === 'blocked') return ['microphone blocked', 'Please allow the microphone in this site’s settings, then press Space. Or press T to type.', 1];
+    if (T === 'nomic') return ['no microphone', 'Check the microphone and press Space to try again. Or press T to type.', 1];
     if (T === 'nosr' || T === 'lang') return ['cannot listen here', 'this browser cannot write speech down by itself. open the page in Chrome' + (LOCAL ? ', or press r to have the Mac write it down (that uses ElevenLabs credits)' : '') + ', or press t and type.', 1];
     if (T === 'nostt') return ['cannot listen here', 'this screen cannot write speech down. open the page in Chrome, or press t and type.', 1];
     if (T === 'net') return ['speech service silent', 'Chrome writes the words down over the internet, and its service is not answering. it will keep trying.' + (LOCAL ? ' press r to have the Mac write them down instead (that uses ElevenLabs credits),' : '') + ' or press t and type.', 1];
-    if (L.on && L.audioAt && !L.soundAt && now - L.audioAt > 9000) return ['microphone silent', 'the microphone is open but there is no sound at all. is it muted? is the browser using the one you mean' + (L.micLabel ? ' (it is using: ' + L.micLabel + ')' : '') + '? Chrome chooses it under Settings, Privacy and security, Site settings, Microphone.', 0];
-    if (L.on && L.soundAt && !L.heardAt && now - L.audioAt > 25000) return ['sound, but no words', 'there is sound but no words have come out of it yet. speak a little nearer the microphone. for another language add ?lang=fr-FR (or the like) to the address.', 0];
-    if (L.started && !L.on && !L.auto && st.ear !== 'other' && st.ear !== undefined) return ['nobody is listening', 'no screen is listening. press space, or tap "listen here".', 0];
+    const typing = !type.hidden || (L.typedAt && now - L.typedAt < 30000);
+    if (L.on && !typing && L.audioAt && !L.soundAt && now - L.audioAt > 20000)
+      return ['microphone silent', 'Can’t hear you. Check your microphone or press T to type.', 0];
+    if (L.on && !typing && L.soundAt && !L.heardAt && now - L.audioAt > 25000) return ['sound, but no words', 'there is sound but no words have come out of it yet. speak a little nearer the microphone. for another language add ?lang=fr-FR (or the like) to the address.', 0];
+    if (L.viewOnly && !L.on && st.ear !== 'other' && !L.lastOp && !L.heardText && type.hidden)
+      return ['mic off', 'Press T to type, or Space to turn on the microphone.', 0];
+    if (L.started && !L.on && !L.viewOnly && !L.auto && st.ear !== 'other' && st.ear !== undefined)
+      return ['mic paused', 'Press Space or choose Turn on mic to continue.', 0];
     if (L.started && !L.on && st.ear === 'other' && st.heard_s_ago > 50 && st.words > 20) return ['the listening screen hears nothing', 'another screen is meant to be listening, but no words have come from it for ' + Math.round(st.heard_s_ago) + ' s. if someone is speaking, press space here (or tap "listen here") to listen on this screen instead.', 0];
     if (L.on && L.restartAt && now - L.restartAt < 6000 && L.restarts > 2) return ['listening again', 'the speech recogniser stalled and was begun again.', 0];
     if (L.started && st.scribe === false && !st.author && !st.artist) return ['waiting for Tom', 'ask your assistant to connect Tom to this board. You can keep talking.', 0];
@@ -1236,8 +1383,16 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
         src.connect(node); node.connect(mute); mute.connect(ctx.destination); } catch (e) { stop(); } busy = false; };
     return () => { const want = !!(L.st && L.st.hear) && L.on && !L.demo && !L.ended; if (want && !ctx) start(); else if (!want && ctx) stop(); }; })();
   function hud() { keepAudio?.(); roomSound(); const tr = L.demo || L.clean ? null : trouble(), m = $('mic'), loud = m.classList.contains('loud'); m.className = (tr && tr[2] ? 'bad' : tr ? 'warn' : L.on ? 'on' : L.st.ear === 'other' ? 'far' : '') + (loud ? ' loud' : ''); const st = L.st, tom = L.tomAt && performance.now() - L.tomAt < 6000; $('who').textContent = tr ? tr[0] : !L.started ? '' : tom ? 'Tom heard you' : [L.on ? 'listening' : st.ear === 'other' ? 'listening on another screen' : '', st.hand === 'drawing' ? 'drawing' : '', st.private ? 'private' : ''].filter(Boolean).join(' \u00b7 '); $('hud').classList.toggle('tom', tom);
+    // Offer typing on a failed mic without stealing focus or opening a phone keyboard.
+    if (!L.on && !L.ended && !L.clean && !L.auto && !type.dataset.fallback &&
+        ['blocked','nomic','nosr','nostt'].includes(L.trouble)) {
+      type.dataset.fallback = '1';
+      type.hidden = false;
+    }
     if (tr || $('who').textContent) $('hud').style.opacity = 1; const big = tr && !L.auto && (tr[2] || !L.lastOp) ? tr[1] : ''; if (big !== L.noteWas) { note(big); L.noteWas = big; }
-    const b = $('bar').firstChild; b.textContent = L.on ? 'pause listening' : 'listen here'; return tr; }
+    $('bar').querySelector('[data-a="finish"]').textContent = L.ended ? 'Resume' : 'End';
+    const b = $('bar').querySelector('[data-a="listen"]');
+    b.textContent = L.on ? 'Pause mic' : 'Turn on mic'; return tr; }
   function panel() { const tr = hud(), p = $('panel');
     const visible = getComputedStyle(p).display !== 'none';
     liveControls?.update(visible);
@@ -1260,7 +1415,7 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     if (times.length) rows.push(['Next mark', times.join(' · ')]);
     if (!$('privBtn').hidden && $('privBtn').textContent.endsWith(st.private ? 'off' : 'on')) privShow();
     $('ptr').textContent = tr ? tr[1] : ''; const R = $('rows'); R.textContent = ''; for (const [k, v] of rows) { const d = document.createElement('div'); d.className = 'r'; const a = document.createElement('span'); a.className = 'k'; a.textContent = k; const c = document.createElement('span'); c.className = 'v'; c.textContent = v; d.append(a, c); R.append(d); }
-    $('phelp').textContent = 'Share only Telestrator — Projector. Double-click there for full screen.' +
+    $('phelp').textContent = 'Share only Telestrator — Audience. Double-click there for full screen.' +
       (matchMedia('(hover: hover)').matches ? ' Space pauses this mic. S opens status · T types a line · F full screen · ← → look back · N new talk' : '');
   }
 
@@ -1354,10 +1509,10 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     if (back) { addEventListener('pointerdown', over, true); addEventListener('keydown', over, true); $('skip').hidden = false; document.body.classList.add('hello'); setTimeout(() => over(), ((d.events[d.events.length - 1] || {}).t || 0) * 1000 / sp + 6500); }
     for (const ev of d.events) { const at = ev.t * 1000 / sp, wait = at - (performance.now() - t0); if (wait > 0) await new Promise(r => setTimeout(r, wait)); if (!L.demo) return; if (ev.k === 'say') caption(ev.text, true); else if (ev.k === 'op') BOARD.apply(ev.op); }
   }
-  /* the first time this browser opens the board, Tom says hello and shows what he does, once; "what Tom does" plays it again */
-  fetch('demos').then(r=>r.json()).then(names=>{ const hello = names.includes('welcome'); $('demo').hidden = !names.length; if (hello) $('demo').textContent = 'what Tom does';
+  // Keep the start button in place until someone asks for the example.
+  fetch('demos').then(r=>r.json()).then(names=>{ const hello = names.includes('welcome'); $('demo').hidden = !names.length;
     let met = true; try { met = !!localStorage.getItem('tom-met'); } catch (e) {}
-    if (hello && !met && !L.auto && !L.clean && !L.started && !document.querySelector('dialog[open]') && !$('start').contains(document.activeElement) && !Q.get('demo') && !navigator.webdriver) { try { localStorage.setItem('tom-met', '1'); } catch (e) {} demo('welcome', true); }
+    if (hello && Q.has('welcome') && !met && !L.auto && !L.clean && !L.started && !document.querySelector('dialog[open]') && !$('start').contains(document.activeElement) && !Q.get('demo') && !navigator.webdriver) { try { localStorage.setItem('tom-met', '1'); } catch (e) {} demo('welcome', true); }
   }).catch(()=>{});
   $('demo').onclick = async () => { const names = await (await fetch('demos')).json().catch(() => []); if (Q.get('demo')) demo(Q.get('demo')); else if (names.includes('welcome')) demo('welcome', true); else if (names.length) demo(names[0]); };
   let projectorWindow;
@@ -1368,17 +1523,28 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
       }
     } catch (_) { /* The old window navigated away. */ }
     const w = window.open('?go=1&clean=1&mic=0', 'TomProjector'+location.port, 'popup,width=1280,height=720');
-    if (w) { projectorWindow = w; w.focus(); return; }
-    if (!L.started) $('line').textContent = 'Allow pop-ups to open the projector, or open the link in a new tab.';
-    else { note('Allow pop-ups to open the projector.'); setTimeout(() => note(''), 4000); }
+    if (w) {
+      projectorWindow = w; w.focus();
+      if (L.started) {
+        note('Share Telestrator — Audience on your call.');
+        setTimeout(() => note(L.noteWas || ''), 5500);
+      }
+      return;
+    }
+    if (!L.started) $('line').textContent = 'Allow pop-ups to open the audience window, or open the link in a new tab.';
+    else { note('Allow pop-ups to open the audience window.'); setTimeout(() => note(''), 4000); }
   }
+  $('options').onclick = () => {
+    const panel = $('extras');
+    panel.hidden = !panel.hidden;
+    $('options').setAttribute('aria-expanded', String(!panel.hidden));
+    if (!panel.hidden) { panel.scrollIntoView({block:'nearest'}); panel.querySelector('button:not([hidden]),a')?.focus(); }
+  };
   $('projector').onclick = e => {e.preventDefault(); project();};
-
-
 
   // ---- starting, and the keys
   function sendPreferences() {
-    const prefs = { text: $('brief').value || Q.get('note') || '', approach: L.approach };
+    const prefs = { text: Q.get('note') || '', approach: L.approach };
     if (!L.pinned) prefs.look = L.chose || '';
     post('note', prefs);
   }
@@ -1417,6 +1583,7 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
       } else go();
     }
     if (!SEE && !L.clean) setInterval(panel, 700);
+    if (!L.auto) barUp();
   }
   $('go').onclick = start;
   $('show').onclick = () => {
@@ -1438,13 +1605,14 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
         return;
       }
       if (L.started) return;
+      $('go').classList.toggle('waiting', st.author === false && !st.artist && !st.scribe);
       if (st.ear === 'other' && L.wantMic) {
         L.wantMic = false;
         L.viewOnly = true;
         hint.textContent = 'Another screen is listening. This one will show the board.';
         $('show').textContent = 'listen here instead';
       } else if (st.author === false && !st.artist && !st.scribe) {
-        hint.textContent = 'Waiting for Tom. If this stays here, ask your assistant to connect Tom to this board.';
+        hint.textContent = 'Waiting for Tom…';
         setTimeout(checkStart, 2500);
       } else if (!L.wantMic) {
         $('show').textContent = 'listen here';
@@ -1463,39 +1631,83 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
       else await (d.requestFullscreen || d.webkitRequestFullscreen).call(d);
       requestAnimationFrame(() => BOARD.fit());
     } catch (_) {
-      if (!L.clean) note('Use the browser’s View menu to enter full screen.');
+      if (!L.clean) {
+        note('Use the browser’s View menu to enter full screen.');
+        setTimeout(() => note(L.noteWas || ''), 4500);
+      }
     }
   }
-  if (L.clean) {
-    document.addEventListener('dblclick', full);
-    document.body.classList.add('idle');
-  }
-  document.addEventListener('fullscreenchange', () => {
+  if (L.clean) document.body.classList.add('idle');
+  document.addEventListener('dblclick', e => {
+    if (L.clean || (L.started && !L.demo && !e.target.closest('#panel, #bar, input, button, a, dialog, #hud'))) full();
+  });
+  function screenChanged() {
+    const active = document.fullscreenElement || document.webkitFullscreenElement;
+    $('bar').querySelector('[data-a="full"]').textContent = active ? 'Exit full screen' : 'Full screen';
     if (L.clean) document.body.classList.add('idle');
     requestAnimationFrame(() => BOARD.fit());
-  });
-  let barT = 0; const barUp = () => { if (!L.started || L.demo || L.clean) return; $('bar').classList.add('up'); clearTimeout(barT); barT = setTimeout(() => $('bar').classList.remove('up'), 4000); };
-  $('bar').onclick = e => { const a = e.target.dataset && e.target.dataset.a; if (!a) return; if (a === 'listen') pause(!L.on); else if (a === 'type') { type.style.display = 'block'; type.focus(); } else if (a === 'look') lookNext(); else if (a === 'status') $('panel').classList.toggle('open'); else if (a === 'project') project(); else if (a === 'full') full(); barUp(); panel(); };
-  $('hud').onclick = () => { $('panel').classList.toggle('open'); panel(); }; addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') barUp(); });
+  }
+  document.addEventListener('fullscreenchange', screenChanged);
+  document.addEventListener('webkitfullscreenchange', screenChanged);
+  if (!L.clean && window.ResizeObserver) {
+    new ResizeObserver(() => {
+      const h = $('controls').offsetHeight;
+      if (h) $('stage').style.setProperty('--controls-height', h + 'px');
+    }).observe($('controls'));
+  }
+  let barT;
+  function barUp() {
+    if (!L.started || L.demo || L.clean) return;
+    document.body.classList.remove('idle');
+    $('bar').classList.add('up');
+    clearTimeout(barT);
+    barT = setTimeout(() => {
+      $('bar').classList.remove('up');
+      if (!$('panel').classList.contains('open')) document.body.classList.add('idle');
+    }, 4000);
+  }
+  $('bar').addEventListener('focusin', barUp);
+  $('bar').onclick = e => {
+    const a = e.target.closest('button')?.dataset.a;
+    if (!a) return;
+    if (a === 'listen') pause(!L.on);
+    else if (a === 'type') { type.hidden = false; type.focus(); }
+    else if (a === 'finish') { $('finish').click(); $('panel').classList.add('open'); }
+    else if (a === 'project') project();
+    else if (a === 'full') full();
+    barUp();
+    panel();
+  };
+  $('hud').onkeydown = e => {
+    if (e.key === ' ' || e.key === 'Enter') {
+      e.preventDefault(); e.stopPropagation(); $('hud').click();
+    }
+  };
+  $('hud').onclick = () => { $('panel').classList.toggle('open'); panel(); };
+  addEventListener('pointerdown', barUp);
+  addEventListener('mousemove', barUp);
   const type = $('type');
+  type.addEventListener('blur', () => { if (!type.value) type.hidden = true; });
   addEventListener('keydown', e => {
     if (e.metaKey || e.altKey || e.ctrlKey || e.isComposing || document.querySelector('dialog[open]')) return;
+    if (L.started && !L.clean && document.activeElement !== type) barUp();
     if (L.clean) { if (e.key.toLowerCase() === 'f' && !e.repeat) full(); return; }
+    if (e.key === 'Escape' && !L.started && !$('extras').hidden) { $('options').click(); $('options').focus(); return; }
     if (e.key === 'Escape' && $('panel').classList.contains('open')) { $('panel').classList.remove('open'); panel(); return; }
     if ($('panel').contains(document.activeElement) && $('panel').getClientRects().length && e.key.toLowerCase() !== 's') return;
-    if (document.activeElement === type) { if (e.key === 'Enter') { const v = type.value.trim(); type.value = ''; if (v) say(v, true, true); } if (e.key === 'Escape') { type.style.display = 'none'; type.blur(); } return; }
+    if ($('bar').contains(document.activeElement) && (e.key === ' ' || e.key === 'Enter')) return;
+    if (document.activeElement === type) { if (e.key === 'Enter') { const v = type.value.trim(); type.value = ''; if (v) say(v, true, true); } if (e.key === 'Escape') { type.hidden = true; type.blur(); barUp(); } return; }
     if (!$('start').classList.contains('away')) {
       // Let focused controls handle activation. Checking the mic or opening
       // the projector with the keyboard must never start a live session.
-      if ($('more').contains(document.activeElement) || $('choices').contains(document.activeElement)) return;
-      if (document.activeElement === $('brief')) { if (e.key === 'Enter') start(); return; }
+      if ($('more').contains(document.activeElement) || $('extras').contains(document.activeElement) || $('choices').contains(document.activeElement)) return;
       if (e.key === 'Enter' || e.key === ' ') start();
       if (e.key === 'd') $('demo').onclick();
       return;
     }
     if (e.key === 'End' && !e.repeat) { e.preventDefault(); BOARD.live(); return; }
     if ((L.ended || L.offline) && ['l','r'].includes(e.key)) return;
-    if (e.key === ' ') { e.preventDefault(); if (!e.repeat) pause(!L.on); } else if (e.key === 't' || e.key === '/') { e.preventDefault(); type.style.display = 'block'; type.focus(); }
+    if (e.key === ' ') { e.preventDefault(); if (!e.repeat) pause(!L.on); } else if (e.key === 't' || e.key === '/') { e.preventDefault(); type.hidden = false; type.focus(); }
     else if (e.key === 'ArrowLeft' || e.key === 'PageUp') BOARD.peek(-1); else if (e.key === 'ArrowRight' || e.key === 'PageDown') BOARD.peek(1); else if (e.key.toLowerCase() === 'f' && !e.repeat) full();
     else if (e.key.toLowerCase() === 's' || e.key === '?') { $('panel').classList.toggle('open'); panel(); } else if (e.key === 'r' && LOCAL && !L.demo && ['nosr', 'net', 'lang'].includes(L.trouble)) { L.on = true; post('ear', { pid: L.pid, how: 'record' }); record(); }
     else if (e.key === 'l' && !L.demo) liveToggle();
@@ -1503,7 +1715,6 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     else if (e.key === 'c') showWords(!L.capOn); else if (e.key === 'n' && !e.repeat && !L.demo) post('new', {});
     else if (e.key === 'p') lookNext();
   });
-  let hudT = 0; addEventListener('mousemove', () => { if (L.clean) return; $('hud').style.opacity = 1; document.body.classList.remove('idle'); barUp(); clearTimeout(hudT); hudT = setTimeout(() => { if (L.started) document.body.classList.add('idle'); if (!$('mic').classList.contains('bad') && !$('who').textContent) $('hud').style.opacity = .25; }, 3000); });
   if (Q.get('demo')) demo(Q.get('demo')); else if (Q.get('go') === '1') start();
   window.LIVE = { L, say, demo, start, pause, trouble, panel };
 })();

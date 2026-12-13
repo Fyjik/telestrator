@@ -22,9 +22,9 @@ const Site = (() => {
     state = s
     if (L?.clean) return
     const live = !!s.author
+    $('show').hidden = !live && !s.hasContent && s.ear !== 'other'
     $('newTalk').hidden = !s.ended && !s.hasContent
     $('reconnect').hidden = live || s.ended
-    $('workState').textContent = live ? 'Tom is here. You can start.' : 'Waiting for Tom…'
     $('helpTom').hidden = live
     $('copyTom').hidden = live
     if (live && dialog.open) dialog.close()
@@ -39,6 +39,8 @@ const Site = (() => {
     return s
   }
   function connect() {
+    $('workState').textContent = 'Paste it into your Work chat and press Enter. Then come back here.'
+    $('helpTom').open = false
     $('copyTom').textContent = 'Copy prompt'
     $('manual').hidden = true
     dialog.showModal()
@@ -49,13 +51,15 @@ const Site = (() => {
   $('copyTom').onclick = async () => {
     try {
       await navigator.clipboard.writeText(prompt)
-      $('copyTom').textContent = 'Copied · paste in Work'
+      $('copyTom').textContent = 'Copied'
+      $('workState').textContent = 'Copied. Paste it in ChatGPT Work, press Enter and come back here.'
     } catch {
       const box = $('manual')
       box.value = prompt
       box.hidden = false
       box.focus()
       box.select()
+      $('workState').textContent = 'Copy the selected message. Paste it in ChatGPT Work and send it. Then come back here.'
     }
   }
   async function change(action) {

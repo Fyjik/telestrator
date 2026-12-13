@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes demos/welcome.json: the half minute Tom plays the first time the page is opened on a computer (and behind "what Tom does").
+"""Makes demos/welcome.json, the half-minute introduction behind "watch an example".
 
     python3 tools/welcome.py PORT        PORT: a board with nobody at it (python3 server.py 8832)
 

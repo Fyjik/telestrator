@@ -1,6 +1,6 @@
 # Telestrator Slides in ChatGPT Work
 
-For a talk in a browser, with your own account. The Site uses the desktop Slides page, pen, style pickers and projector. Your browser turns speech into words. A Work chat reads them and draws back through the Site’s plugin. No separate API key or running laptop server is needed.
+For a talk in a browser, with your own account. The Site uses the desktop Slides page, pen, style picker and audience window. Your browser turns speech into words. A Work chat reads them and draws back through the Site’s plugin. No separate API key or running laptop server is needed.
 
 ### Set it up once
 
@@ -12,10 +12,10 @@ You need access to [Sites](https://help.openai.com/en/articles/20001339-creating
 
 ### Give a talk
 
-1. Open your Site in Chrome. Try **what Tom does** for a short example. Pick a look, an approach or a note for Tom if you like.
+1. Open your Site in Chrome. Try **Watch an example** for a short example. You can skip **Choose a style**. You can tell Tom what you want as you speak.
 2. Press **start**. If prompted, copy the prompt into a Work chat with your plugin enabled. Leave that chat running.
-3. When Tom connects, press **start** again and allow the microphone. Try “What would happen if the Moon stopped moving sideways?” For typing, choose **just show the board**, press **T**, type a line and press Enter. Use **Esc** to return.
-4. **Open projector** shows just the drawing. Share that window. Keep the presenter open and awake. Space pauses the microphone. **S** opens status, captions and **End presentation**.
+3. When Tom connects, press **start** again and allow the microphone. Try “What would happen if the Moon stopped moving sideways?” For typing, choose **Settings → Start without a mic**, press **T**, type a line and press Enter. Use **Esc** to return.
+4. For a video call, click **Audience window** at the bottom and share **Telestrator — Audience**. Keep the first window open. For a big screen, double-click the drawing or press **F**. Move the mouse or tap to bring the controls back. Space pauses the microphone. **S** opens status, captions and **End presentation**.
 
 There’s no one-minute timer. The drawing chat counts toward your own Work usage. Work takes turns, so drawing may lag and a chat can pause, hit usage limits or finish. If Tom goes quiet, check Work. If the chat ended, use **Status → Connect Tom** and paste the prompt into a fresh Work chat. Run one illustrator per talk. **Resume presentation** keeps the board. **New talk** clears the saved words and drawings for that account on this Site. The Work chat has its own history.
 

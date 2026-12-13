@@ -320,9 +320,9 @@ def wait_for(port, proc, seconds, want_author=False):
 
 
 def say_person(url=None):
-    print('\nFOR THE PERSON: ' + ('Open %s in Chrome.' % url if url else 'The board is open in the browser.') + ' Click "start" and allow the microphone, then just talk: the board draws as you speak. '
-          '"open projector" gives a clean window to share or put on the big screen. Say "Tom, ..." to ask the board for something. '
-          '"private session" on the first screen keeps no record of the talk.')
+    print('\nFOR THE PERSON: ' + ('Open %s in Chrome.' % url if url else 'The board is open in the browser.') + ' Click "start" and allow the microphone, then talk. Tom draws as you speak. '
+          'For a call, click "Audience window" and share only that window. Say "Tom, ..." to ask the board for something. '
+          'Settings on the first screen includes "Private session".')
 
 
 def say_agent(port, url=None):
