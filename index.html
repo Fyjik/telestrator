@@ -2331,10 +2331,17 @@ async function sendLook(P, why, said, pointing, extra, marks, zoom) {
   let dm = null; try { dm = P.cloud ? sensedAt(P, pointing ? pointing[0] : .5, pointing ? pointing[1] : .5) : null; } catch (e) {} if (P.sent && dm) P.sent.d = clamp(dm, .3, 30); if (extra) delete extra.second;
   let dg; try { if (cloudGrid(P)) dg = [.18, .5, .82].map(v => [.1, .3, .5, .7, .9].map(u => { const q = gridAt(P, u, v); return q ? +q.toFixed(1) : null; })); } catch (e) {}   // measured metres on a coarse grid over the scene, for the watcher
   const jpeg = await new Promise(r => { try { F.toBlob(b => { if (!b) return r(F.toDataURL('image/jpeg', .8)); const fr = new FileReader(); fr.onload = () => r(fr.result); fr.onerror = () => r(F.toDataURL('image/jpeg', .8)); fr.readAsDataURL(b); }, 'image/jpeg', why === 'glance' ? .7 : .82); } catch (e) { r(F.toDataURL('image/jpeg', .8)); } });   /* made off the drawing thread, so that a large picture costs no frames */
+  const captured = performance.now();
+  // A short lead-in on a moving or marked ask. The sharp, measured
+  // picture with the ruler is always the drawing surface.
+  if (S.senses && extra && why === 'ask' && !S.picSmall &&
+      (extra.drawn || extra.hand_in_the_way || extra.held_s > .6 || headRate() > .25)) {
+    try { extra.lead_in = recentFrames(S.now-2.5, S.now-.1, 3); } catch (_) {}
+  }
   const body = { test: Q.get('test') ? true : undefined, depth_m: dm ? +dm.toFixed(2) : undefined, depths: dg, ...(() => { const m = motionNow(); return m && (m.how !== 'still' || m.scene_streaming) ? { motion: m.how, speed_mps: m.speed_mps, scene_streaming: m.scene_streaming } : {}; })(), ...(extra || {}), your_drawing_is_showing: shown || undefined, voice: PREF.voice, cam: { hfov: CFG.camHfov, yaw: CFG.yaw, pitch: CFG.pitch, px: CFG.px || undefined, py: CFG.py || undefined, lag_ms: Math.round((LAG.lag != null ? LAG.lag : CFG.camLag) * 1000), lag_measured: LAG.lag != null, turn_dps: P.turn }, why, said: said || undefined, size: [w, hm], zoom: z ? { rect: [z.x, z.y, z.dw, z.dh], box: zoom.map(q => +q.toFixed(4)) } : undefined, mode: P.src, pointing: pointing ? pointing.map(q => +q.toFixed(3)) : undefined, since_last_s: S.now - S.lastLookAt < 1e6 ? Math.round(S.now - S.lastLookAt) : undefined, pose: P.M.elements.map(q => +q.toFixed(4)), jpeg };
   if (why !== 'peek' && why !== 'heard') { S.lastLookAt = S.now; S.stats.looks++; }   /* something said aloud counts as a look only once it is taken up */
   try { const tSend = performance.now(), r = await (await fetch('look', { method: 'POST', body: JSON.stringify(body) })).json(), net = performance.now() - tSend - num(r.spent_ms, 0); if (hi && net > 2500) { S.picSmall = 4; crumb('slow link: smaller pictures for the next few looks', { net_ms: Math.round(net), kb: Math.round(jpeg.length / 1370) }); } else if (S.picSmall > 0 && why !== 'glance' && why !== 'peek') S.picSmall--;   /* the full-size picture is worth about a third of a megabyte: on a link that takes seconds to carry it, the wait matters more */
-    if (r.ignored) return 'ignored'; P.why = why; S.pending.set(r.look, P); if (why !== 'glance' && why !== 'peek') { S.lookPose = S.lookPose || {}; S.lookPose[r.look] = { pos: new V3().setFromMatrixPosition(P.M), yaw: yawOf(P.M), t: S.now }; } if (r.stt === 'failed') crumb('transcription failed on the Mac for this look', { look: r.look }); if (mine && body.behind) S.lastLookId = r.look; else if (mine) { if (S.askLook && S.askLook !== r.look) { S.cancelled.add(S.askLook); fetch('cancel?look=' + S.askLook, { method: 'POST', body: '{}' }).catch(() => {}); } S.askLook = r.look; S.lastLookId = r.look; } S.watching = r.watching; if (!r.watching && mine) { S.rangAt = S.rangAt || performance.now(); if (S.mode !== 'xr' || Q.get('test')) flash(performance.now() - S.rangAt > 75000 ? 'Claude has not woken up. Ask it in the chat' : 'Claude was asleep. Waking it: about half a minute', 4); } /* in the glasses the waking notes say it */ for (const k of S.pending.keys()) if (S.pending.size > 12) S.pending.delete(k); else break; return r.look; }
+    if (r.ignored) return 'ignored'; P.why = why; S.pending.set(r.look, P); moments.set(r.look, captured); if (moments.size>60) moments.delete(moments.keys().next().value); if (why !== 'glance' && why !== 'peek') { S.lookPose = S.lookPose || {}; S.lookPose[r.look] = { pos: new V3().setFromMatrixPosition(P.M), yaw: yawOf(P.M), t: S.now }; } if (r.stt === 'failed') crumb('transcription failed on the Mac for this look', { look: r.look }); if (mine && body.behind) S.lastLookId = r.look; else if (mine) { if (S.askLook && S.askLook !== r.look) { S.cancelled.add(S.askLook); fetch('cancel?look=' + S.askLook, { method: 'POST', body: '{}' }).catch(() => {}); } S.askLook = r.look; S.lastLookId = r.look; } S.watching = r.watching; if (!r.watching && mine) { S.rangAt = S.rangAt || performance.now(); if (S.mode !== 'xr' || Q.get('test')) flash(performance.now() - S.rangAt > 75000 ? 'Claude has not woken up. Ask it in the chat' : 'Claude was asleep. Waking it: about half a minute', 4); } /* in the glasses the waking notes say it */ for (const k of S.pending.keys()) if (S.pending.size > 12) S.pending.delete(k); else break; return r.look; }
   catch (e) { flash('Could not reach the Mac'); crumb('a look could not be sent', { why, err: String(e).slice(0, 100) }); }
 }
 let notice = null;
@@ -2408,15 +2415,16 @@ const inFrame = fn => new Promise(res => (S.jobs = S.jobs || []).push(() => { le
 function burnMarks(c, lines, hm) { const x = c.getContext('2d'), w = c.width, h = hm || c.height; x.save(); x.lineJoin = 'round'; x.lineCap = 'round'; for (const [lw, col] of [[9, 'rgba(0,0,0,.75)'], [5, '#00e5ff']]) { x.lineWidth = lw; x.strokeStyle = col; for (const l of lines) { x.beginPath(); l.forEach((q, i) => i ? x.lineTo(q[0] * w, q[1] * h) : x.moveTo(q[0] * w, q[1] * h)); x.stroke(); } } x.restore(); }
 
 // ---------- the microphone is kept all the time in short pieces, so that what was said just before a pinch can go with the look. Sound leaves the glasses only with a look (a pinch, or an unasked glance), when a watcher asks for it (hear), or, while the glasses are in use, as talk to be written down (earStream).
-const EAR = { seg: [], cur: null, lv: [], every: 10, keep: 7, last: 0, tried: 0, floor: 0, fake: null };
+const EAR = { seg: [], cur: null, lv: [], every: 10, keep: 7, last: 0, tried: -Infinity, floor: 0, fake: null };
 function earAn() { if (S.mic && AC && !S.an) { try { S.an = AC.createAnalyser(); S.an.fftSize = 2048; AC.createMediaStreamSource(S.mic).connect(S.an); } catch (e) { S.an = null; } } }
-function earReset() { // forget everything heard so far and let go of the old microphone: the next start opens a fresh one
-  const c = EAR.cur; EAR.cur = null; if (c) { c.chunks = null; try { c.mr.onstop = null; c.mr.stop(); } catch (e) {} } EAR.seg.length = 0; EAR.lv.length = 0; EAR.floor = 0; EAR.tried = 0; S.an = null;
+function earReset(reopening=false) { // A device retry within a conversation keeps the preceding observation.
+  if (!reopening) { moments.clear(); RING.a.length = MEM.a.length = EAR.seg.length = 0; }
+  const c = EAR.cur; EAR.cur = null; if (c) { c.chunks = null; try { c.mr.onstop = null; c.mr.stop(); } catch (e) {} } EAR.lv.length = 0; EAR.floor = 0; EAR.tried = -Infinity; S.an = null;
   if (S.mic) { try { S.mic.getTracks().forEach(t => t.stop()); } catch (e) {} S.mic = null; } }
 function micNote(why) { try { const t = S.mic && S.mic.getAudioTracks()[0]; crumb('microphone: ' + why, t ? { label: (t.label || '').slice(0, 40), muted: t.muted, state: t.readyState, enabled: t.enabled, rate: (t.getSettings() || {}).sampleRate, ac: AC ? AC.state : null } : { none: true }); if (t && !t.noted) { t.noted = true; t.onmute = () => crumb('microphone: the glasses muted it'); t.onunmute = () => crumb('microphone: unmuted'); t.onended = () => crumb('microphone: the track ended'); } } catch (e) {} }
 async function micReopen() { // the microphone is giving pure silence (another page or app may hold it): let go of it and ask for it afresh
   if (EAR.reopening || (EAR.reopens || 0) >= 4 || performance.now() - (EAR.reopenAt || -1e9) < 15000 || !navigator.mediaDevices) return; EAR.reopenAt = performance.now(); EAR.reopening = true; EAR.reopens = (EAR.reopens || 0) + 1; if (!EAR.saidDead && S.started) { EAR.saidDead = true; try { penSay("i can't hear the microphone", 'lens', 3.4); } catch (e) {} }   /* said once, in the room: another app (a screen recording, a call) may be holding it */ micNote('silent, opening it again (try ' + EAR.reopens + ')');
-  try { const plain = EAR.reopens % 2 === 1, st = await navigator.mediaDevices.getUserMedia({ audio: plain ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false } : true }); earReset(); S.mic = st; micNote(plain ? 'reopened, unprocessed (another way in, in case something else holds the usual one)' : 'reopened'); } catch (e) { crumb('microphone: could not reopen', { err: String(e).slice(0, 80) }); } EAR.reopening = false; }
+  try { const plain = EAR.reopens % 2 === 1, st = await navigator.mediaDevices.getUserMedia({ audio: plain ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false } : true }); earReset(true); S.mic = st; micNote(plain ? 'reopened, unprocessed (another way in, in case something else holds the usual one)' : 'reopened'); } catch (e) { crumb('microphone: could not reopen', { err: String(e).slice(0, 80) }); } EAR.reopening = false; }
 function earStart() { // begin a new piece
   if (!(S.mic && window.MediaRecorder) || EAR.off || Q.get('ear') === '0') return;
   try { const type = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find(t => MediaRecorder.isTypeSupported(t)) || '', c = { chunks: [], t0: performance.now(), mr: new MediaRecorder(S.mic, type ? { mimeType: type, audioBitsPerSecond: 32000 } : undefined) };
@@ -2652,9 +2660,76 @@ function offerShow(cmd, P) { /* nobody asked: instead of speaking up, Claude wri
 function offerEnd() { const o = S.offer; if (!o) return null; S.offer = null; try { if (o.N && !o.N.puffAt) puff(o.N, true); if (o.H && !o.H.puffAt) puff(o.H, true); if (o.G && !o.G.retired) { o.G.hold = 0; o.G.end = Math.min(o.G.end, S.now - o.G.born); } } catch (e) {} return o; }
 function tickOffer(now) { const o = S.offer; if (!o) return; if (now > o.until) { offerEnd(); return; } if ((S.speed || 0) > .55 && o.N && o.N.g) o.N.g.position.add(S.headPos.clone().sub(o.prev)); o.prev.copy(S.headPos); }   /* on the move the written question comes along with him; the mark stays on the thing */
 T.offerShow = offerShow; T.offerEnd = offerEnd;
+// A watcher can look back, or ask to watch what happens next. Reuse the
+// glasses' existing camera and sound history. Only a forward request starts
+// a video encoder, for just the short demonstration the watcher asked for.
+const moments = new Map();
+const readClip = b => new Promise(resolve => {
+  const f = new FileReader(); f.onload = () => resolve(f.result);
+  f.onerror = () => resolve(null); f.readAsDataURL(b);
+});
+function recentFrames(start, end, count) {
+  if (!count) return [];
+  const all = RING.a.concat(MEM.a).filter(q => q && q.t && q.t >= start && q.t <= end)
+    .sort((a,b) => a.t - b.t);
+  const out = [], canvas = document.createElement('canvas');
+  for (let i = 0; i < count && all.length; ++i) {
+    const t = count === 1 ? end : start + (end-start)*i/(count-1);
+    const f = all.reduce((a,b) => Math.abs(a.t-t) < Math.abs(b.t-t) ? a : b);
+    if (out.length && f.t <= out[out.length-1].t + .06) continue;
+    canvas.width = Math.min(560, f.canvas.width);
+    canvas.height = Math.round(canvas.width*f.canvas.height/f.canvas.width);
+    canvas.getContext('2d').drawImage(f.canvas,0,0,canvas.width,canvas.height);
+    out.push({t:f.t, jpeg:canvas.toDataURL('image/jpeg',.78)});
+  }
+  return out.map(f=>({s:+(f.t-start).toFixed(3), jpeg:f.jpeg}));
+}
+async function moment(cmd) {
+  const data = {id:cmd.id, seconds:cmd.secs, frames:[], audio:[]};
+  const since = S.stopAt, origin = cmd.look ? moments.get(cmd.look) : undefined;
+  const ok = () => S.started && !S.paused && since === S.stopAt;
+  try {
+    if (!ok()) throw Error('paused');
+    if (cmd.look && origin == null) throw Error('look outside camera history');
+    if (cmd.ahead) {
+      const tracks = [...(vid.srcObject?.getVideoTracks() || []),
+                      ...(cmd.sound && S.mic ? S.mic.getAudioTracks() : [])];
+      if (!tracks.some(t => t.kind === 'video')) throw Error('no video track');
+      const rec = new MediaRecorder(new MediaStream(tracks), {videoBitsPerSecond:1600000,audioBitsPerSecond:48000});
+      const done = new Promise(resolve => {
+        rec.onerror=()=>resolve(null);
+        rec.ondataavailable=e=>resolve(e.data);
+      });
+      rec.start();
+      const deadline = performance.now()+1000*cmd.secs;
+      while (ok() && performance.now()<deadline) await sleep(50);
+      if (rec.state !== 'inactive') rec.stop();
+      const blob = await Promise.race([done, sleep(2000).then(()=>null)]);
+      if (ok() && blob && blob.size < 4700000) data.movie=await readClip(blob);
+      else throw Error('capture interrupted or too large');
+    } else {
+      // Offsets are measured against the gesture on this device, never the
+      // Mac's receive time. Report actual sample times, even across gaps.
+      const now = performance.now(), end = (origin ?? now) - cmd.ago*1000;
+      const start = end - cmd.secs*1000;
+      data.frames = recentFrames(S.now+(start-now)/1000, S.now+(end-now)/1000, cmd.frames);
+      data.ended_ago = +(Math.max(0,now-end)/1000).toFixed(3);
+      if (cmd.sound) {
+        if (EAR.cur && !EAR.busy && !S.press && EAR.cur.t0<end) await earCut();
+        for (const c of EAR.seg.slice()) if (c.blob && c.t1>start && c.t0<end) {
+          const audio=await readClip(c.blob);
+          if (audio) data.audio.push({data:audio,t0:(c.t0-start)/1000,t1:(c.t1-start)/1000});
+        }
+      }
+    }
+  } catch(e) { data.why=String(e).slice(0,100); }
+  await fetch('moment', {method:'POST',body:JSON.stringify(ok()?data:{id:cmd.id,why:'stopped'})});
+}
+
 async function handle(cmd) {
   if (cmd && cmd.showcase) { if (!TUT.on || TUT.step !== 'demo') return; TUT.demoOn = true; }   /* the tutorial's pre-made examples: only while it is asking for them */
   if (!cmd || typeof cmd !== 'object') return; if (cmd.type === 'notice') { flash(str(cmd.text, 80), 4); return; }
+  if (cmd.type === 'moment') { if (cmd.look && !moments.has(cmd.look)) return; moment(cmd).catch(() => {}); return; }
   if (cmd.type === 'peek') { if (!S.started || S.paused) return; const ago = num(cmd.ago, 0); let fr = null; if (ago > 1) for (const q of MEM.a) if (q && q.t && (!fr || Math.abs(S.now - q.t - ago) < Math.abs(S.now - fr.t - ago))) fr = q;   // an earlier moment, from the small memory of the last minute
     (fr ? Promise.resolve(frameAsLook(fr)) : grabNext()).then(P => P && sendLook(P, 'peek', '', undefined, { peek: cmd.id, seconds_ago: fr ? Math.round(S.now - fr.t) : 0 })).catch(() => {}); return; }
   if (cmd.type === 'asked') { S.asked = { text: str(cmd.text, 300), at: performance.now() }; crumb('a question was said while the answer played', { words: String(cmd.text || '').split(/\s+/).length }); return; }   /* the server heard it in the talk written down; it is asked as soon as the answer has finished (run 29: a friend's question went unheard) */
@@ -2709,7 +2784,7 @@ async function runFilm(cmd, P, shift) { // a lesson in steps: each step's drawin
   const hold = clamp(num(cmd.hold, 20), 3, 600); for (const G of made) if (!G.retired) G.hold = Math.max(0, (S.now - G.born) - G.end) + hold; S.lastAnswerAt = S.now;
 }
 async function poll() {
-  for (;;) { try { const r = await (await fetch('feed?since=' + S.since + '&w=' + (S.watching ? 1 : 0), { signal: AbortSignal.timeout ? AbortSignal.timeout(28000) : undefined })).json(); S.netBadAt = 0; S.watching = r.watching; for (const c of r.cmds) { S.since = Math.max(S.since, c.ord || c.seq);   /* by the order things joined the feed, not by their names: see Feed in server.py */ c.at = performance.now(); if (c.look && !c.type) { S.parts = S.parts || {}; S.parts[c.look] = (S.parts[c.look] || 0) + 1; } if (S.started) S.chain = (S.chain || Promise.resolve()).then(() => handle(c)).catch(e => console.warn(e)); } if (!S.started) S.since = r.seq; }
+  for (;;) { try { const r = await (await fetch('feed?since=' + S.since + '&w=' + (S.watching ? 1 : 0), { signal: AbortSignal.timeout ? AbortSignal.timeout(28000) : undefined })).json(); S.netBadAt = 0; S.watching = r.watching; S.senses = !!r.senses; for (const c of r.cmds) { S.since = Math.max(S.since, c.ord || c.seq);   /* by the order things joined the feed, not by their names: see Feed in server.py */ c.at = performance.now(); if (c.look && !c.type) { S.parts = S.parts || {}; S.parts[c.look] = (S.parts[c.look] || 0) + 1; } if (S.started) S.chain = (S.chain || Promise.resolve()).then(() => handle(c)).catch(e => console.warn(e)); } if (!S.started) S.since = r.seq; }
     catch (e) { if (!S.netBadAt) S.netBadAt = performance.now(); await new Promise(r => setTimeout(r, 1500)); } }
 }
 window.addEventListener('offline', () => { if (!S.netBadAt) S.netBadAt = performance.now() - 4000; });
@@ -2739,7 +2814,7 @@ async function startWin() {
     document.querySelectorAll('#bar button').forEach(b => b.addEventListener('click', () => control(b.dataset.c))); }
   renderer.setAnimationLoop(t => { tick(t / 1000); renderer.render(scene, camera); });
 }
-function leaveWin() { S.started = false; S.mode = null; renderer.setAnimationLoop(null); wipe(); try { vid.srcObject && vid.srcObject.getTracks().forEach(t => t.stop()); } catch (e) {} vid.srcObject = null; $('stage').style.display = 'none'; $('bar').style.display = 'none'; $('start').style.display = 'flex'; }
+function leaveWin() { earReset(); S.started = false; S.mode = null; renderer.setAnimationLoop(null); wipe(); try { vid.srcObject && vid.srcObject.getTracks().forEach(t => t.stop()); } catch (e) {} vid.srcObject = null; $('stage').style.display = 'none'; $('bar').style.display = 'none'; $('start').style.display = 'flex'; }
 async function startXR() {
   if (S.xrStarting || S.started) { crumb('start pressed again while starting: let go by'); return new Promise(() => {}); }   /* never settles, so whatever waits on it (the tutorial's start) is not begun twice */ S.xrStarting = true; try { return await startXR0(); } finally { S.xrStarting = false; } }   /* run 29: start was taken twice within a second; the second opened the camera and microphone again and was refused a session */
 async function startXR0() {
@@ -2783,7 +2858,7 @@ document.fonts && document.fonts.load('700 30px "Barlow C"');
 async function hello() { // before he starts: is the Mac there, and is Claude watching? Said plainly on the start screen
   const el = $('ready'); if (!el || S.started) return;
   if (navigator.onLine === false) { el.textContent = 'The glasses have no internet connection.'; el.className = 'bad'; return; }
-  try { const r = await (await fetch('hello', { cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(4500) : undefined })).json(); S.watching = !!r.watching; S.helloFails = 0;
+  try { const r = await (await fetch('hello', { cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(4500) : undefined })).json(); S.watching = !!r.watching; S.senses = !!r.senses; S.helloFails = 0;
     if (r.watching) { el.textContent = 'Ready. Claude is watching.'; el.className = 'good'; S.rangAt = 0; }
     else if (S.rangAt && performance.now() - S.rangAt > 75000) { el.textContent = 'Claude has not woken up. Ask it in the chat to start watching.'; el.className = 'bad'; }
     else if (r.waking || S.rangAt) { el.textContent = 'Waking Claude. About half a minute.'; el.className = 'warn'; }

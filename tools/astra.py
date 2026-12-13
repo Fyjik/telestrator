@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """An AR watcher using the signed-in Codex app. Run from any directory."""
 import argparse
+import tempfile
+import moment
 import json
 import os
 from pathlib import Path
@@ -29,6 +31,11 @@ TOOLS = [
     tool("zoom", "Enlarge a spot on this look in picture-width units.", ["u", "v"],
          u="number", v="number", w="number", look="string"),
     tool("peek", "See through the glasses again, now or ago seconds back.", ago="number"),
+    tool("moment", "Review the last secs seconds (up to 20), ending ago seconds back. "
+         "Use look to end at that pinch instead of now. ahead=true watches the NEXT 0.5–4 seconds on video. "
+         "To inspect fast motion in that same movie, replay_from is a start time in seconds within it. "
+         "Choose frames (0–6), sound, or both. Timestamped evidence only. For new placement use peek.",
+         secs="number", ago="number", replay_from="number", frames="integer", sound="boolean", ahead="boolean", look="string"),
     tool("hear", "Review the recent words near the glasses.", secs="number"),
     tool("recall", "Find earlier exchanges in the journal.", q="string"),
     tool("picture", "Find a reference image on Wikipedia. Send only generic search terms.", ["q"], q="string"),
@@ -45,7 +52,11 @@ subject when unsure. Read each result before the next piece. Adapt to
 he_added and he_has_moved. Stop immediately on superseded. A quiet glance can just get a skip.
 The last piece omits more. Finish the turn with done. The wearer receives only draw calls.
 The host handles waiting, images and handoff. References to shell scripts in the manual mean
-the corresponding tools here. No shell or separate image reads are needed."""
+the corresponding tools here. No shell or separate image reads are needed.
+You can revisit what a gesture meant, check an interrupted phrase, or watch an experiment unfold with
+moment. Ask for just the time and senses that would change your answer. Hearing a correction is a
+reason to revise what needs revising. Keep a good drawing. A clip is evidence, never an anchor.
+Use the sharp picture with rulers for the drawing. If the wearer moved, peek for a fresh anchor."""
 
 
 def brief():
@@ -77,6 +88,8 @@ class Watcher:
         self.name, self.root = name, root
         self.look = None
         self.checked = False
+        self.can_hear = False
+        self.temp = None
 
     def request(self, route, data=None, **query):
         body = json.dumps(data).encode() if data is not None else None
@@ -87,17 +100,72 @@ class Watcher:
     def begin(self, look):
         self.look = look
         self.seen = {look}
+        self.movie = None
         self.finished = False
         self.start = time.monotonic()
 
     def call(self, name, args):
         try:
             reply = self.handle(name, dict(args))
-            photos = images(reply, self.root)
+            if name == "moment" and not reply.get("none") and not reply.get("finished"):
+                folder = Path(tempfile.mkdtemp(dir=self.temp))
+                count = max(0, min(6, int(args.get("frames",4))))
+                offset = float(args.get("replay_from", 0))
+                result = moment.unpack(reply, folder, count, self.can_hear and args.get("sound", True), offset)
+                if reply.get("movie"):
+                    result["movie_start_s"] = offset
+                    if not result["frames"] and "sound" not in result:
+                        result.update(none=True, why="Movie unavailable here. Try peek or hear.")
+                reply, photos = self.evidence(result)
+            else:
+                photos = images(reply, self.root)
             items = [dict(type="inputText", text=json.dumps(reply))]
             return dict(success=True, contentItems=items), photos
-        except (ValueError, KeyError, TypeError):
+        except (ValueError, KeyError, TypeError, AttributeError, IndexError, OverflowError):
             return dict(success=False, errorMessage="Invalid tool input or view. Check the tool and current look."), []
+
+    @staticmethod
+    def evidence(result):
+        # The paths come only from moment.unpack in our own temporary folder.
+        frames = result.pop("frames")
+        result.pop("movie", None)
+        result["frame_seconds"] = [f["s"] for f in frames]
+        media = codex._images([f["file"] for f in frames])
+        sound = result.pop("sound", None)
+        if sound:
+            media.extend(codex._images([sound]))
+            result["listen"] = "Room sound aligned to frame seconds, starting at zero."
+        return result, media
+
+    def opening(self, data):
+        media = data.pop("media", None) or {}
+        anchor = images(data, self.root)
+        if not (media.get("audio") or media.get("frames")):
+            return anchor
+        try:
+            return anchor + self.lead_in(data, media)
+        except (ValueError, KeyError, TypeError, AttributeError, IndexError, OverflowError):
+            data["media_missing"] = "The lead-in failed. Use moment or hear if needed."
+            return anchor
+
+    def lead_in(self, data, media):
+        folder = Path(tempfile.mkdtemp(dir=self.temp))
+        raw = moment.unpack(dict(seconds=2.5, frames=media.get("frames",[])), folder, count=3)
+        clips = media.get("audio",[])
+        if clips and self.can_hear:
+            end = min(60, max(0, float(clips[-1].get("t1",0))))
+            duration = min(20, max(1, end-float(clips[0].get("t0",0))))
+            audio = moment.listen(clips, end-duration, duration, folder/"question.wav")
+            if audio:
+                raw["sound"] = str(audio)
+                data["pinch_at_audio_s"] = round(duration-end, 2)
+                data["audio_duration_s"] = round(duration,2)
+            elif media.get("direct"):
+                data["audio_missing"] = "Question audio failed. Ask to repeat if necessary."
+        info, content = self.evidence(raw)
+        data["context_images_seconds_before_send"] = [round(2.5-s,2) for s in info["frame_seconds"]]
+        data["drawing_view"] = "First image only. Later frames show how the wearer got here."
+        return content
 
     def handle(self, name, args):
         if self.look is None and name == "ready":
@@ -107,6 +175,21 @@ class Watcher:
             raise ValueError()
         if self.finished:
             return {"finished": True, "instruction": "Stop. Finish with done."}
+        if name == "moment":
+            if args.get("look", self.look) not in self.seen:
+                raise ValueError()
+            if "replay_from" in args:
+                if not self.movie:
+                    return {"none": True, "why": "No movie captured for this ask."}
+                start = float(args["replay_from"])
+                if args.get("ahead") or not 0 <= start <= self.movie["seconds"] - .5:
+                    raise ValueError()
+                length = min(self.movie["seconds"] - start, max(.5, float(args.get("secs", 1))))
+                return dict(self.movie, seconds=length)
+            args["ahead"] = int(bool(args.get("ahead")))
+            if args["ahead"]:
+                args["look"] = self.look
+            args["sound"] = (1 if self.can_hear else "words") if args.get("sound", True) else 0
         if name in ("draw", "zoom"):
             args.setdefault("look", self.look)
             if args["look"] not in self.seen:
@@ -124,15 +207,20 @@ class Watcher:
         if name == "peek":
             args["who"] = self.name
         reply = self.request(name, **args)
+        if name == "moment" and reply.get("movie"):
+            self.movie = reply
         if name == "peek" and reply.get("look"):
             self.seen.add(reply["look"])
         return reply
 
-    def run(self, check, limit, tier):
+    def run(self, check, limit, tier, senses=False):
         session = codex._Session(policy=POLICY, tools=TOOLS, on_tool=self.call, tier=tier, effort="low")
         try:
             session.end = time.monotonic() + 90
             session.prepare(brief(), "gpt-6.3-astra")
+            self.can_hear = session.hears
+            if senses and (not self.can_hear or not Path(moment.FF).is_file()):
+                raise codex.AgentError("Direct hearing needs audio support and ffmpeg. Omit --senses for standard mode.")
             session.turn('{"startup_check":true}', None, None)
             if not self.checked:
                 raise codex.AgentError("Astra did not confirm the glasses tools.")
@@ -141,7 +229,7 @@ class Watcher:
                 return
             idle = count = 0
             while idle < 40 and (not limit or count < limit):
-                data = self.request("next", who=self.name, wait=165)
+                data = self.request("next", who=self.name, wait=165, senses=int(senses))
                 if data.get("stop"):
                     return
                 if data.get("none"):
@@ -149,12 +237,16 @@ class Watcher:
                     continue
                 idle = 0
                 self.begin(data["look"])
-                photos = images(data, self.root)
-                session.end = time.monotonic() + 150
-                session.turn(json.dumps(data), None, None, images=photos)
+                with tempfile.TemporaryDirectory(prefix="glasses-") as self.temp:
+                    photos = self.opening(data)
+                    session.end = time.monotonic() + 150
+                    session.turn(json.dumps(data), None, None, images=photos)
+                self.movie = None
                 if not self.finished:
                     print(f"{self.look} ended without a final piece.", file=sys.stderr)
                 count += 1
+            if limit and count == limit:
+                print("RELAY", flush=True)
         finally:
             session.stop()
 
@@ -165,13 +257,14 @@ if __name__ == "__main__":
     parser.add_argument("--name", default="Astra")
     parser.add_argument("--tier", choices=["fast", "default"], default="fast", help="default means Standard")
     parser.add_argument("--port", type=int, default=os.getenv("TELE_PORT", "8822"))
+    parser.add_argument("--senses", action="store_true", help="hear asks directly and see the lead-in on gestures")
     parser.add_argument("--limit", type=int, help="finish after this many looks")
     options = parser.parse_args()
     if not re.fullmatch("[a-zA-Z0-9]{1,8}", options.name):
         parser.error("Use one to eight letters or numbers for the watcher name.")
     try:
         Watcher(options.port, options.name, Path(os.getenv("TELE_DIR") or ROOT).resolve()).run(
-            options.check, options.limit, options.tier)
+            options.check, options.limit, options.tier, options.senses)
     except KeyboardInterrupt:
         pass
     except queue.Empty:

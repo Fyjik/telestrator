@@ -1228,12 +1228,13 @@ class H(SimpleHTTPRequestHandler):
                 out = [c for c in feed if c['ord'] > since]
                 watching = awake()
                 at = Feed.n
-            return self.js({'cmds': out, 'watching': watching, 'seq': at})
+            return self.js({'cmds': out, 'watching': watching, 'seq': at, 'senses': bool(state.get('native'))})
         if u.path == '/next':            # watcher: wait for the next look
             if not self.local():
                 return self.send_error(403)
             end = time.time() + min(590, float(q.get('wait', 50)))
             who = q.get('who', '')
+            native = q.get('senses') == '1'
             ks = state.setdefault('ks', {})
             try:
                 os.remove(os.path.join(ROOT, 'wake.flag'))
@@ -1242,6 +1243,7 @@ class H(SimpleHTTPRequestHandler):
             with cv:
                 epoch = state['stop_epoch']
                 state['waiting'] += 1
+                state['native'] = state.get('native', 0) + int(native)
                 state['watcher'] = time.time()
                 ww = state.setdefault('ww', {})
                 ww[who] = ww.get(who, 0) + 1
@@ -1251,6 +1253,8 @@ class H(SimpleHTTPRequestHandler):
                         if not looks:
                             return False
                         c = next((i for i in looks if meta[i].get('why') != 'glance'), looks[-1])
+                        if not native and state['native'] and state.get('clips', {}).get(c, {}).get('direct'):
+                            return False  # leave a raw question for the listener who can hear it
                         pf = meta[c].get('prefer')
                         bh = meta[c].get('behind') if isinstance(meta[c].get('behind'), dict) else None
                         if bh and bh.get('of') in meta and not meta[bh['of']].get('parts_spoken') and time.time() - meta[c].get('t', 0) < 16 and bh['of'] not in dead:
@@ -1271,6 +1275,12 @@ class H(SimpleHTTPRequestHandler):
                     for i in stale + [take]:
                         looks.remove(i)
                     m = dict(meta[take])
+                    media = state.get('clips', {}).pop(take, None)
+                    if media and native:
+                        m['media'] = media
+                    elif media and media['direct'] and not m.get('test'):
+                        # A conventional watcher joined after the pinch.
+                        m['needs_hear'] = 'Pinch came with sound. Use hear.sh to check the question.'
                     ks[who] = ks.get(who, 0) + 1
                     state['last_taken'] = take
                     takers[take] = who
@@ -1330,9 +1340,10 @@ class H(SimpleHTTPRequestHandler):
                             if ol:
                                 m['offered_lately'] = ol
                     if prev:
-                        m['earlier'] = [{'seconds_ago': int(time.time() - h['t']), 'he_said': h.get('said'), 'you_said': ' '.join(h['lines'])[:520], 'opened_with': h.get('opened'), 'drew': h.get('drew'), 'style': h.get('style') or 'tele'} for h in prev]
+                        m['earlier'] = [{'seconds_ago': int(time.time() - h['t']), 'he_said': h.get('said'), 'by': takers.get(h['look']), 'said': ' '.join(h['lines'])[:520], 'opened_with': h.get('opened'), 'drew': h.get('drew'), 'style': h.get('style') or 'tele'} for h in prev]
                     return self.js(m)
                 finally:
+                    state['native'] -= int(native)
                     state['waiting'] -= 1
                     ww[who] = ww.get(who, 1) - 1
                     state['watcher'] = time.time()
@@ -1340,6 +1351,52 @@ class H(SimpleHTTPRequestHandler):
             if not self.local():
                 return self.send_error(403)
             return self.js({'found': recall(q.get('q', ''), min(20, int(q.get('n', 8))))})
+        if u.path == '/moment':          # local watcher: ask for one window from the glasses
+            if not self.local():
+                return self.send_error(403)
+            ahead = q.get('ahead') == '1'
+            sound = q.get('sound', '1') == '1'
+            words = sound or q.get('sound') == 'words'
+            try:
+                secs = min(4 if ahead else 20, max(.5, float(q.get('secs', 4))))
+                ago = min(60, max(0, float(q.get('ago', 0))))
+                frames = min(6, max(0, int(q.get('frames', 4))))
+            except ValueError:
+                return self.js({'error': 'Use seconds, offset and a frame count.'}, 400)
+            look = q.get('look') or ''
+            with cv:
+                if look and (look not in meta or look in dead):
+                    return self.js({'none': True, 'why': 'old or cancelled look'})
+                if time.time() - state['page'] > 40:
+                    return self.js({'none': True, 'why': 'the glasses are not open'})
+                pending = state.setdefault('moments', {})
+                if len(pending) >= 2:
+                    return self.js({'none': True, 'why': 'already checking a moment'})
+                mid = os.urandom(12).hex()
+                pending[mid] = None
+                epoch = state['stop_epoch']
+                state['seq'] += 1
+                feed.append(dict(seq=state['seq'], type='moment', id=mid, secs=secs, ago=ago, frames=frames,
+                                 sound=sound, ahead=ahead, look=look))
+                cv.notify_all()
+                cv.wait_for(lambda: pending[mid] is not None or look in dead or state['stop_epoch'] != epoch,
+                            timeout=8+(secs if ahead else 0))
+                got = pending.pop(mid)
+                # A reconnect must never start a finished recording again.
+                feed[:] = [c for c in feed if c.get('id') != mid]
+            if not got or look in dead or state['stop_epoch'] != epoch:
+                return self.js({'none': True, 'why': 'no reply from glasses or cancelled'})
+            if not sound:
+                got.pop('audio', None)
+            if not ahead:
+                got.pop('movie', None)
+            log('moment', look=look, ahead=ahead, secs=secs, ago=ago,
+                frames=len(got.get('frames') or []), audio=bool(got.get('audio')), movie=bool(got.get('movie')))
+            got['seconds'] = secs
+            if words and not ahead and 'ended_ago' in got:
+                end = time.time() - min(120, max(0, got['ended_ago']))
+                got['words'] = talk_between(end-secs, end)[-900:] or None
+            return self.js(got)
         if u.path == '/hear':            # watcher: what was said in the last while? (reaches the sound still on the glasses that was not already written down)
             if not self.local():
                 return self.send_error(403)
@@ -1456,7 +1513,7 @@ class H(SimpleHTTPRequestHandler):
         if u.path == '/hello':           # glasses, before starting: is the Mac there, and is anyone watching?
             with cv:
                 aw = awake()
-                return self.js({'ok': True, 'watching': aw, 'waiting': state['waiting'], 'waking': os.path.exists(os.path.join(ROOT, 'wake.flag'))})
+                return self.js({'ok': True, 'watching': aw, 'senses': bool(state.get('native')), 'waiting': state['waiting'], 'waking': os.path.exists(os.path.join(ROOT, 'wake.flag'))})
         if u.path == '/state':
             if not self.local():
                 return self.send_error(403)
@@ -1519,7 +1576,18 @@ class H(SimpleHTTPRequestHandler):
                 return self.send_error(400)
             heard = 'none'
             clip = d.pop('audio', None)
-            if isinstance(clip, list) and clip and not d.get('said'):      # short pieces of sound from round the pinch: what was said during it, and what was said just before
+            frames = d.pop('lead_in', None)
+            with cv:
+                # Mixed queues, offers, ambiguous interruptions and hands-free
+                # speech still need the original transcription for routing.
+                native = bool(state.get('native'))
+                direct = (native and state['native'] == state['waiting'] and
+                          d.get('why','ask') == 'ask' and not d.get('maybe') and
+                          not d.get('offer') and not d.get('behind') and
+                          isinstance(clip, list) and clip and not d.get('said'))
+            if direct:
+                heard = 'native'
+            elif isinstance(clip, list) and clip and not d.get('said'):      # short pieces of sound from round the pinch: what was said during it, and what was said just before
                 try:
                     segs = [sg for sg in clip[:5] if isinstance(sg, dict) and isinstance(sg.get('data'), str) and sg['data'].startswith('data:')]
                     if d.get('test'):                 # test pages have no microphone worth transcribing
@@ -1578,6 +1646,14 @@ class H(SimpleHTTPRequestHandler):
                     if d.get(k) is not None:
                         m[k] = d[k]
                 meta[i] = m
+                if native and m['why'] == 'ask':
+                    # Keep bytes out of look metadata, journal and public feed.
+                    clips = state.setdefault('clips', {})
+                    clips[i] = dict(audio=clip[-3:] if isinstance(clip, list) else [],
+                                    frames=frames[:3] if isinstance(frames, list) else [],
+                                    direct=bool(direct))
+                    for old in list(clips)[:-4]:
+                        clips.pop(old, None)
                 json.dump(dict(m, pose=d.get('pose'), hand=d.get('hand'), cam=d.get('cam')), open(os.path.join(ROOT, 'looks', i + '.json'), 'w'))
                 behind = d.get('behind') if isinstance(d.get('behind'), str) and d.get('behind') in live else None
                 if m['why'] == 'peek':               # a picture a watcher asked for: it goes to that watcher, not into the queue
@@ -1910,6 +1986,21 @@ class H(SimpleHTTPRequestHandler):
                 return self.js({'ok': True})
             except Exception:
                 return self.js({'ok': False})
+        if u.path == '/moment':
+            try:
+                reply = json.loads(body)
+                mid = reply.pop('id')
+                with cv:
+                    pending = state.get('moments', {})
+                    if mid not in pending or pending[mid] is not None:
+                        return self.js({'ok': False})
+                    # Never accept paths or commands from the camera.
+                    types = dict(audio=list, frames=list, ended_ago=(int, float), movie=str, why=str)
+                    pending[mid] = {k: reply[k] for k, typ in types.items() if isinstance(reply.get(k), typ)}
+                    cv.notify_all()
+                return self.js({'ok': True})
+            except (ValueError, TypeError, KeyError, AttributeError):
+                return self.js({'ok': False})
         if u.path == '/heard':           # glasses: the sound a watcher asked for
             try:
                 d = json.loads(body)
@@ -1957,6 +2048,17 @@ if __name__ == '__main__':
     for folder in ('looks', 'audio'):  # an unpacked copy has no recordings yet
         os.makedirs(os.path.join(ROOT, folder), exist_ok=True)
     for f in os.listdir(os.path.join(ROOT, 'looks')):      # pictures are copied for each watcher as it takes them; yesterday's copies are of no use to anyone
+        if re.fullmatch(r'moment-[a-z0-9_]{8}', f):
+            # Only expire the reader's own scratch files. Leave saved extras alone.
+            tmp = os.path.join(ROOT, 'looks', f)
+            try:
+                if not os.path.islink(tmp) and time.time() - os.path.getmtime(tmp) > 3600:
+                    for name in os.listdir(tmp):
+                        if re.fullmatch(r'(recent-\d+|frame-\d+)\.jpg|camera\.(webm|mp4)|sound\.wav', name):
+                            os.remove(os.path.join(tmp, name))
+                    os.rmdir(tmp)
+            except OSError:
+                pass
         if f.startswith('w-') and time.time() - os.path.getmtime(os.path.join(ROOT, 'looks', f)) > 3600:
             try:
                 os.remove(os.path.join(ROOT, 'looks', f))

@@ -10,7 +10,10 @@ import sys
 import tempfile
 import time
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
+import wave
+
+import moment
 
 from astra import ROOT, Watcher, codex, images
 
@@ -22,7 +25,7 @@ class WatcherTests(unittest.TestCase):
         self.root = Path(tmp.name).resolve()
         self.w = Watcher(0, "Astra", self.root)
 
-    def test_handoff(self):
+    def server(self):
         shutil.copy(ROOT / "server.py", self.root)
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
@@ -37,6 +40,10 @@ class WatcherTests(unittest.TestCase):
                 break
             except OSError:
                 time.sleep(0.05)
+        return req
+
+    def test_handoff(self):
+        req = self.server()
         with ThreadPoolExecutor(2) as pool:
             claude = pool.submit(req, "next", who="Claude", wait=4)
             astra = pool.submit(req, "next", who="Astra", wait=4)
@@ -56,7 +63,9 @@ class WatcherTests(unittest.TestCase):
             self.assertFalse(other.done())
             req("draw", dict(say="Watch the shadow."), look=look)
             req("look", dict(test=True, voice=False, jpeg="/9j/2Q==", said="Second"))
-            self.assertIn("shadow", other.result()["earlier"][-1]["you_said"])
+            earlier = other.result()["earlier"][-1]
+            self.assertIn("shadow", earlier["said"])
+            self.assertEqual(earlier["by"], "Claude" if first is claude else "Astra")
             both = [pool.submit(req, "next", who=n, wait=4) for n in names]
             for _ in range(100):
                 if req("state")["watcher_waiting"] == 2:
@@ -65,6 +74,110 @@ class WatcherTests(unittest.TestCase):
             req("stop")
             self.assertTrue(all(w.result().get("stop") for w in both))
             self.assertTrue(req("next", who="New", wait=0)["none"])
+
+    def test_moment_is_single_use_and_can_be_cancelled(self):
+        req = self.server()
+        req("feed", w=1)  # open page, no watcher yet
+        with ThreadPoolExecutor(1) as pool:
+            review = pool.submit(req, "moment", secs=30, frames=9, sound=0)
+            feed = req("feed", since=0)
+            cmd, = feed["cmds"]
+            self.assertEqual((cmd["type"], cmd["secs"], cmd["frames"], cmd["sound"]),
+                             ("moment", 20, 6, False))
+            reply = dict(id=cmd["id"], frames=[], audio=["ignored"], ended_ago=0,
+                         file="/not/a/path", words="ignored")
+            self.assertTrue(req("moment", reply)["ok"])
+            self.assertEqual(review.result(), dict(frames=[], seconds=20, ended_ago=0))
+            self.assertFalse(req("moment", reply)["ok"])
+            self.assertEqual(req("feed", since=0, w=1)["cmds"], [])
+            waiting = pool.submit(req, "moment", secs=7, ahead=1)
+            record, = req("feed", since=feed["seq"])["cmds"]
+            self.assertEqual(record["secs"], 4)
+            req("stop")
+            self.assertTrue(waiting.result(timeout=2)["none"])
+            self.assertFalse(req("moment", dict(id=record["id"], movie="late"))["ok"])
+
+    def test_direct_ask_uses_sound_only_for_opted_in_listener(self):
+        req = self.server()
+        clip = dict(data="data:audio/webm;base64,QQ==", t0=-1, t1=0)
+        frame = dict(jpeg="data:image/jpeg;base64,/9j/2Q==", s=1)
+        question = dict(test=True, voice=False, jpeg="/9j/2Q==", audio=[clip], lead_in=[frame])
+        for native in (True, False):
+            with ThreadPoolExecutor(1) as pool:
+                watcher = pool.submit(req, "next", who="Astra", wait=5, senses=int(native))
+                for _ in range(100):
+                    if req("state")["watcher_waiting"]:
+                        break
+                    time.sleep(.02)
+                answer = req("look", question)
+                result = watcher.result()
+            self.assertEqual(answer["stt"] == "native", native)
+            if native:
+                self.assertEqual(result["media"], dict(direct=True, audio=[clip], frames=[frame]))
+            else:
+                self.assertNotIn("media", result)
+            saved = (self.root/"looks"/(answer["look"]+".json")).read_text()
+            self.assertNotIn("base64", saved)
+            req("draw", dict(say="Hello."), look=result["look"])
+
+    def test_mixed_listeners_keep_the_written_question(self):
+        req = self.server()
+        with ThreadPoolExecutor(2) as pool:
+            tasks = [pool.submit(req, "next", who=who, wait=4, senses=int(who == "Astra"))
+                     for who in ("Claude", "Astra")]
+            for _ in range(100):
+                if req("state")["watcher_waiting"] == 2:
+                    break
+                time.sleep(.02)
+            res = req("look", dict(test=True, voice=False, jpeg="/9j/2Q==", said="Which one?",
+                                   audio=[dict(data="data:audio/webm;base64,QQ==", t0=-1, t1=0)]))
+            for _ in range(100):
+                if any(t.done() for t in tasks):
+                    break
+                time.sleep(.02)
+            req("stop")
+            look, = [t.result() for t in tasks if "look" in t.result()]
+            self.assertEqual(look["look"], res["look"])
+            self.assertEqual(look["said"], "Which one?")
+            self.assertFalse(look.get("media", {}).get("direct"))
+            self.assertNotEqual(res["stt"], "native")
+
+    def test_inspect_part_of_a_movie_without_recording_twice(self):
+        self.w.temp = self.root
+        self.w.begin("first")
+        self.w.request = Mock(return_value=dict(seconds=3, movie="data:video/webm;base64,QQ=="))
+        with patch.object(moment, "read_media") as ff:
+            self.w.call("moment", dict(ahead=True, secs=3, sound=False))
+            reply, _ = self.w.call("moment", dict(replay_from=1.25, secs=.5, sound=False))
+            data = json.loads(reply["contentItems"][0]["text"])
+            self.assertEqual(data["movie_start_s"], 1.25)
+            self.assertEqual(data["seconds"], .5)
+            self.assertIn("trim=start=1.25", str(ff.call_args))
+            self.w.request.assert_called_once()
+            self.assertFalse(self.w.call("moment", dict(replay_from=5))[0]["success"])
+            self.w.begin("second")
+            result = self.w.handle("moment", dict(replay_from=1))
+            self.assertTrue(result["none"])
+
+    def test_moment_sound_preserves_timing_and_silence(self):
+        # A chunk overlaps the start. Another comes after a gap.
+        parts = [dict(raw=b"a", t0=-.25), dict(raw=b"b", t0=.75)]
+        with patch.object(moment, "read_media", side_effect=lambda raw,*_: raw*moment.RATE):
+            path = moment.listen(parts, 0, 1, self.root/"test.wav")
+        with wave.open(str(path), "rb") as f:
+            self.assertEqual(f.getnframes(), moment.RATE)
+            self.assertEqual(f.readframes(moment.RATE), b"a"*8000 + bytes(16000) + b"b"*8000)
+
+    def test_malformed_media_leaves_the_measured_picture(self):
+        self.w.temp = self.root
+        self.w.begin("test")
+        self.w.can_hear = True
+        data = dict(media=dict(audio=[None]))
+        self.assertEqual(self.w.opening(data), [])
+        self.assertIn("media_missing", data)
+        self.w.request = Mock(return_value=dict(frames=[dict(s=0,jpeg="oops")]))
+        self.assertFalse(self.w.call("moment", {})[0]["success"])
+        self.assertFalse(self.w.call("moment", {"look":"unseen"})[0]["success"])
 
     def test_only_current_look_and_no_replay_after_interruption(self):
         self.w.request = Mock(return_value={"superseded": True})

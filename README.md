@@ -122,6 +122,10 @@ You need Python 3, [cloudflared](https://github.com/cloudflare/cloudflared) (for
 3. Run `python3 tools/astra.py` and leave it open, or use the Claude watcher prompt in `CLAUDE.md` (“Booting it up”). You can run both. Each pinch goes to just one of them.
 4. Open the link on the glasses and press **Start**. When finished, run `./stop.sh`.
 
+**Both watchers can look back or watch what happens next.** They can revisit part of the last minute, listen for a correction, or ask the camera for a short movie of the next few seconds. The history is a sequence of pictures with sound. The full movie is recorded only on request. With ffmpeg installed, both can get timed pictures and a WAV from that movie. The shell gets the movie itself and defaults to pictures and available words. Use `--sound` for audio. Astra can slow down a detail by requesting more frames from the same movie. A watcher that can't listen directly can read the available words. A fresh measured view lets it draw where you're looking now.
+
+**Try direct hearing** by adding `--senses` to both Astra commands. A spoken pinch can reach Astra without waiting for transcription, along with pictures of what just happened. This experiment requires ffmpeg. For ordinary use leave the flag off. Astra can still ask to hear the original sound.
+
 Astra receives the photo and question together, then sends the drawing in pieces while it explains. It can ask for a closer view and see that image directly. This experimental path requires a recent Codex app. The earlier shell watcher remains available in [AGENTS.md](AGENTS.md).
 
 Optional: put an ElevenLabs API key in a file called `elevenlabs.key` next to `server.py` for the voice and for transcribing spoken questions. Without it the Mac's `say` voice is used and spoken questions are not understood.
