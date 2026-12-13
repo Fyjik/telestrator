@@ -95,7 +95,7 @@ body.porcelain .w { transform: none !important; }
 body.porcelain .gl { display: none; }
 body.porcelain .nib { fill: var(--ink); filter: none; }
 body.porcelain .ch { animation-name: setin; animation-duration: .26s; }
-body.porcelain #go { color: #9e501e; }
+body.porcelain { --go: #9e501e; }
 body.porcelain .pageno { right: 1.8em; bottom: 1em; color: #9e501e; }
 /* Reef. A pool of deep colour with only a faint glint at the waterline. */
 body.reef {
@@ -115,7 +115,7 @@ body.reef .slide header .ttx { font-size:2.1em; letter-spacing:.005em; text-shad
 body.reef .formula .main { font-family:'Lora', Georgia, serif; letter-spacing:0; }
 body.reef .canvas .txt { letter-spacing:.008em; }
 body.reef .nib { fill:var(--ink); filter:drop-shadow(0 0 .22em #39ffe8); }
-body.reef #go { color:#6dffcb; }
+body.reef { --go: #6dffcb; }
 @keyframes setin { from { opacity: 0; } to { opacity: 1; } }
 /* Cutout. Scissor edges and a little relief, like a small paper theatre. */
 body.cutout {
@@ -140,7 +140,7 @@ body.cutout .slide header .ttx { font-size:2.03em; transform:rotate(-.55deg); }
 body.cutout .gl { display:none }
 body.cutout .pageno { bottom:1.2em; color:var(--soft) }
 body.cutout svg.art { filter:drop-shadow(.045em .085em .016em #180a2366) }
-body.cutout #go { color:#ffcf63 }
+body.cutout { --go: #ffcf63; }
 /* Transit. A warm sign panel with one line of wayfinding at the edge. */
 body.transit {
   --bg:#ffd451; --bg2:#ffe482; --ink:#17242a; --soft:#383729; --faint:#67532d;
@@ -161,7 +161,7 @@ body.transit .canvas .txt { font-weight:530; letter-spacing:-.01em }
 body.transit .w { transform:none!important }
 body.transit .ch { animation-name:setin; animation-duration:.21s }
 body.transit .gl { display:none }
-body.transit #go { color:#9b221b }
+body.transit { --go: #9b221b; }
 body.transit .nib { filter:none; fill:var(--ink) }
 body.transit .pageno { font-weight:700; font-variant-numeric:tabular-nums }
 /* shared by the looks */
@@ -475,7 +475,10 @@ body.idle:not(:has(dialog[open],#type:focus,#panel.open)), body.idle:not(:has(di
 #name { width: min(72vw, 21em); overflow: visible; }
 #start p { margin: 0; color: var(--soft); font-size: .9em; }
 #go { position: relative; font: inherit; font-family: var(--loud); font-size: 1.5em; color: var(--go, #ffd98a); background: none; border: 0; padding: .5em 1.3em; cursor: pointer; margin-top: .3em; }
-body.paper #go { color: #b07d0a; }
+/* Keep the launch lettering readable as the background changes, including mid-transition. */
+body { --go: #ffd98a; }
+body:is(.paper,.whiteboard,.lecture,.storybook) { --go: #754504; }
+body.kraft { --go: #fff5c8; }
 /* A chosen slide theme never changes the controls or the welcome lettering. */
 #start, #ways, #bar, #connect {
   --hand:'Coming Soon', 'Architects Daughter', cursive;
@@ -1102,7 +1105,7 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
 
   // ---- the opening page: the name written by the pen, the word start with a ring thrown round it
   function opening() {
-    BOARD.script($('name'), 'telestrator slides', BOARD.col('gold')); document.body.style.setProperty('--go', BOARD.col('gold'));   /* the word start in the look's own gold, so it reads on a pale page as on a dark one */
+    BOARD.script($('name'), 'telestrator slides', 'var(--go)');
     const b = $('go'), r = b.getBoundingClientRect(), ring = $('ring'); ring.setAttribute('viewBox', '0 0 ' + r.width + ' ' + r.height); ring.textContent = '';
     BOARD.stroke(ring, BOARD.wellipse(r.width / 2, r.height / 2, r.width / 2 - 4, r.height / 2 - 5, BOARD.rng('go'), 3), BOARD.col('coral'), 2.2, { speed: 1.1, delay: 0 });
   }
