@@ -30,6 +30,7 @@ class WatcherTests(unittest.TestCase):
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
             port = sock.getsockname()[1]
+        self.port = port
         proc = subprocess.Popen([sys.executable, "-B", "server.py", str(port)], cwd=self.root)
         self.addCleanup(proc.wait, 5)
         self.addCleanup(proc.terminate)
@@ -129,6 +130,23 @@ class WatcherTests(unittest.TestCase):
         stream.feed('ems":[],"say":"Here."},{"say":"late"}]')
         self.assertEqual(self.w.request.call_count, 2)
         self.assertTrue(self.w.finished)
+
+    def test_closed_watcher_cannot_take_the_next_question(self):
+        req = self.server()
+        with socket.create_connection(("127.0.0.1", self.port)) as client:
+            client.sendall(b"GET /next?who=Gone&wait=40 HTTP/1.0\r\nHost: localhost\r\n\r\n")
+            for _ in range(100):
+                if "Gone" in req("state")["watchers_waiting"]:
+                    break
+                time.sleep(.01)
+            else:
+                self.fail("watcher didn't start")
+        look = req("look", dict(test=True, voice=False, jpeg="/9j/2Q==", said="Again"))["look"]
+        for _ in range(100):
+            if "Gone" not in req("state")["watchers_waiting"]:
+                break
+            time.sleep(.01)
+        self.assertEqual(req("next", who="Back", wait=.2).get("look"), look)
 
     def test_handoff(self):
         req = self.server()

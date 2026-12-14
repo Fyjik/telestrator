@@ -2,7 +2,7 @@
 # Telestrator server. The glasses page posts a picture ("look"); a watcher takes it with /next and answers with /draw;
 # the page collects the drawing from /feed. /next, /draw and /state answer only on this Mac, never through the tunnel.
 # python3 server.py [port]   (default 8822)
-import difflib, colorsys
+import difflib, colorsys, select, socket
 import base64, hashlib, json, os, random, re, shutil, subprocess, sys, threading, time, urllib.request
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
@@ -1303,6 +1303,13 @@ class H(SimpleHTTPRequestHandler):
                         return self.js({'stop': True})
                     if not looks:
                         return self.js({'none': True, 'next_picture': handed(ks.get(who, 0) + 1, who)})
+                    # An agent can restart during a long poll. Leave the question queued
+                    # if the old connection has closed, before changing any ownership.
+                    try:
+                        if select.select([self.connection], [], [], 0)[0] and not self.connection.recv(1, socket.MSG_PEEK):
+                            return
+                    except OSError:
+                        return
                     # hand over the newest ask; drop glances that queued up behind it
                     asks = [i for i in looks if meta[i].get('why') != 'glance']
                     take = asks[0] if asks else looks[-1]
