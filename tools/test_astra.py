@@ -111,12 +111,14 @@ class WatcherTests(unittest.TestCase):
                 if req("state")["watcher_waiting"]:
                     break
                 time.sleep(.01)
+            self.assertTrue(req("hello")["direct"])
             i = req("look", dict(why="hearing", utter="sound", test=True, jpeg="/9j/2Q=="))["look"]
             clip = dict(data="data:audio/webm;base64,QQ==", t0=0, t1=1)
-            self.assertEqual(req("look/said", dict(look=i, utter="sound", audio=[clip]))["stt"], "native")
+            self.assertEqual(req("look/said", dict(look=i, utter="sound", audio=[clip], spoke_s=2.4, quiet_s=.72, asked_while_you_spoke=True))["stt"], "native")
             got = future.result()
             self.assertEqual(got["media"]["audio"], [clip])
             self.assertTrue(got["live"])
+            self.assertEqual((got["spoke_s"], got["quiet_s"], got["asked_while_you_spoke"]), (2.4, .72, True))
             self.assertNotIn("base64", (self.root / "looks" / (i + ".json")).read_text())
             # A second phrase while the watcher is busy must also reach it.
             req("look", dict(why="heard", live=True, test=True, jpeg="/9j/2Q==", audio=[clip]))

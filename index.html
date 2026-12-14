@@ -3058,7 +3058,7 @@ async function runFilm(cmd, P, shift) { // a lesson in steps: each step's drawin
   const hold = clamp(num(cmd.hold, 20), 3, 600); for (const G of made) if (!G.retired) G.hold = Math.max(0, (S.now - G.born) - G.end) + hold; S.lastAnswerAt = S.now;
 }
 async function poll() {
-  for (;;) { try { const r = await (await fetch('feed?since=' + S.since + '&w=' + (S.watching ? 1 : 0), { signal: AbortSignal.timeout ? AbortSignal.timeout(28000) : undefined })).json(); S.netBadAt = 0; S.watching = r.watching; S.senses = !!r.senses; for (const c of r.cmds) { S.since = Math.max(S.since, c.ord || c.seq);   /* by the order things joined the feed, not by their names: see Feed in server.py */ c.at = performance.now(); if (c.look && !c.type) { S.parts = S.parts || {}; S.parts[c.look] = (S.parts[c.look] || 0) + 1; } if (S.started) S.chain = (S.chain || Promise.resolve()).then(() => handle(c)).catch(e => console.warn(e)); } if (!S.started) S.since = r.seq; }
+  for (;;) { try { const r = await (await fetch('feed?since=' + S.since + '&w=' + (S.watching ? 1 : 0), { signal: AbortSignal.timeout ? AbortSignal.timeout(28000) : undefined })).json(); S.netBadAt = 0; S.watching = r.watching; S.senses = !!r.senses; if (HF && r.direct != null) S.hearsDirect = r.direct; for (const c of r.cmds) { S.since = Math.max(S.since, c.ord || c.seq);   /* by the order things joined the feed, not by their names: see Feed in server.py */ c.at = performance.now(); if (c.look && !c.type) { S.parts = S.parts || {}; S.parts[c.look] = (S.parts[c.look] || 0) + 1; } if (S.started) S.chain = (S.chain || Promise.resolve()).then(() => handle(c)).catch(e => console.warn(e)); } if (!S.started) S.since = r.seq; }
     catch (e) { if (!S.netBadAt) S.netBadAt = performance.now(); await new Promise(r => setTimeout(r, 1500)); } }
 }
 window.addEventListener('offline', () => { if (!S.netBadAt) S.netBadAt = performance.now() - 4000; });
@@ -3132,7 +3132,7 @@ document.fonts && document.fonts.load('700 30px "Barlow C"');
 async function hello() { // before he starts: is the Mac there, and is Claude watching? Said plainly on the start screen
   const el = $('ready'); if (!el || S.started) return;
   if (navigator.onLine === false) { el.textContent = 'The glasses have no internet connection.'; el.className = 'bad'; return; }
-  try { const r = await (await fetch('hello', { cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(4500) : undefined })).json(); S.watching = !!r.watching; S.senses = !!r.senses; S.helloFails = 0;
+  try { const r = await (await fetch('hello', { cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(4500) : undefined })).json(); S.watching = !!r.watching; S.senses = !!r.senses; if (HF && r.direct != null) S.hearsDirect = r.direct; S.helloFails = 0;
     if (r.watching) { el.textContent = 'Ready. Claude is watching.'; el.className = 'good'; S.rangAt = 0; }
     else if (S.rangAt && performance.now() - S.rangAt > 75000) { el.textContent = 'Claude has not woken up. Ask it in the chat to start watching.'; el.className = 'bad'; }
     else if (r.waking || S.rangAt) { el.textContent = 'Waking Claude. About half a minute.'; el.className = 'warn'; }

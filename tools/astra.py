@@ -61,7 +61,9 @@ Start with the small useful part, then let the illustration grow in place. It ca
 answer. You still have every tool, including draw when you want feedback between pieces.
 A new live view marked interrupt arrived while you were working. Listen to the new audio.
 Pick up the conversation there. You can change course, finish a thought, or ignore an aside.
-Completed pieces have already gone out. Use the new look for anything you send now.
+Completed pieces have already gone out. Keep existing objects in place by name.
+The new picture is your anchor. If the wearer turned away, never reuse old screen coordinates.
+spoke_s and quiet_s are seconds of speech and the pause before the question was sent.
 Never repeat a piece you already sent. If you finished by tool, end with done.
 The host handles waiting, images and handoff. References to shell scripts in the manual mean
 the corresponding tools here. Use the other available tools at your discretion.

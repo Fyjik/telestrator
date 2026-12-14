@@ -44,6 +44,11 @@ dead = set()        # questions he has moved on from: a watcher still on one is 
 RUN = time.strftime('%H%M%S')
 
 
+def direct_listener():
+    """One answer for the page and for each incoming hands-free question."""
+    return bool(state.get('listeners') or (not state['waiting'] and awake() and state.get('listener')))
+
+
 def awake():
     """Is a watcher there? One is waiting now, or was within the last two minutes (between looks a watcher is busy answering, not waiting)."""
     return state['waiting'] > 0 or time.time() - state['watcher'] < 120
@@ -1258,7 +1263,7 @@ class H(SimpleHTTPRequestHandler):
                 out = [c for c in feed if c['ord'] > since]
                 watching = awake()
                 at = Feed.n
-            return self.js({'cmds': out, 'watching': watching, 'seq': at, 'senses': bool(state.get('native'))})
+            return self.js({'cmds': out, 'watching': watching, 'seq': at, 'senses': bool(state.get('native')), 'direct': direct_listener()})
         if u.path == '/next':            # watcher: wait for the next look
             if not self.local():
                 return self.send_error(403)
@@ -1556,7 +1561,7 @@ class H(SimpleHTTPRequestHandler):
         if u.path == '/hello':           # glasses, before starting: is the Mac there, and is anyone watching?
             with cv:
                 aw = awake()
-                return self.js({'ok': True, 'watching': aw, 'senses': bool(state.get('native')), 'waiting': state['waiting'], 'waking': os.path.exists(os.path.join(ROOT, 'wake.flag'))})
+                return self.js({'ok': True, 'watching': aw, 'senses': bool(state.get('native')), 'direct': direct_listener(), 'waiting': state['waiting'], 'waking': os.path.exists(os.path.join(ROOT, 'wake.flag'))})
         if u.path == '/state':
             if not self.local():
                 return self.send_error(403)
@@ -1652,7 +1657,7 @@ class H(SimpleHTTPRequestHandler):
             frames = d.pop('lead_in', None)
             with cv:
                 # A correction can arrive while the listener is still drawing.
-                listening = state.get('listeners') or (not state['waiting'] and awake() and state.get('listener'))
+                listening = direct_listener()
                 native = bool(state.get('native'))
                 direct = ((handsfree and listening or
                            native and state['native'] == state['waiting'] and d.get('why','ask') == 'ask')
@@ -1722,7 +1727,7 @@ class H(SimpleHTTPRequestHandler):
                     m['style_wish'] = d['style_wish']
                 if handsfree:
                     m['live'] = True
-                    for key in ('gaze', 'pointing_at', 'settled_s', 'while', 'of', 'speech_level', 'facing'):
+                    for key in ('gaze', 'pointing_at', 'settled_s', 'spoke_s', 'quiet_s', 'while', 'of', 'speech_level', 'facing'):
                         if key in d:
                             m[key] = d[key]
                 meta[i] = m
