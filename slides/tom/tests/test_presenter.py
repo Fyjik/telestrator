@@ -189,7 +189,7 @@ class Presenter(unittest.TestCase):
         self.assertEqual(self.ev("LIVE.L.approach"), "notes")
         self.assertFalse(self.ev("LIVE.L.started || tracks.length"))
 
-    def test_captions_in_status_and_keyboard_stay_in_sync(self):
+    def test_captions_in_bar_and_keyboard_stay_in_sync(self):
         self.p.goto("http://127.0.0.1:8351/")
         self.p.click("#options")
         self.p.click("#show")
@@ -213,6 +213,7 @@ class Presenter(unittest.TestCase):
         self.ev("window.feedStatus={hand:'listening',next_mark_s:{spoken:2,typed:1.5}}")
         self.wait("LIVE.L.st.next_mark_s")
         self.p.keyboard.press("s")
+        self.p.click("#panel summary")
         rows = self.p.locator("#rows").inner_text()
         self.assertIn("spoken 2.0 s", rows)
         self.assertIn("typed 1.5 s", rows)
@@ -367,12 +368,14 @@ class Presenter(unittest.TestCase):
         p.mouse.move(240, 270)
         self.wait("!!document.querySelector('#bar.up')")
         p.click('#bar [data-a="finish"]')
-        self.wait("LIVE.L.ended && !LIVE.L.on")
-        p.click('#bar [data-a="finish"]')
-        self.wait("!LIVE.L.ended && !LIVE.L.on")
+        self.assertTrue(self.ev("LIVE.L.on && !LIVE.L.ended"))
+        self.assertFalse(p.is_visible("#panel"))
+        p.keyboard.press("Escape")
+        self.assertFalse(p.is_visible("#endChoice"))
+        self.assertTrue(self.ev("LIVE.L.on && !LIVE.L.ended"))
 
     def test_words_and_restart_after_end(self):
-        self.p.goto("http://127.0.0.1:8351/")
+        self.browser_mic()
         self.p.click("#go")
         self.wait("LIVE.L.sid && document.querySelector('#bar.up')")
         self.p.click('[data-a="words"]')
@@ -380,19 +383,41 @@ class Presenter(unittest.TestCase):
         self.p.keyboard.press('c')
         self.assertEqual(self.p.get_attribute('[data-a="words"]', 'aria-pressed'), 'false')
         self.p.click('[data-a="finish"]')
-        self.wait("LIVE.L.ended && !LIVE.L.on")
-        self.ev("window.sid='previous'; LIVE.L.sid='previous'")
-        restart = self.p.locator('#bar [data-a="again"]')
-        restart.click()
-        self.assertIn('Press again', restart.text_content())
-        self.assertEqual(self.ev('sid'), 'previous')
-        self.wait("!document.querySelector('[data-a=again]').classList.contains('sure')",timeout=5200)
-        self.assertEqual(self.ev('sid'), 'previous')
-        self.p.mouse.move(35, 48)
-        restart.click()
-        restart.click()
-        self.wait("sid==='new' && !LIVE.L.ended && !LIVE.L.on")
-        restart.wait_for(state='hidden')
+        self.p.click('#keepGoing')
+        self.assertEqual(self.ev('sid'), 'old')
+        self.p.keyboard.press('n')
+        self.p.click('#finish')
+        self.wait("sid==='new' && LIVE.L.ended && !LIVE.L.started && !LIVE.L.on")
+        self.assertFalse(self.p.is_visible('#panel'))
+        self.assertTrue(self.p.is_visible('#go'))
+        self.p.click('#go')
+        self.wait("LIVE.L.sid==='new' && !LIVE.L.ended && LIVE.L.on")
+        self.assertFalse(self.p.is_visible('#endChoice'))
+
+    def test_recent_talk_and_private_mode_on_home_screen(self):
+        self.browser_mic()
+        self.ev("""() => {
+          const get = window.fetch;
+          window.fetch = async (path, opts) => {
+            const body = JSON.parse(opts?.body || '{}');
+            if (path === 'private') return Response.json({private:body.on});
+            if (path === 'recent') return Response.json({talk:'now',
+              items:[{id:'past',title:'Planets',slides:2,ended:100,pdf:'ready'}]});
+            if (path === 'new') window.restored = body;
+            return get(path, opts);
+          };
+        }""")
+        self.assertEqual(self.p.get_attribute('#priv', 'aria-pressed'), 'false')
+        self.p.click('#priv')
+        self.wait("LIVE.L.st.private")
+        self.assertFalse(self.p.is_visible('#recent'))
+        self.p.click('#priv')
+        self.p.wait_for_selector('#recent button')
+        self.assertIn('Planets', self.p.inner_text('#recent'))
+        self.assertEqual(self.p.get_attribute('#recent a', 'href'), 'deck.pdf?talk=past')
+        self.p.click('#recent button')
+        self.wait("LIVE.L.started && LIVE.L.on")
+        self.assertEqual(self.ev('restored'), {'talk':'now','resume':'past'})
 
     def test_projector_fullscreen_and_private_elements(self):
         self.p.goto("http://127.0.0.1:8351/?go=1&clean=1&mic=1&keep=1&cap=1")
@@ -488,10 +513,11 @@ class Presenter(unittest.TestCase):
         self.wait("holds.length===3")
         self.assertEqual(self.ev("tracks.length"), 1)
         self.assertFalse(self.ev("LIVE.L.on"))
-        self.p.keyboard.press("s")
+        self.p.click('[data-a="finish"]')
         self.p.click("#finish")
-        self.wait("holds[2].released && LIVE.L.ended")
-        self.p.click("#finish")
+        self.wait("holds[2].released && LIVE.L.ended && !LIVE.L.started")
+        self.p.click("#options")
+        self.p.click("#show")
         self.wait("holds.length===4 && !LIVE.L.on && !LIVE.L.ended")
         self.assertEqual(self.ev("tracks.length"), 1)
 
@@ -619,6 +645,7 @@ class Presenter(unittest.TestCase):
         self.wait("LIVE.L.started && LIVE.L.sid")
         self.p.click('[data-a="cast"]')
         self.p.click('[data-a="finish"]')
+        self.p.click("#finish")
         self.ev("picks[0].connect()")
         self.wait("picks[0].link.done")
         self.assertTrue(self.ev("LIVE.L.ended && !LIVE.L.on"))

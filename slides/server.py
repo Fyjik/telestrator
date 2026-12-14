@@ -3370,6 +3370,49 @@ def save_deck():
         return job['task']
 
 
+# Recent talks belong to this running board. Keep only the board and words,
+# never microphone buffers, agents, pending actions, or private material.
+RECENT = {}
+
+
+def has_content():
+    # A theme or idle animation alone is not a talk.
+    return bool(S['heard'] or any(f['op']['op'] in ('title', 'add', 'draw', 'slide', 'link', 'mark')
+                                  for f in S['feed']))
+
+
+def start_board(end=False, resume=None):
+    """Called under the board lock. Give the author a fresh conversation ID."""
+    saved = RECENT.pop(resume) if resume else None
+    job = save_deck() if not saved and has_content() else None
+    if end and not PRIVATE['on'] and 'public_from' not in S and has_content():
+        state = {k: S[k] for k in ('slides', 'cur', 'nid', 'feed', 'seq', 'heard', 'heard_words')}
+        state['look_open'] = S.get('look_open')
+        RECENT[S['sid']] = (state, time.time() - S['t0'], time.time(), job)
+        if len(RECENT) > 3:
+            del RECENT[next(iter(RECENT))]
+    if end and PRIVATE['on'] and os.environ.get('SLIDES_PRIVATE') != '1':
+        private_set(False)
+    fresh(keep_agents=True)
+    if saved:
+        board, elapsed, _, _ = saved
+        S.update(board)
+        S['t0'] -= elapsed
+        S['look_seed_for'] = S['sid']
+        for agent in S['agents'].values():
+            agent.update(seen=len(S['heard']), seen_ops=S['seq'])
+    lock.notify_all()
+
+
+def recent_talks():
+    if PRIVATE['on']:
+        return []
+    return [dict(id=sid, slides=len(board['slides']), ended=ended,
+                 title=next((sl['title'] for sl in board['slides'] if sl['title']), ''),
+                 pdf=('saving' if not task.done() else 'ready' if task.result() else 'failed') if task else '')
+            for sid, (board, _, ended, task) in reversed(RECENT.items())]
+
+
 class H(BaseHTTPRequestHandler):
     protocol_version = 'HTTP/1.1'
 
@@ -3482,12 +3525,21 @@ class H(BaseHTTPRequestHandler):
                 except ValueError: secs = 15
                 wav = heard_wav(secs)
                 return self.send(200, wav, 'audio/wav') if wav else self.send(200, {'none': True})
+            if p == '/recent':
+                if not self.local():
+                    return self.send(403, {'error': 'only on the presenting computer'})
+                with lock:
+                    return self.send(200, {'talk': S['sid'], 'items': recent_talks()})
             if p == '/deck.pdf':
                 if not self.local():
                     return self.send(403, {'error': 'only on the presenting computer'})
                 with lock:
-                    path = os.path.join(SESS, S['sid'] + '.pdf')
-                    if PRIVATE['on'] or path not in MADE or q.get('talk') != [S['sid']]:
+                    sid = q.get('talk', [''])[0]
+                    recent = RECENT.get(sid)
+                    task = recent[3] if recent else None
+                    path = os.path.join(SESS, sid + '.pdf')
+                    if (PRIVATE['on'] or not ((sid == S['sid'] and path in MADE)
+                            or (task and task.done() and task.result())) or not os.path.isfile(path)):
                         return self.send(404, {'error': 'No saved handout for this talk.'})
                     with open(path, 'rb') as file:
                         pdf = file.read()
@@ -3703,9 +3755,17 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, {'saved': sid if task and task.result() else None})
             if p == '/new':
                 with lock:
-                    save_deck()
-                    fresh(keep_agents=True)
-                    lock.notify_all()
+                    end, resume = b.get('end'), b.get('resume')
+                    if (end or resume is not None or b.get('talk')) and b.get('talk') != S['sid']:
+                        return self.send(409, {'error': 'Another talk has started.'})
+                    if end and ear_live() and b.get('pid') != EAR['pid']:
+                        return self.send(409, {'error': 'Another screen is listening.'})
+                    if resume is not None and (end or not self.local() or PRIVATE['on'] or not isinstance(resume, str)
+                            or resume not in RECENT or has_content() or ear_live()):
+                        return self.send(409, {'error': 'That board is no longer available.'})
+                    if end:
+                        EAR.update(pid='', at=time.time())
+                    start_board(end=bool(end) and self.local(), resume=resume)
                 threading.Thread(target=scan_refs, daemon=True).start()
                 return self.send(200, {'sid': S['sid']})
             if p == '/turn':

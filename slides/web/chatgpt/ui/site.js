@@ -86,11 +86,6 @@ const Site = (() => {
     if (confirm('Clear the words and drawings and start a new talk?')) return change('reset')
   }
   $('newTalk').onclick = reset
-  // Let the presenter stop the microphone immediately. The server also
-  // signals the Work chat and other tabs, including on a later reload.
-  $('finish').addEventListener('click', () => {
-    change(window.LIVE.L.ended ? 'resume' : 'end')
-  }, true)
   async function intercept(path, options={}) {
     if (path === 'demos') return Response.json(['welcome'])
     if (path === 'demo/welcome') return nativeFetch('welcome.json', options)
@@ -116,7 +111,10 @@ const Site = (() => {
       return Response.json({})
     }
     if (action === 'new') {
-      await reset()
+      if (JSON.parse(options.body || '{}').end) {
+        const reply = await api('end',{session})
+        session = reply.session
+      } else await reset()
       return Response.json({})
     }
     const data = JSON.parse(options.body || '{}')

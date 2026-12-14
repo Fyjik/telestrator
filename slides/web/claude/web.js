@@ -24,6 +24,7 @@
     $('show').textContent = 'type instead';
     $('choices').appendChild($('show'));
   }
+  W.opening = opening;
   W.bind = L => {
     $('type').addEventListener('focus', () => {
       W.micHint = '';

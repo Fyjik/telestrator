@@ -180,6 +180,9 @@ class NativeMicrophone(unittest.TestCase):
             "() => {framesIn(70); sockets[1].ack('b'); sockets[1].delta('b','Before');}"
         )
         self.page.keyboard.press("n")
+        self.page.click("#finish")
+        self.wait("!LIVE.L.started && LIVE.L.ended")
+        self.page.click("#go")
         self.wait(
             "LIVE.L.sid==='new' && sockets.length===3 && STT.stats().state==='listening'"
         )

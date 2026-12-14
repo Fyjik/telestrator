@@ -36,6 +36,54 @@ class PrivateTests(unittest.TestCase):
         for name in ("sessions", "pictures", "shots"):
             (self.root / name).mkdir(exist_ok=True)
 
+    @mock.patch.dict(os.environ, {"SLIDES_DECK": "0"})
+    def test_recent_talks_restore_words_and_ink_but_not_audio_or_old_requests(self):
+        s = load()
+        self.place(s)
+        s.fresh()
+        ids = []
+        with s.lock:
+            s.start_board(end=True)
+            self.assertEqual(s.recent_talks(), [])
+            for n in range(4):
+                ids.append(s.S["sid"])
+                s.said("Hello " + str(n), True, typed=True)
+                s.turn(dict(name="Tom", role="author", post_only=True,
+                            ops=[dict(op="add", kind="text", at="top", id="idea", text=str(n))]))
+                s.HEAR["buf"].append((0, b"test"))
+                s.start_board(end=True)
+            self.assertEqual([x["id"] for x in s.recent_talks()], ids[:0:-1])
+            self.assertEqual(s.S["heard"], [])
+            s.start_board(resume=ids[2])
+            self.assertNotIn(s.S["sid"], ids)
+            self.assertEqual(s.S["heard"][-1]["text"], "Hello 2")
+            self.assertEqual(s.S["feed"][-1]["op"]["text"], "2")
+            self.assertEqual(s.HEAR["buf"], [])
+            self.assertNotIn(ids[2], s.RECENT)
+            self.assertEqual(s.S["agents"]["Tom"]["seen"], 1)
+
+    @mock.patch.dict(os.environ, {"SLIDES_DECK": "0", "SLIDES_PRIVATE": ""})
+    def test_private_and_partly_private_talks_stay_out_of_recent(self):
+        s = load()
+        self.place(s)
+        s.fresh()
+        with s.lock:
+            s.said("public", True, typed=True)
+            s.start_board(end=True)
+            original = s.recent_talks()
+            self.assertEqual(len(original), 1)
+            for leave_private in (True, False):
+                s.private_set(True)
+                s.said("private", True, typed=True)
+                self.assertEqual(s.recent_talks(), [])
+                if leave_private:
+                    s.private_set(False)
+                    s.said("later", True, typed=True)
+                s.start_board(end=True)
+                self.assertFalse(s.PRIVATE["on"])
+                self.assertEqual(s.recent_talks(), original)
+                self.assertFalse(s.S["heard"])
+
     def test_off_by_default_and_the_record_is_kept(self):
         server = load()
         self.place(server)

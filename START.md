@@ -24,9 +24,9 @@ You can skip **Choose a style**. Inside it, **Colors & fonts** changes the board
 
 For a TV or projector, open Slides in desktop Chrome, click **Cast** and choose the display. Keep talking into your computer. Click **Stop casting** to disconnect. If the display is missing, check that it’s on the same Wi-Fi. You can also open the audience tab and cast that tab from Chrome’s ⋮ menu.
 
-For a call, click **Audience window** and share just **Telestrator — Audience** in Zoom or Meet. Double-click the drawing for full screen. Move your mouse or tap to bring the controls back.
+For a call, click **Audience window** and share just **Telestrator — Audience** in Zoom or Meet. **Full screen** enlarges whichever window you’re using. Press **F** to switch back. Move your mouse or tap to bring the controls back.
 
-You can also choose **Open audience window** before you start. **Mic & privacy** lets you check the microphone, start without one or turn on a private session.
+On the start screen, **Microphone** lets you test your input or start without one. **Private mode** is off by default. Turn it on to skip the local record, handout and recent talks.
 
 **If it feels slow**, press **C** in the presenter window to see the words Tom hears. Say “Tom, draw a triangle.” If the words arrive late, press **S** to check the microphone and connection. If they arrive promptly but the drawing lags, ask your assistant to check Tom. To skip the microphone, press **T**, type “Tom, draw a square,” press **Enter** to send, then **Esc** to close the box. Press **S** to compare the two times from recognized words to the next mark.
 
@@ -34,7 +34,9 @@ If the page says **Waiting for Tom**, ask the assistant to connect Tom to the op
 
 Next time, say “start Telestrator”. If you asked for a Codex shortcut, you can also double-click it on your Desktop.
 
-During a talk, say “Tom, …” to ask for a drawing. **Space** pauses listening. **S** opens sound and status. Choose **End presentation** there when you finish.
+During a talk, say “Tom, …” to ask for a drawing. **Pause** turns off the board’s microphone and keeps the drawing in place. Use **Resume** to listen again. **Space** does both. **S** opens sound and status.
+
+Choose **End → End presentation** to return home. **Start** opens a fresh board. On the presenting computer you can also **Resume** one of the last three non-private talks while Slides is running, or download its **PDF** when ready.
 
 ## If you are the assistant
 
@@ -117,7 +119,7 @@ The board, the launcher and the streaming Codex author are plain Python and run 
 
 | They want | Do this |
 |---|---|
-| No record kept of the talk | `go.py --private`, or **Mic & privacy → Private session** (see `README.md`, "A private session") |
+| No record kept of the talk | `go.py --private`, or **Private mode** (see `README.md`, "A private session") |
 | A particular surface to open on | `go.py --look chalk` (also paper, night, whiteboard, blueprint and nine more; the author may change it as the talk goes) |
 | A confidential subject, with the streaming author | `go.py --no-search`: nothing is looked up on the public web |
 | The board to know their own slides or notes | put PDFs, pictures or short notes in `slides/refs/` before starting |
@@ -128,7 +130,7 @@ The board, the launcher and the streaming Codex author are plain Python and run 
 - **Waiting for Tom.** Run `python3 slides/go.py check`. If there is no author, follow step 3. If the launch failed, read its error first. Never override a Mac security warning.
 - **Fast was refused.** Check whether the message came from the chat or the board launcher. For a normal launch, leave `TOM_TIER` and `TOM_MODEL` unset and omit `--model`. Ask before relaxing a speed or model the person specifically requested.
 - **Slow drawing.** Ask when the words appeared with **C** and whether typing a similar request with **T** helped. Run `python3 slides/go.py check` while the board is open. Report the author, the model and speed if shown, and whether words arrived. After a direct “Tom, …” request, **S** and `check` show how long it took from the first recognized address to the next mark. Try “Tom, draw a circle” aloud and “Tom, draw a square” by typing. Wait for each drawing before the next request. The times exclude the wait for speech recognition before the address and the animation after the mark. A drawing already in progress can also be the next mark. A few seconds of thought can be normal. You do not need the talk or a full log.
-- **Nothing appears when they talk?** In desktop Chrome, choose **Mic & privacy → Check microphone** before starting. Say a few words. If the bar stays still, select another input. During a talk, press **S** to check the level, see the last words or reconnect. If the level moves but no words appear, check your internet connection. Chrome uses a speech service.
+- **Nothing appears when they talk?** In desktop Chrome, choose **Microphone → Check microphone** before starting. Say a few words. If the bar stays still, select another input. During a talk, press **S** to check the level, see the last words or reconnect. If the level moves but no words appear, check your internet connection. Chrome uses a speech service.
 - **Already running.** Starting again opens the existing board with its original settings. To change the model or speed, wait until the person is finished before stopping and restarting it.
 - **To test the installation** with no talk in progress, run `python3 slides/tools/smoke.py` in a fresh copy. It starts the server, draws through the assistant’s tools, checks a private session and stops. This runs on macOS, Windows and Linux in [GitHub Actions](https://github.com/Fyjik/telestrator/actions/workflows/smoke.yml). Check the actual microphone and signed-in model separately.
 

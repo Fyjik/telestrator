@@ -37,7 +37,7 @@ patch('    if (L.on === on ||', `    if (on && !TELE_WEB.dictation) return TELE_
 patch('    L.started = true;', `    if (!TELE_WEB.canStart()) return;
     L.wantMic = L.wantMic && TELE_WEB.dictation;
     L.started = true;`)
-patch("  $('go').onclick = start;", "  TELE_WEB.bind(L);\n  $('go').onclick = start;")
+patch("  $('go').onclick = () => start();", "  TELE_WEB.bind(L);\n  $('go').onclick = () => start();")
 patch('<button id="go">', '<button id="go" disabled>')
 patch('Tom draws as you talk.', 'Getting the board ready…')
 // Only one screen. Dictation needs the user's click, before any await.
@@ -47,8 +47,9 @@ if (begin < 0 || end < begin) throw Error('Review presenter controls')
 html = html.slice(0,begin) + `  $('show').onclick = () => {
     if (TELE_WEB.canStart()) { L.wantMic = false; start(); }
   };
+  function checkStart() { TELE_WEB.opening(); }
 ` + html.slice(end)
-patch('    if (!SEE && !L.clean) setInterval(panel, 700);', `    if (!SEE && !L.clean) setInterval(panel, 700);
+patch('    if (!SEE && !L.clean) panelTimer = setInterval(panel, 700);', `    if (!SEE && !L.clean) panelTimer = setInterval(panel, 700);
     if (!L.wantMic) TELE_WEB.typeLine();`)
 patch('const SR = window.SpeechRecognition || window.webkitSpeechRecognition;', 'const SR = TELE_WEB.Recognizer;')
 patch('    clearInterval(L.dog); L.resAt','    if (TELE_WEB.dictation) return;\n    clearInterval(L.dog); L.resAt')

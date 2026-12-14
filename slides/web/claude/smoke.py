@@ -94,12 +94,12 @@ def trial(browser, url):
         if mode == 'typing':
             assert read("host.heard[1].new.includes('Atlantic') && !TELE_WEB.warning")
         key('Escape')
-        key('s')
+        page.click('[data-a="finish"]')
         page.click('#finish')
-        wait('LIVE.L.ended')
-        page.click('#finish')
-        wait('!LIVE.L.ended')
+        wait('LIVE.L.ended && !LIVE.L.started')
         assert not read('host.on')
+        page.click('#go')
+        wait('LIVE.L.started && !LIVE.L.ended')
         print(mode, 'passed')
     assert not errors, errors
     print('Missing host and failed readiness passed')

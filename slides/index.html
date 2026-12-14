@@ -548,9 +548,8 @@ body:not(.started) #hud { visibility:hidden; }
 body.idle:not(:has(dialog[open],#type:focus,#panel.open)), body.idle:not(:has(dialog[open],#type:focus,#panel.open)) * { cursor: none !important; }
 @media (orientation: portrait) and (max-width: 800px) {   /* a phone held upright: the board across the top, the status and the controls under it. This is the phone as the talk's microphone and remote */
   #stage { bottom: auto; height: calc(56.25vw + 1em); }
-  #panel, #panel.open { display: block; position: fixed; left: 0; right: 0; top: calc(56.25vw + 1.4em); bottom: 5.6em; max-width: none; font-size: clamp(13px, 3.7vw, 19px); background: none; overflow: auto; padding: .4em 1.1em; }
   #bar { position: fixed; bottom: .9em; opacity: 1; pointer-events: auto; font-size: clamp(14px, 4vw, 20px); } #bar button[data-a="status"], #bar button[data-a="full"] { display: none; }
-  #cap { display: none; } #hud { display: none; }
+  #cap { display: none; }
 }
 #type { position: absolute; left: 12%; right: 12%; bottom: 2.2em; z-index: 9; font: inherit; font-size: max(.7em, 16px); padding: .35em .7em; background: rgba(127, 127, 127, .12); color: var(--ink); border: 0; border-bottom: .08em dashed var(--soft); outline: none; display: none; }
 #start { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.1em; font-size: clamp(13px, min(2.2vw, 4vh), 28px); background: radial-gradient(120% 90% at 50% 40%, var(--bg2), var(--bg) 70%); transition: opacity .6s; z-index: 5; }
@@ -618,7 +617,7 @@ body.kraft { --go: #fff5c8; }
 #options[aria-expanded=true]::after { transform:rotate(225deg); vertical-align:0; }
 #projector, .cast { display:inline-flex; align-items:center; justify-content:center; gap:.48em; }
 #projector svg, .cast svg { width:1.1em; height:1.1em; }
-.cast[aria-pressed=true], #bar [data-a=words][aria-pressed=true], :is(#bar,#panel) button.sure { color:var(--go) !important; }
+.cast[aria-pressed=true], #bar [data-a=words][aria-pressed=true] { color:var(--go) !important; }
 .cast[aria-disabled=true] { opacity:.7; cursor:wait; }
 #castHelp {
   box-sizing:border-box; width:min(26rem,92vw); padding:1.45rem; border:0; border-radius:1rem;
@@ -645,7 +644,6 @@ body.started.mirroring #stage { height:100dvh; }
 #more { color:var(--soft); margin-top:-.4em; }
 #more:not(:has(button:not([hidden]))) { display:none; }
 #extras { max-width:94vw; border-top:1px solid var(--faint); margin-top:-1em; padding-top:.55em; }
-#extras #priv[aria-pressed=true] { color:var(--go); }
 #switchStyle { display:flex; gap:1.45em; justify-content:center; align-items:stretch; margin-bottom:1em; }
 #switchStyle button { cursor:pointer; border:0; border-bottom:2px solid transparent; padding:.35em .15em; min-height:44px; font:1.08em var(--hand); background:none; color:var(--soft); }
 #switchStyle button[aria-pressed=true] { color:var(--ink); border-color:var(--go); }
@@ -676,14 +674,8 @@ body.started #note:not(:empty) {
 #micCheck h2, #panelHeading { font: 600 18px/1.2 -apple-system, BlinkMacSystemFont, sans-serif; margin: 0; letter-spacing: -.35px; }
 #panelHeading { display: flex; justify-content: space-between; align-items: center; }
 #panel { padding: 18px 20px; overflow: auto; z-index: 10; }
-@media (min-width: 801px), (orientation: landscape) {
-  #panel { top: 36px; right: 15px; width: min(405px, calc(100vw - 30px)); max-height: calc(100dvh - 54px); }
-}
 @media (orientation: portrait) and (max-width: 800px) {
-  #panelClose { display: none; }
-  #panel { top: calc(56.25vw + 14px); bottom:7.75rem; }
   #type { position:fixed; top:calc(56.25vw + 16px); bottom:auto; left:4%; right:4%; min-height:44px; }
-  #stage:has(#type:not([hidden])) #panel { top:calc(56.25vw + 76px); }
   #phelp { display:none; }
 }
 #panel .r { margin: .4em 0; gap: 10px; }
@@ -695,7 +687,7 @@ body.started #note:not(:empty) {
 #checkPrivacy { margin-bottom: 0; }
 #micTools { margin: 15px 0; }
 #inputRow { display: flex; align-items: center; gap: 8px; }
-#micTools select, #micTools button, #checkDone, #liveLook, #capt, #finish, #again, #deckLink, #privBtn, #panelClose { min-width: 0; padding: 8px 10px; border: 1px solid #ffffff30; font: inherit; color: inherit; cursor: pointer; border-radius: 8px; background: #282d38; }
+#micTools select, #micTools button, #checkDone, #liveLook, #privBtn, #panelClose { min-width: 0; padding: 8px 10px; border: 1px solid #ffffff30; font: inherit; color: inherit; cursor: pointer; border-radius: 8px; background: #282d38; }
 #micTools select { flex: 1; text-overflow: ellipsis; color-scheme: dark; }
 #micTools button, #checkDone { background: #ffdc91; color: #181c23; font-weight: 550; white-space: nowrap; }
 #checkDone { width: 100%; margin-top: 18px; }
@@ -812,8 +804,74 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
 @keyframes fiTurn { 0%,17% { transform:scaleX(1); opacity:0 } 27%,64% { opacity:1 } 74%,100% { transform:scaleX(-1); opacity:0 } }
 @keyframes fiRule { 0%,100% { transform:scaleX(.72); opacity:.66 } 50% { transform:scaleX(1); opacity:1 } }
 @keyframes fiLight { 0% { stroke-dashoffset:.17 } 75%,100% { stroke-dashoffset:-.99 } }
-#deckStatus, #deckLink { margin-top:8px }
-#deckLink:not([hidden]) { display:inline-block; text-decoration:none }
+/* Keep presentation controls independent of the board lettering. */
+#bar, #start #more, #start #extras, #start #privacyHint, #recent {
+  font: 500 15px/1.4 system-ui, sans-serif;
+}
+#bar #hud { position:static; font:inherit; padding:0 .75rem; gap:.55rem; flex-direction:row-reverse; display:flex; }
+#bar #who { width:13ch; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#bar #mic { flex:none; }
+#bar #hud:hover, #bar #hud[aria-expanded=true] { color:var(--ink); }
+#bar #hud { color:var(--soft); }
+#bar button[data-a=finish] { color:var(--go); font-weight:650; }
+#controls #panel {
+  display:none; position:absolute; inset:auto auto calc(100% + .6rem) max(.75rem, 50% - 22rem);
+  width:min(422px,calc(100vw - 1.5rem)); max-height:calc(100dvh - 7rem);
+  box-sizing:border-box; pointer-events:auto; background:var(--bg2); color:var(--ink);
+  border-color:color-mix(in srgb,var(--ink) 18%,transparent); box-shadow:0 6px 24px #0003;
+}
+#controls #panel.open { display:block; }
+#panel summary { cursor:pointer; margin:.6rem 0; color:var(--soft); }
+#panel :is(.v, #ptr, #panelClose) { color:var(--ink); }
+#panel :is(.k, #phelp) { color:var(--soft); }
+#panel :is(button:not(#panelClose), select) {
+  color:var(--ink); background:color-mix(in srgb,var(--ink) 6%,var(--bg2));
+  font:inherit; cursor:pointer; padding:.55em; border-radius:8px; border:1px solid color-mix(in srgb,var(--ink) 18%,transparent);
+}
+#panel #inputSource { color-scheme:normal; }
+#panel #inputSource option { color:CanvasText; background:Canvas; }
+#panel #levelBar { background:color-mix(in srgb,var(--ink) 15%,transparent); }
+#panel #inputLevel { background:#43996a; }
+#panel #panelClose { min-width:36px; min-height:36px; }
+#panel button:hover { background:color-mix(in srgb,var(--ink) 12%,transparent); }
+#panel details:not([open]) { margin-bottom:.6rem; }
+#endChoice {
+  position:absolute; bottom:calc(100% + .55rem); right:0; transform-origin:bottom right;
+  text-align:right; box-sizing:border-box; padding:1rem; border-radius:1rem; width:min(19rem,90vw);
+  background:var(--bg2); border:1px solid color-mix(in srgb,var(--ink) 20%,transparent);
+  box-shadow:0 6px 24px #0003;
+}
+#endChoice strong, #endHint { display:block; text-align:left; }
+#endHint { font-size:.9em; color:var(--soft); margin:.25rem 0 .75rem; }
+#bar #finish { background:var(--ink); color:var(--bg); padding:0 .9rem; }
+#bar #finish:hover { opacity:.87; }
+@media (prefers-reduced-motion:no-preference) {
+  #endChoice:not([hidden]) { animation:openEnd .16s ease-out; }
+  @keyframes openEnd { from { opacity:0; transform:translateY(.4rem) scale(.93); } }
+}
+@media (orientation:portrait) and (max-width:800px) {
+  #controls #panel { position:fixed; inset:auto .75rem 10.5rem; margin:auto; max-height:calc(100dvh - 12rem); }
+  #bar { font-size:14px; gap:0; }
+  #bar button { padding-inline:.42em; }
+  #bar #who { width:11ch; }
+  #bar #hud { padding-inline:.4rem; }
+  #bar [data-a=finish] { margin-left:auto; }
+}
+#priv::before {
+  content:""; display:inline-block; width:2rem; height:1.2rem; margin-right:.5rem;
+  vertical-align:-.22rem; border-radius:1rem; background:radial-gradient(circle at .6rem 50%,var(--bg) .41rem,transparent .45rem) var(--soft);
+}
+#priv[aria-pressed=true]::before { background:radial-gradient(circle at calc(100% - .6rem) 50%,var(--bg) .41rem,transparent .45rem) var(--go); }
+#priv[aria-pressed=true] { color:var(--go) !important; }
+#start #privacyHint { margin-top:-.75rem; text-align:center; }
+#recent { color:var(--soft); width:min(25rem,92vw); text-align:center; }
+#recentList > div { display:flex; gap:.8rem; align-items:center; border-top:1px solid color-mix(in srgb,var(--ink) 18%,transparent); }
+#recentList span { margin-right:auto; text-align:left; min-width:0; }
+#recentList b { display:block; color:var(--ink); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#recentList small { max-width:7rem; }
+#recentList button, #recentList a { cursor:pointer; background:none; font:inherit; border:0; color:var(--ink); padding:.7rem 0; }
+#recentList button { color:var(--go); font-weight:650; }
+#recentList button:hover { text-decoration:underline; }
 @media print {
   body.clean:is(.paper,.chalk,.kraft,.storybook,.lecture) #stage::after { display:none }
   body.clean #stage .txt, body.clean #stage .txt * { -webkit-text-stroke:0 !important; text-shadow:none }
@@ -1072,7 +1130,7 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
   </div>
   <div id="note" role="status"></div>
   <div id="cap"><span></span></div>
-  <div id="hud" role="button" tabindex="0" aria-label="Sound and status" title="Sound and status"><span id="who"></span><span id="mic"></span></div>
+  <div id="controls">
   <div id="panel" aria-label="Presenter status">
     <div id="panelHeading">Sound &amp; status<button id="panelClose" aria-label="Close status">×</button></div>
     <div id="ptr" role="status"></div>
@@ -1080,25 +1138,25 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
       <div id="inputRow"><select id="inputSource" aria-label="Microphone"><option value="">Browser default</option></select><button id="micAction">Start mic</button></div>
       <div id="levelBar" aria-label="Input level"><div id="inputLevel"></div></div>
     </div></div>
-    <div id="rows"></div><div id="phelp"></div>
+    <details><summary>Connection details</summary><div id="rows"></div><div id="phelp"></div></details>
     <button id="liveLook" aria-haspopup="dialog">Colors &amp; fonts</button>
-    <button id="capt" aria-pressed="false">Show words</button>
-    <button id="finish" style="margin-top:12px">End presentation</button>
-    <button id="again" title="Clear the board and begin a new talk. Tom stays connected.">Start over with a clean board</button>
-    <div id="deckStatus" role="status" hidden></div>
-    <a id="deckLink" hidden>Download PDF</a>
-    <button id="privBtn" style="margin-top:8px" hidden>Private session: off</button>
+    <button id="privBtn" style="margin-top:8px" hidden>Private mode: off</button>
   </div>
-  <div id="controls">
   <div id="bar" role="group" aria-label="Presentation controls">
-    <button data-a="listen">Pause mic</button>
+    <div id="hud" role="button" tabindex="0" aria-label="Sound and status" title="Microphone and status · S" aria-controls="panel" aria-expanded="false"><span id="who"></span><span id="mic"></span></div>
+    <button data-a="listen">Pause</button>
     <button data-a="type">Type</button>
-    <button data-a="words" aria-pressed="false" title="Show what Tom is hearing, at the foot of your screen. Press C.">Words</button>
-    <button data-a="full" title="Double-click the board or press F">Full screen</button>
+    <button id="capt" data-a="words" aria-pressed="false" title="Show what Tom is hearing, at the foot of your screen. Press C.">Captions</button>
+    <button data-a="full" title="Fill this screen with the board · F">Full screen</button>
     <button class="cast" data-a="cast" title="Show the board on a TV or projector"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#castIcon"/></svg><span>Cast</span></button>
-    <button data-a="project" title="Open a second window showing only the drawings">Audience window</button>
-    <button data-a="finish">End</button>
-    <button data-a="again" hidden title="Clear the board and begin a new talk">Start over</button>
+    <button data-a="project" title="Open a second window with only the drawings. Share it on Zoom or move it to a projector.">Audience window</button>
+    <button data-a="finish" aria-expanded="false" aria-controls="endChoice">End</button>
+    <div id="endChoice" role="group" aria-labelledby="endQuestion" hidden>
+      <strong id="endQuestion">End this presentation?</strong>
+      <span id="endHint" role="status"></span>
+      <button id="keepGoing">Cancel</button>
+      <button id="finish">End presentation</button>
+    </div>
   </div>
   <input id="type" hidden enterkeyhint="send" aria-label="Type a line for Tom. Press Enter to send, Escape to close." placeholder="Type a line · Enter to send" autocomplete="off">
   </div>
@@ -1152,15 +1210,22 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     <button id="way" aria-haspopup="dialog" aria-controls="ways">choose a style</button>
     <button id="demo" hidden>watch an example</button>
     <button class="cast" id="cast" title="Show the board on a TV or projector"><svg viewBox="0 0 24 24" aria-hidden="true"><g id="castIcon" stroke="currentColor" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8V5q0-1 1-1h18q1 0 1 1v14q0 1-1 1h-7M2 12a8 8 0 0 1 8 8M2 16a4 4 0 0 1 4 4"/><circle cx="2.4" cy="19.7" r=".5"/></g></svg><span>cast</span></button>
-    <a id="projector" href="?go=1&amp;clean=1&amp;mic=0" target="_blank" rel="noopener" title="Open just the drawings for a second screen or a video call" aria-describedby="audienceHint">open audience window<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h5v6m0-6L9.5 14.5M10 5.5l-6 .2-.2 14.5 14.6-.3.2-6"/></svg></a>
-    <span id="audienceHint" hidden>Just the drawings, for a second screen or a video call.</span>
+    <a id="projector" href="?go=1&amp;clean=1&amp;mic=0" target="_blank" rel="noopener" title="A second window with only the drawings, for Zoom or a projector" aria-describedby="audienceHint">open audience window<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h5v6m0-6L9.5 14.5M10 5.5l-6 .2-.2 14.5 14.6-.3.2-6"/></svg></a>
+    <span id="audienceHint" hidden>A separate window with just the drawings. Share it on Zoom or move it to a projector.</span>
   </div>
-  <p id="spokenTip"><span>You can guide Tom as you speak.</span> <q>Tom, show those two ideas side by side.</q></p>
-  <div id="more"><button id="options" aria-expanded="false" aria-controls="extras">mic &amp; privacy</button></div>
+  <p id="spokenTip"><span>Guide Tom anytime. Try saying</span> <q>Tom, show those two ideas side by side.</q></p>
+  <div id="more">
+    <button id="options" aria-expanded="false" aria-controls="extras">Microphone</button>
+    <button id="priv" hidden aria-pressed="false" aria-describedby="privacyHint">Private mode</button>
+  </div>
+  <p id="privacyHint" hidden>No local recording, PDF or resume for this talk.</p>
   <div id="extras" hidden>
     <button id="show">Start without a mic</button>
     <button id="checkMic" hidden>Check microphone</button>
-    <button id="priv" hidden aria-pressed="false">Private session off</button>
+  </div>
+  <div id="recent" hidden>
+    <div id="recentList"></div>
+    <small>Recent talks stay here until you shut down Slides.</small>
   </div>
 </div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -1212,7 +1277,7 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
   if (liveControls) $('micTools').hidden = false;
   const post = (path, body) => { if (path === 'ear' && !body.off) L.claimed = false; return boardJSON(path, { method: 'POST', body: JSON.stringify(body) }).catch(() => ({})).then(r => { if (path === 'ear' && r && 'ear' in r) { L.st = r; if (r.ear === 'here') L.claimed = true; hud(); } return r; }); };
   const other = st => st && st.ear === 'other' && L.claimed !== false;
-  let reading = null, restart = null;
+  let reading = null, restart = null, feedRun = 0, panelTimer;
   function stopMic(reason) {
     const owned = L.on || L.claimed;
     ++generation; ++listenId; clearTimeout(trailing);
@@ -1367,45 +1432,148 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
   function showWords(on) {
     L.capOn = on;
     $('capt').setAttribute('aria-pressed', String(on));
-    $('capt').textContent = on ? 'Hide words' : 'Show words';
-    $('bar').querySelector('[data-a="words"]').setAttribute('aria-pressed', String(on));
     if (!on) $('cap').classList.add('off');
   }
   showWords(L.capOn);
-  /* Start over: a clean board and a fresh record, with Tom still connected.
-     Two presses, so a stray tap in front of a room cannot clear a talk. */
-  let againBtn = null, againAt = 0, restarting = false;
-  async function again(btn) {
-    if (L.demo || restarting) return;
-    const was = btn.dataset.was || (btn.dataset.was = btn.textContent);
-    const settle = () => { if (againBtn === btn) againBtn = null; btn.textContent = was; btn.classList.remove('sure'); };
-    if (againBtn === btn && Date.now() - againAt < 4000) {
-      settle();
-      restarting = true;
-      btn.textContent = 'Starting over…';
-      try {
-        await boardJSON('new', {method:'POST', body:'{}'});
-        if (L.ended) $('finish').click();
-        $('panel').classList.remove('open');
-        settle();
-      } catch {
-        btn.textContent = 'Couldn’t confirm. Check the board.';
-        setTimeout(() => { if (!restarting && !againBtn) settle(); }, 4500);
-      } finally { restarting = false; }
+  // Only a confirmed End releases the microphone and starts a fresh board.
+  const endButton = $('bar').querySelector('[data-a="finish"]');
+  let endingTalk;
+  function askEnd(open) {
+    if ($('finish').disabled) return;
+    $('endChoice').hidden = !open;
+    endButton.setAttribute('aria-expanded', String(open));
+    if (open) {
+      $('panel').classList.remove('open');
+      endingTalk = L.sid;
+      $('endHint').textContent = L.st.private ? 'This private talk cannot be resumed.' : 'You’ll return to the start screen.';
+      $('keepGoing').focus();
+    }
+    barUp();
+  }
+  $('keepGoing').onclick = () => { askEnd(false); endButton.focus(); };
+  addEventListener('pointerdown', e => {
+    if (!$('endChoice').hidden && !e.target.closest('#endChoice,[data-a="finish"]')) askEnd(false);
+    if ($('panel').classList.contains('open') && !e.target.closest('#panel,#hud,dialog')) {
+      $('panel').classList.remove('open');
+      panel();
+    }
+  });
+  $('finish').onclick = async () => {
+    if ($('finish').disabled || $('endChoice').hidden) return;
+    if (!endingTalk || endingTalk !== L.sid) {
+      $('endHint').textContent = 'The board has changed. Cancel and try again.';
       return;
     }
-    if (againBtn) { againBtn.textContent = againBtn.dataset.was; againBtn.classList.remove('sure'); }
-    againBtn = btn; againAt = Date.now();
-    btn.textContent = 'Clear the board? Press again';
-    btn.classList.add('sure');
-    setTimeout(() => { if (againBtn === btn && Date.now() - againAt >= 3900) settle(); }, 4000);
+    $('finish').disabled = $('keepGoing').disabled = true;
+    life?.finish(true);
+    try {
+      await boardJSON('new', {method:'POST', body:JSON.stringify({end:true, talk:endingTalk, pid:L.pid})});
+    } catch {
+      life?.begin(true);
+      $('endHint').textContent = 'Couldn’t end this talk. Mic paused. Check the connection and try again.';
+      return;
+    } finally {
+      $('finish').disabled = $('keepGoing').disabled = false;
+    }
+    askEnd(false);
+    ++feedRun;
+    reading?.abort(); restart?.();
+    clearInterval(panelTimer); clearTimeout(barT);
+    liveControls?.update(false);
+    Object.assign(L, {started:false, auto:false, sid:'', seq:0, st:{}, trouble:'', noteWas:'',
+      viewOnly:false, wantMic:Q.get('mic') !== '0', offline:false, connBad:0});
+    resetInput(); BOARD.reset(); note('');
+    type.hidden = true; type.value = ''; delete type.dataset.fallback;
+    $('firstInk').hidden = true;
+    $('bar').classList.remove('up');
+    $('recent').hidden = $('privacyHint').hidden = true;
+    $('start').inert = false;
+    $('start').classList.remove('away');
+    document.body.classList.remove('started','idle','mirroring');
+    $('extras').hidden = true;
+    $('options').setAttribute('aria-expanded','false');
+    $('show').textContent = 'Start without a mic';
+    $('go').focus();
+    checkStart();
+  };
+  let recentTimer, recentRequest = 0;
+  async function recent() {
+    const request = ++recentRequest;
+    clearTimeout(recentTimer);
+    if (L.started || L.st.private) {
+      $('recent').hidden = true;
+      return;
+    }
+    const r = await boardJSON('recent').catch(() => null);
+    if (request !== recentRequest || L.started || L.st.private) return;
+    const rows = [];
+    for (const item of r?.items || []) {
+      const row = document.createElement('div'), info = document.createElement('span');
+      const time = new Date(item.ended * 1000).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
+      info.textContent = time + ' · ' + item.slides + (item.slides === 1 ? ' page' : ' pages');
+      if (item.title) {
+        const title = document.createElement('b');
+        title.textContent = item.title;
+        info.prepend(title);
+      }
+      row.append(info);
+      if (item.pdf) {
+        const pdf = document.createElement(item.pdf === 'ready' ? 'a' : 'small');
+        pdf.textContent = item.pdf === 'ready' ? 'PDF' : item.pdf === 'saving' ? 'Saving…' : 'PDF unavailable';
+        if (item.pdf === 'ready') {
+          pdf.href = 'deck.pdf?talk=' + encodeURIComponent(item.id);
+          pdf.download = 'Telestrator-' + item.id + '.pdf';
+        }
+        row.append(pdf);
+      }
+      const resume = document.createElement('button');
+      resume.textContent = 'Resume';
+      resume.setAttribute('aria-label', 'Resume ' + (item.title || 'talk') + ' from ' + time);
+      resume.onclick = async () => {
+        if (L.started || L.st.private || resuming || $('priv').disabled) return;
+        resuming = true;
+        $('priv').disabled = true;
+        try {
+          await boardJSON('new', {method:'POST', body:JSON.stringify({talk:r.talk, resume:item.id})});
+          start(true);
+        } catch {
+          $('line').textContent = 'Couldn’t resume. Check whether another talk is open.';
+          recent();
+        } finally { resuming = false; $('priv').disabled = false; }
+      };
+      row.append(resume); rows.push(row);
+    }
+    const focused = $('recent').contains(document.activeElement) && document.activeElement.getAttribute('aria-label');
+    $('recentList').replaceChildren(...rows);
+    if (focused) rows.find(row => row.lastChild.getAttribute('aria-label') === focused)?.lastChild.focus();
+    $('recent').hidden = !rows.length;
+    if (r?.items?.some(x => x.pdf === 'saving')) recentTimer = setTimeout(recent, 1800);
   }
-  $('again').onclick = e => again(e.currentTarget);
-  $('capt').onclick = () => showWords(!L.capOn);
   /* A private session: off unless switched on here, in the status view, or with ?private=1. The server does the work (no record written, the talk's files taken away when it ends); the page only shows and flips the switch, and only on the computer that runs the board. */
-  const privShow = () => { const on = !!L.st.private; $('priv').setAttribute('aria-pressed', String(on)); $('priv').textContent = 'private session ' + (on ? 'on' : 'off'); $('privBtn').textContent = 'Private session: ' + (on ? 'on' : 'off'); $('priv').title = $('privBtn').title = on ? 'Nothing of this talk is kept on this computer once it ends. Click to keep a record again.' : 'A record of the talk is kept on this computer, as usual. Click for a session that leaves nothing behind.'; };
-  const privSet = on => post('private', { on }).then(r => { if (r && 'private' in r) { L.st = { ...L.st, private: r.private }; privShow(); hud(); panel(); } });
-  if (LOCAL && !L.clean && !SEE) { $('priv').hidden = $('privBtn').hidden = false; $('priv').onclick = $('privBtn').onclick = () => { privSet(!L.st.private); $('privBtn').blur(); }; if (Q.get('private') === '1') privSet(true); else boardJSON('status?pid=' + L.pid).then(r => { if (r && 'private' in r && !('private' in L.st)) { L.st = { ...L.st, private: r.private }; privShow(); } }).catch(() => {}); }
+  const privShow = () => {
+    const on = !!L.st.private;
+    $('priv').setAttribute('aria-pressed', String(on));
+    $('privacyHint').hidden = !on;
+    $('privBtn').textContent = 'Private mode: ' + (on ? 'on' : 'off');
+    $('priv').title = $('privBtn').title = 'Private mode skips the local record, PDF and recent talks.';
+    recent();
+  };
+  async function privSet(on) {
+    $('priv').disabled = $('privBtn').disabled = $('go').disabled = true;
+    try {
+      const r = await boardJSON('private', {method:'POST',body:JSON.stringify({on})});
+      L.st.private = r.private;
+      privShow(); panel();
+    } catch {
+      if (L.started) note('Couldn’t change private mode.');
+      else $('line').textContent = 'Couldn’t change private mode. Check the connection.';
+    } finally { $('priv').disabled = $('privBtn').disabled = $('go').disabled = false; }
+  }
+  if (LOCAL && !L.clean && !SEE) {
+    $('priv').hidden = $('privBtn').hidden = false;
+    $('priv').onclick = $('privBtn').onclick = () => privSet(!L.st.private);
+    if (Q.get('private') === '1') privSet(true);
+  }
 
   // ---- what is being heard, pencilled faintly along the foot (the first sign of life, well before the scribe has drawn anything)
   let capT = 0;
@@ -1590,7 +1758,7 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     if (L.viewOnly && !L.on && st.ear !== 'other' && !L.lastOp && !L.heardText && type.hidden)
       return ['mic off', 'Press T to type, or Space to turn on the microphone.', 0];
     if (L.started && !L.on && !L.viewOnly && !L.auto && st.ear !== 'other' && st.ear !== undefined)
-      return ['mic paused', 'Press Space or choose Turn on mic to continue.', 0];
+      return ['mic paused', 'Press Space or choose Resume to continue.', 0];
     if (L.started && !L.on && st.ear === 'other' && st.heard_s_ago > 50 && st.words > 20) return ['the listening screen hears nothing', 'another screen is meant to be listening, but no words have come from it for ' + Math.round(st.heard_s_ago) + ' s. if someone is speaking, press space here (or tap "listen here") to listen on this screen instead.', 0];
     if (L.on && L.restartAt && now - L.restartAt < 6000 && L.restarts > 2) return ['listening again', 'the speech recogniser stalled and was begun again.', 0];
     if (L.started && st.scribe === false && !st.author && !st.artist) return ['waiting for Tom', 'ask your assistant to connect Tom to this board. You can keep talking.', 0];
@@ -1599,7 +1767,10 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     return null; }
   /* the room's own sound, for an author that can hear (status.hear): a second at a time to this computer's server, which keeps the last minute and a half in memory and nothing on disk; only while this page is the one listening */
   const roomSound = monitorRoom(L, browserMic);
-  function hud() { keepAudio?.(); roomSound(); const tr = L.demo || L.clean ? null : trouble(), m = $('mic'), loud = m.classList.contains('loud'); m.className = (tr && tr[2] ? 'bad' : tr ? 'warn' : L.on ? 'on' : L.st.ear === 'other' ? 'far' : '') + (loud ? ' loud' : ''); const st = L.st, tom = L.tomAt && performance.now() - L.tomAt < 6000; $('who').textContent = tr ? tr[0] : !L.started ? '' : tom ? 'Tom heard you' : [L.on ? 'listening' : st.ear === 'other' ? 'listening on another screen' : '', st.hand === 'drawing' ? 'drawing' : st.hand === 'listening' && L.on && (st.scribe || st.author) ? 'Tom is following' : '', st.private ? 'private' : ''].filter(Boolean).join(' \u00b7 '); $('hud').classList.toggle('tom', tom);
+  function hud() { keepAudio?.(); roomSound(); const tr = L.demo || L.clean ? null : trouble(), m = $('mic'), loud = m.classList.contains('loud'); m.className = (tr && tr[2] ? 'bad' : tr ? 'warn' : L.on ? 'on' : L.st.ear === 'other' ? 'far' : '') + (loud ? ' loud' : ''); const st = L.st, tom = L.tomAt && performance.now() - L.tomAt < 6000;
+    $('who').textContent = tr ? tr[0] : !L.started ? '' : st.private ? 'Private mode' : tom ? 'Tom heard you' :
+      L.on ? (st.hand === 'drawing' ? 'Drawing' : 'Listening') : st.ear === 'other' ? 'Other mic' : 'Mic off';
+    $('hud').classList.toggle('tom', tom);
     // Offer typing on a failed mic without stealing focus or opening a phone keyboard.
     if (!L.on && !L.ended && !L.clean && !L.auto && !type.dataset.fallback &&
         ['blocked','nomic','nosr','nostt'].includes(L.trouble)) {
@@ -1607,21 +1778,18 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
       type.hidden = false;
     }
     if (tr || $('who').textContent) $('hud').style.opacity = 1; const big = tr && !L.auto && (tr[2] || !L.lastOp) ? tr[1] : ''; if (big !== L.noteWas) { note(big); L.noteWas = big; }
-    $('bar').querySelector('[data-a="finish"]').textContent = L.ended ? 'Resume' : 'End';
-    $('bar').querySelector('[data-a="again"]').hidden = !L.ended || !!L.demo;
-    $('again').hidden = !!L.demo;
     const b = $('bar').querySelector('[data-a="listen"]');
-    b.textContent = L.on ? 'Pause mic' : 'Turn on mic'; return tr; }
+    b.textContent = L.on ? 'Pause' : L.viewOnly || L.trouble ? 'Start mic' : 'Resume';
+    b.title = L.on ? 'Stop listening and keep the board · Space' : 'Listen on this microphone · Space';
+    return tr;
+  }
   function panel() { const tr = hud(), p = $('panel');
     const visible = getComputedStyle(p).display !== 'none';
+    $('hud').setAttribute('aria-expanded', String(visible));
     liveControls?.update(visible);
     if (!visible) return; const now = performance.now(), st = L.st, ago = t => Math.max(0, Math.round((now - t) / 1000)) + ' s ago';
     const engine = L.how === 'live' ? (window.STT?.name() || 'Starting') : L.how === 'record' ? 'Recorded segments' : 'Browser recognition';
     const state = L.how === 'live' && window.STT?.stats()?.state;
-    if (st.private) delete $('deckLink').dataset.talk;
-    $('deckStatus').hidden = !L.ended || st.private || !$('deckStatus').textContent;
-    $('deckLink').hidden = !L.ended || st.private || $('deckLink').dataset.talk !== L.sid;
-    $('finish').textContent = L.ended ? 'Resume presentation' : 'End presentation';
     const rows = [
       ['Display', life?.status() || 'Preview'],
       ['Listening', L.on ? engine + (state ? ' · ' + state : '') : st.ear === 'other' ? 'On another screen' : 'Paused'],
@@ -1632,10 +1800,10 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
       ['Record', st.private ? 'Private · nothing of this talk is kept on this computer' : 'Kept on this computer']];
     const times = Object.entries(st.next_mark_s || {}).map(([source, sec]) => source + ' ' + sec.toFixed(1) + ' s');
     if (times.length) rows.push(['Next mark', times.join(' · ')]);
-    if (!$('privBtn').hidden && $('privBtn').textContent.endsWith(st.private ? 'off' : 'on')) privShow();
+    if (!$('privBtn').hidden && $('priv').getAttribute('aria-pressed') !== String(!!st.private)) privShow();
     $('ptr').textContent = tr ? tr[1] : ''; const R = $('rows'); R.textContent = ''; for (const [k, v] of rows) { const d = document.createElement('div'); d.className = 'r'; const a = document.createElement('span'); a.className = 'k'; a.textContent = k; const c = document.createElement('span'); c.className = 'v'; c.textContent = v; d.append(a, c); R.append(d); }
     $('phelp').textContent = 'Share only Telestrator — Audience. Double-click there for full screen.' +
-      (matchMedia('(hover: hover)').matches ? ' Space pauses this mic. S opens status · T types a line · F full screen · ← → look back · N new talk' : '');
+      (matchMedia('(hover: hover)').matches ? ' Space pauses this mic. S opens status · T types a line · F full screen · ← → look back · N end talk' : '');
   }
 
   // ---- what the scribe sends back
@@ -1656,7 +1824,8 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     if (left > 0) BOARD.apply({...op, [field]: left}, f.by);
   }
   async function feed() {
-    while (!L.demo) {
+    const run = ++feedRun;
+    while (run === feedRun && !L.demo) {
       if (life?.away()) { await new Promise(resolve => { restart = resolve; }); restart = null; continue; }
       const request = reading = new AbortController();
       try {
@@ -1760,7 +1929,7 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
   if ($('priv').hidden && $('checkMic').hidden) {
     $('options').hidden = true;
     $('more').appendChild($('show'));
-  } else if ($('priv').hidden) $('options').textContent = 'microphone';
+  }
   $('options').onclick = () => {
     const panel = $('extras');
     panel.hidden = !panel.hidden;
@@ -1775,15 +1944,16 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     if (!L.pinned) prefs.look = L.chose || '';
     post('note', prefs);
   }
-  function start() {
-    if (L.started || L.demo || document.querySelector('dialog[open]')) return;
+  let resuming = false;
+  function start(restored = false) {
+    if ((resuming && !restored) || $('go').disabled || L.started || L.demo || document.querySelector('dialog[open]')) return;
     L.started = true;
     $('start').inert = true;
     $('start').classList.add('away');
     document.body.classList.add('started');
     // A second, view-only screen leaves the speaker's preferences alone.
     const presenter = !SEE && !L.clean && !L.viewOnly;
-    if (presenter && (!L.auto || (!L.wantMic && Q.has('note')))) sendPreferences();
+    if (presenter && (!L.auto || (!L.wantMic && Q.has('note'))) && !restored) sendPreferences();
     L.t0 = performance.now();
     life?.start();
     feed();
@@ -1809,47 +1979,51 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
         }).catch(go);
       } else go();
     }
-    if (!SEE && !L.clean) setInterval(panel, 700);
+    if (!SEE && !L.clean) panelTimer = setInterval(panel, 700);
     if (!L.auto) barUp();
   }
-  $('go').onclick = start;
+  $('go').onclick = () => start();
   $('show').onclick = () => {
     L.wantMic = !L.wantMic;
     L.viewOnly = !L.wantMic;
     start();
   };
   /* if another screen is already listening, this one offers to be a second view of the board and not a second microphone */
-  if (!L.auto && !Q.get('demo')) {
-    const hint = $('line'), ready = hint.textContent;
-    async function checkStart() {
+  const hint = $('line'), ready = hint.textContent;
+  let startCheck;
+  async function checkStart() {
+    clearTimeout(startCheck);
+    if (L.started) return;
+    let st;
+    try { st = await boardJSON('status?pid=' + L.pid); }
+    catch (_) {
       if (L.started) return;
-      let st;
-      try { st = await boardJSON('status?pid=' + L.pid); }
-      catch (_) {
-        if (L.started) return;
-        hint.textContent = 'Can’t reach the board. Ask your assistant to start Telestrator again.';
-        setTimeout(checkStart, 3000);
-        return;
-      }
-      if (L.started) return;
-      $('go').classList.toggle('waiting', st.author === false && !st.artist && !st.scribe);
-      if (st.ear === 'other' && L.wantMic) {
-        L.wantMic = false;
-        L.viewOnly = true;
-        hint.textContent = 'Another screen is listening. This one will show the board.';
-        $('show').textContent = 'listen here instead';
-      } else if (st.author === false && !st.artist && !st.scribe) {
-        hint.textContent = 'Waiting for Tom…';
-        setTimeout(checkStart, 2500);
-      } else if (!L.wantMic) {
-        $('show').textContent = 'listen here';
-        hint.textContent = 'This screen will show the board with the microphone off.';
-      } else {
-        hint.textContent = ready;
-      }
+      hint.textContent = 'Can’t reach the board. Ask your assistant to start Telestrator again.';
+      startCheck = setTimeout(checkStart, 3000);
+      return;
     }
-    checkStart();
+    if (L.started) return;
+    if (!$('priv').hidden && !$('priv').disabled && L.st.private !== !!st.private) {
+      L.st.private = !!st.private;
+      privShow();
+    }
+    $('go').classList.toggle('waiting', st.author === false && !st.artist && !st.scribe);
+    if (st.ear === 'other' && L.wantMic) {
+      L.wantMic = false;
+      L.viewOnly = true;
+      hint.textContent = 'Another screen is listening. This one will show the board.';
+      $('show').textContent = 'listen here instead';
+    } else if (st.author === false && !st.artist && !st.scribe) {
+      hint.textContent = 'Waiting for Tom…';
+      startCheck = setTimeout(checkStart, 2500);
+    } else if (!L.wantMic) {
+      $('show').textContent = 'listen here';
+      hint.textContent = 'This screen will show the board with the microphone off.';
+    } else {
+      hint.textContent = ready;
+    }
   }
+  if (!L.auto && !Q.get('demo')) checkStart();
   async function full() {
     const d = document.documentElement;
     try {
@@ -1889,22 +2063,25 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     $('bar').classList.add('up');
     clearTimeout(barT);
     barT = setTimeout(() => {
+      if (!$('endChoice').hidden || $('panel').classList.contains('open')) return;
       $('bar').classList.remove('up');
-      if (!$('panel').classList.contains('open')) document.body.classList.add('idle');
+      document.body.classList.add('idle');
     }, 4000);
   }
   $('bar').addEventListener('focusin', barUp);
+  $('endChoice').addEventListener('focusout', e => {
+    if (e.relatedTarget && !$('endChoice').contains(e.relatedTarget) && e.relatedTarget !== endButton) askEnd(false);
+  });
   $('bar').onclick = e => {
     const a = e.target.closest('button')?.dataset.a;
     if (!a) return;
-    // After a mouse click, Space should pause the mic, not reopen the
-    // display picker. Keyboard users keep focus on the button.
-    if (a === 'cast' && e.detail) e.target.closest('button').blur();
+    // Leave Space available for pausing after a click. Keep keyboard focus.
+    if (e.detail) e.target.closest('button').blur();
+    if (a !== 'finish' && !$('endChoice').hidden) askEnd(false);
     if (a === 'listen') pause(!L.on);
     else if (a === 'type') { type.hidden = false; type.focus(); }
-    else if (a === 'finish') { $('finish').click(); $('panel').classList.add('open'); }
+    else if (a === 'finish') askEnd($('endChoice').hidden);
     else if (a === 'words') showWords(!L.capOn);
-    else if (a === 'again') again(e.target.closest('button'));
     else if (a === 'project') project();
     else if (a === 'full') full();
     barUp();
@@ -1915,7 +2092,11 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
       e.preventDefault(); e.stopPropagation(); $('hud').click();
     }
   };
-  $('hud').onclick = () => { $('panel').classList.toggle('open'); panel(); };
+  $('panelClose').onclick = () => { $('panel').classList.remove('open'); $('hud').focus(); panel(); barUp(); };
+  $('hud').onclick = () => {
+    if (!$('endChoice').hidden) askEnd(false);
+    $('panel').classList.toggle('open'); panel(); barUp();
+  };
   addEventListener('pointerdown', barUp);
   addEventListener('mousemove', barUp);
   const type = $('type');
@@ -1924,15 +2105,19 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     if (e.metaKey || e.altKey || e.ctrlKey || e.isComposing || document.querySelector('dialog[open]')) return;
     if (L.started && !L.clean && document.activeElement !== type) barUp();
     if (L.clean) { if (e.key.toLowerCase() === 'f' && !e.repeat) full(); return; }
+    if (!$('endChoice').hidden) {
+      if (e.key === 'Escape') { e.preventDefault(); $('keepGoing').click(); }
+      return;
+    }
     if (e.key === 'Escape' && !L.started && !$('extras').hidden) { $('options').click(); $('options').focus(); return; }
-    if (e.key === 'Escape' && $('panel').classList.contains('open')) { $('panel').classList.remove('open'); panel(); return; }
+    if (e.key === 'Escape' && $('panel').classList.contains('open')) { $('panelClose').click(); return; }
     if ($('panel').contains(document.activeElement) && $('panel').getClientRects().length && e.key.toLowerCase() !== 's') return;
     if ($('bar').contains(document.activeElement) && (e.key === ' ' || e.key === 'Enter')) return;
     if (document.activeElement === type) { if (e.key === 'Enter') { const v = type.value.trim(); type.value = ''; if (v) say(v, true, true); } if (e.key === 'Escape') { type.hidden = true; type.blur(); barUp(); } return; }
     if (!$('start').classList.contains('away')) {
       // Let focused controls handle activation. Checking the mic or opening
       // the projector with the keyboard must never start a live session.
-      if ($('more').contains(document.activeElement) || $('extras').contains(document.activeElement) || $('choices').contains(document.activeElement)) return;
+      if ($('recent').contains(document.activeElement) || $('more').contains(document.activeElement) || $('extras').contains(document.activeElement) || $('choices').contains(document.activeElement)) return;
       if (e.key === 'Enter' || e.key === ' ') start();
       if (e.key === 'd') $('demo').onclick();
       return;
@@ -1941,10 +2126,10 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     if ((L.ended || L.offline) && ['l','r'].includes(e.key)) return;
     if (e.key === ' ') { e.preventDefault(); if (!e.repeat) pause(!L.on); } else if (e.key === 't' || e.key === '/') { e.preventDefault(); type.hidden = false; type.focus(); }
     else if (e.key === 'ArrowLeft' || e.key === 'PageUp') BOARD.peek(-1); else if (e.key === 'ArrowRight' || e.key === 'PageDown') BOARD.peek(1); else if (e.key.toLowerCase() === 'f' && !e.repeat) full();
-    else if (e.key.toLowerCase() === 's' || e.key === '?') { $('panel').classList.toggle('open'); panel(); } else if (e.key === 'r' && LOCAL && !L.demo && ['nosr', 'net', 'lang'].includes(L.trouble)) { L.on = true; post('ear', { pid: L.pid, how: 'record' }); record(); }
+    else if (e.key.toLowerCase() === 's' || e.key === '?') $('hud').click(); else if (e.key === 'r' && LOCAL && !L.demo && ['nosr', 'net', 'lang'].includes(L.trouble)) { L.on = true; post('ear', { pid: L.pid, how: 'record' }); record(); }
     else if (e.key === 'l' && !L.demo) liveToggle();
     else if (e.key === 'm') { L.sound = !L.sound; BOARD.sound(L.sound); note(L.sound ? 'sound on' : 'sound off'); setTimeout(() => { note(L.noteWas || ''); }, 1400); }
-    else if (e.key === 'c') showWords(!L.capOn); else if (e.key === 'n' && !e.repeat && !L.demo) post('new', {});
+    else if (e.key === 'c') showWords(!L.capOn); else if (e.key === 'n' && !e.repeat && !L.demo) askEnd(true);
     else if (e.key === 'p') lookNext();
   });
   if (Q.get('demo')) demo(Q.get('demo')); else if (Q.get('go') === '1') start();
