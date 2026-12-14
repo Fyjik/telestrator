@@ -4,7 +4,7 @@
     {
       "name": "bow",
       "wield": "right",
-      "aim": [-1, 0.27, -0.15],
+      "aim": [-1, 0.27, -0.06],
       "beat": {
         "axis": "right",
         "parts": [

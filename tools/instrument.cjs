@@ -14,6 +14,7 @@ const score = {hold:90, items:[
 ]};
 (async () => {
   const browser = await chromium.launch({args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--use-file-for-fake-video-capture='+cam, '--autoplay-policy=no-user-gesture-required']});
+  let look;
   try {
     const p = await browser.newPage({permissions:['camera','microphone'],viewport:{width:1280,height:720}});
     const errs = [];
@@ -24,7 +25,7 @@ const score = {hold:90, items:[
     await p.waitForTimeout(2200);
     const ready = ask('/next?who=Z&wait=8');
     await p.mouse.click(640,300,{delay:100});
-    const {look} = await ready;
+    ({look} = await ready);
     assert(look,'camera');
     const wand = score.items[0], makeLive = {name:'wand', wield:wand.wield, beat:wand.beat};
     const liveLater = process.argv.includes('--later');
@@ -86,5 +87,8 @@ const score = {hold:90, items:[
     assert(test.after>test.before+.1);
     assert.deepEqual(errs,[]);
     console.log('all passed');
-  } finally { await browser.close(); }
+  } finally {
+    await browser.close();
+    if (look) await ask('/cancel',{look});
+  }
 })().catch(e=>{ console.error(e); process.exitCode=1; });

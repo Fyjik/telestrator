@@ -495,6 +495,20 @@ function relief(p) {
   const depth = clamp(num(p.depth,.008),.0005,1), bevel = clamp(num(p.bevel,.001),0,depth*.25);
   const geo = new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:bevel>0,bevelSize:bevel,bevelThickness:bevel,bevelSegments:3});
   geo.translate(0,0,-depth*.5);
+  // Let light roll across the face like a carved arch without moving its inlays.
+  const arch = clamp(num(p.arch,0),0,1);
+  if (arch) {
+    geo.computeBoundingBox();
+    const half = geo.boundingBox.getSize(new V3()).multiplyScalar(.5);
+    const c = geo.boundingBox.getCenter(new V3()), {position, normal} = geo.attributes;
+    for (let i=0; i<position.count; i++) {
+      if (normal.getZ(i) < .999) continue;
+      const x = arch*(position.getX(i)-c.x)/Math.max(half.x,.001);
+      const y = arch*(position.getY(i)-c.y)/Math.max(half.y,.001);
+      const length = Math.hypot(x,y,1);
+      normal.setXYZ(i,x/length,y/length,1/length);
+    }
+  }
   return geo;
 }
 const finishes = ['wood','brass','porcelain','gouache'];
@@ -592,7 +606,7 @@ function partMesh(p, st) { p = shapeAs(p);
     if (p.top && typeof p.top === 'object') {
       const depth = clamp(num(p.top.depth,.005),.0005,.2), k = inset(p.top);
       m.add(partMesh({kind:'relief',depth,pos:[0,0,face+depth/2],smooth:p.smooth,
-        color:p.top.color||p.color,tint:p.top.tint,finish:p.top.finish||p.finish,
+        color:p.top.color||p.color,tint:p.top.tint,finish:p.top.finish||p.finish,arch:p.top.arch,
         pts:pts.map(v=>[v.x*k,v.y*k])},st));
       face += depth;
     }
