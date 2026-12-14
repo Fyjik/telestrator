@@ -39,6 +39,24 @@ class Attention(unittest.TestCase):
           window.sheet=BOARD.state.slides[0];
         }""")
 
+    def test_placed_lines_can_use_the_space_over_a_picture(self):
+        boxes = self.ev("""() => {
+          BOARD.quickly(() => {
+            ink({op:'look',name:'paper'});
+            const line = {op:'add',kind:'text',font:'print',size:1.25,over:true};
+            ink({...line,id:'first',at:[10,8],text:'By the rude bridge that arched the flood,'});
+            ink({...line,id:'next',at:[10,17],text:'Their flag to April’s breeze unfurled,'});
+            ink({...line,id:'narrow',at:[10,50],w:34,text:'Their flag to April’s breeze unfurled,'});
+          });
+          return ['first','next','narrow'].map(id=>{
+            const r = sheet.things[id].el.getBoundingClientRect();
+            return {top:r.top,bottom:r.bottom,height:r.height};
+          });
+        }""")
+        a, b, narrow = boxes
+        self.assertLess(a["bottom"], b["top"])
+        self.assertGreater(narrow["height"], b["height"] * 1.5)
+
     def test_region_highlight_tracks_a_moving_map_and_leaves_text_alone(self):
         art, _, _ = scenes.map_art(dict(op="add", id="m", of="us mexico border", at=[35, 12],
                                         w=72, color={"United States": "sky", "Mexico": "coral"}))
