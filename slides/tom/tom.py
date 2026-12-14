@@ -532,6 +532,10 @@ class Tom:
                     }
                 )
 
+        # An untitled page and its first picture may be many seconds apart
+        # on the wire. Publish them together so the room keeps the old view.
+        next_page = []
+
         def emit(op):
             name = op["op"]
             if name in ("search", "research"):
@@ -593,8 +597,11 @@ class Tom:
                 )
             elif name == "check" or on_check:
                 on_check.append(op)
+            elif name == "slide" and set(op) <= {"op", "how"}:
+                next_page[:] = [op]
             else:
-                post([op])
+                post(next_page + [op])
+                next_page.clear()
 
         reader = Ops(emit)
 
@@ -610,6 +617,7 @@ class Tom:
             # published objects, drop only the unfinished object and draft.
             reader.clear()
             on_check.clear()
+            next_page.clear()
             due.clear()
             self._record("reset_pen", n=n)
 
@@ -645,7 +653,7 @@ class Tom:
         # Incremental ink may already be on the board. A held draft and
         # acknowledgment of steered speech need a complete, valid response.
         try:
-            parsed = json.loads(answer)
+            parsed = fast_agent.parse_reply(answer)
             if not isinstance(parsed, list) or len(parsed) != reader.n:
                 reader.invalid = True
         except ValueError:
@@ -660,8 +668,8 @@ class Tom:
                 on_check.clear()
                 self.issues.append("The incomplete checked batch was discarded.")
         else:
-            if on_check:
-                post(on_check)
+            if next_page or on_check:
+                post(next_page + on_check)
             if flight.consumed:
                 due["consumed"] = flight.consumed
         self.last_elapsed = time.monotonic() - received

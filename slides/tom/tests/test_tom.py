@@ -411,6 +411,19 @@ class Board(unittest.TestCase):
         self.assertEqual(second["addressed_to_you"], speech)
         self.assertEqual(second["unanswered_speech"], speech)
 
+    def test_untitled_transition_waits_for_the_first_visible_piece(self):
+        def generate(*args, on_delta, **kw):
+            start = '[{"op":"slide","how":"fade"},'
+            finish = '{"op":"add","kind":"text","id":"dawn","text":"Light"}]'
+            on_delta(start)
+            self.assertEqual(self.app.flight.posted, [])
+            on_delta(finish)
+            self.assertEqual([op["op"] for op in self.app.flight.posted], ["slide", "add"])
+            return start + finish
+
+        with patch.object(tom.fast_agent, "generate", generate):
+            self.app._turn(self.pull())
+
     def test_mid_command_interrupt_preserves_ink_and_later_words(self):
         def generate(*args, on_delta, on_reset, **kw):
             on_delta(

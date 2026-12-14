@@ -64,6 +64,18 @@ class FakeSession(bridge._Session):
 
 
 class BridgeTests(unittest.TestCase):
+    def test_stream_shorthand_decimals_preserve_svg_and_text(self):
+        text = '[{"op":"draw","svg":"M 0 -.4 L .2 .5","x":-.4,"y":[.2,.5]},{"op":"listen"}]'
+        output = []
+        reader = bridge.Pieces(output.append, require_op=True)
+        for c in text:
+            reader.feed(c)
+        self.assertEqual(output, bridge.parse_reply(text))
+        self.assertEqual(output[0]["svg"], "M 0 -.4 L .2 .5")
+        self.assertEqual(output[0]["x"], -0.4)
+        with self.assertRaises(ValueError):
+            bridge.parse_reply('[{"x":-.}]')
+
     def setUp(self):
         self.room = "test-live"
         self.s = FakeSession()

@@ -306,6 +306,27 @@ def _images(paths):
     return content
 
 
+def _leading_zero(source, error):
+    # Only repair an actual numeric token where the decoder expected a value.
+    # Coordinates and decimals inside SVG and user strings must stay untouched.
+    pos = error.pos
+    if error.msg != "Expecting value" or not re.match(r"-?\.[0-9]", source[pos:pos+3]):
+        return None
+    pos += source[pos] == "-"
+    return source[:pos] + "0" + source[pos:]
+
+
+def parse_reply(source):
+    for _ in range(65):
+        try:
+            return json.loads(source)
+        except json.JSONDecodeError as error:
+            source = _leading_zero(source, error)
+            if source is None:
+                raise
+    raise ValueError("Too many malformed decimals")
+
+
 class Pieces:
     """Deliver each complete JSON object as it arrives, before the array closes."""
 
@@ -317,6 +338,7 @@ class Pieces:
     def clear(self):
         self.invalid = False
         self.pending = ""
+        self.repairs = 0
         self.decoder = json.JSONDecoder()
         self.n = 0
 
@@ -334,6 +356,13 @@ class Pieces:
                 break
             try:
                 data, end = self.decoder.raw_decode(self.pending)
+            except json.JSONDecodeError as error:
+                repaired = _leading_zero(self.pending, error)
+                if repaired is None or self.repairs >= 64:
+                    break
+                self.repairs += 1
+                self.pending = repaired
+                continue
             except ValueError:
                 break
             self.pending = self.pending[end:]
