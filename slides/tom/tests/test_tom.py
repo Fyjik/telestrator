@@ -32,7 +32,8 @@ class Spare(unittest.TestCase):
         app = tom.Tom(commons=False)
         started, finish = threading.Event(), threading.Event()
 
-        def slow(room, *_):
+        def slow(room, *_, web_search):
+            self.assertFalse(web_search)
             started.set()
             finish.wait(2)
 
@@ -67,7 +68,7 @@ class Spare(unittest.TestCase):
 
     def test_shutdown_cancels_a_spare_even_before_it_is_ready(self):
         app = tom.Tom(commons=False)
-        with patch.object(tom.fast_agent, "warmup", side_effect=lambda *_: app.close()) as warm, \
+        with patch.object(tom.fast_agent, "warmup", side_effect=lambda *_, web_search: app.close()) as warm, \
              patch.object(tom.fast_agent, "cancel") as cancel:
             app._spare()
             app._spare()
