@@ -39,7 +39,7 @@ def lookup(query: str) -> dict:
     query = " ".join(query.split())
     if not query or len(query.split()) > 12 or re.search(r"\bsk-", query, re.I):
         return _miss("Use short public subject keywords.")
-    session = fast_agent._Session(policy=(
+    session = fast_agent._Session(personal=False, policy=(
         "Use native web search. Return only JSON of the form "
         '{"answer":"one or two short facts","sources":[{"title":"page title","url":"https://..."}]}. '
         "Use the actual URLs from the results. Keep units and uncertainty. "

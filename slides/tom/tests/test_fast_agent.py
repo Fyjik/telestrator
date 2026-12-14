@@ -217,6 +217,11 @@ class BridgeTests(unittest.TestCase):
             self.s.prepare("draw", bridge.MODEL)
         self.launch.assert_called_once()
 
+    def test_owner_selects_personal_tools_at_launch(self):
+        with self.assertWarnsRegex(UserWarning, "Personal tools"):
+            self.assertEqual(bridge._client_args(".", {}, personal=True),
+                             [str(bridge.CLI), "app-server", "-c", 'web_search="live"'])
+
     def test_native_tools_never_leak_to_ink(self):
         chunks, searches = [], []
         f = self.run_turn(on_delta=chunks.append, on_search=searches.append)

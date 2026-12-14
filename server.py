@@ -14,6 +14,16 @@ VOICE = os.environ.get('TELE_VOICE', 'Daniel')
 cv = threading.Condition()
 looks = []          # queue of look ids not yet handed to a watcher
 meta = {}           # id -> metadata
+hearing = {}        # provisional snapshots. Nothing is queued until the sound arrives.
+
+
+def new_look():
+    while True:
+        state['n'] += 1
+        i = '%s-%04d' % (time.strftime('%m%d'), state['n'])
+        if not os.path.exists(os.path.join(ROOT, 'looks', i + '.jpg')):
+            return i
+
 class Feed(list):
     """Commands for the glasses. Each has a seq (its name, which its voice refers to) and an ord, given as it joins the list: the page asks
     for what is newer than the last ord it saw. It used to ask by seq, and a seq is handed out before its command is ready, so a later
@@ -291,8 +301,27 @@ def speak(text, name, test=False, live=False):
     return got
 
 
+whisper_lock = threading.Lock()
+
+
 def stt_raw(data, mime):
-    """One piece of sound to ElevenLabs speech to text (same key). Returns the reply, with its timed words, or None."""
+    """A local Whisper model when selected, otherwise the existing voice service."""
+    model = os.environ.get('TELE_WHISPER')
+    if model:
+        # Optional on Apple silicon. Decode only audio bytes, never a path
+        # from the glasses. Keep one model warm across questions.
+        from tools.moment import read_media
+        import numpy as np
+        import mlx_whisper
+        audio = read_media(data, '-vn', '-t', '35', '-ar', '16000', '-ac', '1', '-f', 'f32le', 'pipe:1')
+        with whisper_lock:
+            result = mlx_whisper.transcribe(np.frombuffer(audio, np.float32).copy(),
+                                            path_or_hf_repo=model, word_timestamps=True,
+                                            condition_on_previous_text=False, verbose=None)
+        return dict(text=result['text'], words=[
+            dict(type='word', text=w['word'], start=w['start'], end=w['end'])
+            for segment in result['segments'] for w in segment.get('words', [])
+        ])
     kf = os.path.join(ROOT, 'elevenlabs.key')
     if not os.path.exists(kf):
         return None
@@ -871,7 +900,7 @@ STAMP_KINDS = ('star', 'tick', 'cross', 'bang', 'question')
 BASIC = {'plot', 'readout', 'script', 'glow', 'radiate', 'callout', 'point', 'trace', 'corners', 'underline', 'circle', 'spot', 'x', 'arrow', 'stroke', 'label', 'text', 'card', 'measure', 'area', 'mover', 'model', 'hoop', 'bubble', 'beam', 'tip',
          'sketch', 'svg', 'flow', 'air', 'stream', 'smoke', 'breeze', 'rays', 'currents', 'drops', 'wave', 'count', 'timeline', 'graph', 'figure', 'brace', 'sweep', 'orbit', 'arc', 'ruler', 'loupe',
          'particles', 'hearts', 'notes', 'pour', 'spray', 'fountain', 'rain', 'snow', 'leaves', 'petals', 'steam', 'puffs', 'mist', 'flames', 'sparks', 'embers', 'bubbles', 'fizz', 'sand', 'dust', 'fireflies', 'twinkles', 'confetti', 'jet', 'picture'}
-TOPKEYS = {'sfx', 'say', 'style', 'depth', 'items', 'hold', 'keep', 'moving', 'look_style', 'steps', 'skip', 'more', 'subject', 'clear', 'look', 'now', 'erase', 'note', 'offer', 'grace', 'tune', 'motif', 'under', 'zoom', 'act', 'sfx_at', 'ceiling_m', 'guide', 'wish', 'point', 'finale', 'meanwhile', 'follow'}
+TOPKEYS = {'wait', 'sfx', 'say', 'style', 'depth', 'items', 'hold', 'keep', 'moving', 'look_style', 'steps', 'skip', 'more', 'subject', 'clear', 'look', 'now', 'erase', 'note', 'offer', 'grace', 'tune', 'motif', 'under', 'zoom', 'act', 'sfx_at', 'ceiling_m', 'guide', 'wish', 'point', 'finale', 'meanwhile', 'follow'}
 HABITS = ['lean in', 'look closely', 'take a look', 'have a look', "here's the thing", 'check this out', 'watch this', 'see that', 'right there', 'the trick is', 'the clever bit', 'the neat part']   # turns of phrase that are fine once and a script the fourth time (run 25: "it doesn't need to tell you lean in every time")
 CUR_LOOK = [None]
 SAID = {}   # habit -> the looks whose answers have used it since the server started
@@ -944,8 +973,9 @@ def for_watcher(m):
     asp = size[0] / float(size[1])
     def one(p):
         return [round(p[0], 3), round(p[1] / asp, 3)] + list(p[2:]) if isinstance(p, list) and len(p) >= 2 and _num(p[0]) and _num(p[1]) else p
-    if m.get('pointing'):
-        m['pointing'] = one(m['pointing'])
+    for focus in ('pointing', 'pointing_at', 'gaze'):
+        if m.get(focus):
+            m[focus] = one(m[focus])
     if isinstance(m.get('drawn'), dict):
         dr = dict(m['drawn'])
         for k in ('centre', 'from', 'to'):
@@ -1235,6 +1265,7 @@ class H(SimpleHTTPRequestHandler):
             end = time.time() + min(590, float(q.get('wait', 50)))
             who = q.get('who', '')
             native = q.get('senses') == '1'
+            listener = q.get('listen') == '1'
             ks = state.setdefault('ks', {})
             try:
                 os.remove(os.path.join(ROOT, 'wake.flag'))
@@ -1243,6 +1274,8 @@ class H(SimpleHTTPRequestHandler):
             with cv:
                 epoch = state['stop_epoch']
                 state['waiting'] += 1
+                state['listeners'] = state.get('listeners', 0) + int(listener)
+                state['listener'] = listener
                 state['native'] = state.get('native', 0) + int(native)
                 state['watcher'] = time.time()
                 ww = state.setdefault('ww', {})
@@ -1253,6 +1286,8 @@ class H(SimpleHTTPRequestHandler):
                         if not looks:
                             return False
                         c = next((i for i in looks if meta[i].get('why') != 'glance'), looks[-1])
+                        if meta[c].get('live') and state['listeners'] and not listener:
+                            return False
                         if not native and state['native'] and state.get('clips', {}).get(c, {}).get('direct'):
                             return False  # leave a raw question for the listener who can hear it
                         pf = meta[c].get('prefer')
@@ -1276,7 +1311,7 @@ class H(SimpleHTTPRequestHandler):
                         looks.remove(i)
                     m = dict(meta[take])
                     media = state.get('clips', {}).pop(take, None)
-                    if media and native:
+                    if media and (native or listener):
                         m['media'] = media
                     elif media and media['direct'] and not m.get('test'):
                         # A conventional watcher joined after the pinch.
@@ -1343,6 +1378,7 @@ class H(SimpleHTTPRequestHandler):
                         m['earlier'] = [{'seconds_ago': int(time.time() - h['t']), 'he_said': h.get('said'), 'by': takers.get(h['look']), 'said': ' '.join(h['lines'])[:520], 'opened_with': h.get('opened'), 'drew': h.get('drew'), 'style': h.get('style') or 'tele'} for h in prev]
                     return self.js(m)
                 finally:
+                    state['listeners'] -= int(listener)
                     state['native'] -= int(native)
                     state['waiting'] -= 1
                     ww[who] = ww.get(who, 1) - 1
@@ -1518,13 +1554,15 @@ class H(SimpleHTTPRequestHandler):
             if not self.local():
                 return self.send_error(403)
             with cv:
-                return self.js({'queued': list(looks), 'looks': state['n'], 'seq': state['seq'], 'watcher_waiting': state['waiting'],
+                return self.js({'mode': state.get('mode', 'handsfree'), 'queued': list(looks), 'looks': state['n'], 'seq': state['seq'], 'watcher_waiting': state['waiting'],
                                 'watchers_waiting': [who for who, n in state.get('ww', {}).items() if n], 'voice': voice_state.get('fault') or 'ok',
                                 'page_seen_s_ago': round(time.time() - state['page'], 1) if state['page'] else None})
         if u.path == '/stop':
             if not self.local():
                 return self.send_error(403)
             with cv:
+                hearing.clear()
+                state['listener'] = False
                 state['stop_epoch'] += 1   # release every current waiter, including one from a different app
                 cv.notify_all()
             return self.js({'ok': True})
@@ -1566,23 +1604,52 @@ class H(SimpleHTTPRequestHandler):
         body = self.rfile.read(n)
         u = urlparse(self.path)
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
-        if u.path == '/look':            # glasses: a picture, plus where the head was
+        if u.path in ('/look', '/look/said'):
+            # Upload the sharp view while the wearer speaks. Pair it with
+            # the audio in one model input. A false start leaves no drawing.
             t_in = time.time()
             try:
                 d = json.loads(body)
-                jpg = base64.b64decode(d.pop('jpeg').split(',')[-1])
-                assert jpg[:2] == b'\xff\xd8'
-            except Exception:
+                with cv:
+                    if u.path == '/look/said':
+                        i = d['look']
+                        first = hearing.get(i)
+                        if not first or first[0].get('utter') != d.get('utter'):
+                            return self.js({'ignored': True})
+                        fields, jpg, start = hearing.pop(i)
+                        if d.get('drop') or t_in - start > 30:
+                            return self.js({'ignored': True})
+                        d = dict(fields, **d)
+                        d.update(why='heard', live=True)
+                    else:
+                        jpg = base64.b64decode(d.pop('jpeg').split(',')[-1])
+                        if jpg[:2] != b'\xff\xd8':
+                            return self.send_error(400)
+                        i = new_look()
+                        if d.get('why') == 'hearing':
+                            if not d.get('utter'):
+                                return self.send_error(400)
+                            for old in list(hearing):
+                                if len(hearing) >= 4 or t_in - hearing[old][2] > 30:
+                                    hearing.pop(old)
+                            hearing[i] = (d, jpg, t_in)
+                            return self.js({'look': i, 'watching': awake()})
+                    handsfree = d.get('why') == 'heard' and d.get('live') is True
+                    if d.get('why') not in ('peek', 'glance'):
+                        state['mode'] = 'handsfree' if handsfree or d.get('live') else 'classic'
+                    epoch = state['stop_epoch']
+            except (ValueError, KeyError, TypeError, AttributeError):
                 return self.send_error(400)
             heard = 'none'
             clip = d.pop('audio', None)
             frames = d.pop('lead_in', None)
             with cv:
-                # Mixed queues, offers, ambiguous interruptions and hands-free
-                # speech still need the original transcription for routing.
+                # A correction can arrive while the listener is still drawing.
+                listening = state.get('listeners') or (not state['waiting'] and awake() and state.get('listener'))
                 native = bool(state.get('native'))
-                direct = (native and state['native'] == state['waiting'] and
-                          d.get('why','ask') == 'ask' and not d.get('maybe') and
+                direct = ((handsfree and listening or
+                           native and state['native'] == state['waiting'] and d.get('why','ask') == 'ask')
+                          and not d.get('maybe') and
                           not d.get('offer') and not d.get('behind') and
                           isinstance(clip, list) and clip and not d.get('said'))
             if direct:
@@ -1596,7 +1663,7 @@ class H(SimpleHTTPRequestHandler):
                     during, before, gap, ok = hear_around(segs, held >= 0.6) if segs else ('', '', None, True)
                     heard = 'ok' if ok else 'failed'
                     during, before = strip_echo(during), strip_echo(before)
-                    if during and (held >= 0.5 or d.get('drawn')):
+                    if during and (handsfree or held >= 0.5 or d.get('drawn')):
                         d['said'] = during
                     elif during:                                           # a quick pinch: whatever was being said is talk round it, not words spoken into it
                         before, gap = (before + ' ' + during).strip(), 0.0
@@ -1619,7 +1686,7 @@ class H(SimpleHTTPRequestHandler):
                             f.write(json.dumps({'t': round(time.time()), 'day': time.strftime('%d %b %Y'), 'text': text}) + '\n')
                     except OSError:
                         pass
-                if not for_claude(text, recent):
+                if not (direct or (text if handsfree else for_claude(text, recent))):
                     log('ignored', why='talk in the room, not a question for Claude', said=text[:160])
                     return self.js({'ignored': True, 'stt': heard})
                 d['said'] = text
@@ -1632,11 +1699,10 @@ class H(SimpleHTTPRequestHandler):
                 log('ignored', why='held pinch during an answer, no words', before=(d.get('said_before') or '')[:120], held_s=d.get('held_s'))
                 return self.js({'ignored': True, 'stt': heard})
             with cv:
-                state['n'] += 1
-                i = '%s-%04d' % (time.strftime('%m%d'), state['n'])
-                while os.path.exists(os.path.join(ROOT, 'looks', i + '.jpg')):
-                    state['n'] += 1
-                    i = '%s-%04d' % (time.strftime('%m%d'), state['n'])
+                if epoch != state['stop_epoch'] or (handsfree and state.get('speech_at', 0) > t_in):
+                    return self.js({'ignored': True})
+                if handsfree:
+                    state['speech_at'] = t_in
                 p = os.path.join(ROOT, 'looks', i + '.jpg')
                 open(p, 'wb').write(jpg)
                 m = {'look': i, 'picture': p, 'why': d.get('why', 'ask'), 't': time.time()}
@@ -1645,8 +1711,15 @@ class H(SimpleHTTPRequestHandler):
                 for k in ('said', 'pointing', 'size', 'zoom', 'mode', 'depth_m', 'depths', 'since_last_s', 'voice', 'held_s', 'heard_from', 'speech', 'drawn', 'your_drawing_is_showing', 'hand_in_the_way', 'hands_did', 'beginner', 'prefer', 'accepted_offer', 'offer_showing', 'said_before', 'said_before_gap_s', 'motion', 'test', 'during_answer', 'seconds_ago', 'asked_while_you_spoke', 'speed_mps', 'scene_streaming'):
                     if d.get(k) is not None:
                         m[k] = d[k]
+                if d.get('style_wish') in ('tele', 'chalk', 'neon', 'blueprint', 'museum', 'field'):
+                    m['style_wish'] = d['style_wish']
+                if handsfree:
+                    m['live'] = True
+                    for key in ('gaze', 'pointing_at', 'settled_s', 'while', 'of', 'speech_level', 'facing'):
+                        if key in d:
+                            m[key] = d[key]
                 meta[i] = m
-                if native and m['why'] == 'ask':
+                if (native and m['why'] == 'ask') or (handsfree and listening):
                     # Keep bytes out of look metadata, journal and public feed.
                     clips = state.setdefault('clips', {})
                     clips[i] = dict(audio=clip[-3:] if isinstance(clip, list) else [],
@@ -1690,12 +1763,18 @@ class H(SimpleHTTPRequestHandler):
             except Exception as e:
                 return self.js({'error': 'not valid JSON: ' + str(e)[:200]}, 400)
             look = q.get('look') or d.get('look') or ''
+            if look in hearing:
+                return self.js({'superseded': True})
             if re.fullmatch(r'\d{4}-\d{4}', look) and look not in meta and not os.path.exists(os.path.join(ROOT, 'looks', look + '.jpg')):      # run 29: a skip sent to 1209-0009 when the look was 1208-0009 was taken without a word
                 with cv:
                     recent = [i for i in list(meta)[-4:]]
                 log('draw-refused', look=look, why='no such look')
                 return self.js({'error': 'there is no look %s; it was not sent. Looks lately: %s' % (look, ', '.join(recent) or 'none')}, 404)
+            if look in dead and meta.get(look, {}).get('live'):
+                return self.js({'superseded': True})
             d['look'] = look
+            if d.get('wait') and len(d) == 2:
+                d['more'] = True
             if 'offer' in d:                                  # nobody asked: a question Claude could answer, written by the thing for him to take up with a pinch
                 of = re.sub(r'\s+', ' ', re.sub(r"[^a-z ….,'?!-]", '', str(d.get('offer') or '').lower().replace('...', '…'))).strip()[:44]
                 if of and (meta.get(look) or {}).get('why') == 'glance':
@@ -2022,6 +2101,7 @@ class H(SimpleHTTPRequestHandler):
         if u.path == '/cancel':          # glasses: he took the look back
             with cv:
                 i = q.get('look')
+                hearing.pop(i, None)
                 if i in looks:
                     looks.remove(i)
                 if i in live:

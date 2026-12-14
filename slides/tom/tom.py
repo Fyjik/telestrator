@@ -50,44 +50,9 @@ class Flight:
         self.sending.set()
 
 
-class Ops:
-    """Completed top-level JSON objects can go to /turn before the closing bracket."""
-
+class Ops(fast_agent.Pieces):
     def __init__(self, send):
-        self.send = send
-        self.clear()
-
-    def clear(self):
-        self.invalid = False
-        self.pending = ""
-        self.decoder = json.JSONDecoder()
-        self.n = 0
-
-    def feed(self, delta):
-        self.pending += delta
-        while self.pending:
-            self.pending = self.pending.lstrip(" \n\t\r[,]")
-            if self.pending.startswith("```json"):
-                self.pending = self.pending[7:]
-                continue
-            if self.pending.startswith("```"):
-                self.pending = self.pending[3:]
-                continue
-            if not self.pending or self.pending[0] != "{":
-                break
-            try:
-                data, end = self.decoder.raw_decode(self.pending)
-            except ValueError:
-                break
-            self.pending = self.pending[end:]
-            if not isinstance(data, dict) or not isinstance(data.get("op"), str):
-                self.invalid = True
-                continue
-            self.n += 1
-            if self.n <= 40:
-                self.send(data)
-            else:
-                self.invalid = True
+        super().__init__(send, require_op=True)
 
 
 class Tom:

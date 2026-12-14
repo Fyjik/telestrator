@@ -17,14 +17,19 @@ def client(args):
         return
     if args == ["features", "list"]:
         print("shell_tool     stable  true")
+        print("apps           stable  true")
+        print("computer_use   stable  true")
         return
-    if args[:2] == ["mcp", "get"]:
-        sys.exit("Error: No MCP server named 'node_repl' found.")
+    if args[-3:] == ["mcp", "list", "--json"]:
+        assert "apps" in args and "computer_use" in args
+        print('[{"name":"test_apps"}]')
+        return
     assert args[0] == "app-server"
     restricted = Path(os.environ["CODEX_HOME"], "no-search").exists()
     assert ('web_search="disabled"' if restricted else 'web_search="live"') in args
     assert ("shell_tool" in args) == restricted and "pets" not in args
     assert "mcp_servers.node_repl.enabled=false" not in args
+    assert "mcp_servers.test_apps.enabled=false" in args
     if Path(os.environ["CODEX_HOME"], "broken").exists():
         sys.exit("SQLite (code: 14) unable to open database file /private/path")
 
@@ -79,7 +84,7 @@ class Launch(unittest.TestCase):
                         else ('#!/bin/sh\nexec ' + command + ' "$@"\n'))
         stub.chmod(0o700)
         self.env = dict(os.environ, CODEX=str(stub), CODEX_HOME=str(root),
-                        TOM_MODEL="auto", TOM_TIER="", SLIDES_DECK="0")
+                        TOM_MODEL="auto", TOM_TIER="", SLIDES_DECK="0", TELE_PERSONAL_TOOLS="0")
 
     def go(self, *args):
         cmd = [sys.executable, "-B", str(self.root / "go.py"), "--port", self.port, *args]

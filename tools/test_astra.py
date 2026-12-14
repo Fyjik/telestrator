@@ -42,6 +42,72 @@ class WatcherTests(unittest.TestCase):
                 time.sleep(0.05)
         return req
 
+    def test_ask_without_a_gesture_and_reject_a_stale_completion(self):
+        req = self.server()
+        view = dict(why="hearing", utter="one", live=True, test=True, voice=False,
+                    jpeg="/9j/2Q==", size=[800, 400], gaze=[.5, .5],
+                    pointing_at=[.7, .4], style_wish="field")
+        look = req("look", view)["look"]
+        self.assertFalse(req("state")["queued"])
+        self.assertTrue(req("draw", {"say": "early"}, look=look)["superseded"])
+        self.assertEqual(req("state")["seq"], 0)
+        self.assertTrue(req("look/said", dict(look=look, utter="other", said="hello"))["ignored"])
+        phrase = dict(look=look, utter="one", said="Again")
+        self.assertEqual(req("look/said", phrase)["look"], look)
+        self.assertTrue(req("look/said", phrase)["ignored"])
+        ask = req("next", who="Claude", wait=0)
+        self.assertEqual((ask["why"], ask["said"], ask["style_wish"]), ("heard", "Again", "field"))
+        self.assertEqual((ask["pointing_at"], ask["gaze"]), ([.7, .2], [.5, .25]))
+        self.assertTrue(req("draw", {"wait": "company"}, look=look)["ok"])
+        wait, = req("feed", since=0)["cmds"]
+        self.assertTrue(wait["more"])
+        self.assertEqual(wait["wait"], "company")
+        req("look", dict(view, why="heard", said="The other thing"))
+        self.assertTrue(req("draw", {"say":"too late"}, look=look)["superseded"])
+        self.assertEqual(req("state")["seq"], 1)
+
+    def test_false_start_cancel_and_stop_never_queue(self):
+        req = self.server()
+        for action in ("drop", "cancel", "stop"):
+            i = req("look", dict(why="hearing", utter=action, test=True, jpeg="/9j/2Q=="))["look"]
+            if action == "cancel":
+                req("cancel", {}, look=i)
+            if action == "stop":
+                req("stop")
+            d = req("look/said", dict(look=i, utter=action, drop=action=="drop", said="Hello"))
+            self.assertTrue(d["ignored"])
+            self.assertFalse((self.root / "looks" / (i + ".jpg")).exists())
+        self.assertEqual(req("state")["queued"], [])
+
+    def test_hands_free_audio_reaches_a_listener_without_transcription(self):
+        req = self.server()
+        with ThreadPoolExecutor(1) as pool:
+            future = pool.submit(req, "next", who="Astra", wait=4, listen=1)
+            for _ in range(100):
+                if req("state")["watcher_waiting"]:
+                    break
+                time.sleep(.01)
+            i = req("look", dict(why="hearing", utter="sound", test=True, jpeg="/9j/2Q=="))["look"]
+            clip = dict(data="data:audio/webm;base64,QQ==", t0=0, t1=1)
+            self.assertEqual(req("look/said", dict(look=i, utter="sound", audio=[clip]))["stt"], "native")
+            got = future.result()
+            self.assertEqual(got["media"]["audio"], [clip])
+            self.assertTrue(got["live"])
+            self.assertNotIn("base64", (self.root / "looks" / (i + ".json")).read_text())
+            # A second phrase while the watcher is busy must also reach it.
+            req("look", dict(why="heard", live=True, test=True, jpeg="/9j/2Q==", audio=[clip]))
+            self.assertEqual(req("next", who="Astra", wait=0, listen=1)["media"]["audio"], [clip])
+
+    def test_stream_plays_complete_pieces_before_the_array_ends(self):
+        self.w.begin("now")
+        self.w.request = Mock(return_value={"ok": True})
+        stream = codex.Pieces(self.w.stream_piece)
+        stream.feed('[{"say":"Look","more":true},{"it')
+        self.w.request.assert_called_once_with("draw", {"say":"Look", "more":True}, look="now")
+        stream.feed('ems":[],"say":"Here."},{"say":"late"}]')
+        self.assertEqual(self.w.request.call_count, 2)
+        self.assertTrue(self.w.finished)
+
     def test_handoff(self):
         req = self.server()
         with ThreadPoolExecutor(2) as pool:

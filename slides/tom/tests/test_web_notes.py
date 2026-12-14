@@ -38,6 +38,7 @@ class WebNotesTests(unittest.TestCase):
     def test_public_note_uses_signed_in_session(self):
         with patch.dict(os.environ, OPENAI_API_KEY=""):
             out = web_notes.lookup("  Pacific   Ocean")
+        self.assertFalse(web_notes.fast_agent._Session.call_args.kwargs["personal"])
         self.session.turn.assert_called_once_with("Pacific Ocean", None, None)
         self.session.stop.assert_called_once()
         self.assertEqual(out["sources"], [self.cite])

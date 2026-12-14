@@ -9,4 +9,4 @@ APP=/Applications/Codex.app/Contents/Resources/codex-cli/bin/codex   # the Codex
 CX="${CODEX:-codex}"; [ -z "$CODEX" ] && ! command -v codex >/dev/null 2>&1 && [ -x "$APP" ] && CX="$APP"
 command -v "$CX" >/dev/null 2>&1 || { echo "codex-watcher.sh: the Codex command-line tool is not on this Mac ($CX). Install it (npm install -g @openai/codex), sign in with: codex login, or set CODEX=/path/to/codex" >&2; exit 1; }
 curl -fs -m 3 127.0.0.1:$PORT/state >/dev/null || { echo "codex-watcher.sh: no server on port $PORT: start it first (./start.sh, or python3 server.py $PORT)" >&2; exit 1; }
-exec "$CX" exec --skip-git-repo-check -s workspace-write ${CODEX_MODEL:+-m "$CODEX_MODEL"} -c model_reasoning_effort="\"${CODEX_EFFORT:-low}\"" ${CODEX_TIER:+-c service_tier="\"$CODEX_TIER\""} -c sandbox_workspace_write.network_access=true -C "$D" "$P" < /dev/null
+exec "$CX" exec --skip-git-repo-check -s workspace-write ${CODEX_MODEL:+-m "$CODEX_MODEL"} -c model_reasoning_effort="\"${CODEX_EFFORT:-low}\"" ${CODEX_TIER:+-c service_tier="\"$CODEX_TIER\""} -c web_search='"live"' -c sandbox_workspace_write.network_access=true -C "$D" "$P" < /dev/null
