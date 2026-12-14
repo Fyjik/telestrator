@@ -1,5 +1,6 @@
 """A private session: nothing of the talk stays on the computer once it ends. Off unless asked for."""
 import importlib
+import json
 import os
 import sys
 import tempfile
@@ -52,37 +53,140 @@ class PrivateTests(unittest.TestCase):
                             ops=[dict(op="add", kind="text", at="top", id="idea", text=str(n))]))
                 s.HEAR["buf"].append((0, b"test"))
                 s.start_board(end=True)
-            self.assertEqual([x["id"] for x in s.recent_talks()], ids[:0:-1])
+            self.assertEqual([x["id"] for x in s.recent_talks()], ids[::-1])
             self.assertEqual(s.S["heard"], [])
             s.start_board(resume=ids[2])
             self.assertNotIn(s.S["sid"], ids)
             self.assertEqual(s.S["heard"][-1]["text"], "Hello 2")
             self.assertEqual(s.S["feed"][-1]["op"]["text"], "2")
             self.assertEqual(s.HEAR["buf"], [])
-            self.assertNotIn(ids[2], s.RECENT)
+            self.assertEqual(s.S["continued_from"], ids[2])
             self.assertEqual(s.S["agents"]["Tom"]["seen"], 1)
 
     @mock.patch.dict(os.environ, {"SLIDES_DECK": "0", "SLIDES_PRIVATE": ""})
-    def test_private_and_partly_private_talks_stay_out_of_recent(self):
+    def test_last_setting_decides_for_the_whole_take(self):
         s = load()
         self.place(s)
         s.fresh()
         with s.lock:
-            s.said("public", True, typed=True)
+            s.private_set(True)
+            s.private_set(False)
+            s.said("Before", True, typed=True)
+            sid = s.S["sid"]
+            s.private_set(True)
+            s.said("During", True, typed=True)
+            self.assertEqual(s.recent_talks(), [])
+            s.private_set(False)
+            s.said("After", True, typed=True)
             s.start_board(end=True)
-            original = s.recent_talks()
-            self.assertEqual(len(original), 1)
-            for leave_private in (True, False):
-                s.private_set(True)
-                s.said("private", True, typed=True)
-                self.assertEqual(s.recent_talks(), [])
-                if leave_private:
-                    s.private_set(False)
-                    s.said("later", True, typed=True)
+            self.assertEqual(s.recent_talks()[0]["id"], sid)
+            s.start_board(resume=sid)
+            self.assertEqual([x["text"] for x in s.S["heard"]], ["Before", "During", "After"])
+            s.said("Another thought", True, typed=True)
+            s.private_set(True)
+            folder = s.S["folder"]
+            (folder / "Recording 01.webm").write_bytes(b"sound")
+            s.start_board(end=True)
+            self.assertFalse(folder.exists())
+            self.assertEqual([item['id'] for item in s.recent_talks(True)], [sid])
+            self.assertFalse(s.PRIVATE['on'])
+
+    @mock.patch.dict(os.environ, {"SLIDES_DECK": "0"})
+    def test_long_talk_after_preflight_toggle_quit_restart_and_continue(self):
+        s = load()
+        self.place(s)
+        s.fresh()
+        with s.lock:
+            s.private_set(True)
+            s.private_set(False)
+            sid = s.S['sid']
+            s.turn(dict(name='Tom', role='author', post_only=True, ops=[dict(op='title', text='Interest rates')]))
+            for i in range(1200):
+                s.said('Here is example %d' % i, True, typed=True)
+            s.S['archive_start'] -= 3725
+            s.start_board(end=True)
+        folder = next((self.root / 'sessions' / 'Talks').iterdir())
+        self.assertIn('Interest rates', folder.name)
+        self.assertIn('Here is example 1199', (folder / 'Transcript.txt').read_text(encoding='utf-8'))
+        s = load()
+        self.place(s)
+        s.fresh()
+        with s.lock:
+            self.assertGreaterEqual(s.recent_talks()[0]['seconds'], 3725)
+            s.start_board(resume=sid)
+            self.assertEqual(len(s.S['heard']), 1200)
+            self.assertEqual(s.S['slides'][0]['title'], 'Interest rates')
+            s.said('More', True, typed=True)
+            s.start_board(end=True)
+            newest, original = s.recent_talks()
+            self.assertEqual(original['id'], sid)
+            self.assertEqual(newest['continued_from'], sid)
+            self.assertNotIn('More', (folder / 'Transcript.txt').read_text(encoding='utf-8'))
+
+    def test_crash_replays_last_words_and_marks_after_checkpoint(self):
+        s = load()
+        self.place(s)
+        s.fresh()
+        sid = s.S['sid']
+        s.said("At the checkpoint", True, typed=True)
+        s.said("Just before the crash", True, typed=True)
+        s.turn(dict(name='Tom', post_only=True, ops=[dict(op='title', text='Solar system')]))
+        with open(Path(s.SESS, sid + '.jsonl'), 'ab') as f:
+            f.write(b'{"partial"')
+        new = load()
+        self.place(new)
+        new.fresh()
+        with new.lock:
+            self.assertFalse(new.recent_talks()[0]['finished'])
+            new.start_board(resume=sid)
+            self.assertEqual(new.S['heard'][-1]['text'], 'Just before the crash')
+            self.assertEqual(new.S['slides'][0]['title'], 'Solar system')
+
+    def test_legacy_records_are_recoverable_and_never_overwritten(self):
+        s = load()
+        self.place(s)
+        s.fresh()
+        sid = '1213-134500-8839'
+        earlier = Path(s.SESS, sid + '.jsonl')
+        events = [dict(t=0,k='op',op=dict(op='title',text='Trees')),
+                  dict(t=3500,k='say',text='birches')]
+        raw = ''.join(json.dumps(e) + '\n' for e in events)
+        earlier.write_text(raw)
+        self.assertFalse(s.recent_talks())
+        self.assertEqual(s.recent_talks(True)[0]['title'], 'Trees')
+        with s.lock:
+            s.start_board(resume=sid)
+            self.assertEqual(s.S['heard'][0]['text'], 'birches')
+            self.assertEqual(s.S['slides'][0]['title'], 'Trees')
+        self.assertEqual(earlier.read_text(), raw)
+        with self.assertRaises(ValueError):
+            s.restore('../unsafe')
+
+    def test_failed_write_does_not_clear_the_active_talk(self):
+        s = load()
+        self.place(s)
+        s.fresh()
+        s.said('Keep me', True, typed=True)
+        with s.lock, mock.patch.object(s.library, 'save', side_effect=OSError('no space')):
+            with self.assertRaises(OSError):
                 s.start_board(end=True)
-                self.assertFalse(s.PRIVATE["on"])
-                self.assertEqual(s.recent_talks(), original)
-                self.assertFalse(s.S["heard"])
+            self.assertEqual(s.S['heard'][0]['text'], 'Keep me')
+            self.assertTrue(s.S['save_error'])
+
+    def test_crash_while_private_discards_only_the_active_take(self):
+        s = load()
+        self.place(s)
+        s.fresh()
+        s.said('Test', True, typed=True)
+        path = s.S['folder']
+        s.private_set(True)
+        (path / 'Recording 01.webm').write_bytes(b'test')
+        new = load()
+        self.place(new)
+        new.private_leftovers()
+        new.fresh()
+        self.assertFalse(path.exists())
+        self.assertEqual(new.recent_talks(True), [])
 
     def test_off_by_default_and_the_record_is_kept(self):
         server = load()
@@ -114,7 +218,7 @@ class PrivateTests(unittest.TestCase):
         self.assertFalse(shot.exists())
         self.assertTrue(audit.exists())  # only the talk's own pictures go
 
-    def test_switched_on_halfway_removes_what_was_written_and_off_keeps_from_then(self):
+    def test_switching_back_off_retains_the_whole_replay(self):
         timeline = str(self.root / "sessions" / "native.jsonl")
         server = load(timeline=timeline)
         self.place(server)
@@ -122,17 +226,16 @@ class PrivateTests(unittest.TestCase):
         server.log("say", text="before")
         record = Path(server.SESS) / (server.S["sid"] + ".jsonl")
         self.assertTrue(record.is_file() and Path(timeline).is_file())
-        removed = server.private_set(True)
-        self.assertGreaterEqual(removed, 2)
-        self.assertFalse(record.exists() or Path(timeline).exists())
+        server.private_set(True)
         self.assertTrue(Path(server.PRIVATE_MARK).is_file())
         server.log("say", text="during")
-        self.assertFalse(record.exists())
+        self.assertNotIn("during", record.read_text())
         server.private_set(False)
         self.assertFalse(Path(server.PRIVATE_MARK).exists())
         server.log("say", text="after")
         self.assertIn("after", record.read_text())
-        self.assertNotIn("during", record.read_text())
+        self.assertIn("before", record.read_text())
+        self.assertIn("during", record.read_text())
 
     def test_leftovers_of_a_private_talk_that_crashed_go_at_the_next_start(self):
         server = load()

@@ -13,6 +13,7 @@ the board and the record, and hands each to whoever needs it.
 import hashlib, json, os, random, re, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request
 import signal
 import socketserver
+from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 import tempfile
 from copy import deepcopy
@@ -20,12 +21,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 if __package__:
     from .tom_address import ADDRESS, CORRECTION
-    from . import scenes, deck as handout
+    from . import scenes, deck as handout, talk_archive as library
 else:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from tom_address import ADDRESS, CORRECTION
     import scenes
     import deck as handout
+    import talk_archive as library
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 TELE = os.path.dirname(ROOT)
@@ -75,7 +77,7 @@ PAGES = {}      # every open copy of the page, by its own id: when last seen, wh
 # transcriber and the author's model keep on their own side is theirs to say; README.md, "A private session", is plain about that.
 PRIVATE = {'on': os.environ.get('SLIDES_PRIVATE') == '1', 'since': time.time()}
 MADE = set()     # every file this talk has put on disk, private or not, so that a talk made private halfway can still take all of them away
-PRIVATE_MARK = os.path.join(SESS, '.private-%d' % PORT)     # holds a time and nothing else: if the server dies in a private talk, the next start clears what was left
+PRIVATE_MARK = os.path.join(SESS, '.private-%d' % PORT)     # holds the start time and session ID: if the server dies in a private talk, the next start clears what was left
 
 
 def made(path):
@@ -85,6 +87,10 @@ def made(path):
 
 def private_sweep(why=''):
     """Take away everything this talk has put on this computer. Returns how many files went."""
+    folder = S.pop('folder', None)
+    if folder:
+        library.discard(folder)
+    S.pop('held_log', None)
     paths = set(MADE)
     MADE.clear()
     if S.get('sid'):
@@ -110,7 +116,7 @@ def private_sweep(why=''):
 
 
 def private_set(on):
-    """The switch. Turning it on takes away what the talk has already written; turning it off keeps what is said from then on."""
+    """The setting at End applies to this entire take, including earlier speech."""
     on = bool(on)
     if on == PRIVATE['on']:
         return 0
@@ -118,34 +124,42 @@ def private_set(on):
         job = S.pop('handout', None)
         if job:
             job['cancelled'] = True
-        PRIVATE.update(on=True, since=time.time())
+        PRIVATE.update(on=True, since=S.get('started', time.time()))
         private_mark()
-        return private_sweep('turned on')
-    n = private_sweep()
-    S['public_from'] = len(S.get('feed', ()))
-    PRIVATE['on'] = False
-    print('private session turned off: a record of the talk is kept from here on', flush=True)
-    try:
-        os.remove(PRIVATE_MARK)
-    except OSError:
-        pass
-    return n
+    else:
+        PRIVATE['on'] = False
+        Path(PRIVATE_MARK).unlink(missing_ok=True)
+        held = S.pop('held_log', [])
+        if held:
+            with open(os.path.join(SESS, S['sid'] + '.jsonl'), 'a', encoding='utf-8') as f:
+                f.writelines(held)
+        S.pop('next_save', None)
+        if 'heard' in S:
+            checkpoint()
+    return 0
 
 
 def private_mark():
     try:
         os.makedirs(SESS, exist_ok=True)
         with open(PRIVATE_MARK, 'w') as f:
-            f.write('%d' % PRIVATE['since'])
+            f.write('%f %s' % (PRIVATE['since'], S.get('sid','')))
     except OSError:
         pass
 
 
 def private_leftovers():
-    """At start: if a private talk ended without its sweep (a crash, the power), clear the pictures it left. No record was ever written."""
+    """At start: if a private talk ended without its sweep (a crash, the power), clear the interrupted take, including any temporary sound."""
     try:
         with open(PRIVATE_MARK) as f:
-            since = float(f.read().strip())
+            when, _, sid = f.read().strip().partition(' ')
+            since = float(when)
+        if library.valid(sid, PORT):
+            for suffix in ('.jsonl', '.pdf'):
+                (Path(SESS) / (sid + suffix)).unlink(missing_ok=True)
+            for folder in library.root(SESS).glob('*'):
+                if folder.name.endswith('[' + sid + ']'):
+                    library.discard(folder)
     except (OSError, ValueError):
         return
     n = 0
@@ -187,10 +201,14 @@ def fresh(keep_agents=False):
     EAR['said'] = 0
     S.update(t0=time.time(), heard=[], interim='', interim_t=0, feed=[], seq=0, slides=[new_slide(1)], cur=0, agents=old, scribe=None,
              page={'used': 0, 'overflow': False, 'seen': 0}, asks={}, held_ops={}, nid=0, sid=time.strftime('%m%d-%H%M%S') + ('' if PORT == 8830 else '-%d' % PORT), stop=False, heard_words=0, voices={})
+    S.update(started=S['t0'], record_key=os.urandom(8).hex())
     # A restarted process can reuse the same port in the very same second.
     if ((previous and previous.split('-', 2)[:2] == S['sid'].split('-', 2)[:2]) or
             any(os.path.exists(os.path.join(SESS, S['sid'] + ext)) for ext in ('.jsonl', '.pdf'))):
         S['sid'] += '-%d' % time.time_ns()
+    if PRIVATE['on'] and (__name__ == '__main__' or previous):
+        PRIVATE['since'] = S['started']
+        private_mark()
     for a in old.values():
         # A waiting pull owns this dict. Keep its identity, never its previous
         # transcript cursor, address number, board state or prepared work.
@@ -535,17 +553,23 @@ def where_else(tid):
 
 def log(kind, **kw):
     """One line of the talk's record: sessions/ID.jsonl. tools/replay.py and the page's demo mode play these back."""
+    if kind in ('say','ear') or (kind == 'op' and kw['op'].get('op') not in ('look','wait')):
+        S.setdefault('archive_start', time.time())
+    line = json.dumps(dict(t=round(time.time() - S['t0'], 2), k=kind, **kw), ensure_ascii=False) + '\n'
     if PRIVATE['on']:
+        S.setdefault('held_log', []).append(line)
         return
     try:
         os.makedirs(SESS, exist_ok=True)
         if TIMELINE and kind in ('op','say','new','reply','words','heard'):
             with open(TIMELINE, 'a') as out:
                 out.write(json.dumps(dict(at=time.time(), event=kind, sid=S['sid'], **kw),ensure_ascii=False)+'\n')
-        with open(os.path.join(SESS, S['sid'] + '.jsonl'), 'a') as f:
-            f.write(json.dumps(dict(t=round(time.time() - S['t0'], 2), k=kind, **kw), ensure_ascii=False) + '\n')
-    except Exception:
-        pass
+        with open(os.path.join(SESS, S['sid'] + '.jsonl'), 'a', encoding='utf-8') as f:
+            f.write(line)
+    except OSError as exc:
+        print('Could not write the replay log:', exc, flush=True)
+    if kind in ('op', 'say'):
+        checkpoint()
 
 
 # ---------- the board, as far as the server needs to know it (ids, kinds, a few words of each): for checking operations and for telling a scribe what is up
@@ -2043,7 +2067,8 @@ def status(pid=''):
     roles = [a['role'] for a in S['agents'].values() if now - a.get('last', 0) < 400]
     return {'next_mark_s': dict(S.get('next_mark_s', {})),
             'hear': HEAR['want'], 'scribe': bool(S['scribe']), 'artist': 'aide' in roles, 'author': 'author' in roles, 'ear': 'here' if EAR['pid'] and EAR['pid'] == pid else ('other' if ear_live() else ''),
-            'heard_s_ago': round(now - max(EAR['said'], EAR.get('at') or 0), 1) if EAR['said'] else None, 'hand': hand_state(now), 'tom_n': (S.get('addr') or {}).get('n', 0) if (S.get('addr') or {}).get('sure') else 0, 'screens': sum(1 for v in PAGES.values() if now - v['seen'] < 30), 'words': S['heard_words'], 'eye': bool(EYE['pid'] and EYE['pid'] == pid), 'private': PRIVATE['on'], 'handout': os.environ.get('SLIDES_DECK') != '0'}
+            'heard_s_ago': round(now - max(EAR['said'], EAR.get('at') or 0), 1) if EAR['said'] else None, 'hand': hand_state(now), 'tom_n': (S.get('addr') or {}).get('n', 0) if (S.get('addr') or {}).get('sure') else 0, 'screens': sum(1 for v in PAGES.values() if now - v['seen'] < 30), 'words': S['heard_words'], 'eye': bool(EYE['pid'] and EYE['pid'] == pid), 'private': PRIVATE['on'], 'record_key': S.get('record_key'),
+            'save_error': S.get('save_error', False), 'handout': os.environ.get('SLIDES_DECK') != '0'}
 
 
 def said(text, final, pid='', claim=False, typed=False, how='', speaker=''):
@@ -3175,7 +3200,7 @@ def turn(b):
         if a['first'] or b.get('board'):
             out['board'] = listing(None if b.get('board') or a['role'] == 'author' else name)     # asked for: every name, the server's own included
         if PRIVATE['on']:
-            out['private_session'] = 'on: the speaker asked that nothing of this talk be kept on this computer once it ends. The server writes no record; please keep no notes or files of it yourself.' if a['first'] else True
+            out['private_session'] = 'on: this take will be discarded at the end while privacy is on. Please keep no notes or files of it yourself.' if a['first'] else True
         if a['first']:
             a['first'] = False
             if a['role'] in ('author', 'aide'):
@@ -3350,6 +3375,8 @@ def print_deck(job, sid, feed):
                 os.replace(tmp, path)
                 if S.get('sid') == sid:
                     made(path)
+                if job.get('folder'):
+                    library.handout(SESS, sid, job['folder'])
                 return path
     except Exception as exc:
         print('Could not save the boards as a PDF:', exc, flush=True)
@@ -3363,54 +3390,124 @@ def save_deck():
             return None
         job = S.setdefault('handout', {})
         if job.get('seq') != S['seq']:
-            feed = S['feed'][S.get('public_from', 0):]
-            if not feed:
-                return None
+            feed = list(S['feed'])
             job.update(seq=S['seq'], task=printing.submit(print_deck, job, S['sid'], feed))
         return job['task']
 
 
-# Recent talks belong to this running board. Keep only the board and words,
-# never microphone buffers, agents, pending actions, or private material.
-RECENT = {}
+# A talk's small summary is separate from its drawings. Listing the library
+# never loads every presentation into memory, even after a server restart.
+PRINTING = {}
 
 
 def has_content():
-    # A theme or idle animation alone is not a talk.
-    return bool(S['heard'] or any(f['op']['op'] in ('title', 'add', 'draw', 'slide', 'link', 'mark')
-                                  for f in S['feed']))
+    return bool(S['heard'] or S.get('recordings') or
+                any(f['op']['op'] in ('title','add','draw','slide','link','mark')
+                    for f in S['feed']))
+
+
+def checkpoint(final=False):
+    if PRIVATE['on'] or not S.get('sid') or (not final and time.monotonic() < S.get('next_save', 0)):
+        return
+    if not has_content():
+        return
+    S['next_save'] = time.monotonic() + 5
+    start = S.setdefault('archive_start', time.time())
+    board = {key: S.get(key) for key in ('slides', 'cur', 'nid', 'look_open', 'feed', 'heard')}
+    elapsed = time.time() - start
+    try:
+        library.save(SESS, S, board, elapsed, final)
+        S.pop('save_error', None)
+    except (OSError, TypeError, ValueError) as exc:
+        S['save_error'] = True
+        print('Could not save this talk:', exc, flush=True)
+        if final:
+            raise OSError('Could not save the talk. Check the space in slides/sessions and try again.') from exc
+
+
+def finish_record():
+    with lock:
+        if PRIVATE['on'] or not has_content():
+            return
+        checkpoint(final=True)
+        job = S.setdefault('handout', {})
+        job['folder'] = S['folder']
+        task = save_deck()
+        if task and not task.done():
+            PRINTING[S['sid']] = task
+
+
+def recent_talks(older=False):
+    if PRIVATE['on']:
+        return []
+    rows = {item['id']: item for item, path in library.saved(SESS, PORT) if item['id'] != S['sid']}
+    if older:
+        for item in library.earlier(SESS, PORT, set(rows) | {S['sid']}):
+            rows[item['id']] = item
+    for sid, item in rows.items():
+        task = PRINTING.get(sid)
+        if task and not task.done():
+            item['pdf'] = 'saving'
+        else:
+            PRINTING.pop(sid, None)
+            item['pdf'] = 'ready' if (Path(SESS) / (sid + '.pdf')).is_file() else ''
+    return sorted(rows.values(), key=lambda item: item['ended'], reverse=True)
+
+
+def restore(sid):
+    if not library.valid(sid, PORT) or sid == S['sid']:
+        raise ValueError('Invalid talk')
+    for info, path in library.saved(SESS, PORT):
+        if sid == info['id']:
+            journal = None if info['finished'] else Path(SESS) / (sid + '.jsonl')
+            board = library.load(path, journal)
+            return board, max([info['seconds']] + [e['t'] for e in board.get('extra', [])[-1:] + board['heard'][-1:]])
+    # Older builds already wrote a replay log even when Resume wasn't offered.
+    board = library.read_log(Path(SESS) / (sid + '.jsonl'))
+    duration = max([0] + [event['t'] for event in board['feed'][-1:] + board['heard'][-1:]])
+    if not board['feed'] and not board['heard']:
+        raise ValueError('No saved content')
+    return board, duration
 
 
 def start_board(end=False, resume=None):
-    """Called under the board lock. Give the author a fresh conversation ID."""
-    saved = RECENT.pop(resume) if resume else None
-    job = save_deck() if not saved and has_content() else None
-    if end and not PRIVATE['on'] and 'public_from' not in S and has_content():
-        state = {k: S[k] for k in ('slides', 'cur', 'nid', 'feed', 'seq', 'heard', 'heard_words')}
-        state['look_open'] = S.get('look_open')
-        RECENT[S['sid']] = (state, time.time() - S['t0'], time.time(), job)
-        if len(RECENT) > 3:
-            del RECENT[next(iter(RECENT))]
+    """Rotate agents onto a fresh id. A continuation is always a new save."""
+    saved = restore(resume) if resume else None
+    if not saved:
+        finish_record()
     if end and PRIVATE['on'] and os.environ.get('SLIDES_PRIVATE') != '1':
-        private_set(False)
+        private_sweep('the presentation ended')
+        PRIVATE['on'] = False
+        Path(PRIVATE_MARK).unlink(missing_ok=True)
     fresh(keep_agents=True)
     if saved:
-        board, elapsed, _, _ = saved
-        S.update(board)
+        board, elapsed = saved
+        S.update(continued_from=resume, archive_start=time.time()-elapsed, heard=board['heard'])
+        S['heard_words'] = sum(len(w['text'].split()) for w in S['heard'])
         S['t0'] -= elapsed
+        S['feed'] = []
+        extra = board.pop('extra', [])
+        if 'slides' in board:
+            S.update(board)
+        else:
+            extra = board['feed']
+        # Rebuild only the part after the last checkpoint. For older logs
+        # that's the whole drawing. No agent requests or timers are replayed.
+        for event in extra:
+            if event['op']['op'] != 'next':
+                try:
+                    tidy(deepcopy(event['op']), event.get('by', 'Tom'))
+                except (ValueError, IndexError, KeyError, TypeError):
+                    pass  # a retired operation can still be drawn by the page
+            S['feed'].append(event)
+        S['seq'] = len(S['feed'])
+        for seq, event in enumerate(S['feed'], 1):
+            event['seq'] = seq
         S['look_seed_for'] = S['sid']
+        checkpoint()
         for agent in S['agents'].values():
             agent.update(seen=len(S['heard']), seen_ops=S['seq'])
     lock.notify_all()
-
-
-def recent_talks():
-    if PRIVATE['on']:
-        return []
-    return [dict(id=sid, slides=len(board['slides']), ended=ended,
-                 title=next((sl['title'] for sl in board['slides'] if sl['title']), ''),
-                 pdf=('saving' if not task.done() else 'ready' if task.result() else 'failed') if task else '')
-            for sid, (board, _, ended, task) in reversed(RECENT.items())]
 
 
 class H(BaseHTTPRequestHandler):
@@ -3529,17 +3626,20 @@ class H(BaseHTTPRequestHandler):
                 if not self.local():
                     return self.send(403, {'error': 'only on the presenting computer'})
                 with lock:
-                    return self.send(200, {'talk': S['sid'], 'items': recent_talks()})
+                    items = recent_talks(q.get('older') == ['1'])
+                    older = not PRIVATE['on'] and not items and any(
+                        p.stem != S['sid'] and library.valid(p.stem, PORT) and p.stat().st_size > 250
+                        for p in Path(SESS).glob('*.jsonl'))
+                    return self.send(200, {'talk': S['sid'], 'items': items, 'older': older})
             if p == '/deck.pdf':
                 if not self.local():
                     return self.send(403, {'error': 'only on the presenting computer'})
                 with lock:
                     sid = q.get('talk', [''])[0]
-                    recent = RECENT.get(sid)
-                    task = recent[3] if recent else None
+                    if PRIVATE['on'] or not library.valid(sid, PORT):
+                        return self.send(404, {'error': 'No saved handout for this talk.'})
                     path = os.path.join(SESS, sid + '.pdf')
-                    if (PRIVATE['on'] or not ((sid == S['sid'] and path in MADE)
-                            or (task and task.done() and task.result())) or not os.path.isfile(path)):
+                    if not os.path.isfile(path):
                         return self.send(404, {'error': 'No saved handout for this talk.'})
                     with open(path, 'rb') as file:
                         pdf = file.read()
@@ -3590,7 +3690,7 @@ class H(BaseHTTPRequestHandler):
                     return self.send(403, {'error': 'only on the Mac'})
                 with lock:
                     S['stop'] = True
-                    save_deck()
+                    finish_record()
                     lock.notify_all()
                 return self.send(200, {'ok': True})
             return self.send(404, {'error': 'not found'})
@@ -3617,15 +3717,36 @@ class H(BaseHTTPRequestHandler):
                 HEAR['want'] = bool(json.loads(raw or b'{}').get('on'))
                 if not HEAR['want']: HEAR['buf'].clear()
                 return self.send(200, {'hear': HEAR['want']})
-            if p == '/audio':     # the talk's own sound, kept on the Mac for a hand that chooses to listen (the page sends it only with ?keep=1): sessions/audio/REC.webm
-                r = re.sub(r'[^A-Za-z0-9]', '', parse_qs(u.query).get('r', [''])[0])[:16]
-                if not r or n > 3000000:
-                    return self.send(400, {'error': 'no recorder named'})
-                if PRIVATE['on']:     # a private session keeps no sound, whatever the page was opened with
-                    return self.send(200, {'ok': False, 'private': True})
-                os.makedirs(os.path.join(SESS, 'audio'), exist_ok=True)
-                with open(made(os.path.join(SESS, 'audio', r + '.webm')), 'ab') as f:
-                    f.write(raw)
+            if p == '/folder':
+                if not self.local() or self.headers.get('X-Slides') != 'folder':
+                    return self.send(403, {'error': 'Use the presenting computer.'})
+                folder = library.root(SESS)
+                try:
+                    folder.mkdir(parents=True, exist_ok=True)
+                    if os.name == 'nt':
+                        os.startfile(str(folder))
+                    else:
+                        subprocess.Popen(['open' if sys.platform == 'darwin' else 'xdg-open', str(folder)])
+                except OSError:
+                    return self.send(503, {'error': 'Could not open the folder.'})
+                return self.send(200, {'ok': True})
+            if p == '/audio':
+                q = parse_qs(u.query)
+                rec = q.get('r', [''])[0]
+                if not self.local() or not re.fullmatch('[a-z0-9]{1,16}', rec) or not 0 < n <= 3000000:
+                    return self.send(400, {'error': 'Invalid recording'})
+                with lock:
+                    if q.get('key') != [S['record_key']] or q.get('talk') != [S['sid']]:
+                        return self.send(409, {'error': 'Recording has ended'})
+                    if ear_live() and q.get('pid') != [EAR['pid']]:
+                        return self.send(409, {'error': 'Another screen is listening'})
+                    recordings = S.setdefault('recordings', {})
+                    part = recordings.setdefault(rec, len(recordings) + 1)
+                    extension = 'm4a' if self.headers.get_content_type() == 'audio/mp4' else 'webm'
+                    file = library.folder(SESS, S) / ('Recording %02d.%s' % (part, extension))
+                    with file.open('ab') as out:
+                        out.write(raw)
+                    checkpoint()
                 return self.send(200, {'ok': True})
             if p == '/sttlive':      # a token for one live-transcription session (stt.js): the Mac only, unless SLIDES_STT_PUBLIC=1
                 qq = parse_qs(u.query)
@@ -3743,7 +3864,7 @@ class H(BaseHTTPRequestHandler):
                             os.remove(PRIVATE_MARK)
                         except OSError:
                             pass
-                    return self.send(200, {'private': PRIVATE['on'], 'removed': n})
+                    return self.send(200, {'private': PRIVATE['on'], 'record_key': S['record_key'], 'removed': n})
             if p == '/deck':
                 if not self.local():
                     return self.send(403, {'error': 'only on the presenting computer'})
@@ -3761,11 +3882,14 @@ class H(BaseHTTPRequestHandler):
                     if end and ear_live() and b.get('pid') != EAR['pid']:
                         return self.send(409, {'error': 'Another screen is listening.'})
                     if resume is not None and (end or not self.local() or PRIVATE['on'] or not isinstance(resume, str)
-                            or resume not in RECENT or has_content() or ear_live()):
+                            or not library.valid(resume, PORT) or has_content() or ear_live()):
                         return self.send(409, {'error': 'That board is no longer available.'})
                     if end:
                         EAR.update(pid='', at=time.time())
-                    start_board(end=bool(end) and self.local(), resume=resume)
+                    try:
+                        start_board(end=bool(end) and self.local(), resume=resume)
+                    except (OSError, ValueError, KeyError, IndexError, TypeError):
+                        return self.send(409 if resume else 507, {'error': 'Cannot read this talk.' if resume else 'Cannot save this talk.'})
                 threading.Thread(target=scan_refs, daemon=True).start()
                 return self.send(200, {'sid': S['sid']})
             if p == '/turn':
@@ -3823,8 +3947,6 @@ def stay_awake():
 
 if __name__ == '__main__':
     private_leftovers()
-    if PRIVATE['on']:
-        private_mark()
     fresh()
     scan_refs()
     threading.Thread(target=watch_refs, daemon=True).start()
@@ -3852,7 +3974,10 @@ if __name__ == '__main__':
     finally:
         signal.signal(signal.SIGTERM, signal.SIG_IGN)
         srv.server_close()  # free the presentation port before the last PDF finishes
-        save_deck()
+        try:
+            finish_record()
+        except OSError as error:
+            print(error, flush=True)
         printing.shutdown(wait=True)
         if PRIVATE['on']:
             private_sweep('the server stopped')

@@ -158,6 +158,7 @@
     // silently start listening through a different microphone in the room.
     if (L.micId && L.micId !== 'default') audio.deviceId = {exact: L.micId};
     const stream = await navigator.mediaDevices.getUserMedia({audio});
+    L.liveStream = stream;
     const track = stream.getAudioTracks()[0];
     let ac, src, node, watchdog;
     function release() {
@@ -166,6 +167,7 @@
       if (ac) ac.onstatechange = null;
       if (node) node.onprocessorerror = null;
       try { src?.disconnect(); node?.disconnect(); } catch (e) {}
+      if (L.liveStream === stream) L.liveStream = null;
       stream.getTracks().forEach(t => t.stop());
       if (ac) ac.close().catch(() => {});
     }

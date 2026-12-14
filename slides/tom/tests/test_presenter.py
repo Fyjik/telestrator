@@ -609,10 +609,10 @@ class Presenter(unittest.TestCase):
         self.p.keyboard.press("Space")
         self.wait("LIVE.L.on && tracks.length===2")
 
-    def test_optional_recorder_only_follows_live_mic(self):
-        self.p.goto("http://127.0.0.1:8351/?stt=live&engine=openai&keep=1")
+    def test_default_recorder_only_follows_live_mic(self):
+        self.p.goto("http://127.0.0.1:8351/?stt=live&engine=openai")
         self.ev("""() => {
-          window.recorders=[];
+          window.feedStatus={record_key:'take'}; window.recorders=[];
           window.MediaRecorder=class{
             constructor(stream){this.stream=stream;recorders.push(this)}
             start(){this.state='recording'}

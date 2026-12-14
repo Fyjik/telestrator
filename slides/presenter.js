@@ -363,7 +363,7 @@ async function boardJSON(path, options = {}, ms = 5000, controller = new AbortCo
   const timer = setTimeout(() => controller.abort(), ms);
   try {
     const response = await fetch(path, {...options, signal: controller.signal});
-    if (!response.ok) throw new Error('Board unavailable');
+    if (!response.ok) throw Object.assign(new Error('Board unavailable'), {status:response.status});
     const result = await response.json();
     if (controller.signal.aborted) throw new Error('Request expired');
     return result;
@@ -499,36 +499,59 @@ function presentationLife({L, $, resume, stopMic, refresh}) {
   };
 }
 
-/* The optional keep=1 recorder must follow the live mic. A key or click on
-   setup controls is not a request to start recording the room. */
+/* Record the mic that is already listening. The last packet must arrive
+   before End rotates the session id. Each mic change starts a playable file. */
 function talkRecorder(L) {
-  let current;
+  let current, pending = Promise.resolve();
+  const closing = new Set();
   function close() {
-    const previous = current;
+    const take = current;
     current = null;
-    if (!previous) return;
-    if (previous.rec?.state === 'recording') previous.rec.stop();
-    previous.stream?.getTracks().forEach(t => t.stop());
+    if (!take) return;
+    if (take.rec?.state === 'recording') {
+      const done = new Promise(resolve => {
+        take.rec.onstop = () => resolve(pending);
+        take.rec.stop();
+      });
+      closing.add(done);
+      done.finally(() => closing.delete(done));
+    }
+    if (take.owned) take.stream?.getTracks().forEach(t => t.stop());
   }
   async function update() {
-    if (!L.started || !L.on || L.ended || L.inputMuted || L.clean || L.demo) return close();
-    if (current && current.device === L.micId) return;
+    const key = L.st?.record_key;
+    if (!L.started || !L.on || L.ended || L.inputMuted || L.clean || L.demo ||
+        !L.recordAudio || !L.sid || !key || !window.MediaRecorder) return close();
+    const shared = L.how === 'live' ? L.liveStream : L.how === 'record' ? L.segmentStream : L.browserStream;
+    // Some older recognizers own the input and do not expose a MediaStream.
+    if (!shared && (L.how !== 'browser' || L.usesBrowserTrack)) return close();
+    if (current && current.shared === shared && current.key === key && current.device === L.micId) return;
     close();
-    const take = current = {device:L.micId};
+    const take = current = {device:L.micId, shared, key, owned:!shared};
+    const query = new URLSearchParams({talk:L.sid, key, pid:L.pid, r:Math.random().toString(36).slice(2,12)});
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({audio:L.micId ? {deviceId:{exact:L.micId}} : true});
-      if (take !== current) { stream.getTracks().forEach(t => t.stop()); return; }
+      const stream = shared || await navigator.mediaDevices.getUserMedia(micConstraints(L));
+      if (take !== current) { if (!shared) stream.getTracks().forEach(t => t.stop()); return; }
       take.stream = stream;
-      const id = Math.random().toString(36).slice(2,12);
-      const rec = take.rec = new MediaRecorder(stream, {mimeType:'audio/webm'});
+      const mimeType = MediaRecorder.isTypeSupported?.('audio/webm') === false ? 'audio/mp4' : 'audio/webm';
+      const rec = take.rec = new MediaRecorder(stream, {mimeType});
       rec.ondataavailable = e => {
-        if (e.data?.size) fetch('/audio?r=' + id, {method:'POST', body:e.data, headers:{'Content-Type':'audio/webm'}}).catch(() => {});
+        if (!e.data?.size) return;
+        pending = pending.then(async () => {
+          const r = await fetch('audio?' + query, {method:'POST', body:e.data, headers:{'Content-Type':mimeType}});
+          if (!r.ok) throw new Error('Audio unavailable');
+        }).catch(() => { if (L.st.record_key === key) L.audioError = true; });
       };
+      rec.onerror = () => { L.audioError = true; };
       rec.start(4000);
     } catch (_) {
-      take.stream?.getTracks().forEach(t => t.stop());
-      // Wait for a manual retry instead of prompting repeatedly.
+      L.audioError = true;
+      if (take.owned) take.stream?.getTracks().forEach(t => t.stop());
     }
   }
+  update.finish = () => {
+    close();
+    return Promise.race([Promise.all([pending, ...closing]), new Promise(resolve => setTimeout(resolve, 3500))]);
+  };
   return update;
 }

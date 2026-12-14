@@ -64,15 +64,14 @@ class Saving(unittest.TestCase):
         self.assertEqual(stage.save_deck().result(timeout=4), str(path))
         self.assertEqual(self.render.call_count, 2)
         stage.private_set(True)
-        self.assertFalse(path.exists())
+        self.assertTrue(path.exists())
         self.assertIsNone(stage.save_deck())
         self.state['feed'] += feed(dict(op='add', id='private'))
         stage.private_set(False)
-        self.assertIsNone(stage.save_deck())
         self.state['feed'] += feed(dict(op='add', id='after'))
         self.state['seq'] += 2
         stage.save_deck().result(timeout=4)
-        self.assertEqual([f['op']['id'] for f in self.render.call_args.args[0]], ['after'])
+        self.assertEqual([f['op']['id'] for f in self.render.call_args.args[0]], ['first', 'private', 'after'])
 
     def test_switch_during_print_cancels_even_if_a_new_talk_starts(self):
         def switch(*args):
