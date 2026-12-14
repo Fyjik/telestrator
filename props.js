@@ -5,7 +5,56 @@
   const vc = (r, cx, cy, n, z) => { const a = []; for (let i = 0; i < (n || 28); i++) { const t = i / (n || 28) * Math.PI * 2; a.push([cx + Math.cos(t) * r, cy + Math.sin(t) * r, z || 0]); } return a; };   // a circle standing upright, facing him
   const hc = (r, y, n) => { const a = []; for (let i = 0; i < (n || 28); i++) { const t = i / (n || 28) * Math.PI * 2; a.push([Math.cos(t) * r, y, Math.sin(t) * r]); } return a; };                 // a circle lying flat
   const ell = (rx, ry, cy, tilt, turn, n) => { const a = [], ct = Math.cos(tilt), st = Math.sin(tilt), cu = Math.cos(turn), su = Math.sin(turn); for (let i = 0; i < (n || 36); i++) { const t = i / (n || 36) * Math.PI * 2, x = Math.cos(t) * rx, z = Math.sin(t) * ry, y = z * st, z2 = z * ct; a.push([x * cu - z2 * su, cy + y, x * su + z2 * cu]); } return a; };
+  // Each wing is a pair of curved membranes with a small phase lag.
+  // The long axis of each blade starts at its attachment to the body.
+  function paintedWings(H,p) {
+    const ink='#332441', f=p.finish, dur=typeof p.flap==='number'?p.flap:.53;
+    const parts=[];
+    for(const side of [-1,1]){
+      const wing=(upper)=>({
+        kind:'petal',profile:'wing',finish:f,solid:true,
+        size:upper?[.91*H,.56*H]:[.59*H,.51*H],
+        curl:upper ? .12:-.06,cup:.13,ruffle:upper ? .023:.047,
+        seed:upper?1.5+.02*side:3.1+.06*side,
+        color:upper?p.color||'#008083':p.shade||'#434497', tint:p.tint||'#72e0ee',
+        rot:[0,0,-side*(upper?54:110)],pos:[0,(upper ? .51:.49)*H,0],
+        ...(!upper&&p.flap?{swing:[0,side*8,0],dur,phase:.24}:{})
+      });
+      parts.push({kind:'group',name:side<0?'left':'right',rot:[0,-side*25,0],
+        ...(p.flap?{swing:[0,-side*38,0],dur}:{}),parts:[wing(false),wing(true)]});
+      parts.push({kind:'path',pts:[[0,.66*H,0],[side*.055*H,.79*H,.08*H],[side*.158*H,.91*H,.1*H]],
+        color:ink,thick:.008*H,solid:true,finish:f});
+    }
+    for(const [y,r,h] of [[.32,.032,.21],[.55,.053,.124],[.69,.047,.046]])
+      parts.push({kind:'sphere',size:[r*H,h*H,r*H],pos:[0,y*H,0],color:ink,tint:'#835041',finish:f});
+    return parts;
+  }
+  // A little asymmetry in the corolla, the veins and the angle of each petal.
+  function wildflower(H,p) {
+    const finish=p.finish||'watercolor', green='#236b62', light='#a1b658';
+    const head=[], parts=[{kind:'path',solid:true,finish,color:green,tint:light,thick:.009*H,
+      pts:[[0,0,0],[-.04*H,.28*H,.076*H],[-.03*H,.44*H,.09*H],[.039*H,.64*H,.055*H],[0,.88*H,0]]}];
+    for(const [i,x,y,z,r] of [[1,-.04,.28,.076,-58],[2,-.03,.44,.09,57],[3,.039,.64,.055,-34]]){
+      parts.push({kind:'petal',profile:'leaf',finish,solid:true,seed:i,rot:[21-i*13,i*23,r],
+        size:[(.48-.075*i)*H,.115*H],curl:i===1?-.44:.29,pos:[x*H,y*H,z*H],color:green,tint:light});
+    }
+    for(let i=0;i<8;i++) head.push({
+      kind:'group',rot:[0,0,i*137.508],parts:[{
+        kind:'petal',finish,solid:true,seed:2.18*i,
+        size:[H*(.318-.014*i+.022*Math.sin(i*6.8)),H*(.265+.033*Math.cos(i*4))],
+        rot:[3+i*4.7,17*Math.sin(i*8),0],cup:.16,curl:.19*Math.sin(i*3.7)+.06,ruffle:.07,
+        color:p.color||'#bd1b46',tint:p.tint||'#ff9378'}]});
+    head.push({kind:'sphere',size:[.076*H,.076*H,.05*H],pos:[0,0,.056*H],color:'#692b43',finish});
+    for(let i=0;i<15;i++){
+      const a=i*2.4, r=Math.sqrt(i)*.018;
+      head.push({kind:'sphere',size:[.012*H,.013*H,.022*H],pos:[r*H*Math.cos(a),r*H*Math.sin(a),(.119-.45*r)*H],
+        color:i%3?'#ffce55':'#ff9d18',finish});
+    }
+    parts.push({kind:'group',name:'bloom',pos:[0,.88*H,0],rot:[-19,18,-7],parts:head});
+    return parts;
+  }
   const P = {
+    wildflower,
     bulb: H => [
       { kind: 'lathe', profile: [[.13 * H, .3 * H], [.2 * H, .38 * H], [.33 * H, .58 * H], [.36 * H, .74 * H], [.3 * H, .9 * H], [.16 * H, .985 * H], [.002, H]], rings: 5, ribs: 6, color: 'cream' },
       { kind: 'lathe', profile: [[.11 * H, 0], [.13 * H, .04 * H], [.13 * H, .3 * H]], rings: 5, ribs: 4, smooth: false, color: '#b9c0c8' },
@@ -130,6 +179,7 @@
     // The same two hinges work in light or in layered colour. Keep the
     // "left" and "right" part names so earlier animations still fit.
     butterfly: (H, p = {}) => {
+      if (['watercolor','impressionist'].includes(p.finish)) return paintedWings(H,p);
       const ink = '#17243e', pigment = p.color || '#3bd7dc', gold = '#ffbb63';
       const parts = [], filled = p.solid || p.finish;
       const line = (pts, color, weight, closed = false) => ({

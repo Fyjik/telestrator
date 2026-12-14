@@ -402,6 +402,33 @@ class WatcherTests(unittest.TestCase):
             self.assertTrue(waiting.result(timeout=2)["none"])
             self.assertFalse(req("moment", dict(id=record["id"], movie="late"))["ok"])
 
+    def test_follow_supplies_native_audio_and_keeps_the_latest_picture(self):
+        req = self.server()
+        self.w.request = req
+        self.w.options = dict(who="Astra", stream=1, listen=1)
+        req("next", wait=0, **self.w.options)
+        def window(n, root=None):
+            look = req("look", dict(why="hearing", utter=str(n), test=True,
+                                     jpeg="/9j/2Q==", voice=False))["look"]
+            clip = dict(data="data:audio/webm;base64,QQ==", t0=0, t1=n)
+            response = req("look/said", dict(look=look, utter=str(n), stream=True, stream_seq=n,
+                            continues=root, so_far=n<3, final=n==3, audio=[clip]))
+            self.assertEqual(response["stt"], "native")
+            return look
+
+        first = window(1)
+        self.w.accept(req("next", wait=0, **self.w.options))
+        window(2, first)
+        last = window(3, first)
+        with patch.object(self.w, "lead_in", return_value=["sound"]) as lead:
+            result, attachments = self.w.call("follow", {})
+        self.assertEqual(lead.call_args.args[1]["audio"][0]["t1"], 3)
+        self.assertEqual(attachments[-1], "sound")
+        self.assertEqual((self.w.look,self.w.phrase,self.w.partial), (last,first,False))
+        self.assertNotIn("base64", json.dumps(result))
+        self.assertEqual(self.w.count, 1)
+        self.assertFalse(req("state")["queued"])
+
     def test_direct_ask_uses_sound_only_for_opted_in_listener(self):
         req = self.server()
         clip = dict(data="data:audio/webm;base64,QQ==", t0=-1, t1=0)

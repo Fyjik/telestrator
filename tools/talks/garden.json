@@ -1,0 +1,4 @@
+[
+  {"say":"Show me a wildflower in watercolor. I'm going to walk a little way and turn. Can you let a little butterfly come with me, while the flower stays where it is?", "when":"start+3","rate":135},
+  {"say":"Could you bring the flower back within reach? Keep the butterfly.", "when":"ink+13","cap":42}
+]

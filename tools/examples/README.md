@@ -10,6 +10,8 @@
 | “Paint me a meadow. Let my hand be the wind.” | Move a hand, then pause. Look between the layers of flowers and hills. |
 | “Show me the orbits. Can I move the planets?” | Lift and lower a hand. Try stopping partway round. |
 
+For a comparison, ask for the same pair in `watercolor` or `impressionist`. Turn and look at the curved wings edge-on. Ask for `pond` to place a flat painting of reflected light and lilies in the room. Each is a short scene command and all the parts are editable.
+
 The watcher can choose a different answer. To try a specific drawing, ask it to use the scene named `butterfly`, `conduct`, `violin` followed by `violin-play`, `meadow` or `orbit`. The music is a short score that follows your gestures. The orbital drawing is for exploring motion. You can ask for changes as you go.
 
 ## For the watcher

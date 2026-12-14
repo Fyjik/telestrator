@@ -1,0 +1,7 @@
+{
+  "style":"field", "hold":90,
+  "items":[
+    {"name":"butterfly","type":"model","at":"near","off":[0.074,0.096,-0.04],"follow":true,"small":true,"bob":0.009,"perch":true,"turn":[-16,-12,-24],"parts":[{"kind":"butterfly","size":0.096,"finish":"watercolor","flap":0.68}]},
+    {"name":"flower","type":"model","at":"near","off":[-0.102,-0.097,-0.106],"follow":false,"small":true,"grab":false,"grow":1.4,"t":0.15,"parts":[{"kind":"wildflower","size":0.26,"finish":"watercolor"}]}
+  ]
+}

@@ -57,7 +57,7 @@ function ok(label, condition, value) {
       ok('the new picture completed one request', last.final && last.continues===root.look, last.look);
     }
     const draw = d => ask('draw?look='+last.look, d);
-    await draw({scene:'butterfly',hold:25,more:true});
+    await draw({scene:whole?'watercolor':'butterfly',hold:25,more:true});
     const position = name => page.evaluate(n => {
       for (const g of T.S.groups) for (const b of g.items) if (b.name===n && !b.gone && !g.retired) {
         b.obj.updateWorldMatrix(true,true);
@@ -70,6 +70,19 @@ function ok(label, condition, value) {
     await wait(1800);
     const start = await position('flower');
     ok('both came in together', start && (await position('butterfly'))?.follow, start);
+    if (whole) {
+      const folded = await page.evaluate(()=>{
+        const depths=[];
+        for (const g of T.S.groups) for(const b of g.items) b.obj.traverse(o=>{
+          if (!(o.material?.uniforms?.bladeKind?.value>0)) return;
+          o.geometry.computeBoundingBox();
+          const box=o.geometry.boundingBox;
+          depths.push(box.max.z-box.min.z);
+        });
+        return depths.filter(d=>Number.isFinite(d)&&d>.001).length;
+      });
+      ok('the four wings, petals and leaves have real depth', folded>=15,folded);
+    }
     const move = async (steps, distance) => {
       for(let i=1;i<=steps;i++) {
         await page.evaluate(d => {XD.position.z-=d;},distance/steps);
