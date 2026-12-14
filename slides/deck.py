@@ -13,8 +13,6 @@ if __package__:
 else:
     import go
 
-MOST = 40
-
 
 def pages(feed):
     """Keep the last useful state of each board, including later visits.
@@ -52,11 +50,8 @@ def pages(feed):
             kept[id(board)] = (current, look, board, len(board))
         elif id(board) in kept and kind not in ('ask', 'erase'):
             kept[id(board)] = (current, look, board, len(board))
-    chosen = list(kept.values())
-    if len(chosen) > MOST:
-        chosen = [chosen[round(i * (len(chosen)-1)/(MOST-1))] for i in range(MOST)]
     return [{'number': n+1, 'events': ([look] if look else []) + board[:end]}
-            for n, look, board, end in chosen]
+            for n, look, board, end in kept.values()]
 
 
 def browser():
@@ -109,7 +104,7 @@ def render(feed, output, handler):
                             '--no-pdf-header-footer', '--virtual-time-budget=3000',
                             '--print-to-pdf=' + os.path.abspath(output),
                             'http://127.0.0.1:%d%s' % (srv.server_port, key)],
-                           timeout=45, check=True, capture_output=True, start_new_session=os.name != 'nt')
+                           timeout=45 + len(sheets), check=True, capture_output=True, start_new_session=os.name != 'nt')
             with open(output, 'rb') as pdf:
                 return pdf.read(5) == b'%PDF-'
         finally:

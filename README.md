@@ -76,7 +76,7 @@ To run it: `slides/start.sh`, open `http://127.0.0.1:8830` in Chrome, start the 
 
 ### Giving it your own material
 
-Put slides (PDF; PowerPoint or Keynote too if LibreOffice is installed, otherwise export to PDF), papers, pictures or short notes in `slides/refs/` before the talk, or while it runs. The board may show a page, lift one figure out of it, or redraw it in its own style, when the talk reaches it. The agent is told what each page says and whether it is mostly a picture, sees a contact sheet of every page, and can look at a page before using it. `SLIDES_REFS=refs/mytalk` keeps one talk's material in a folder of its own. Most talks come with nothing, and that is the usual case: the agent works from the words as they are said, what it knows, and real pictures it finds on Wikipedia and Wikimedia Commons.
+Put slides (PDF; PowerPoint or Keynote too if LibreOffice is installed, otherwise export to PDF), papers, pictures or short notes in `slides/refs/` before the talk, or while it runs. The board may show a page, lift one figure out of it, or redraw it in its own style, when the talk reaches it. Slides prepares the pages in the background and lets Tom know when they’re ready. Tom gets a preview of the first 32 pages, can look at any page and knows what each one says. `SLIDES_REFS=refs/mytalk` keeps one talk's material in a folder of its own. Most talks come with nothing, and that is the usual case: the agent works from the words as they are said, what it knows, and real pictures it finds on Wikipedia and Wikimedia Commons.
 
 The board hears a talk only as it is given. A transcript or captions of the talk left in the folder are not read (`.vtt`, `.srt`, timed word lists, files named as transcripts, and text files that are timestamped or longer than notes run).
 
@@ -108,7 +108,7 @@ One computer runs the server and the agent. Any number of screens can show the b
 
 **Audio** is on by default on the local presentation page in supported browsers. To keep only the transcript and board, open **Microphone** and turn **Save mic audio** off before starting, or use `?keep=0`. The audience window never records. Browser-only Sites and Artifacts use their own storage.
 
-**PDF** downloads the finished pages once Chrome or Edge has prepared them locally. The handout keeps up to 40 pages. Animation and temporary highlights are omitted. You can resume the complete board even when the PDF is unavailable. Set `SLIDES_DECK=0` to skip PDF creation.
+**PDF** downloads all finished pages in order once Chrome or Edge has prepared them locally. Later edits appear on the original page. Animation, empty boards and temporary highlights are omitted. You can resume the complete board even when the PDF is unavailable. Set `SLIDES_DECK=0` to skip PDF creation.
 
 **Ultra privacy mode** is off by default. Set it on the start screen or in **Sound & status** (`s`). The setting at **End** applies to the whole current take. On discards its local files, including any earlier recording from the same take. Off saves the whole talk, even if you tried the switch first. While presenting, Slides can use temporary files including audio. After a crash the next launch on the same port cleans up the interrupted private take. Earlier saved versions and your own reference files remain. This setting controls the local Slides archive. The speech and AI services still process the talk under their own terms. To start with this setting on, use `?private=1` or `python3 slides/go.py --private`.
 

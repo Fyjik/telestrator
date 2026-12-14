@@ -177,6 +177,48 @@ class Presenter(unittest.TestCase):
         self.wait("LIVE.L.sid")
         self.assertFalse(self.ev("notes.length || tracks.length || sent.length"))
 
+    def test_dropdown_below_trigger_in_landscape_and_arrow_navigation(self):
+        p = self.p
+        p.set_viewport_size({"width": 740, "height": 355})
+        p.locator("#way").press("Enter")
+        p.wait_for_timeout(220)
+        trigger, menu = [p.locator(s).bounding_box() for s in ("#way", "#ways")]
+        self.assertGreaterEqual(menu["y"], trigger["y"] + trigger["height"])
+        self.assertLessEqual(menu["y"] + menu["height"], 355)
+        p.keyboard.press("ArrowRight")
+        self.assertTrue(p.is_visible("#waysPage"))
+        p.keyboard.press("ArrowDown")
+        p.keyboard.press("End")
+        self.assertTrue(self.ev("document.activeElement === document.querySelector('#waysGrid').lastElementChild"))
+        p.keyboard.press("Escape")
+        self.wait("document.activeElement.id === 'way'")
+        self.assertFalse(self.ev("LIVE.L.started || tracks.length"))
+
+    def test_touch_hold_explains_without_toggling_and_tap_selects(self):
+        p = self.p
+        p.set_viewport_size({"width": 390, "height": 760})
+        client = p.context.new_cdp_session(p)
+        client.send("Emulation.setTouchEmulationEnabled", {"enabled": True})
+        def touch(selector, hold=False):
+            el = p.locator(selector)
+            el.scroll_into_view_if_needed()
+            bounds = el.bounding_box()
+            point = {k: bounds[k] + bounds[d] / 2 for k, d in (("x", "width"), ("y", "height"))}
+            client.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [point]})
+            if hold:
+                p.wait_for_selector("#helpBubble")
+            client.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+        touch("#priv", True)
+        self.assertTrue(p.is_visible("#helpBubble"))
+        self.assertEqual(p.get_attribute("#priv", "aria-pressed"), "false")
+        touch("#way")
+        p.wait_for_selector("#paper")
+        touch("#approach")
+        p.wait_for_selector("#waysPage")
+        touch("[data-way=notes]")
+        self.wait("LIVE.L.approach === 'notes'")
+        self.assertFalse(self.ev("LIVE.L.started || tracks.length"))
+
     def test_picker_fits_a_phone_even_when_storage_is_blocked(self):
         self.p.add_init_script("""Object.defineProperty(window, 'localStorage',
           {get(){throw Error("unavailable")}})""")

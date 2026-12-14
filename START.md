@@ -26,7 +26,9 @@ For a TV or projector, open Slides in desktop Chrome, click **Cast** and choose 
 
 For a call, click **Audience window** and share just **Telestrator — Audience** in Zoom or Meet. **Full screen** enlarges whichever window you’re using. Press **F** to switch back. Move your mouse or tap to bring the controls back.
 
-On the start screen, hover over a control for a hint. **Microphone** lets you test the input, skip the mic or turn off **Save mic audio**. The default saves your mic audio, transcript and drawings on this computer. **Ultra privacy mode** starts off. Leave it on at **End** to discard this talk. Switch it off before ending to keep the whole talk. Speech and AI services still process the talk.
+For a hint, hover over **Choose a style** or **Ultra privacy mode**, focus it with Tab, or press and hold on a touchscreen. The style picker opens below its button. Tap a sample or use the arrow keys and Enter. Esc closes it.
+
+**Microphone** lets you test the input, skip the mic or turn off **Save mic audio**. The default saves your mic audio, transcript and drawings on this computer. **Ultra privacy mode** starts off. Leave it on at **End** to discard this talk. Switch it off before ending to keep the whole talk. Speech and AI services still process the talk.
 
 **If it feels slow**, press **C** in the presenter window to see the words Tom hears. Say “Tom, draw a triangle.” If the words arrive late, press **S** to check the microphone and connection. If they arrive promptly but the drawing lags, ask your assistant to check Tom. To write instead, choose **Type** or press **T**. Try “Tom, draw a square.” Choose **Send** or press **Enter**. The **×** or **Esc** closes the line. Press **S** to compare the two times from recognized words to the next mark.
 

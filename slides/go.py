@@ -348,7 +348,7 @@ def stop(a):
         pass
     if WIN:  # taskkill has no graceful shutdown on which to finish the PDF
         try:
-            urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:%d/deck' % port, data=b'{}'), timeout=50).read()
+            urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:%d/deck' % port, data=b'{"leaving":true}'), timeout=600).read()
         except OSError:
             pass
     time.sleep(1)

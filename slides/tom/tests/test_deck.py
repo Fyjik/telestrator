@@ -1,4 +1,5 @@
-"""End-of-talk handouts. No browser or screenshot service needed for these tests."""
+"""End-of-talk handouts and source decks. No external applications required."""
+import json
 import os
 from pathlib import Path
 import sys
@@ -35,10 +36,31 @@ class PageSelection(unittest.TestCase):
         self.assertEqual([p['events'][-1]['op']['id'] for p in pages], ['a', 'b'])
         self.assertFalse(deck.pages(feed(dict(op='look'), dict(op='ask'), dict(op='mark'))))
 
-    def test_long_talk_keeps_beginning_and_end(self):
-        pages = deck.pages(feed(*(dict(op='slide', title=str(i)) for i in range(80))))
-        self.assertEqual(len(pages), deck.MOST)
-        self.assertEqual([pages[i]['events'][0]['op']['title'] for i in (0, -1)], ['0', '79'])
+    def test_long_talk_keeps_every_finished_page_in_order(self):
+        titles = [str(i) for i in range(120)]
+        pages = deck.pages(feed(*(dict(op='slide', title=t) for t in titles)))
+        self.assertEqual([page['events'][0]['op']['title'] for page in pages], titles)
+
+    def test_long_reference_rebuilds_an_old_truncated_cache_once(self):
+        def convert(args, **kwargs):
+            self.assertNotIn('-l', args)
+            if args[0] == 'pdftoppm':
+                for n in range(1, 126):
+                    Path('%s-%03d.png' % (args[-1], n)).touch()
+            return stage.subprocess.CompletedProcess(args, 0, stdout='\f'.join(map(str, range(1, 126))))
+
+        with tempfile.TemporaryDirectory() as cache:
+            original = Path(cache, 'Notes.pdf')
+            original.touch()
+            old = Path(cache, 'Notes@%d' % stage.REF_DPI)
+            old.mkdir()
+            (old / 'meta.json').write_text(json.dumps({'pages': [{}] * 120}))
+            with patch.object(stage.subprocess, 'run', side_effect=convert) as run, \
+                    patch.object(stage, 'page_looks', return_value=['words'] * 125):
+                first = stage.read_pdf(str(original), 'Notes', cache)
+                self.assertEqual(first['pages'][-1]['says'], '125')
+                self.assertEqual(first, stage.read_pdf(str(original), 'Notes', cache))
+                self.assertEqual(run.call_count, 2)
 
 
 class Saving(unittest.TestCase):

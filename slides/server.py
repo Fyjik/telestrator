@@ -1653,16 +1653,22 @@ def read_pdf(p, stem, cache):
     out = os.path.join(cache, '%s@%d' % (stem, REF_DPI))
     meta = os.path.join(out, 'meta.json')
     if os.path.exists(meta) and os.path.getmtime(meta) >= os.path.getmtime(p):
-        return json.load(open(meta))
+        with open(meta) as f:
+            cached = json.load(f)
+        # Older releases stopped at 120. Recheck just those ambiguous caches.
+        if cached.get('complete') or len(cached['pages']) != 120:
+            return cached
     import shutil
     shutil.rmtree(out, ignore_errors=True)
     os.makedirs(out, exist_ok=True)
-    subprocess.run(['pdftoppm', '-png', '-r', str(REF_DPI), '-l', '120', p, os.path.join(out, 'p')], timeout=600, check=True, capture_output=True)
+    subprocess.run(['pdftoppm', '-png', '-r', str(REF_DPI), p, os.path.join(out, 'p')], timeout=600, check=True, capture_output=True)
     imgs = sorted(x for x in os.listdir(out) if x.startswith('p-') and x.endswith('.png'))
-    txt = subprocess.run(['pdftotext', '-l', '120', p, '-'], capture_output=True, text=True, timeout=60).stdout.split('\f')
+    txt = subprocess.run(['pdftotext', p, '-'], capture_output=True, text=True, timeout=60).stdout.split('\f')
     looks = page_looks(p, out, len(imgs))
     d = {'deck': stem, 'folder': out, 'pages': [{'page': i + 1, 'says': clip(txt[i] if i < len(txt) else '', 400), 'looks': looks[i], 'img': pg} for i, pg in enumerate(imgs)]}
-    json.dump(d, open(meta, 'w'))
+    d['complete'] = True
+    with open(meta, 'w') as f:
+        json.dump(d, f)
     return d
 
 
@@ -1736,7 +1742,7 @@ def refs_sheet(decks, sig):
         rows = (len(pages) + 3) // 4
         subprocess.run([FFMPEG, '-v', 'error', '-y', '-framerate', '1', '-i', os.path.join(tmp, '%03d.jpg'), '-vf', 'tile=4x%d:padding=6:color=gray' % rows, '-frames:v', '1', out], timeout=60, capture_output=True)
         if os.path.exists(out):
-            REF['sheet'] = {'path': out, 'how': 'every page on one picture, four across in this order, left to right then down: Read it once to see what the material holds',
+            REF['sheet'] = {'path': out, 'how': 'Opening pages, four across in reading order. The deck listing includes the remaining pages.',
                             'order': ['%s p%d' % (dk, n) for dk, n, _ in pages]}
     except Exception as e:
         log('ref-sheet-failed', why=str(e)[:160])
@@ -1831,12 +1837,12 @@ def see_now(name=None):
 
 def watch_refs():
     while True:
-        time.sleep(3)
         try:
             if refs_sig() != REF['sig']:
                 scan_refs(announce=True)
         except Exception as e:
             log('ref-watch-failed', why=str(e)[:160])
+        time.sleep(3)
 
 
 def ref_page(deck, page, crop=None):
@@ -3627,9 +3633,8 @@ class H(BaseHTTPRequestHandler):
                     return self.send(403, {'error': 'only on the presenting computer'})
                 with lock:
                     items = recent_talks(q.get('older') == ['1'])
-                    older = not PRIVATE['on'] and not items and any(
-                        p.stem != S['sid'] and library.valid(p.stem, PORT) and p.stat().st_size > 250
-                        for p in Path(SESS).glob('*.jsonl'))
+                    older = not PRIVATE['on'] and not items and next(
+                        library.earlier(SESS, PORT, {S['sid']}), None) is not None
                     return self.send(200, {'talk': S['sid'], 'items': items, 'older': older})
             if p == '/deck.pdf':
                 if not self.local():
@@ -3873,7 +3878,16 @@ class H(BaseHTTPRequestHandler):
                     sid = S['sid']
                     if b.get('talk') and b['talk'] != sid:
                         return self.send(409, {'error': 'The talk changed.'})
+                    if b.get('leaving'):
+                        # Windows stops the process without running finally. Finish
+                        # the archive and wait for earlier queued handouts too.
+                        finish_record()
+                        pending = list(PRINTING.values())
+                    else:
+                        pending = []
                     task = save_deck()
+                for job in pending:
+                    job.result()
                 return self.send(200, {'saved': sid if task and task.result() else None})
             if p == '/new':
                 with lock:
@@ -3949,7 +3963,8 @@ def stay_awake():
 if __name__ == '__main__':
     private_leftovers()
     fresh()
-    scan_refs()
+    # A large PDF can take longer to convert than the launcher's startup
+    # timeout. The watcher announces the deck as soon as it is ready.
     threading.Thread(target=watch_refs, daemon=True).start()
     threading.Thread(target=shoot_board, daemon=True).start()
     threading.Thread(target=bundled_warm, daemon=True).start()

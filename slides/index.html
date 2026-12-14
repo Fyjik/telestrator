@@ -482,7 +482,6 @@ figcaption { color: var(--soft); font-size: .7em; text-align: center; margin-top
 body.demo #cap { font-size: .6em; }
 body.hello #cap { font-size: .8em; }
 #ways { color: var(--ink); font: clamp(15px, 1.45vw, 21px)/1.4 var(--hand); border: 0; padding: 0; max-width: 100vw; max-height: 100dvh; background: none; overflow: visible; }
-#ways::backdrop { background: color-mix(in srgb, var(--bg) 96%, transparent); backdrop-filter: blur(9px); }
 .picker { text-align: center; overflow: auto; max-height: 96dvh; width: min(94vw, 58em); padding: 1em; box-sizing: border-box; }
 .picker h2 { font: 1.35em/1.25 var(--hand); margin: 0 0 .4em; }
 .picker .close { background: none; color: var(--soft); border: 0; padding: .35em 1em; cursor: pointer; font: inherit; text-decoration: underline; text-underline-offset: .26em; }
@@ -561,7 +560,7 @@ body { --go: #ffd98a; }
 body:is(.paper,.whiteboard,.lecture,.storybook) { --go: #754504; }
 body.kraft { --go: #fff5c8; }
 /* A chosen slide theme never changes the controls or the welcome lettering. */
-#start, #ways, #bar, #connect, #writeLine, #note, #panel {
+#start, #ways, #bar, #connect, #writeLine, #note, #panel, #helpBubble, #micCheck, #castHelp {
   --hand:'Coming Soon', 'Architects Daughter', system-ui, sans-serif;
   --loud:'Gaegu', 'Coming Soon', system-ui, sans-serif;
 }
@@ -637,19 +636,16 @@ body.started:not(.clean) #writeLine:has(#type:not([hidden])) { display:flex; }
 .cast[aria-pressed=true], #bar [data-a=words][aria-pressed=true] { color:var(--go) !important; }
 .cast[aria-disabled=true] { opacity:.7; cursor:wait; }
 #castHelp {
-  box-sizing:border-box; width:min(26rem,92vw); padding:1.45rem; border:0; border-radius:1rem;
-  color:#f7f8fc; background:#191d26; box-shadow:0 8px 45px #090b1254;
-  font:1rem/1.5 system-ui,sans-serif;
+  box-sizing:border-box; width:min(26rem,92vw); padding:0;
 }
-#castHelp::backdrop { background:#080a11a6; backdrop-filter:blur(5px); }
-#castHelp h2 { margin:0; font-size:1.25rem; }
-#castHelp p { margin:.8em 0; color:#d9deea; }
+#castHelp::backdrop, #micCheck::backdrop { background:#080a1155; backdrop-filter:blur(5px); }
+#castHelp p { margin:.8em 0; color:var(--soft); }
 #castHelp footer { display:flex; flex-wrap:wrap; gap:.55em; margin-top:1.25em; }
-#castHelp :is(button,a) {
-  padding:.65em .9em; border:0; border-radius:.65em; background:#ffdc91; cursor:pointer;
-  font:inherit; font-weight:550; color:#181c23; text-decoration:none;
+#castHelp :is(button,a), #micCheck #checkDone {
+  padding:.65em 1em; min-height:44px; border:1.5px solid; border-radius:48% 52% 46% 54% / 52% 47% 53% 48%;
+  font:inherit; color:var(--go); cursor:pointer; text-decoration:none; background:none; box-sizing:border-box;
 }
-#castHelp #castDone { color:inherit; background:#303644; }
+#castHelp #castDone { color:var(--ink); border:0; }
 body.started.mirroring :is(#hud,#controls,#panel,#note,#cap) { display:none !important; }
 body.started.mirroring #stage { height:100dvh; }
 #start #spokenTip {
@@ -668,10 +664,14 @@ body.started.mirroring #stage { height:100dvh; }
 #more, #extras { font:400 clamp(1rem,1.25vw,1.125rem)/1.4 var(--hand); }
 #more { color:var(--soft); margin-top:-.4em; }
 #more:not(:has(button:not([hidden]))) { display:none; }
-#extras { max-width:94vw; border-top:1px solid var(--faint); margin-top:-1em; padding-top:.55em; }
-#switchStyle { display:flex; gap:1.45em; justify-content:center; align-items:stretch; margin-bottom:1em; }
-#switchStyle button { cursor:pointer; border:0; border-bottom:2px solid transparent; padding:.35em .15em; min-height:44px; font:1.08em var(--hand); background:none; color:var(--soft); }
-#switchStyle button[aria-pressed=true] { color:var(--ink); border-color:var(--go); }
+#extras { max-width:94vw; box-sizing:border-box; position:relative; margin-top:-.65em; padding:.6rem 1.65rem; }
+#switchStyle { display:flex; gap:clamp(.45rem,3vw,1.65rem); justify-content:center; align-items:stretch; margin-bottom:.5rem; }
+#switchStyle button { position:relative; cursor:pointer; border:0; padding:.3em .15em; min-height:44px; font:1.08em var(--hand); background:none; color:var(--soft); }
+#switchStyle button[aria-pressed=true] { color:var(--ink); }
+#switchStyle button[aria-pressed=true]::after {
+  content:''; position:absolute; inset:auto 0 .1em; height:.28em;
+  border-top:2px solid var(--go); border-radius:50%; transform:rotate(-1.4deg);
+}
 @media (max-width:595px) {
   #start { gap:.7em; }
   #start #line { max-width:19em; }
@@ -693,11 +693,9 @@ body.started #note:not(:empty) {
 #checkMic { font: inherit; background: none; border: 0; padding: 0; cursor: pointer; color: inherit; }
 
 
-#panel, #micCheck { font: 14px/1.45 -apple-system, BlinkMacSystemFont, sans-serif; color: #e9ebf0; background: #191d26; border: 1px solid #ffffff20; border-radius: 15px; box-shadow: 0 8px 45px #090b1254; }
 #micCheck { width: min(420px, 94vw); padding: 0; }
-#micCheck::backdrop { background: #080a11b8; backdrop-filter: blur(6px); }
-#micCheck > div { padding: 24px; }
-#micCheck h2, #panelHeading { font: 600 18px/1.2 -apple-system, BlinkMacSystemFont, sans-serif; margin: 0; letter-spacing: -.35px; }
+#micCheck > div, #castHelp > div { padding:1.55rem; max-height:85dvh; overflow:auto; box-sizing:border-box; }
+#micCheck h2, #castHelp h2 { font:600 1.33rem/1.25 var(--hand); margin:0; }
 #panelHeading { display: flex; justify-content: space-between; align-items: center; }
 #panel { padding: 18px 20px; overflow: auto; z-index: 10; }
 @media (orientation: portrait) and (max-width: 800px) {
@@ -709,15 +707,15 @@ body.started #note:not(:empty) {
 #panel .k { color: #a0a8b9; }
 #panel .v { color: #f3f4f9; overflow-wrap: anywhere; }
 #panel #ptr { color: #ffd28e; margin-top: .55em; }
-#phelp, #checkPrivacy { color: #b7becc; border-top: 1px solid #ffffff1c; padding-top: 12px; margin-top: 14px; font-size: 13px; }
+#phelp, #checkPrivacy { color:var(--soft); border-top:1px solid color-mix(in srgb,var(--ink) 20%,transparent); padding-top:12px; margin-top:14px; font-size:.92rem; }
 #checkHint { margin: 14px 0 0; }
 #checkPrivacy { margin-bottom: 0; }
 #micTools { margin: 15px 0; }
 #inputRow { display: flex; align-items: center; gap: 8px; }
 #micTools select, #micTools button, #checkDone, #liveLook, #privBtn, #panelClose { min-width: 0; padding: 8px 10px; border: 1px solid #ffffff30; font: inherit; color: inherit; cursor: pointer; border-radius: 8px; background: #282d38; }
-#micTools select { flex: 1; text-overflow: ellipsis; color-scheme: dark; }
-#micTools button, #checkDone { background: #ffdc91; color: #181c23; font-weight: 550; white-space: nowrap; }
-#checkDone { width: 100%; margin-top: 18px; }
+#micTools select { flex: 1; text-overflow: ellipsis; }
+#micTools button { white-space: nowrap; }
+#checkDone { margin-top: 18px; }
 #panelClose { background: none; border: none; padding: 0 5px; color: #bbc2cf; font-size: 20px; }
 #levelBar { margin: 12px 0 16px; background: #363e4b; height: 6px; border-radius: 6px; overflow: hidden; }
 #inputLevel { height: 100%; background: #8be8b0; transform: scaleX(0); transform-origin: left; transition: transform 90ms linear; }
@@ -902,37 +900,49 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
 .privateSwitch[aria-pressed=true] i::before { transform:translateX(.98rem); }
 .privateSwitch b { color:var(--ink); min-width:1.7em; text-align:left; }
 .privateSwitch[aria-pressed=true] b { color:var(--go); }
-/* A small margin note, shared by the opening page and the live controls. */
-#helpBubble, #controls #panel, #ways {
-  border:1px solid color-mix(in srgb,var(--ink) 19%,transparent);
-  background:var(--bg2); color:var(--ink);
-  border-radius:1.2rem 1.45rem 1.25rem 1.6rem / 1.5rem 1.2rem 1.55rem 1.25rem;
-  box-shadow:0 .45rem 2rem #0002, 0 .12rem .35rem #0001;
+/* One continuous pen line around each note, outside the scrolling content. */
+#helpBubble, #controls #panel, #ways, #start #extras, #micCheck, #castHelp {
+  border:0; background:none; color:var(--ink); isolation:isolate;
+  overflow:visible; box-shadow:none;
   font:400 1rem/1.45 var(--hand);
 }
+.paperEdge {
+  position:absolute; left:0; top:0; width:100%; height:100%; z-index:-1; pointer-events:none;
+  overflow:visible; fill:var(--bg2); stroke:color-mix(in srgb,var(--ink) 48%,var(--bg2));
+  stroke-width:1.3px; stroke-linecap:round; filter:drop-shadow(0 .32rem .55rem #0002);
+}
+.paperEdge path { vector-effect:non-scaling-stroke; }
+[data-help] { -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
 #helpBubble {
   position:fixed; z-index:105; box-sizing:border-box; pointer-events:none;
-  padding:.85rem 1.15rem; width:max-content; max-width:min(22rem,94vw);
+  padding:1rem 1.35rem; width:max-content; max-width:min(22rem,94vw);
   text-wrap:pretty; text-align:left;
 }
-#helpBubble::after {
-  content:''; width:.72rem; height:.72rem; position:absolute; left:var(--tail);
-  bottom:-.4rem; transform:rotate(45deg); border:inherit; border-width:0 1px 1px 0; background:inherit;
-}
-#helpBubble.below::after { top:-.4rem; transform:rotate(225deg); }
 @media (prefers-reduced-motion:no-preference) {
   #helpBubble:not([hidden]), #ways[open], #panel.open { animation:unfold .16s ease-out; }
   @keyframes unfold { from { opacity:0; transform:translateY(3px) scale(.99); } }
 }
-#ways { z-index:100; position:fixed; margin:0 auto; inset:auto 0; overflow:hidden; }
-#ways #looksIn { width:min(95vw,49rem); max-height:var(--room,65dvh); padding:0 1.15rem .9rem; overscroll-behavior:contain; }
-#switchStyle { background:var(--bg2); position:sticky; top:0; z-index:1; padding:.6rem 0; }
+#ways { z-index:100; position:fixed; margin:0 auto; inset:auto 0; padding:.6rem .7rem; }
+#ways #looksIn {
+  width:min(calc(96vw - 1.4rem), 47rem); max-height:calc(var(--room,65dvh) - 1.2rem);
+  padding:0 1rem 1rem; overscroll-behavior:contain; scrollbar-width:thin; scroll-padding-top:5rem;
+}
+#switchStyle { background:var(--bg2); position:sticky; top:0; z-index:1; padding:.1rem 0 .45rem; }
+#switchStyle #closeStyle { position:absolute; right:0; font-size:1.5rem; min-width:44px; padding:0; }
+#switchStyle #closeStyle:hover { color:var(--go); }
+#ways .lk { min-width:0; min-height:44px; border-radius:.7rem; touch-action:manipulation; }
+#ways .lk :is(img,i) { border-radius:8% 5% 9% 5% / 10% 14% 9% 12%; }
+#ways .lk.on :is(img,i) { outline:2px solid var(--go); outline-offset:2px; }
+#ways .lk.on :is(span,b) { color:var(--go); font-weight:bold; }
+#ways[open] ~ #start #choices { position:relative; }
+#ways[open] ~ #start #choices::after { content:''; position:absolute; top:100%; height:min(24rem,85dvh); width:1px; pointer-events:none; }
 #way[aria-expanded=true]::after { transform:rotate(225deg); vertical-align:0; }
 #waysGrid, #looksGrid { gap:.7rem 1rem; }
 #ways #looksFoot, #ways #looksSay { font-size:.95rem; }
 #start #nextTip { min-height:3em; }
 #start #nextTip q { max-width:29em; }
-#controls #panel { padding:1rem 1.3rem 1.15rem; }
+#controls #panel { padding:0; }
+#panelBody { box-sizing:border-box; max-height:inherit; overflow:auto; overscroll-behavior:contain; padding:1.15rem 1.6rem 1.35rem; scrollbar-width:thin; }
 #panel #panelHeading { font:600 1.33rem/1.25 var(--hand); letter-spacing:0; }
 #controls #panel :is(select,button,summary,.r,#phelp) { font:inherit; }
 #panel #panelClose { font-size:1.45rem !important; }
@@ -941,8 +951,15 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
   border:0; border-radius:0; text-align:left;
 }
 #panel #privBtn i { margin-left:auto; }
-#panel #liveLook:not([hidden]) { width:100%; color:var(--go); border-radius:1rem; }
-#panel #micAction, #panel #inputSource { border-radius:.85rem; }
+#panel #liveLook:not([hidden]) { width:100%; color:var(--go); }
+#panel #liveLook:not([hidden]), #micTools #micAction:not([hidden]), #micTools #inputSource:not([hidden]) {
+  border-radius:1.4rem 1rem 1.28rem 1.15rem / .8rem 1.1rem .95rem 1.25rem;
+  min-height:44px; background:transparent; border-color:color-mix(in srgb,var(--ink) 33%,transparent);
+}
+#micTools #inputSource option { color:CanvasText; background:Canvas; }
+#panel #liveLook:hover, #micTools #micAction:hover { background:color-mix(in srgb,var(--ink) 6%,transparent); }
+#panel #panelClose, #panel summary { min-height:44px; }
+#panel summary { line-height:44px; margin:0; }
 #panel #phelp, #livePrivacyHint { display:block; font-size:.93em; color:var(--soft); }
 #panel #ptr:empty, #livePrivacyHint:empty { display:none; }
 #panel #micTools:not([hidden]) { margin-top:.8rem; }
@@ -963,9 +980,16 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
 @media(max-width:595px) {
   #start #nextTip { min-height:4.5em; }
   #recentList > div { gap:.45rem; }
-  #ways #looksIn { padding-inline:.75rem; }
+  #ways #looksIn { padding-inline:.55rem; }
+  #switchStyle { padding-right:2.7rem; font-size:.91rem; }
+  #switchStyle #closeStyle { right:-.4rem; }
+  #looksGrid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  #looksGrid, #waysGrid { gap:.85rem .65rem; }
+  #looksGrid .lk { font-size:.91rem; overflow-wrap:anywhere; }
+  #looksGrid .lk i { font-size:.75rem; }
   #panel #rows .r { grid-template-columns:6.4em 1fr; }
 }
+@media(max-width:380px) { #looksGrid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media print {
   body.clean:is(.paper,.chalk,.kraft,.storybook,.lecture) #stage::after { display:none }
   body.clean #stage .txt, body.clean #stage .txt * { -webkit-text-stroke:0 !important; text-shadow:none }
@@ -1226,6 +1250,7 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
   <div id="cap"><span></span></div>
   <div id="controls">
   <div id="panel" aria-label="Presenter status">
+    <div id="panelBody">
     <div id="panelHeading">Sound &amp; status<button id="panelClose" aria-label="Close status">×</button></div>
     <div id="ptr" role="status"></div>
     <div id="micSlot"><div id="micTools" hidden>
@@ -1233,9 +1258,10 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
       <div id="levelBar" aria-label="Input level"><div id="inputLevel"></div></div>
     </div></div>
     <details><summary>Connection details</summary><div id="rows"></div><div id="phelp"></div></details>
-    <button id="liveLook" aria-haspopup="dialog">Colors &amp; fonts</button>
+    <button id="liveLook" aria-haspopup="dialog" aria-expanded="false" aria-controls="ways">Colors &amp; fonts</button>
     <button id="privBtn" class="privateSwitch" aria-pressed="false" aria-describedby="livePrivacyHint" hidden>Ultra privacy mode <i aria-hidden="true"></i><b>Off</b></button>
     <small id="livePrivacyHint"></small>
+    </div>
   </div>
   <div id="bar" role="group" aria-label="Presentation controls">
     <div id="hud" role="button" tabindex="0" aria-label="Sound and status" title="Microphone and status · S" aria-controls="panel" aria-expanded="false"><span id="who"></span><span id="mic"></span></div>
@@ -1266,6 +1292,7 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
   </div>
 </div>
 <dialog id="castHelp" aria-labelledby="castTitle" aria-describedby="castSteps castTip">
+  <div>
   <h2 id="castTitle"></h2>
   <p id="castSteps"></p>
   <p id="castTip"></p>
@@ -1274,13 +1301,14 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     <button id="castHide">Hide controls</button>
     <button id="castDone">Close</button>
   </footer>
+  </div>
 </dialog>
 <dialog id="micCheck" aria-labelledby="checkTitle">
   <div>
     <h2 id="checkTitle">Check your microphone</h2>
     <p id="checkHint" role="status"></p>
     <div id="checkSlot"></div>
-    <p id="checkPrivacy">15 seconds on this device. No audio is saved or sent. Meeting mute and board mute work separately.</p>
+    <p id="checkPrivacy">This 15-second test stays on this device and isn’t saved. Pausing Slides and muting a call are separate controls.</p>
     <button id="checkDone">Done</button>
   </div>
 </dialog>
@@ -1289,6 +1317,7 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
   <div id="switchStyle">
     <button id="paper" aria-controls="looks">Colors &amp; fonts</button>
     <button id="approach" aria-controls="waysPage">Presentation style</button>
+    <button id="closeStyle" aria-label="Close style picker">×</button>
   </div>
   <section id="looks" hidden><div id="looksGrid"></div>
   <p id="looksSay"></p><p id="looksFoot">These are starting choices. You can ask Tom to change them anytime.</p>
@@ -1306,13 +1335,13 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
   </section>
   <button class="close">done</button>
 </div></dialog>
-<div id="helpBubble" role="tooltip" hidden></div>
+<div id="helpBubble" role="tooltip" hidden><span></span></div>
 <div id="start">
   <svg id="name" role="img" aria-label="Telestrator Slides"></svg>
   <p id="line" role="status">Tom draws as you talk.</p>
   <button id="go">start<svg id="ring" aria-hidden="true"></svg></button>
   <div id="choices">
-    <button id="way" aria-haspopup="dialog" aria-controls="ways">choose a style</button>
+    <button id="way" aria-haspopup="dialog" aria-expanded="false" aria-controls="ways">choose a style</button>
     <button id="demo" hidden>watch an example</button>
     <button class="cast" id="cast" title="Show the board on a TV or projector"><svg viewBox="0 0 24 24" aria-hidden="true"><g id="castIcon" stroke="currentColor" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8V5q0-1 1-1h18q1 0 1 1v14q0 1-1 1h-7M2 12a8 8 0 0 1 8 8M2 16a4 4 0 0 1 4 4"/><circle cx="2.4" cy="19.7" r=".5"/></g></svg><span>cast</span></button>
     <a id="projector" href="?go=1&amp;clean=1&amp;mic=0" target="_blank" rel="noopener" title="A second window with only the drawings, for Zoom or a projector" aria-describedby="audienceHint">open audience window<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h5v6m0-6L9.5 14.5M10 5.5l-6 .2-.2 14.5 14.6-.3.2-6"/></svg></a>
@@ -1445,6 +1474,8 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
       document.querySelector('.slide.cur')?.classList.remove('in');
       const head = document.querySelector('.slide.cur header');
       if (head) head.dataset.n = sheet.number;
+      const number = document.querySelector('.slide.cur .pageno');
+      if (number) number.textContent = sheet.number;
       BOARD.fit();
     }
     window.addEventListener('beforeprint', drawSheet, {once:true});
@@ -1531,6 +1562,35 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     arcade: 'pixel sprites and squared lettering on midnight violet, a world built from cells',
   };
   const HOMELOOK = BOARD.look();
+  // Draw the edge at the actual size of the note. The little point follows
+  // the control even when the choices wrap or the screen turns sideways.
+  function paperEdge(note, tip, below = true) {
+    const w = note.offsetWidth, h = note.offsetHeight;
+    if (!w || !h) return;
+    let svg = note.querySelector('.paperEdge');
+    if (!svg) {
+      note.insertAdjacentHTML('beforeend', '<svg aria-hidden="true" class="paperEdge"><path/><path fill="none" opacity=".55"/></svg>');
+      svg = note.lastElementChild;
+    }
+    const x = Math.min(w-39, Math.max(39,tip ?? w*.36));
+    const point = tip == null ? '' : `q6 -6 9 -15 q6 12 15 15`;
+    svg.style.transform = below ? '' : 'scaleY(-1)';
+    svg.children[0].setAttribute('d', `M31 4 Q${x*.62} 0 ${x-11} 4 ${point}
+      C${x+(w-x)*.28} 0 ${w*.86} 7 ${w-35} 4 Q${w+2} 2 ${w-4} 29
+      C${w} ${h*.34} ${w-7} ${h*.61} ${w-3} ${h-29} Q${w} ${h-2} ${w-33} ${h-5}
+      C${w*.76} ${h+1} ${w*.7} ${h-9} ${w*.49} ${h-4} Q${w*.25} ${h-1} 37 ${h-5}
+      Q1 ${h-1} 5 ${h-27} C0 ${h*.69} 8 ${h*.43} 4 31 Q1 5 31 4Z`);
+    svg.children[1].setAttribute('d', `M6 22Q9 2 41 7 M${w-58} ${h-3}q47 5 53 -16`);
+  }
+  if (!L.clean) {
+    const edges = new ResizeObserver(entries => {
+      for (const {target} of entries) paperEdge(target);
+    });
+    edges.observe($('panel'));
+    edges.observe($('extras'));
+    edges.observe($('micCheck'));
+    edges.observe($('castHelp'));
+  }
   const looksShut = () => $('ways').close();
   const lookChoose = (name, quiet) => {
     if (L.started && !quiet) {
@@ -1545,7 +1605,7 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
   const looksOpen = () => { const g = $('looksGrid'); if (!g.childElementCount) for (const n of ['', ...BOARD.LOOKS]) { const b = document.createElement('button'); b.className = 'lk'; b.dataset.look = n; b.innerHTML = n ? '<img alt="" src="looks/' + n + '.jpg"><span>' + n + '</span>' : '<i>Tom picks one<br>to suit the talk</i><span>Tom’s choice</span>'; b.onclick = () => lookChoose(n); b.onmouseenter = b.onfocus = () => { $('looksSay').textContent = n ? n + ': ' + LOOKSAY[n] : 'Tom begins on a quiet neutral board and picks a look once he hears what kind of talk this is'; }; g.appendChild(b); }
     $('looksSay').textContent = '';
     $('looksFoot').textContent = L.started ? 'Choose a look to keep, or let Tom choose again.' : 'These are starting choices. You can ask Tom to change them anytime.';
-    openPicker('looks', g, 'look', L.started ? (L.pinned ? BOARD.look() : '') : (L.chose || ''));
+    openPicker('looks', g, 'look', L.pinned ? BOARD.look() : (L.started ? '' : L.chose || ''));
   };
   function openPicker(id, grid, key, value) {
     for (const b of grid.children) {
@@ -1562,39 +1622,80 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     hideHelp();
     if (!$('ways').open) {
       $('ways').show();
-      $('way').setAttribute('aria-expanded','true');
+      $(L.started ? 'liveLook' : 'way').setAttribute('aria-expanded','true');
+      homeScroll = $('start').scrollTop;
     }
-    placePicker();
+    placePicker(true);
     // Reopening the chooser should always show both choices at the top.
     $('looksIn').scrollTop = 0;
     $(colors ? 'paper' : 'approach').focus({preventScroll:true});
   }
-  function placePicker() {
+  let homeScroll = 0;
+  function placePicker(makeRoom = false) {
     const menu = $('ways');
     if (!menu.open) return;
-    const r = $(L.started ? 'liveLook' : 'way').getBoundingClientRect();
-    const up = r.top > innerHeight-r.bottom && (L.started || r.bottom > innerHeight-330);
-    const room = Math.min(innerHeight-20, Math.max(205, (up ? r.top : innerHeight-r.bottom) - 22));
-    menu.style.setProperty('--room', Math.min(room, innerHeight-24) + 'px');
-    menu.style.top = up ? 'auto' : Math.min(r.bottom+8, innerHeight-room-10) + 'px';
-    menu.style.bottom = up ? Math.max(10,Math.min(innerHeight-r.top+8,innerHeight-room-10))+'px' : 'auto';
+    const trigger = $(L.started ? 'liveLook' : 'way');
+    let r = trigger.getBoundingClientRect();
+    if (makeRoom && !L.started) {
+      // On short displays scroll the home page just enough to fit the picker below.
+      const shift = Math.min(r.top-6, 335-(innerHeight-r.bottom));
+      if (shift > 0) $('start').scrollTop += shift;
+      r = trigger.getBoundingClientRect();
+    }
+    const up = L.started && r.top > innerHeight-r.bottom;
+    const edge = up ? innerHeight-r.top : r.bottom;
+    const gap = Math.max(12, Math.min(edge+10, innerHeight-180));
+    menu.style.setProperty('--room', innerHeight-gap-10 + 'px');
+    menu.style.top = up ? 'auto' : gap+'px';
+    menu.style.bottom = up ? gap+'px' : 'auto';
+    paperEdge(menu, r.left+r.width/2-menu.offsetLeft, !up);
   }
   {
     const dialog = $('ways');
-    dialog.querySelector('.close').onclick = looksShut;
+    dialog.querySelector('.close').onclick = $('closeStyle').onclick = looksShut;
     dialog.onclose = () => {
-      $('way').setAttribute('aria-expanded','false');
+      if (dialog.open) return;
+      $(L.started ? 'liveLook' : 'way').setAttribute('aria-expanded','false');
+      if (!L.started) $('start').scrollTop = homeScroll;
       if (document.activeElement === document.body || dialog.contains(document.activeElement))
         $(L.started ? 'liveLook' : 'way').focus({preventScroll:true});
     };
-    addEventListener('keydown', e => {
-      if (dialog.open && e.key === 'Escape') { e.preventDefault(); looksShut(); }
+    dialog.addEventListener('keydown', e => {
+      if (e.altKey || e.metaKey || e.ctrlKey) return;
+      const key = e.key;
+      if (key === 'Escape') {
+        e.preventDefault(); e.stopPropagation(); looksShut(); return;
+      }
+      const grid = $('looks').hidden ? $('waysGrid') : $('looksGrid');
+      const tab = $('looks').hidden ? $('approach') : $('paper');
+      if (key === 'Tab') {
+        if ((e.shiftKey && e.target === $('paper')) || (!e.shiftKey && e.target.matches('.close'))) {
+          e.preventDefault(); looksShut();
+        }
+        return;
+      }
+      if (e.target.closest('#switchStyle') && key.startsWith('Arrow')) {
+        e.preventDefault();
+        if (key === 'ArrowDown') (grid.querySelector('.on') || grid.firstElementChild).focus();
+        else if (key !== 'ArrowUp' && !L.started) (tab === $('paper') ? $('approach') : $('paper')).click();
+        return;
+      }
+      if (!e.target.matches('.lk')) return;
+      const i = [...grid.children].indexOf(e.target);
+      const cols = getComputedStyle(grid).gridTemplateColumns.split(' ').length;
+      const next = {ArrowLeft:i-1, ArrowRight:i+1, ArrowUp:i-cols, ArrowDown:i+cols,
+                    Home:0, End:grid.childElementCount-1}[key];
+      if (next == null) return;
+      e.preventDefault();
+      if (next < 0) tab.focus();
+      else grid.children[Math.min(next, grid.childElementCount-1)].focus();
     });
     addEventListener('pointerdown', e => {
       if (dialog.open && !e.target.closest('#ways,#way,#liveLook')) looksShut();
     });
-    addEventListener('resize', placePicker);
-    $('start').addEventListener('scroll', placePicker);
+    addEventListener('resize', () => placePicker(true));
+    $('start').addEventListener('scroll', () => placePicker());
+    $('panelBody').addEventListener('scroll', () => placePicker());
   }
   $('paper').onclick = looksOpen;
   $('liveLook').onclick = looksOpen;
@@ -1703,13 +1804,12 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     hideHelp();
     if ($('ways').open || anchor.hidden || !anchor.getClientRects().length) return;
     const r = anchor.getBoundingClientRect(), mid = r.x + r.width/2;
-    bubble.textContent = anchor === $('priv') ? $('privacyHint').textContent : anchor.dataset.help;
+    bubble.firstElementChild.textContent = anchor === $('priv') ? $('privacyHint').textContent : anchor.dataset.help;
     bubble.hidden = false;
     const w = bubble.offsetWidth, h = bubble.offsetHeight;
     const below = r.top < h+24 || (!L.started && innerHeight-r.bottom > h+24);
     const left = Math.max(10, Math.min(innerWidth-w-10, mid-w/2));
-    bubble.classList.toggle('below', below);
-    bubble.style.setProperty('--tail', Math.max(20,Math.min(w-32,mid-left-6))+'px');
+    paperEdge(bubble, mid-left, below);
     bubble.style.left = left+'px';
     bubble.style.top = Math.max(8,Math.min(innerHeight-h-8,below ? r.bottom+12 : r.top-h-12))+'px';
     if (changed) dismissHelp = setTimeout(hideHelp, 6000);
@@ -1726,7 +1826,24 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     const schedule = () => { hideHelp(); helpDelay = setTimeout(() => showHelp(el), 900); };
     el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') schedule(); });
     el.addEventListener('focus', () => { if (el.matches(':focus-visible')) schedule(); });
-    for (const event of ['pointerleave','blur','click']) el.addEventListener(event, hideHelp);
+    el.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') hideHelp(); });
+    el.addEventListener('blur', hideHelp);
+    // A touch hold reads the hint without also casting, switching privacy or starting a window.
+    let hold, preview;
+    el.addEventListener('pointerdown', e => {
+      preview = false;
+      if (e.pointerType === 'touch') hold = setTimeout(() => {
+        showHelp(el, true);
+        preview = !bubble.hidden;
+      }, 600);
+    });
+    for (const event of ['pointerup','pointercancel']) el.addEventListener(event, () => clearTimeout(hold));
+    el.addEventListener('contextmenu', e => { if (e.pointerType === 'touch') e.preventDefault(); });
+    el.addEventListener('click', e => {
+      if (preview && e.detail) { e.preventDefault(); e.stopImmediatePropagation(); }
+      else hideHelp();
+      preview = false;
+    }, true);
   }
   addEventListener('keydown', e => { if (e.key === 'Escape') hideHelp(); });
   addEventListener('resize', hideHelp);

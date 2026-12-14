@@ -846,12 +846,13 @@ class Tom:
             try:
                 self.request("stop", timeout=0.6)
                 if sys.platform == "win32":  # terminate() won't run server cleanup
-                    self.request("deck", {}, timeout=50)
+                    self.request("private", {"end": True, "leaving": True})
+                    self.request("deck", {"leaving": True}, timeout=600)
             except Exception:
                 pass
             self.server.terminate()
             try:
-                self.server.wait(timeout=50)  # give the final PDF time to finish
+                self.server.wait(timeout=600)  # allow long handouts and queued exports to finish
             except subprocess.TimeoutExpired:
                 self.server.kill()
                 self.server.wait()
