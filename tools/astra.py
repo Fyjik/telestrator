@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """An AR watcher using the signed-in Codex app. Run from any directory."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import tempfile
 import moment
 import json
@@ -58,6 +59,9 @@ without fences or commentary. Each complete object plays immediately, even as yo
 Example [{"say":"Watch the hinge.","more":true},{"keep":true,"items":[{"type":"ring","at":[0.5,0.3],"r":0.04}]}].
 Start with the small useful part, then let the illustration grow in place. It can also be a single
 answer. You still have every tool, including draw when you want feedback between pieces.
+A new live view marked interrupt arrived while you were working. Listen to the new audio.
+Pick up the conversation there. You can change course, finish a thought, or ignore an aside.
+Completed pieces have already gone out. Use the new look for anything you send now.
 Never repeat a piece you already sent. If you finished by tool, end with done.
 The host handles waiting, images and handoff. References to shell scripts in the manual mean
 the corresponding tools here. Use the other available tools at your discretion.
@@ -251,31 +255,72 @@ class Watcher:
                         page = {"cursor": status["nextCursor"]}
                     print("Room check passed. No personal app tools advertised.", flush=True)
                 return
-            idle = count = 0
-            while idle < 40 and (not limit or count < limit):
-                data = self.request("next", who=self.name, wait=165, senses=int(senses), listen=int(listen))
-                if data.get("stop"):
-                    return
-                if data.get("none"):
-                    idle += 1
-                    continue
-                idle = 0
-                self.begin(data["look"])
-                with tempfile.TemporaryDirectory(prefix="glasses-") as self.temp:
-                    photos = self.opening(data)
-                    session.end = time.monotonic() + 150
-                    stream = codex.Pieces(self.stream_piece) if data.get("live") else None
-                    session.turn(json.dumps(data), None, stream.feed if stream else None, images=photos)
-                    if session.searches:
-                        print(f"{self.look} web searches: {len(session.searches)}", flush=True)
-                self.movie = None
-                if not self.finished:
-                    print(f"{self.look} ended without a final piece.", file=sys.stderr)
-                count += 1
+            options = dict(who=self.name, senses=int(senses), listen=int(listen))
+            count = self.converse(session, options, limit)
             if limit and count == limit:
                 print("RELAY", flush=True)
         finally:
             session.stop()
+
+    def converse(self, session, options, limit):
+        # One model and one writer. While it draws, keep the usual /next open
+        # so a second utterance can reach that same turn, with sound and view.
+        idle = count = 0
+        with ThreadPoolExecutor(max_workers=1) as writer:
+            while idle < 40 and (not limit or count < limit):
+                data = self.request("next", wait=165, **options)
+                if data.get("stop"):
+                    break
+                if data.get("none"):
+                    idle += 1
+                    continue
+                idle = 0
+                with tempfile.TemporaryDirectory(prefix="glasses-") as self.temp:
+                    count, stop = self.exchange(session, writer, options, data, count, limit)
+                if stop:
+                    break
+        return count
+
+    def exchange(self, session, writer, options, data, count, limit):
+        photos = self.opening(data)
+        while True:
+            self.begin(data["look"])
+            count += 1
+            session.end = time.monotonic() + 150
+            stream = codex.Pieces(self.stream_piece) if data.get("live") else None
+            key = self.look
+            answer = writer.submit(session.turn, json.dumps(data), None,
+                                   stream.feed if stream else None, images=photos,
+                                   on_reset=stream.clear if stream else None, turn_key=key)
+            following = None
+            while stream and not answer.done() and (not limit or count < limit):
+                incoming = self.request("next", wait=1, **options)
+                if incoming.get("stop"):
+                    answer.result()
+                    return count, True
+                if incoming.get("none"):
+                    continue
+                media = self.opening(incoming)
+                if incoming.get("live") and not answer.done():
+                    # The current anchor remains valid until Codex accepts the
+                    # interruption. An unaccepted question gets a normal turn.
+                    text = json.dumps(dict(incoming, interrupt=self.look))
+                    if session.steer(text, turn_key=key, media=media,
+                                     accepted=lambda look=incoming["look"]: self.begin(look)):
+                        count += 1
+                        print(f"{key} interrupted by {self.look}", flush=True)
+                        continue
+                following = incoming, media
+                break
+            answer.result()
+            self.movie = None
+            if session.searches:
+                print(f"{self.look} web searches: {len(session.searches)}", flush=True)
+            if not self.finished:
+                print(f"{self.look} ended without a final piece.", file=sys.stderr)
+            if following is None:
+                return count, False
+            data, photos = following
 
 
 if __name__ == "__main__":

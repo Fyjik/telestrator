@@ -111,8 +111,9 @@ class TurnFailed(AgentError):
 class _Steer:
     """A short priority cue passed to the turn's sole RPC writer."""
 
-    def __init__(self, text, turn):
+    def __init__(self, text, turn, media=(), accepted=None):
         self.text, self.turn = text, turn
+        self.media, self.accepted = media, accepted
         self.reply = Future()
         self.rpc = None
 
@@ -136,25 +137,9 @@ def steer(room, payload, *, timeout=2.0, turn_key=None):
         raise ValueError("Keep an urgent correction under 64k characters.")
     with _lock:
         session = _pool.get(room)
-        if (
-            not session
-            or not session.active
-            or session.pending
-            or session.turn_key != turn_key
-        ):
-            return False
-        if session.writer == threading.get_ident():
-            raise AgentError("Call steer from a separate request thread.")
-        request = _Steer(text, session.active)
-        session.pending = request
-        # Wake the sole writer even before the model's first text delta.
-        session.events.put(request)
-    try:
-        return request.reply.result(timeout=timeout)
-    except FutureTimeout:
-        if request.reply.cancel():
-            return False
-        raise AgentError("Codex has not confirmed the correction.") from None
+    if not session:
+        return False
+    return session.steer(text, timeout=timeout, turn_key=turn_key)
 
 
 def _diagnosis(message):
@@ -398,6 +383,28 @@ class _Session:
         self.reported_retries = 0
         self.in_turn = False
 
+    def steer(self, text, *, timeout=2., turn_key=None, media=(), accepted=None):
+        """Only the turn writer switches to the new view, and only on acknowledgement."""
+        with _lock:
+            if (
+                not self.active
+                or self.pending
+                or self.turn_key != turn_key
+            ):
+                return False
+            if self.writer == threading.get_ident():
+                raise AgentError("Call steer from a separate request thread.")
+            request = _Steer(text, self.active, media, accepted)
+            self.pending = request
+            # Wake the sole writer even before the model's first text delta.
+            self.events.put(request)
+        try:
+            return request.reply.result(timeout=timeout)
+        except FutureTimeout:
+            if request.reply.cancel():
+                return False
+            raise AgentError("Codex has not confirmed the correction.") from None
+
     def _send(self, obj):
         if self.cancelled:
             raise AgentError("Drawing session cancelled.")
@@ -431,7 +438,7 @@ class _Session:
                         "params": {
                             "threadId": self.thread,
                             "expectedTurnId": event.turn,
-                            "input": [{"type": "text", "text": event.text}],
+                            "input": [{"type": "text", "text": event.text}, *event.media],
                         },
                     }
                 )
@@ -450,6 +457,8 @@ class _Session:
                         # Leave already drawn objects alone but never finish the
                         # abandoned command with a late chunk.
                         self.superseded = self.message
+                        if pending.accepted:
+                            pending.accepted()
                     with _lock:
                         self.pending = None
                     pending.reply.set_result(accepted)

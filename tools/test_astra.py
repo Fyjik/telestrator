@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import threading
 import unittest
 from unittest.mock import Mock, patch
 import wave
@@ -120,6 +121,44 @@ class WatcherTests(unittest.TestCase):
             # A second phrase while the watcher is busy must also reach it.
             req("look", dict(why="heard", live=True, test=True, jpeg="/9j/2Q==", audio=[clip]))
             self.assertEqual(req("next", who="Astra", wait=0, listen=1)["media"]["audio"], [clip])
+
+    def test_live_correction_in_flight_and_just_after_turn_end(self):
+        # A rejected steer must get a normal turn, never vanish or draw twice.
+        for accepted in (True, False):
+            with self.subTest(accepted=accepted):
+                started, resume = threading.Event(), threading.Event()
+                session = Mock(searches=[])
+                sent, turns = [], []
+                def request(name, body=None, **options):
+                    if name == "draw":
+                        sent.append((options["look"], body["say"]))
+                        return {"ok": True}
+                    if turns or options["wait"] == 1:
+                        self.assertTrue(started.wait(2))
+                        return dict(look="new", live=True, said="other one")
+                    return dict(look="old", live=True, said="which one")
+                def turn(text, schema, delta, **kw):
+                    turns.append(json.loads(text)["look"])
+                    if turns[-1] == "old":
+                        delta('[{"say":"First","more":true},{"say":"bro')
+                        started.set()
+                        self.assertTrue(resume.wait(2))
+                        if not accepted:
+                            return
+                        kw["on_reset"]()
+                    delta('[{"say":"Second"}]')
+                def steer(text, **kw):
+                    self.assertEqual(json.loads(text)["interrupt"], "old")
+                    if accepted:
+                        kw["accepted"]()
+                    resume.set()
+                    return accepted
+                session.turn.side_effect = turn
+                session.steer.side_effect = steer
+                with patch.object(self.w, "request", request):
+                    self.assertEqual(self.w.converse(session, {}, 2), 2)
+                self.assertEqual(sent, [("old", "First"), ("new", "Second")])
+                self.assertEqual(turns, ["old"] if accepted else ["old", "new"])
 
     def test_stream_plays_complete_pieces_before_the_array_ends(self):
         self.w.begin("now")

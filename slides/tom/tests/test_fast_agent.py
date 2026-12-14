@@ -136,6 +136,25 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(chunks, ["old ", "reset", "new", " drawing"])
         self.assertFalse(bridge.steer(self.room, "late", turn_key="active"))
 
+    def test_new_view_and_sound_move_together_only_on_ack(self):
+        seen = []
+        started = threading.Event()
+        def receive(text):
+            seen.append(text)
+            started.set()
+        turn = self.run_turn(on_delta=receive, on_reset=lambda: seen.append("reset"),
+                             turn_key="live")
+        self.assertTrue(self.s.started.wait(1))
+        self.s.delta("old ")
+        self.assertTrue(started.wait(1))
+        media = [dict(type="image", url="camera"), dict(type="image", url="sound")]
+        accepted = lambda: seen.append("new view")
+        self.assertFalse(self.s.steer("late", turn_key="stale", media=media, accepted=accepted))
+        self.assertTrue(self.s.steer("new", turn_key="live", media=media, accepted=accepted))
+        self.assertEqual(self.s.received[-1]["params"]["input"][1:], media)
+        self.assertEqual(turn.result(1), "new drawing")
+        self.assertEqual(seen, ["old ", "new view", "reset", "new", " drawing"])
+
     def test_windows_wrapper_exits_before_directory_cleanup(self):
         proc = self.s.proc
         events = []
