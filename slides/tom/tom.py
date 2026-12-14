@@ -599,6 +599,8 @@ class Tom:
                 on_check.append(op)
             elif name == "slide" and set(op) <= {"op", "how"}:
                 next_page[:] = [op]
+            elif next_page and name == "look":
+                next_page.append(op)
             else:
                 post(next_page + [op])
                 next_page.clear()

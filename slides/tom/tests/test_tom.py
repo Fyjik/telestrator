@@ -413,12 +413,12 @@ class Board(unittest.TestCase):
 
     def test_untitled_transition_waits_for_the_first_visible_piece(self):
         def generate(*args, on_delta, **kw):
-            start = '[{"op":"slide","how":"fade"},'
+            start = '[{"op":"slide","how":"fade"},{"op":"look","name":"cinema"},'
             finish = '{"op":"add","kind":"text","id":"dawn","text":"Light"}]'
             on_delta(start)
             self.assertEqual(self.app.flight.posted, [])
             on_delta(finish)
-            self.assertEqual([op["op"] for op in self.app.flight.posted], ["slide", "add"])
+            self.assertEqual([op["op"] for op in self.app.flight.posted], ["slide", "look", "add"])
             return start + finish
 
         with patch.object(tom.fast_agent, "generate", generate):
