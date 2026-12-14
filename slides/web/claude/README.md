@@ -2,6 +2,8 @@
 
 Open your own private board. If you want to use your Claude allowance for drawing, choose **Allow use of Claude** when asked. When **start** lights up, press it and allow the microphone. Say “Tom, draw a sun.” If the board offers typing, enter that sentence and press **Enter**. Try “Now put a cloud beside it.”
 
+To show the board on a TV, choose **Cast** or **AirPlay**. The Artifact runs in one tab, so the whole tab or phone screen can be visible. Select **Hide controls** while speaking. Tap the board to bring them back.
+
 This needs an account that can create a private, multi-file, AI-powered Artifact. A regular Claude chat may lack those tools. If so, try Claude Code or Cowork with Artifact tools, or [use the computer version](../../../START.md). Sharing a preview with a friend does not guarantee that their account can use Claude inside it. [Claude’s sharing guide](https://support.claude.com/en/articles/9547008-share-artifacts) explains the limits.
 
 ## For the assistant setting it up

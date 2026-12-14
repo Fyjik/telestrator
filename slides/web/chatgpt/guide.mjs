@@ -19,7 +19,7 @@ export function guide(source, host='work') {
     'Use board_turn for all drawing and listening. An empty ops array listens. Return the last session, after and cursor exactly. The top-level after counts operations. An individual operation’s after is a delay of up to 30 seconds. If more is true, collect more words right away. If missed is true, some older speech rolled off. Refer to visible IDs and any layout warnings. The examples below are individual operations in ops.',
     canvas,
     'For a small illustration use a Lucide name, e.g. {"op":"add","kind":"icon","name":"sun","id":"sun","w":14}. For a chart try {"op":"add","kind":"chart","id":"c","type":"bar","labels":["A","B"],"values":[42,65]}. Only use figures you know.',
-    'Pictures in motion\nFor a sketch,' + between('For a sketch,','A real place deserves a real map.'),
+    between('Pictures in motion','For quick recognition') + 'For a sketch,' + between('For a sketch,','A real place deserves a real map.'),
     'When depth matters,' + between('When depth matters,','Supplied material is optional.'),
     'Use self-contained SVG. Photo search, attached files, atlas, crowd simulation, voice cues, and preparing hidden pages are desktop tools. You can draw your own setting or animate a group with art and move.'
   ].join('\n\n')

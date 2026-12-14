@@ -1,5 +1,206 @@
+/* Present the same audience page as the second-window link. Chrome can
+   render that URL itself on a wireless display, even on a loopback board.
+   Never pass the presenter's query string or start a second microphone. */
+function installCasting({L, $, audienceURL}) {
+  const buttons = document.querySelectorAll('button.cast'), dialog = $('castHelp');
+  const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const android = /Android/.test(navigator.userAgent);
+  const mirror = apple || android || !!window.TELE_WEB;
+  let pending, connection;
+
+  function display() {
+    const label = pending ? 'Choose a display…' : connection ? 'Stop casting' : apple ? 'AirPlay' : 'Cast';
+    for (const button of buttons) {
+      button.querySelector('span').textContent = button.id && !apple ? label.toLowerCase() : label;
+      // Keep keyboard focus on Cast while the browser owns the picker.
+      button.setAttribute('aria-disabled', String(!!pending));
+      button.setAttribute('aria-pressed', String(!!connection));
+      button.title = connection ? 'Stop casting' : 'Show the board on a TV or projector';
+    }
+  }
+  function help(missing) {
+    $('castTitle').textContent = apple ? 'Mirror with AirPlay' : android ? 'Cast your screen' :
+      missing ? 'No display found' : 'Cast from Chrome';
+    $('castSteps').textContent = apple ?
+      'On the same Wi-Fi as your TV, open Control Center, tap Screen Mirroring and choose your TV.' :
+      android ? 'Join the TV’s Wi-Fi. In Google Home, hold down the TV tile. Tap Cast → Cast my screen. If asked, choose this browser.' :
+      mirror ? 'In Chrome, open the ⋮ menu, choose Cast and select your TV. Choose this tab as the source.' :
+      'In Chrome, open the audience tab below. In that tab, open the ⋮ menu and choose Cast, save, and share → Cast. Select your TV.';
+    $('castTip').textContent = mirror ?
+      'Mirroring can show your whole screen. Hide the controls, then tap the board to bring them back.' :
+      'Use the same Wi-Fi as the TV. Keep speaking in this tab. Only the drawings go on the TV.';
+    $('castTab').hidden = mirror;
+    $('castHide').hidden = !mirror;
+    $('castHide').textContent = document.body.classList.contains('mirroring') ? 'Show controls' :
+      L.started ? 'Hide controls' : 'Hide controls at start';
+    dialog.showModal();
+  }
+  $('castTab').href = audienceURL;
+  $('castTab').onclick = $('castDone').onclick = () => dialog.close();
+  $('castHide').onclick = () => {
+    dialog.close();
+    $('panel').classList.remove('open');
+    document.body.classList.toggle('mirroring');
+  };
+  function restore(e) {
+    if (!L.started || !document.body.classList.contains('mirroring')) return;
+    document.body.classList.remove('mirroring');
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    document.querySelector('[data-a="cast"]').focus({preventScroll:true});
+  }
+  if (mirror) {
+    addEventListener('click', restore, true);
+    addEventListener('keydown', e => {
+      if (!e.metaKey && !e.altKey && !e.ctrlKey && !e.repeat) restore(e);
+    }, true);
+  }
+
+  function stop() {
+    pending = null;
+    const old = connection;
+    connection = null;
+    display();
+    old?.terminate();
+  }
+  async function cast() {
+    if (connection) return stop();
+    if (pending) return;
+    // The private Site needs its signed-in tab. An Artifact has no second
+    // board. A receiver launched by Chrome can have isolated storage.
+    if (apple || window.TELE_WEB || typeof Site !== 'undefined' || !window.PresentationRequest) return help(false);
+    const attempt = pending = {};
+    display();
+    try {
+      const screen = await new PresentationRequest([audienceURL]).start();
+      if (pending !== attempt) return screen.terminate();
+      const ended = () => {
+        if (connection === screen) { connection = null; display(); }
+      };
+      connection = screen;
+      screen.addEventListener('close', ended);
+      screen.addEventListener('terminate', ended);
+      if (['closed','terminated'].includes(screen.state)) ended();
+    } catch (error) {
+      // Dismissing the picker is normal. Don't interrupt a talk with a second dialog.
+      if (pending === attempt && error.name !== 'NotAllowedError' && error.name !== 'AbortError')
+        help(error.name === 'NotFoundError');
+    } finally {
+      if (pending === attempt) pending = null;
+      display();
+    }
+  }
+  for (const button of buttons) {
+    button.onclick = cast;
+    if (apple) button.querySelector('svg').innerHTML =
+      '<g fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="4" width="15" height="11" rx="2"/><rect x="7" y="9" width="15" height="11" rx="2" fill="var(--bg)"/></g>';
+  }
+  $('finish').addEventListener('click', stop);
+  addEventListener('pagehide', stop);
+  display();
+}
+
+function micConstraints(L) {
+  const audio = {channelCount:1};
+  if (L.micId) audio.deviceId = {exact:L.micId};
+  return {audio};
+}
+
+// The browser's recognizer, meter and Tom should hear the same microphone.
+// Closing a permission prompt after pause must never resume the old talk.
+async function openBrowserMic({L, active, stopMic, hud}) {
+  if (L.browserStream) return; // A new board can reuse the current input.
+  Object.assign(L, {audioAt:0, soundAt:0, micLabel:'', inputLevel:0, inputMuted:false});
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia(micConstraints(L));
+    const track = stream.getAudioTracks()[0];
+    if (!active() || !track || track.readyState === 'ended') {
+      stream.getTracks().forEach(t => t.stop());
+      if (active()) stopMic('nomic');
+      return;
+    }
+    L.browserStream = stream;
+    L.micLabel = track.label || 'Browser default';
+    track.onended = () => { if (L.browserStream === stream) stopMic('disconnected'); };
+    track.onmute = track.onunmute = () => {
+      if (L.browserStream !== stream) return;
+      L.inputMuted = !!track.muted || track.enabled === false;
+      hud();
+    };
+    track.onmute();
+  } catch (e) {
+    if (active()) stopMic(['NotAllowedError','SecurityError'].includes(e.name) ? 'blocked' :
+      ['NotFoundError','OverconstrainedError'].includes(e.name) ? 'nomic' : 'disconnected');
+  }
+}
+
+// Meter locally. Supply 16 kHz mono to the board only when Tom requested it.
+function monitorRoom(L, browserMic) {
+  let current;
+  function close(tap) {
+    if (!tap) return;
+    if (current === tap) current = null;
+    tap.node?.disconnect();
+    tap.ctx?.close().catch(() => {});
+    if (!tap.shared) tap.stream?.getTracks().forEach(t => t.stop());
+  }
+  async function open(tap) {
+    try {
+      tap.stream = tap.shared || await navigator.mediaDevices.getUserMedia(micConstraints(L));
+      if (current !== tap) return close(tap);
+      const ctx = tap.ctx = new AudioContext();
+      const src = ctx.createMediaStreamSource(tap.stream), mute = ctx.createGain();
+      mute.gain.value = 0;
+      const node = tap.node = ctx.createScriptProcessor(4096, 1, 1);
+      const step = ctx.sampleRate / 16000;
+      let acc = 0, sum = 0, count = 0, buf = [];
+      node.onaudioprocess = e => {
+        if (current !== tap) return;
+        const d = e.inputBuffer.getChannelData(0);
+        if (tap.shared) {
+          let squares = 0;
+          for (const sample of d) squares += sample * sample;
+          L.inputLevel = L.inputMuted ? 0 : Math.sqrt(squares / d.length);
+          if (L.inputLevel > .012) L.soundAt = performance.now();
+        }
+        if (!L.st.hear || L.inputMuted) { buf = []; return; }
+        for (const sample of d) {
+          sum += sample; count++; acc++;
+          if (acc >= step) {
+            acc -= step; buf.push(Math.max(-1, Math.min(1, sum / count)));
+            sum = count = 0;
+          }
+        }
+        if (buf.length >= 16000) {
+          const pcm = Int16Array.from(buf, n => n * 32767);
+          buf = [];
+          fetch('sound?pid=' + L.pid, {method:'POST', headers:{'Content-Type':'application/octet-stream'}, body:pcm.buffer}).catch(() => {});
+        }
+      };
+      src.connect(node); node.connect(mute); mute.connect(ctx.destination);
+      if (ctx.state === 'suspended') await ctx.resume();
+    } catch (_) { close(tap); }
+  }
+  return () => {
+    const listening = L.on && !L.clean && !L.demo && !L.ended;
+    const shared = listening && browserMic && L.how === 'browser';
+    if (!shared && L.browserStream) {
+      const old = L.browserStream;
+      L.browserStream = null;
+      L.inputLevel = 0;
+      L.inputMuted = false;
+      old.getTracks().forEach(t => t.stop());
+    }
+    const source = shared ? L.browserStream : null;
+    const want = shared ? !!source : listening && L.st.hear;
+    if (current && (!want || current.shared !== source || current.id !== L.micId)) close(current);
+    if (want && !current) open(current = {shared:source, id:L.micId});
+  };
+}
+
 /* Private microphone controls. The projector never constructs them. */
-function installPresenter({L, $, pause, panel}) {
+function installPresenter({L, $, pause, panel, browserMic}) {
   const dialog = $('micCheck'), tools = $('micTools'), input = $('inputSource');
   const action = $('micAction'), hint = $('checkHint'), meter = $('inputLevel');
   const devices = navigator.mediaDevices;
@@ -52,7 +253,7 @@ function installPresenter({L, $, pause, panel}) {
       hint.textContent = msg;
     };
     try {
-      const stream = await devices.getUserMedia({audio: L.micId ? {deviceId: {exact: L.micId}} : true});
+      const stream = await devices.getUserMedia(micConstraints(L));
       if (preview !== p) { stream.getTracks().forEach(t => t.stop()); return; }
       p.stream = stream;
       const track = stream.getAudioTracks()[0];
@@ -96,9 +297,9 @@ function installPresenter({L, $, pause, panel}) {
   function reconnect() {
     if (!L.started || L.clean) return;
     if (L.on) pause(false);
-    L.noLive = false;
-    L.wantLive = true;
-    L.how = 'live';
+    L.noLive = browserMic;
+    L.wantLive = !browserMic;
+    L.how = browserMic ? 'browser' : 'live';
     L.trouble = '';
     pause(true);
     panel();
@@ -150,9 +351,9 @@ function installPresenter({L, $, pause, panel}) {
         lastDevice = L.micLabel || '';
         refreshInputs();
       }
-      if (!poll) poll = setInterval(() => drawMeter(L.on && L.how === 'live' && !L.inputMuted ? L.inputLevel : 0), 90);
+      if (!poll) poll = setInterval(() => drawMeter(L.on && !L.inputMuted ? L.inputLevel : 0), 90);
       action.textContent = L.on ? 'Reconnect mic' : L.trouble ? 'Retry mic' : 'Start mic';
-      $('levelBar').hidden = !(L.on && L.how === 'live');
+      $('levelBar').hidden = !(L.on && (L.how === 'live' || L.browserStream));
     }
   };
 }

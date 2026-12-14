@@ -8,6 +8,11 @@
     cutout: { gold: '#ffcf63', coral: '#ff947c', sky: '#8ddafa', mint: '#91dfb2', pink: '#ffb3cc', violet: '#c9b3ff', amber: '#ffbf68', white: '#fff1d8', red: '#ff8480', blue: '#aabefe', green: '#b9df80', orange: '#ffa36d', teal: '#7adcd0', lime: '#d0e476', grey: '#c9b7cc' },
     transit: { gold: '#704908', coral: '#a22221', sky: '#084875', mint: '#085b46', pink: '#852053', violet: '#552881', amber: '#803600', white: '#17242a', red: '#93221c', blue: '#212f75', green: '#1c532e', orange: '#88370c', teal: '#005455', lime: '#465118', grey: '#4e4841' },
     reef: { gold: '#ffd285', coral: '#ffa884', sky: '#72daff', mint: '#6dffcb', pink: '#ffaddf', violet: '#c4aeff', amber: '#ffbc69', white: '#e5fffa', red: '#ffa0ad', blue: '#93bcff', green: '#91e8a1', orange: '#ffa875', teal: '#4ee1d6', lime: '#c1f389', grey: '#a0c6ce' },
+    press: { gold: '#915019', coral: '#ab341e', sky: '#245777', mint: '#086453', pink: '#95204f', violet: '#693679', amber: '#875122', white: '#24201f', red: '#9b1d1e', blue: '#1f3f74', green: '#2d5a30', orange: '#a33f0c', teal: '#006164', lime: '#48531f', grey: '#574f4c' },
+    cinema: { gold: '#f1c386', coral: '#ffa584', sky: '#aecdee', mint: '#95dbc1', pink: '#f0b4bf', violet: '#c0b9e1', amber: '#f8ae70', white: '#f2e9d7', red: '#f6988d', blue: '#96b8e4', green: '#98cd96', orange: '#edab7c', teal: '#9fd7d4', lime: '#c4d591', grey: '#bbb5ad' },
+    fern: { gold: '#82500b', coral: '#a83622', sky: '#265579', mint: '#08634b', pink: '#932d4b', violet: '#653f7a', amber: '#86510d', white: '#193b30', red: '#99282b', blue: '#2c4873', green: '#225427', orange: '#9d420e', teal: '#095e62', lime: '#48591d', grey: '#435748' },
+    pop: { gold: '#ffe954', coral: '#ffbaa3', sky: '#9decff', mint: '#74ffcc', pink: '#ffbbeb', violet: '#ded1ff', amber: '#ffe797', white: '#fffdf4', red: '#ffaeb4', blue: '#c3dfff', green: '#8bff9a', orange: '#ffba79', teal: '#73f7ed', lime: '#e0ff53', grey: '#c7cffd' },
+    arcade: { gold: '#ffdc68', coral: '#ff967d', sky: '#6cd9ff', mint: '#64fbcf', pink: '#ff9ddd', violet: '#c3aeff', amber: '#ffc370', white: '#f5f1ff', red: '#ff928f', blue: '#92baff', green: '#a4eb84', orange: '#ffa767', teal: '#51e4ec', lime: '#d4f478', grey: '#b2adc9' },
     porcelain: { gold: '#9e501e', coral: '#aa4130', sky: '#176292', mint: '#17715d', pink: '#9d3a62', violet: '#604891', amber: '#885b11', white: '#173d72', red: '#992f3e', blue: '#174c99', green: '#357046', orange: '#a54815', teal: '#086b79', lime: '#586d21', grey: '#50677b' },
     night: { gold: '#ffd98a', coral: '#ff8a6b', sky: '#8ec9ff', mint: '#8be8b0', pink: '#ff9fd0', violet: '#c4a6ff', amber: '#ffb347', white: '#f4f1ea', red: '#ff6b6b', blue: '#6aa8ff', green: '#9be07f', orange: '#ff9a5a', teal: '#5fd9cf', lime: '#cdea6a', grey: '#9aa3ad' },
     chalk: { gold: '#ffe27a', coral: '#ff9d8a', sky: '#9fd4ff', mint: '#a8ecc0', pink: '#ffb3d9', violet: '#cdb8ff', amber: '#ffc46b', white: '#f5f2e8', red: '#ff8f85', blue: '#8fbfff', green: '#b5ea96', orange: '#ffb074', teal: '#93e6dc', lime: '#e0f089', grey: '#aebfb5' },
@@ -41,13 +46,18 @@
     cutout: { w: 1.22, glow: 0, jit: .65, op: .99, title: 'type', tcol: 'gold', cycle: ['gold', 'teal', 'coral', 'white', 'violet', 'mint', 'pink'] },
     transit: { w: 1.05, glow: 0, jit: .05, cap: 'butt', title: 'type', tcol: 'white', cycle: ['white', 'red', 'teal', 'blue', 'pink', 'violet', 'green'] },
     reef: { w: 1.03, glow: .66, jit: .65, title: 'type', tcol: 'mint', cycle: ['mint', 'sky', 'coral', 'white', 'violet', 'gold', 'teal', 'pink'] },
+    press: { w:.81, glow:0, jit:.24, cap:'butt', title:'type', tcol:'white', link:'straight', cycle:['white','red','blue','teal','gold','violet'] },
+    cinema: { w:.86, glow:.12, jit:.38, title:'type', tcol:'gold', cycle:['white','gold','sky','coral','mint','grey'] },
+    fern: { w:.95, glow:0, jit:.81, title:'type', tcol:'white', link:'trail', cycle:['green','orange','teal','gold','violet','blue'] },
+    pop: { w:1.65, glow:0, jit:.12, cap:'butt', title:'type', tcol:'lime', link:'bold', cycle:['lime','pink','white','mint','orange','sky'] },
+    arcade: { w:1.2, glow:0, jit:0, cap:'square', title:'type', tcol:'sky', link:'elbow', cycle:['sky','gold','pink','mint','white','violet'] },
   };   /* hand: 'live' is a look that writes and draws at a real hand's pace with the pen point showing (a teacher's drawing tablet, a whiteboard video); any look can be asked to, on the look op */
   const LOOKS = Object.keys(LK), GLOW = {}; for (const k of LOOKS) GLOW[k] = LK[k].glow;
-  const FONTS = { print: "'Coming Soon', cursive", round: "'Gaegu', cursive", soft: "'Handlee', cursive", draft: "'Architects Daughter', cursive", script: "'Dancing Script', cursive", type: "'Lora', Georgia, serif" };
+  const FONTS = { sans: "system-ui, sans-serif", print: "'Coming Soon', cursive", round: "'Gaegu', cursive", soft: "'Handlee', cursive", draft: "'Architects Daughter', cursive", script: "'Dancing Script', cursive", type: "'Lora', Georgia, serif" };
   const handF = () => 'hand-' + theme;
   let NOW = PAL.night;   /* the box of colours in use: the look's own, or one leaning toward another look's (setTheme) */
   const col = name => (NOW[name] || NOW.white);
-  const DARK = { cutout: 1, reef: 1, night: 1, chalk: 1, blueprint: 1, neon: 1, kraft: 1, tablet: 1 };
+  const DARK = { cinema: 1, pop: 1, arcade: 1, cutout: 1, reef: 1, night: 1, chalk: 1, blueprint: 1, neon: 1, kraft: 1, tablet: 1 };
   const TEMPO = (() => { try { const v = +new URLSearchParams(location.search).get('tempo'); return v > 0 ? v : 1.25; } catch (e) { return 1.25; } })();   /* 9 Dec: the whole pen a quarter slower (1.5 on the first pass, 1.25 after its test), so drawing has presence and the room can follow it being made (his ask); ?tempo=1 is the old speed */
   const pace = () => (B.paceOp || 1) * (B.hand ? 2.3 : 1) * TEMPO * (B.fast ? .45 : 1);   /* how slowly the pen goes: 1 is brisk; a live hand takes its time; one thing can ask for "pace": "slow" or "quick" */
   /* the pen point: a bright dot that rides the end of the line as it is drawn. Off unless a look asks for it ("point": true): his word was that the ink arriving as if someone were really writing is enough, and a pen on top "will probably just make it look kind of overcomplicated" */
@@ -367,7 +377,7 @@
   function dress(th, o) { if (o.font && FONTS[o.font]) { th.el.style.setProperty('--hand', FONTS[o.font]); th.el.style.setProperty('--loud', FONTS[o.font]); th.el.dataset.font = o.font; }
     if (o.card !== undefined) {
       th.el.classList.toggle('bottom-reply', o.card === 'veil' && o.at === 'bottom');
-      const paper = ['sticky', 'index', 'torn', 'tape', 'tag', 'ticket', 'label', 'badge'];
+      const paper = ['tab', 'pennant', 'plaque', 'sticky', 'index', 'torn', 'tape', 'tag', 'ticket', 'label', 'badge'];
       for (const k of [...paper, 'veil', 'stamp']) th.el.classList.toggle('card-' + k, o.card === k);
       th.el.classList.toggle('card', paper.includes(o.card));
       // A stamp is ink on the board. Use its changing palette, even if the speaker switches looks.
@@ -849,8 +859,23 @@
         parts.push({ ...part, id });
       }
     } else parts.push({ id:parent });
-    if (op.motion === 'travel' && op.stay) {
-      partMove(s, { ...op, parts });
+    // A trip has a destination. A returning excursion is an explicit gesture.
+    if (op.motion === 'travel' && (op.stay || (!op.swing && op.stay !== false && !(op.times > 1)))) {
+      const targets = parts.filter(part => {
+        const f = find(s, part.id);
+        if (!f) return false;
+        if (f.shape) {
+          for (const prev of f.shape.getAnimations()) if (prev.id === 'board-motion') prev.cancel();
+          return true;
+        }
+        const by = part.by || op.by;
+        if (f.free && f.x !== undefined && Array.isArray(by)) {
+          f.handT = now();
+          resize(s, f, { at: [f.x + num(by[0], 0), f.y + num(by[1], 0)] });
+        }
+        return false;
+      });
+      if (targets.length) partMove(s, { ...op, parts:targets });
       return;
     }
     if (quick) return;
@@ -1025,6 +1050,21 @@
 
   // ---------- art: a drawing written freely as SVG (the main Telestrator's way), drawn by the pen stroke by stroke in the order it was written
   const ART_TAGS = ['g', 'path', 'line', 'polyline', 'polygon', 'rect', 'circle', 'ellipse', 'text'], ART_ATTR = ['d', 'x', 'y', 'x1', 'y1', 'x2', 'y2', 'cx', 'cy', 'r', 'rx', 'ry', 'points', 'width', 'height', 'transform', 'stroke-width', 'stroke-dasharray', 'stroke-linecap', 'stroke-linejoin', 'fill-opacity', 'stroke-opacity', 'opacity', 'font-size', 'text-anchor', 'font-weight'], ART_DATA = ['data-t', 'data-swing', 'data-about', 'data-dur', 'data-along', 'data-phase', 'data-end', 'data-quick'];
+  // A label may be dark ink on a pale prop inside a dark scene (and vice versa).
+  // A board-coloured outline there used to weld the letters together.
+  function labelEdge(e) {
+    let hex = e.getAttribute('fill') || '';
+    if (/^#[a-f0-9]{3,4}$/i.test(hex)) hex = hex.replace(/[^#]/g, c => c + c);
+    let edge = 'var(--bg)';
+    if (/^#[a-f0-9]{6,8}$/i.test(hex)) {
+      const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
+        .map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4);
+      const darkInk = .2126*r + .7152*g + .0722*b < .18;
+      if (darkInk === !!DARK[theme]) edge = darkInk ? '#fffdf5' : '#141520';
+    }
+    e.setAttribute('stroke', edge);
+    e.setAttribute('stroke-width', (parseFloat(e.getAttribute('font-size')) * .12).toFixed(2));
+  }
   const artCol = (v, th, d) => { v = str(v, 24).trim().toLowerCase(); if (!v) return d; if (v === 'none') return 'none'; if (v === 'ink' || v === 'currentcolor') return col(th.color || 'white'); if (v === 'accent') return col('gold'); if (v === 'second') return col('sky'); if (v === 'bg' || v === 'board') return 'var(--bg)'; if (/^#[0-9a-f]{3,8}$/.test(v)) return v; return NOW[v] || d; };
   function artParse(src) { src = str(src, 60000).trim(); if (!/<svg[\s>]/i.test(src)) src = "<svg viewBox='0 0 300 200'>" + src + '</svg>'; if (!/<svg[^>]*xmlns=/i.test(src)) src = src.replace(/<svg/i, "<svg xmlns='" + NS + "'"); let root = null; try { const doc = new DOMParser().parseFromString(src, 'image/svg+xml'); if (!doc.getElementsByTagName('parsererror').length) root = doc.documentElement; } catch (e) {} if (!root) { try { root = new DOMParser().parseFromString(src, 'text/html').querySelector('svg'); } catch (e) {} } return root; }
   const OWN_PARTS = {   /* parts the board itself offers inside an art, beside the Telestrator kit's */
@@ -1058,7 +1098,7 @@
           if (c.hasAttribute('data-along')) { const al = str(c.getAttribute('data-along'), 400), d = /[a-zA-Z]/.test(al) ? al : 'M' + al.trim().split(/\s+/).join(' L'), dur = clamp(num(parseFloat(c.getAttribute('data-dur')), 2.4), .3, 60), ph = clamp(num(parseFloat(c.getAttribute('data-phase')), 0), 0, 1); for (const q of e.querySelectorAll('circle')) { q.setAttribute('cx', 0); q.setAttribute('cy', 0); q.style.animation = 'none'; q.style.strokeDasharray = ''; q.style.strokeDashoffset = ''; } e.style.opacity = 0; e.style.setProperty('--o', 1); e.style.animation = 'fadein 400ms ' + Math.round(latest + 200) + 'ms forwards'; const lp = c.getAttribute('data-loop') === 'true', nt = clamp(Math.round(num(parseFloat(c.getAttribute('data-times')), 3)), 1, 12); let tn = 0; try { tn = th.svg.getCurrentTime() || 0; } catch (er) {} sv('animateMotion', { dur: dur.toFixed(2) + 's', repeatCount: lp ? 'indefinite' : String(nt), path: d, begin: (tn + (latest + 200) / 1000 - ph * dur).toFixed(2) + 's', calcMode: 'linear', fill: 'freeze' }, e); if (!lp && !quick) setTimeout(() => { if (!e.isConnected) return; e.style.animation = 'none'; e.style.opacity = 1; void e.getBoundingClientRect(); e.style.transition = 'opacity .6s'; e.style.opacity = 0; }, latest + 200 + (nt - ph) * dur * 1000); }   /* the beads start on the drawing's own clock (a later layer's beads used to start long finished and sat in its corner), travel their rounds and fade at the end */
           continue; }
         const start = (len, dur) => { const d = quick ? 0 : c2.t !== undefined ? t0 + c2.t : (c2.quick ? (cx.qd !== undefined ? cx.qd : (cx.qd = penTake(260))) : penTake(dur + 30)); latest = Math.max(latest, d + dur); return d; };
-        if (name === 'text') { e.textContent = str(c.textContent, 90); e.setAttribute('class', 'lbl'); const fs = clamp(num(parseFloat(c.getAttribute('font-size') !== null ? c.getAttribute('font-size') : cx['font-size']), 15 * U), 1, 600); e.setAttribute('font-size', fs); e.setAttribute('fill', artCol(c.getAttribute('fill') !== null ? c.getAttribute('fill') : cx.fill && cx.fill !== 'none' ? cx.fill : cx.stroke, th, ink)); e.setAttribute('stroke', 'var(--bg)'); e.setAttribute('stroke-width', f1(fs * .25)); e.setAttribute('paint-order', 'stroke'); e.setAttribute('stroke-linejoin', 'round'); if (!quick) { const tx = e.textContent, per = 24 * pace(), dur = clamp(tx.length * per, 160, 2600), d = start(0, dur); e.textContent = ''; e.style.whiteSpace = 'pre'; let i = 0; for (const ch of tx) { const ts = sv('tspan', {}, e); ts.textContent = ch; ts.style.opacity = 0; ts.style.setProperty('--o', 1); ts.style.animation = 'fadein 90ms ' + Math.round(d + i * (dur / tx.length)) + 'ms forwards'; i++; } setTimeout(() => { if (e.isConnected && e.firstChild && e.firstChild.localName === 'tspan') { e.textContent = tx; e.style.whiteSpace = ''; } }, d + dur + 200); } continue; }   /* written letter by letter, then made one word again: each letter's dark edge was painted over the letter before it, and an O beside a D read as a C */
+        if (name === 'text') { e.textContent = str(c.textContent, 90); e.setAttribute('class', 'lbl'); const fs = clamp(num(parseFloat(c.getAttribute('font-size') !== null ? c.getAttribute('font-size') : cx['font-size']), 15 * U), 1, 600); e.setAttribute('font-size', fs); e.setAttribute('fill', artCol(c.getAttribute('fill') !== null ? c.getAttribute('fill') : cx.fill && cx.fill !== 'none' ? cx.fill : cx.stroke === 'none' ? '' : cx.stroke, th, ink)); labelEdge(e); e.setAttribute('paint-order', 'stroke'); e.setAttribute('stroke-linejoin', 'round'); if (!quick) { const tx = e.textContent, per = 24 * pace(), dur = clamp(tx.length * per, 160, 2600), d = start(0, dur); e.textContent = ''; e.style.whiteSpace = 'pre'; let i = 0; for (const ch of tx) { const ts = sv('tspan', {}, e); ts.textContent = ch; ts.style.opacity = 0; ts.style.setProperty('--o', 1); ts.style.animation = 'fadein 90ms ' + Math.round(d + i * (dur / tx.length)) + 'ms forwards'; i++; } setTimeout(() => { if (e.isConnected && e.firstChild && e.firstChild.localName === 'tspan') { e.textContent = tx; e.style.whiteSpace = ''; } }, d + dur + 200); } continue; }   /* written letter by letter, then made one word again: each letter's dark edge was painted over the letter before it, and an O beside a D read as a C */
         const sc = artCol(inh('stroke'), th, ink), fc = artCol(inh('fill'), th, 'none'); e.setAttribute('stroke', sc); e.setAttribute('fill', fc); if (!c.hasAttribute('stroke-width')) { const gw = parseFloat(cx['stroke-width']); e.setAttribute('stroke-width', isFinite(gw) ? f1(clamp(gw, 0, 400)) : f1(3 * U)); } if (!c.hasAttribute('stroke-linecap')) e.setAttribute('stroke-linecap', 'round'); e.setAttribute('stroke-linejoin', c.getAttribute('stroke-linejoin') || 'round'); if (fc !== 'none') e.setAttribute('fill-opacity', clamp(num(parseFloat(inh('fill-opacity')), .22), 0, 1));
         if (window.INK) INK.el(e, c, c2, host, th, quick);
         const hz = c.hasAttribute('data-hatch') ? c.getAttribute('data-hatch') : !window.INK && /\b(hatch|cross)\b/.test(c.getAttribute('shade') || '') ? ((c.getAttribute('shade') || '').match(/hatch\s+(-?\d+)/) || [0, '45'])[1] : null;   /* shade='hatch 45' is the way to ask; without the materials it falls back to plain hatching, and the older data-hatch still works */
@@ -1103,11 +1143,68 @@
       return { offset, transform: 'translate(' + at(x) + 'px, ' + at(y) + 'px) rotate(' + at(angle) + 'deg) scale(' + at(scale) + ', ' + at(scaleY) + ')' };
     });
   }
+  // A finite change holds its last frame, including on a late projector.
+  // Both transform tracks and hand-drawn poses use the same clock.
   function artAnimate(th, o, latest) {
-    for (const a of (Array.isArray(o.animate) ? o.animate : []).slice(0, 12)) { if (!a || typeof a !== 'object') continue; const g = th.shapes[str(a.id, 24).replace(/[^\w.-]/g, '')]; if (!g || !g.isConnected) continue; let ab = Array.isArray(a.about) ? a.about : null; if (!ab) { let bb = null; try { bb = g.getBBox(); } catch (er) {} ab = bb && bb.width ? [bb.x + bb.width / 2, bb.y + bb.height / 2] : [th.vw / 2, 100]; }
-      const dur = clamp(num(a.dur, 1.4), .1, 60) * 1000, frames = artFrames(a);
-      const els = Array.isArray(a.scale) && g.querySelector(':scope > :not(text)') ? Array.from(g.children).filter(c => c.localName !== 'text') : [g], loop = a.loop === true, once = a.loop === false, n = clamp(Math.round(num(a.times, 1)), 1, 8);
-      for (const e of els) { e.style.transformBox = 'view-box'; e.style.transformOrigin = num(ab[0], 150) + 'px ' + num(ab[1], 100) + 'px'; e.classList.add('moving'); if (loop) e.dataset.asked = '1'; try { const an = e.animate(frames, { duration: dur, delay: quick ? 0 : latest + num(a.delay, 0) * 1000, iterations: loop ? Infinity : once ? 1 : n * 2, direction: once || (loop && !a.swing) ? 'normal' : 'alternate', fill: once ? 'both' : 'backwards', easing: a.snap ? 'cubic-bezier(.7,-0.4,.3,1.5)' : loop && !a.swing ? 'linear' : 'ease-in-out' }); an.onfinish = () => { e.classList.remove('moving'); if (once && th.svg && th.svg.isConnected) { settleLabels(th); changed(); } }; } catch (er) {} } } }   /* a part that went and stayed may now lie where words were: they are looked at again */   /* an animation plays once, out and back ("times" for a few), and rests; "loop": false goes and stays; "loop": true keeps going while it is talked about. It turns and grows about the part's own middle, and a growing part's own words keep their size */
+    const part = id => th.shapes[str(id, 24).replace(/[^\w.-]/g, '')];
+    for (const a of (Array.isArray(o.animate) ? o.animate : []).slice(0, 12)) {
+      if (!a || typeof a !== 'object') continue;
+      const loop = a.loop === true, swing = a.swing === true;
+      const count = clamp(Math.round(num(a.times, 1)), 1, 8);
+      const steps = clamp(Math.round(num(a.steps, 0)), 0, 60);
+      const timing = {
+        duration: clamp(num(a.dur, 1.4), .1, 60) * 1000,
+        delay: quick ? 0 : latest + seconds(a.delay),
+        iterations: loop ? Infinity : count * (swing ? 2 : 1),
+        direction: swing ? 'alternate' : 'normal', fill:'both',
+        easing: steps ? 'steps(' + steps + ', end)' : a.snap ? 'cubic-bezier(.7,-0.4,.3,1.5)' :
+          a.linear || (loop && !swing) ? 'linear' : 'ease-in-out'
+      };
+      function play(e, keys, type) {
+        const id = 'art-' + type;
+        for (const old of e.getAnimations()) if (old.id === id) old.cancel();
+        const an = e.animate(keys, { ...timing, id });
+        e.classList.add('moving');
+        if (loop) e.dataset.asked = '1';
+        an.onfinish = () => {
+          if (e.getAnimations().some(q => q.id.startsWith('art-') && q.playState === 'running')) return;
+          e.classList.remove('moving');
+          delete e.dataset.asked;
+          if (th.svg && th.svg.isConnected) { settleLabels(th); changed(); }
+        };
+        if (quick && !loop) an.finish();
+      }
+      if (Array.isArray(a.poses)) {
+        // Only the current pose is visible, even during a delayed start.
+        // Visibility leaves each group's ink, opacity and transforms independent.
+        const poses = a.poses.slice(0, 24).map(part);
+        if (poses.length < 2 || poses.some(e => !e || !e.isConnected)) continue;
+        timing.easing = 'linear';
+        for (const e of new Set(poses)) {
+          const keys = poses.concat(poses.at(-1)).map(p => ({
+            visibility: p === e ? 'visible' : 'hidden', easing:'steps(1, end)'
+          }));
+          play(e, keys, 'pose');
+        }
+        continue;
+      }
+      const g = part(a.id);
+      if (!g || !g.isConnected) continue;
+      let ab = a.about;
+      if (!Array.isArray(ab)) {
+        const b = g.getBBox();
+        ab = b.width || b.height ? [b.x + b.width / 2, b.y + b.height / 2] : [th.vw / 2, 100];
+      }
+      const frames = artFrames(a);
+      const els = Array.isArray(a.scale) && g.querySelector(':scope > :not(text)') ?
+        Array.from(g.children).filter(c => c.localName !== 'text') : [g];
+      for (const e of els) {
+        e.style.transformBox = 'view-box';
+        e.style.transformOrigin = num(ab[0], 150) + 'px ' + num(ab[1], 100) + 'px';
+        play(e, frames, 'transform');
+      }
+    }
+  }
 
   // ---------- a model: a thing with three dimensions, drawn in the same lines of light and turning slowly so that its depth can be seen (the main Telestrator's parts, on a board)
   const M3 = { id: () => [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], mul: (a, b) => [a[0] * b[0] + a[1] * b[3] + a[2] * b[6], a[0] * b[1] + a[1] * b[4] + a[2] * b[7], a[0] * b[2] + a[1] * b[5] + a[2] * b[8], a[3] * b[0] + a[4] * b[3] + a[5] * b[6], a[3] * b[1] + a[4] * b[4] + a[5] * b[7], a[3] * b[2] + a[4] * b[5] + a[5] * b[8], a[6] * b[0] + a[7] * b[3] + a[8] * b[6], a[6] * b[1] + a[7] * b[4] + a[8] * b[7], a[6] * b[2] + a[7] * b[5] + a[8] * b[8], a[0] * b[9] + a[1] * b[10] + a[2] * b[11] + a[9], a[3] * b[9] + a[4] * b[10] + a[5] * b[11] + a[10], a[6] * b[9] + a[7] * b[10] + a[8] * b[11] + a[11]],
@@ -1247,7 +1344,7 @@
     if (how === 'laser') m.g.classList.add('laser');
     return m;
   }
-  function linkAdd(s, o) { const l = { from: o.from, to: o.to, a: o.a, b: o.b, auto: o.auto, id: o.id, label: str(o.label, 40), color: o.color || 'gold', bend: o.bend, leader: o.leader, seed: 'l' + (++B.nAuto), g: sv('g', { class: 'mark link' }, s.over), sig: '', fresh: true }; { const onP = id => { const f = id && find(s, id), tg = f && (f.shape ? f.of : f); return !!(tg && (tg.kind === 'image' || tg.onPic)); }; if (onP(o.from) || onP(o.to)) l.g.style.filter = 'drop-shadow(0 0 1.3px rgba(0,0,0,.95))'; } s.links.push(l); return l; }
+  function linkAdd(s, o) { const l = { from: o.from, to: o.to, a: o.a, b: o.b, auto: o.auto, id: o.id, label: str(o.label, 40), color: o.color || 'gold', bend: o.bend, style: o.style, leader: o.leader, seed: 'l' + (++B.nAuto), g: sv('g', { class: 'mark link' }, s.over), sig: '', fresh: true }; { const onP = id => { const f = id && find(s, id), tg = f && (f.shape ? f.of : f); return !!(tg && (tg.kind === 'image' || tg.onPic)); }; if (onP(o.from) || onP(o.to)) l.g.style.filter = 'drop-shadow(0 0 1.3px rgba(0,0,0,.95))'; } s.links.push(l); return l; }
   function glowMark(m, b, u, host) {   /* two pointers that are light rather than ink. laser: a wide, soft, translucent glow on the place with a bright core, drifting in a slow small circle. spotlight: the rest of the board dims softly while the place stays lit */
     const g = m.g, k = m.size || 1; let cx = b.x + b.w / 2, cy = b.y + b.h / 2; while (g.firstChild) g.removeChild(g.firstChild); const c = col(m.color);
     if (m.how === 'laser') { const R = clamp(Math.max(b.w, b.h) * .42, u * .55, u * 1.7) * k, orb = sv('g', { class: 'orbit' }, g);
@@ -1283,17 +1380,53 @@
       const eo = id => { const f = find(s, id); return f && (f.shape || f.el); }, A = l.a || eo(l.from), Z = l.b || eo(l.to); if (!A || !Z) continue; const rect = (e, id) => { const th = id && s.things[id], t = th && th.txt && th.txt.textContent.trim() ? th.txt : null; if (t) { const rg = document.createRange(); rg.selectNodeContents(t); const r = rg.getBoundingClientRect(); if (r.width) return r; } return e.getBoundingClientRect(); }, ra = rect(A, l.a ? null : l.from), rb = rect(Z, l.b ? null : l.to), sig = [ra.left, ra.top, ra.width, ra.height, rb.left, rb.top, rb.width, rb.height].map(Math.round).join(',') + theme; if (sig === l.sig) continue; l.sig = sig;
       const ca = [ra.left - host.left + ra.width / 2, ra.top - host.top + ra.height / 2], cb = [rb.left - host.left + rb.width / 2, rb.top - host.top + rb.height / 2], edge = (c, r, to) => { const dx = to[0] - c[0], dy = to[1] - c[1], kx = dx ? (r.width / 2 + u * .5) / Math.abs(dx) : 1e9, ky = dy ? (r.height / 2 + u * .32) / Math.abs(dy) : 1e9, k = Math.min(kx, ky); return [c[0] + dx * Math.min(k, .48), c[1] + dy * Math.min(k, .48), k]; };
       const p1 = edge(ca, ra, cb), p2 = edge(cb, rb, ca); if (p1[2] + p2[2] > .93) { /* the two things all but touch: there is no room for an arrow, and one drawn through the words is worse than none */ redraw(l, [], u, .07); const t0 = l.g.querySelector('text'); if (t0) t0.remove(); continue; }
-      const r = rng(l.seed), L = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) || 1, b0 = (l.bend ? (l.bend === 1 || l.bend === true ? .5 : l.bend) : .08 + r() * .06) * (l.bend ? 1 : (r() > .5 ? 1 : -1)), mid = k => [(p1[0] + p2[0]) / 2 - (p2[1] - p1[1]) * k, (p1[1] + p2[1]) / 2 + (p2[0] - p1[0]) * k];
+      const style = l.style || (!l.leader && !l.bend && LK[theme].link) || 'curve';
+      const direct = ['straight', 'elbow', 'bar', 'bold', 'compare'].includes(style) || l.bend === 0;
+      const r = rng(l.seed), L = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) || 1, b0 = (l.bend ? (l.bend === 1 || l.bend === true ? .5 : l.bend) : direct ? 0 : .08 + r() * .06) * (l.bend ? 1 : (r() > .5 ? 1 : -1)), mid = k => [(p1[0] + p2[0]) / 2 - (p2[1] - p1[1]) * k, (p1[1] + p2[1]) / 2 + (p2[0] - p1[0]) * k];
+      // A squared route leaves both boxes along their open axis. Only use
+      // it when there's a clear gutter. The bow router can still go around text.
+      let corners = null;
+      if (style === 'elbow' && !l.bend) {
+        const dx = cb[0] - ca[0], dy = cb[1] - ca[1];
+        const gapX = Math.abs(dx) - (ra.width + rb.width) / 2;
+        const gapY = Math.abs(dy) - (ra.height + rb.height) / 2;
+        if (Math.max(gapX, gapY) > u * 2) {
+          const ix = gapX >= gapY ? 0 : 1, iy = 1 - ix;
+          const a = ca.slice(), b = cb.slice();
+          a[ix] += Math.sign(cb[ix] - ca[ix]) * ((ix ? ra.height : ra.width) / 2 + u * .45);
+          b[ix] -= Math.sign(cb[ix] - ca[ix]) * ((ix ? rb.height : rb.width) / 2 + u * .45);
+          const c = a.slice(), d = b.slice();
+          c[ix] = d[ix] = (a[ix] + b[ix]) / 2;
+          if (Math.abs(c[iy] - d[iy]) > .2*u) corners = [a,c,d,b];
+        }
+      }
       let bk = b0; if (!l.bend && s.free) { /* an arrow drawn straight through a third thing is worse than a longer one that goes round it: try wider bows either side and take the first that is clear */ const obs = []; for (const k in s.things) { const t = s.things[k]; if (k === 'board' || !t.el || t.el === A || t.el === Z || t.el.contains(A) || t.el.contains(Z) || t.x === undefined) continue; const q = t.el.getBoundingClientRect(); if (q.width) obs.push([q.left - host.left, q.top - host.top, q.right - host.left, q.bottom - host.top]); }
         for (const E of [A, Z]) { const sg = E.ownerSVGElement; if (!sg) continue; for (const t of sg.querySelectorAll('text')) { if (E.contains(t) || t.closest('.gone, .base')) continue; const q = t.getBoundingClientRect(); if (q.width) obs.push([q.left - host.left, q.top - host.top, q.right - host.left, q.bottom - host.top]); } }   /* an arrow into a named part of a picture keeps off the picture's other words on its way in */
+        if (corners && corners.slice(1).some((b, i) => {
+          const a = corners[i];
+          return obs.some(([x,y,X,Y]) => Math.max(a[0],b[0]) > x && Math.min(a[0],b[0]) < X &&
+            Math.max(a[1],b[1]) > y && Math.min(a[1],b[1]) < Y);
+        })) corners = null;
         const hits = k => { const m = mid(k); let n = 0; for (let i = 1; i < 12; i++) { const f = i / 12, x = (1 - f) * (1 - f) * p1[0] + 2 * f * (1 - f) * (2 * m[0] - (p1[0] + p2[0]) / 2) + f * f * p2[0], y = (1 - f) * (1 - f) * p1[1] + 2 * f * (1 - f) * (2 * m[1] - (p1[1] + p2[1]) / 2) + f * f * p2[1]; if (x < 0 || y < 0 || x > host.width || y > host.height) { n += 2; continue; } for (const q of obs) if (x > q[0] && x < q[2] && y > q[1] && y < q[3]) { n++; break; } } return n; };
         let best = hits(b0); if (best) for (const k of [-b0, .2, -.2, .32, -.32]) { const h = hits(k) + Math.abs(k) * 3; if (h < best - .5) { best = h; bk = k; } } }
-      const bend = bk * L, mx = mid(bk)[0], my = mid(bk)[1];
-      redraw(l, [smooth([p1, [mx, my], p2])].concat(l.leader ? [] : whead(mx, my, p2[0], p2[1], r, u * .34)), u, l.leader ? .03 : .07, l.leader ? .5 : undefined);
+      const point = p => f1(p[0]) + ' ' + f1(p[1]);
+      const bend = bk * L, [mx,my] = corners ? [0,1].map(i => (corners[1][i] + corners[2][i]) / 2) : mid(bk);
+      const end = corners ? corners[3] : p2, prev = corners ? corners[2] : [mx,my];
+      const ds = [corners ? 'M' + corners.map(point).join('L') :
+        bk ? smooth([p1, [mx, my], p2]) : 'M' + point(p1) + 'L' + point(p2)];
+      if (!l.leader) {
+        if (style === 'compare') ds.push(...whead(mx, my, p1[0], p1[1], r, u*.34));
+        if (style === 'bar') {
+          const a = Math.atan2(end[1]-prev[1], end[0]-prev[0]), x = Math.sin(a)*u*.29, y = Math.cos(a)*u*.29;
+          ds.push('M' + point([end[0]-x,end[1]+y]) + 'L' + point([end[0]+x,end[1]-y]));
+        } else ds.push(...whead(...prev, end[0], end[1], r, u * (style === 'bold' ? .55 : .34)));
+      }
+      l.dots = style === 'trail' || style === 'compare';
+      redraw(l, ds, u, l.leader ? .03 : style === 'bold' ? .19 : style === 'trail' ? .095 : .07, l.leader ? .5 : undefined);
       if (l.label) { let t = l.g.querySelector('text'); if (!t) { t = sv('text', { class: 'lbl', 'text-anchor': 'middle' }, l.g); t.textContent = l.label; } const sg = bend < 0 ? -1 : 1, nx = -(p2[1] - p1[1]) / L * sg, ny = (p2[0] - p1[0]) / L * sg; t.setAttribute('text-anchor', nx > .35 ? 'start' : nx < -.35 ? 'end' : 'middle'); t.setAttribute('x', f1(mx + nx * u * .55)); t.setAttribute('y', f1(my + ny * u * .7 + u * .2)); t.setAttribute('font-size', f1(u * .62)); t.setAttribute('fill', col(l.color)); }
     }
   }
-  function redraw(m, ds, u, wk, op) { const keep = m.g.querySelector('text'); while (m.g.firstChild) m.g.removeChild(m.g.firstChild); const was = quick, hand = m.fresh && HANDMK.includes(m.how); if (!m.fresh || hand) quick = true; const rs = ds.map(d => stroke(m.g, d, col(m.color), u * wk, { speed: 1.6, opacity: op, noglow: m.how === 'highlight' || m.how === 'scribble' })); quick = was;
+  function redraw(m, ds, u, wk, op) { const keep = m.g.querySelector('text'); while (m.g.firstChild) m.g.removeChild(m.g.firstChild); const was = quick, hand = m.fresh && HANDMK.includes(m.how); if (!m.fresh || hand) quick = true; const rs = ds.map((d,i) => stroke(m.g, d, col(m.color), u * wk, { dash: m.dots && !i ? u*.08 + ' ' + u*.19 : null, speed: 1.6, opacity: op, noglow: m.how === 'highlight' || m.how === 'scribble' })); quick = was;
     if (hand) { let t = 0; for (const r0 of rs) { const D = clamp(r0.len / u * 55, 260, 1100); for (const q of r0.paths) { q.style.strokeDasharray = r0.len + ' ' + r0.len; q.style.strokeDashoffset = r0.len; q.style.animation = 'drawin ' + Math.round(D) + 'ms ' + Math.round(t) + 'ms cubic-bezier(.35,.05,.45,1) forwards'; } t += D * .8; } }   /* a mark is drawn on as a hand draws it: you see the marker go down, pass after pass, rather than the mark appearing whole */
     m.fresh = false; if (keep) m.g.appendChild(keep); }
   const HANDMK = ['highlight', 'scribble', 'ring', 'underline', 'double', 'bracket', 'box', 'star', 'check', 'cross', 'strike', 'arrow'];
@@ -1384,6 +1517,7 @@
     if (mix) { NOW = {}; for (const k in PAL[theme]) NOW[k] = lean(PAL[theme][k], PAL[to][k] || PAL[theme][k], mix, B.lean.hold); } else NOW = PAL[theme]; if (prev === theme && was === NOW) return;
     const map = {}; for (const k in was) if (was[k].toLowerCase() !== NOW[k].toLowerCase()) map[was[k].toLowerCase()] = NOW[k]; const host = document.getElementById('slides'); if (!host) return;
     for (const e of host.querySelectorAll('[stroke], [fill]')) for (const a of ['stroke', 'fill']) { const v = e.getAttribute(a); if (v && map[v.toLowerCase()]) e.setAttribute(a, map[v.toLowerCase()]); }
+    for (const e of host.querySelectorAll('svg.art text.lbl[font-size][paint-order]')) labelEdge(e);
     for (const e of host.querySelectorAll('[style*="--c"]')) { const v = e.style.getPropertyValue('--c').trim().toLowerCase(); if (map[v]) e.style.setProperty('--c', map[v]); }
     for (const e of host.querySelectorAll('g[filter]')) e.setAttribute('filter', 'url(#' + handF() + ')'); CYCLE = LK[theme].cycle; { const q0 = quick; quick = true; for (const sl of B.slides) if (sl.title) titleSet(sl, sl.title); quick = q0; }
     for (const sl of B.slides) { for (const m of sl.marks.concat(sl.links)) m.sig = ''; } }

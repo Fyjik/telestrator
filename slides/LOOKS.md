@@ -1,10 +1,10 @@
-# Looks: fourteen starting points
+# Looks: nineteen starting points
 
 A look is a surface, a pen, a way of lettering, a way of setting a heading and a box of colours. `{"op":"look","name":"chalk"}` changes all of it at once, and everything already drawn changes with it.
 
-**A look is not a layout.** It says nothing about what goes on the board. Any of them can hold one enormous number, a page of notes with points tucked under points, a chain of reasoning in boxes and arrows, a worked sum, a scene, a map, a chart or a machine that runs. His words (11 Dec): "the style guides ... isn't supposed to be so constraining ... There's ways with more text, ways with more imagery, there's ways with more animation ... diagramming and noting and ... sub-bulleting, and ... drawing flows, and like logic." Each look below has a "way of thinking": what that surface has tended to suit, offered as a starting thought. The form is chosen for the idea in front of you, and the chooser's fourteen pictures show one idea told fourteen ways for that reason.
+**A look is not a layout.** It says nothing about what goes on the board. Any of them can hold one enormous number, a page of notes with points tucked under points, a chain of reasoning in boxes and arrows, a worked sum, a scene, a map, a chart or a machine that runs. His words (11 Dec): "the style guides ... isn't supposed to be so constraining ... There's ways with more text, ways with more imagery, there's ways with more animation ... diagramming and noting and ... sub-bulleting, and ... drawing flows, and like logic." Each look below has a "way of thinking": what that surface has tended to suit, offered as a starting thought. The form is chosen for the idea in front of you, and the chooser's nineteen pictures show one idea told nineteen ways for that reason.
 
-These fourteen are seeds. Take one whole, bend one, mix two, or build a manner of your own from the parts at the end of this file. The tests are whether the board suits the talk, whether it helps the room follow it, and whether this talk looks different from the last one. If the speaker says how they want it ("keep this one formal", "make it fun", "like a blueprint", "more pictures"), at the start or halfway through, that is their direction and it stands until they change it.
+These nineteen are seeds. Take one whole, bend one, mix two, or build a manner of your own from the parts at the end of this file. The tests are whether the board suits the talk, whether it helps the room follow it, and whether this talk looks different from the last one. If the speaker says how they want it ("keep this one formal", "make it fun", "like a blueprint", "more pictures"), at the start or halfway through, that is their direction and it stands until they change it.
 
 The colour names (`gold coral sky mint pink violet amber white red blue green orange teal lime grey`) work in every look and mean that look's own version: `white` is always the look's ink (black marker on a whiteboard, sepia in the storybook), `gold` its accent.
 
@@ -144,7 +144,27 @@ Translucent colour and soft light in dark water.
 
 *Good for:* ecology, epidemics, markets as crowds, emergence, anything slow and collective.
 
-## Beyond the fourteen: mixing, bending, inventing
+## press
+
+A newspaper page with black ink on salmon stock. Cut to the finding with a short headline. Leave a gutter between an engraving and a column of figures. Set numbers on a common baseline, pick out a reversal in red, or let an entire page be a single finely hatched illustration. A tab can name a series directly. Hairlines and straight connections keep the small distinctions sharp.
+
+## cinema
+
+A wide, dark stage with a pool of warm light. Establish the horizon, put a subject in silhouette, then bring the foreground across it. Change the light or cut to a detail as the speaker notices it. A spare caption can wait until the audience has seen the image. Hold the shot when a line deserves to be heard.
+
+## fern
+
+An illustrated field plate on pale sage. Start from a particular specimen and let the drawing reveal what to notice. Try a fine contour under transparent green, a close study of a joint beside the whole, or three stages of growth. Rust ink and a dotted trail can gently connect a note with its subject. The same eye for structure works on a building, an invention or a family of ideas.
+
+## pop
+
+A screen print with big, tight lettering on ultramarine. Give a shape enough scale to be unmistakable. Make two flat inks meet in a third colour, drop in a broad felt stroke, or change the balance of an argument by physically exchanging two strong silhouettes. The lime headline might be just one word. Leave the rest of the blue alone.
+
+## arcade
+
+A world built out of small squares on dark violet. Keep a consistent unit. Assemble sprites, use a few distinct poses or move in visible steps. Show an algorithm executing or a neighbourhood growing one block at a time. A squared route follows a choice. The scoreboard only belongs if the score means something.
+
+## Beyond the nineteen: mixing, bending, inventing
 
 All of these work in any look.
 

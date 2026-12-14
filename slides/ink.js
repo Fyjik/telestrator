@@ -12,13 +12,18 @@
   const sv = (tag, a, p) => { const e = document.createElementNS(NS, tag); for (const k in a || {}) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; };
   const f2 = v => (Math.round(v * 100) / 100).toString(), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), now = () => performance.now();
   const look = () => (window.BOARD && BOARD.look ? BOARD.look() : 'night');
-  const DARK = { cutout: 1, reef: 1, night: 1, chalk: 1, blueprint: 1, neon: 1, kraft: 1, tablet: 1 };
+  const DARK = { cinema: 1, pop: 1, arcade: 1, cutout: 1, reef: 1, night: 1, chalk: 1, blueprint: 1, neon: 1, kraft: 1, tablet: 1 };
   /* what each look does with each material: wash is the look's own way of laying colour in; hatch its pen for shading; pencil its construction line; deep its darkest dark; lit its highlight */
   const P = {
     porcelain: { wash: 'wc', pool: 1.18, hatch: { w: .65, gap: 3.8, op: .56 }, pencil: { c: '#39668e', op: .58, w: .76 }, deep: '#102f57', lit: '#ffffff', glow: .35 },
     cutout: { wash: 'flat', hatch: { w: 1.7, gap: 6.5, op: .78, grain: 1 }, pencil: { c: '#f1bf9c', op: .6, w: 1.15, grain: 1 }, deep: '#170c23', lit: '#fff4ce', glow: .35 },
     transit: { wash: 'flat', hatch: { w: 1.25, gap: 5, op: .82, even: 1 }, pencil: { c: '#454039', op: .64, w: .8 }, deep: '#151a1e', lit: '#fff6d7', glow: .28 },
     reef: { wash: 'light', hatch: { w: .9, gap: 4.8, op: .47 }, pencil: { c: '#adf6f1', op: .47, w: .84 }, deep: '#01182b', lit: '#edfff6', glow: .93 },
+    press: { wash:'tint', hatch:{w:.66,gap:3.4,op:.84,even:1}, pencil:{c:'#3c3430',op:.77,w:.6}, deep:'#1a1515', lit:'#fff9ed', glow:.16 },
+    cinema: { wash:'flat', hatch:{w:1,gap:5,op:.45}, pencil:{c:'#efdbc2',op:.54,w:.95}, deep:'#06090d', lit:'#fff1cc', glow:.58 },
+    fern: { wash:'wc', pool:1.12, hatch:{w:.8,gap:4.1,op:.54}, pencil:{c:'#29533a',op:.67,w:.9}, deep:'#193b30', lit:'#ffffea', glow:.26 },
+    pop: { wash:'flat', hatch:{w:2.4,gap:6.4,op:.93,even:1}, pencil:{c:'#ced4ff',op:.76,w:1.18}, deep:'#11134e', lit:'#ffffeb', glow:.15 },
+    arcade: { wash:'flat', hatch:{w:1.5,gap:5.4,op:.82,even:1}, pencil:{c:'#b2adc9',op:.72,w:.85}, deep:'#090625', lit:'#fffbd3', glow:.25 },
     night: { wash: 'light', hatch: { w: 1, gap: 5.2, op: .5 }, pencil: { c: '#8fa4bd', op: .5, w: .9 }, deep: '#020409', lit: '#ffffff', glow: 1 },
     chalk: { wash: 'smudge', hatch: { w: 1.6, gap: 6.5, op: .6, grain: 1 }, pencil: { c: '#cfdcd3', op: .38, w: 1.1, grain: 1 }, deep: '#0b1b15', lit: '#ffffff', glow: .6 },
     blueprint: { wash: 'tint', hatch: { w: .75, gap: 4.6, op: .75, even: 1 }, pencil: { c: '#c6dbf6', op: .5, w: .7 }, deep: '#051634', lit: '#ffffff', glow: .7 },
@@ -31,7 +36,7 @@
     tablet: { wash: 'hilite', hatch: { w: .85, gap: 5, op: .55 }, pencil: { c: '#70747b', op: .6, w: .85 }, deep: '#000000', lit: '#ffffff', glow: .9 },
   };
   const prof = () => P[look()] || P.night;
-  const FILLM = ['wash', 'water', 'light', 'flat', 'gouache', 'marker', 'crayon', 'pastel', 'form', 'glow', 'deep', 'lit', 'tint'], STROKEM = ['pencil', 'nib', 'brush', 'marker', 'crayon', 'chalk', 'glow', 'lit', 'deep'];
+  const FILLM = ['wash', 'water', 'light', 'flat', 'gouache', 'marker', 'crayon', 'pastel', 'form', 'glow', 'deep', 'lit', 'tint'], STROKEM = ['fine', 'felt', 'highlighter', 'pencil', 'nib', 'brush', 'marker', 'crayon', 'chalk', 'glow', 'lit', 'deep'];
   const PALN = ['gold', 'coral', 'sky', 'mint', 'pink', 'violet', 'amber', 'white', 'red', 'blue', 'green', 'orange', 'teal', 'lime', 'grey'];
   const mat = (v, list) => { const m = String(v || '').trim().toLowerCase().match(/^([a-z]+)(?:\s*:\s*([#\w]+))?$/); return m && list.includes(m[1]) ? { m: m[1], c: m[2] || '' } : null; };
   const attr = (c, k) => { if (!c || !c.getAttribute) return null; const v = c.getAttribute(k); return v !== null ? v : c.getAttribute('data-' + k); };
@@ -158,6 +163,22 @@
       w *= 1 + .09 * Math.sin(t * 9 + wob[0]) + .05 * Math.sin(t * 23 + wob[1]); w = Math.max(w0 * .06, w); left.push([pts[i][0] + nx * w / 2, pts[i][1] + ny * w / 2]); right.push([pts[i][0] - nx * w / 2, pts[i][1] - ny * w / 2]); }
     const P2 = q => f2(q[0]) + ' ' + f2(q[1]); return 'M' + left.map(P2).join('L') + 'L' + right.reverse().map(P2).join('L') + 'Z'; }
   function strokeMat(r, tm, quick, later) { const e = r.e, th = r.th, p = prof(), U = th.vw / 300, L = look(), light = !DARK[L], m = r.stroke.m, sw0 = parseFloat(r.c && r.c.getAttribute && r.c.getAttribute('stroke-width')), col = colr(r.stroke.c, th, null) || strokeOf(e, th);
+    if (m === 'fine' || m === 'felt' || m === 'highlighter') {
+      const pen = later ? bare(e) : e;
+      const hi = m === 'highlighter';
+      pen.setAttribute('stroke', col);
+      pen.setAttribute('stroke-width', f2(isFinite(sw0) ? sw0 : U * (hi ? 13 : m === 'felt' ? 5 : 1.2)));
+      pen.setAttribute('stroke-linecap', hi ? 'square' : 'round');
+      pen.setAttribute('stroke-opacity', hi ? .36 : m === 'felt' ? .93 : 1);
+      if (hi) pen.style.mixBlendMode = light ? 'multiply' : 'screen';
+      if (later) {
+        pen.setAttribute('fill', 'none');
+        put(r, pen, 'ink');
+        if (!quick) drawIn(pen, tm.d, 550);
+        return 550;
+      }
+      return;
+    }
     if (later && m !== 'nib' && m !== 'brush') { const k = bare(e); k.setAttribute('fill', 'none'); k.setAttribute('stroke-linecap', 'round'); k.setAttribute('stroke-linejoin', 'round'); const w = isFinite(sw0) ? sw0 : parseFloat(e.getAttribute('stroke-width')) || 3 * U; if (m === 'pencil') { k.setAttribute('stroke', p.pencil.c); k.setAttribute('stroke-width', f2(p.pencil.w * 1.3 * U)); k.setAttribute('stroke-opacity', p.pencil.op); if (p.pencil.grain) k.setAttribute('filter', filt('graphite', th)); } else if (m === 'glow') { k.setAttribute('stroke', col); k.setAttribute('stroke-width', f2(w * (light ? 3.2 : 4.2))); k.setAttribute('stroke-opacity', light ? .28 : .42 * p.glow); if (!light) k.setAttribute('filter', filt('blur', th)); else k.style.mixBlendMode = 'multiply'; } else { k.setAttribute('stroke', m === 'lit' ? p.lit : m === 'deep' ? p.deep : col); k.setAttribute('stroke-width', f2(m === 'marker' && !isFinite(sw0) ? 4.2 * U : m === 'crayon' || m === 'chalk' ? w * 1.35 : w)); if (m === 'marker') { k.setAttribute('stroke-opacity', light ? .8 : .85); if (light) k.style.mixBlendMode = 'multiply'; } if (m === 'crayon' || m === 'chalk') k.setAttribute('filter', filt('crayline', th)); } put(r, k, m === 'glow' ? 'lit' : 'ink'); let len = 0; try { len = e.getTotalLength(); } catch (er) {} const dur = clamp(len / (th.vw * .55) * 1000, 350, 1800) * (r.pace === 'slow' ? 2 : 1); if (!quick) drawIn(k, tm.d, dur); return dur; }
     if (m === 'pencil') { const pc = r.stroke.c ? mix(colr(r.stroke.c, th, p.pencil.c), p.pencil.c, .35) : p.pencil.c; e.setAttribute('stroke', pc); e.setAttribute('stroke-width', f2(isFinite(sw0) ? sw0 * .6 : p.pencil.w * 1.3 * U)); e.setAttribute('stroke-opacity', p.pencil.op); if (p.pencil.grain) e.setAttribute('filter', filt('graphite', th)); e.classList.add('ink-pencil'); if (!quick && !later) { const tmx = timing(e, false); if (tmx.dur) e.style.animationDuration = Math.round(tmx.dur * .7) + 'ms'; } return; }
     if (m === 'lit' || m === 'deep') { e.setAttribute('stroke', m === 'lit' ? p.lit : p.deep); return; }

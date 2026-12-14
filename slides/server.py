@@ -51,7 +51,7 @@ AUTHOR_QUIET = ('still_moving', 'the_board_is_still_empty', 'room_to_grow', 'thi
 
 COLOURS = ['gold', 'coral', 'sky', 'mint', 'pink', 'violet', 'amber', 'white', 'red', 'blue', 'green', 'orange', 'teal', 'lime', 'grey']
 KINDS = ['text', 'point', 'big', 'formula', 'quote', 'sketch', 'art', 'model', 'chart', 'image', 'group', 'steps', 'cycle', 'timeline', 'cite', 'wait']
-LOOKS = ['night', 'chalk', 'blueprint', 'paper', 'whiteboard', 'neon', 'storybook', 'kraft', 'lecture', 'tablet', 'porcelain', 'cutout', 'transit', 'reef']
+LOOKS = ['night', 'chalk', 'blueprint', 'paper', 'whiteboard', 'neon', 'storybook', 'kraft', 'lecture', 'tablet', 'porcelain', 'cutout', 'transit', 'reef', 'press', 'cinema', 'fern', 'pop', 'arcade']
 # A starting preference, separate from the surface and from anything said aloud.
 APPROACHES = {
     'formal': 'Formal. Think of a beautifully illustrated lecture. Let the eye see how the evidence supports the claim. Align related elements, give the type room to breathe. A spare drawing or a quiet shift of emphasis can carry the argument.',
@@ -356,6 +356,11 @@ LOOK_LINES = {
     'transit': 'bold ink and coloured routes on a warm yellow sign, graphic comparisons and maps of a system',
     'porcelain': 'cobalt brushwork on pale glaze, copper accents, room around a finely drawn figure and its labels',
     'reef': 'luminous mint, blue and living coral against deep ocean teal, flowing systems and patterns that emerge from small parts',
+    'press': 'black type on salmon newsprint, sharp rules, etched figures and a red editorial accent',
+    'cinema': 'a widescreen charcoal stage, soft amber light, silhouettes and restrained ivory captions',
+    'fern': 'a naturalist’s pale green plate, detailed specimens in forest ink, rust and soft washes',
+    'pop': 'an ultramarine poster, giant lime type, flat candy colours and decisive graphic shapes',
+    'arcade': 'pixel sprites and squared lettering on midnight violet, a world built from cells',
     'night': 'lines of light on dark; things that move',
     'chalk': 'a teacher working it out line by line on a green slate',
     'blueprint': 'how the thing is built: sections, dimensions, capitals, a title block',
@@ -2176,6 +2181,11 @@ PACKS = {      # per look: the icon sets that suit it, first choice first; any l
     'transit': ['tabler', 'carbon', 'ph'],
     'porcelain': ['ph', 'icon-park-outline', 'tabler'],
     'reef': ['tabler', 'healthicons', 'ph'],
+    'press': ['ph','tabler','mdi'],
+    'cinema': ['ph','lucide','tabler'],
+    'fern': ['ph','tabler','icon-park-outline'],
+    'pop': ['mdi','ph','tabler'],
+    'arcade': ['tabler','mdi','ph'],
     'whiteboard': ['streamline-freehand', 'doodle-icons', 'ph', 'streamline-freehand-color'],
     'chalk': ['streamline-freehand', 'doodle-icons', 'ph', 'game-icons'],
     'blueprint': ['tabler', 'carbon', 'icon-park-outline'],

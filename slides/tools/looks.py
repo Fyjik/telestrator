@@ -165,9 +165,9 @@ MOMENTS = {
         art('line', [14, 15], 132, "<svg viewBox='0 0 288 140'>"
             "<path d='M90 28 H212 a44 44 0 0 1 0 88 H198' stroke='#0b5cab' stroke-width='5' fill='none'/><path d='M198 116 H76 a44 44 0 0 1 0 -88 H90' stroke='#00843d' stroke-width='5' fill='none'/>"
             "<path d='M76 38 H212 a34 34 0 0 1 0 68 H76 a34 34 0 0 1 0 -68 Z' stroke='#c8102e' stroke-width='7' fill='none'/>"
-            "<circle cx='90' cy='33' r='9' %(W)s/><circle cx='198' cy='111' r='9' %(W)s/><circle cx='246' cy='72' r='7' %(W)s/><circle cx='42' cy='72' r='7' %(W)s/>"
+            "<circle cx='90' cy='33' r='9' stroke='#182339' stroke-width='3' fill='#fffef7' fill-opacity='1'/><circle cx='198' cy='111' r='9' stroke='#182339' stroke-width='3' fill='#fffef7' fill-opacity='1'/><circle cx='246' cy='72' r='7' stroke='#182339' stroke-width='3' fill='#fffef7' fill-opacity='1'/><circle cx='42' cy='72' r='7' stroke='#182339' stroke-width='3' fill='#fffef7' fill-opacity='1'/>"
             "<circle cx='144' cy='72' r='13' fill='#151a1e' fill-opacity='1' stroke='none'/><circle cx='144' cy='72' r='5' fill='#ffffff' fill-opacity='1' stroke='none'/><text x='144' y='100' text-anchor='middle'>the Sun</text>"
-            "<text x='90' y='16' text-anchor='middle'>March</text><text x='198' y='134' text-anchor='middle'>September</text><text x='258' y='76'>June</text><text x='30' y='76' text-anchor='end'>Dec.</text></svg>" % {'W': W}),
+            "<text x='90' y='16' text-anchor='middle'>March</text><text x='198' y='134' text-anchor='middle'>September</text><text x='258' y='76'>June</text><text x='30' y='76' text-anchor='end'>Dec.</text></svg>"),
         text('k1', 'Long days line', [118, 20], size=1, color='blue'),
         text('k2', 'Short days line', [10, 70], size=1, color='green'),
         text('t', 'Tilt 23.5°: change at the equinox', [52, 80], size=1.05),
@@ -181,6 +181,69 @@ MOMENTS = {
             "<path d='M40 120 q9 -7 18 0 q-9 7 -18 0 M58 120 l6 -5 l0 10 Z' stroke='glow:coral' fill='none'/><path d='M84 138 q7 -5 14 0 q-7 5 -14 0 M98 138 l5 -4 l0 8 Z' stroke='glow:coral' fill='none'/>"
             "<path d='M268 150 Q260 136 268 124 Q276 112 268 100 M280 150 Q286 140 280 130' stroke='glow:teal' fill='none'/></svg>"),
         text('a', 'full on the north, thin on the south', [70, 80], size=1.3, color='gold', w=84),
+    ],
+    # One observation, a headline and an engraved sun. Rounded hours at Helsinki's solstices.
+    'press': [
+        art('column', [8, 7], 144,
+            "<svg viewBox='0 0 300 150'><g stroke='none' fill-opacity='1'>"
+            "<text x='9' y='22' font-size='12' fill='red'>HELSINKI</text>"
+            "<text x='8' y='55' font-size='28' fill='white'>The longest day</text>"
+            "<path d='M8 66H292M8 70H292M8 138H292' stroke='fine:white'/>"
+            "<path d='M11 115A40 40 0 0 1 91 115Z' fill='red'/>"
+            "<path d='M7 115H98M13 120H94M20 125H86M30 130H70' stroke='fine:white'/>"
+            "<text x='113' y='101' font-size='21' fill='red'>19 hours</text>"
+            "<text x='114' y='126' font-size='13' fill='white'>of June daylight</text>"
+            "</g></svg>"),
+    ],
+    # The sun falls behind the far ridge and leaves the lake alight.
+    'cinema': [
+        art('lake', [4, 8], 152,
+            "<svg viewBox='0 0 320 150'><g stroke='none' fill-opacity='1'>"
+            "<rect width='320' height='150' fill='#835040'/><path d='M0 29Q160 4 320 28V111H0Z' fill='#c47846'/>"
+            "<path d='M0 61Q190 25 320 55V104H0Z' fill='#e5a052'/>"
+            "<circle cx='202' cy='68' r='32' fill='#ffdf89'/>"
+            "<path d='M0 80L78 46L104 66L129 57L173 76L213 68L258 41L320 59V101H0Z' fill='#8e5040'/>"
+            "<path d='M0 63L45 54L124 83L190 93L254 63L320 45V98H0Z' fill='#4e3334'/>"
+            "<path d='M0 96H320V150H0Z' fill='#93583d'/>"
+            "<path d='M160 99H237M182 104H224M166 109H229M195 115H212M181 122H224M168 131H230' stroke='#ffd581' stroke-width='2'/>"
+            "<path d='M0 64L37 74L44 58L51 76L59 71L66 80L90 89L115 108L78 113L135 133L212 147H0Z"
+            "M320 61L303 79L293 59L285 81L277 75L267 91L230 99L289 102L243 118L320 130Z' fill='#201d22'/>"
+            "<path d='M114 35Q120 32 126 38Q130 31 136 32M143 27Q148 25 151 30Q156 24 160 26' stroke='#351e25' stroke-width='1.8' fill='none'/>"
+            "</g></svg>"),
+        text('caption','A winter sun', [11, 62], color='white', size=1.8, over=True),
+    ],
+    # A botanical study. Keep the same outline as chlorophyll recedes.
+    'fern': [
+        art('leaves', [9, 9], 142,
+            "<svg viewBox='0 0 300 150'><text x='150' y='20' font-size='15' text-anchor='middle'>A shorter day</text>"
+            + ''.join(
+                f"<g transform='translate({x},33) rotate({a},40,50)'>"
+                f"<path d='M40 90Q-1 67 17 25Q25 12 40 0Q78 32 65 61Q60 77 40 90Z' stroke='fine:{c}' fill='water:{c}' shade='hatch 30'/>"
+                f"<path d='M38 105Q47 56 40 5M42 75L16 48M43 62L66 40M42 47L20 29M42 34L55 21M42 82L60 64' stroke='fine:{c}' fill='none'/></g>"
+                for x,a,c in [(18,-21,'green'), (110,-4,'gold'), (200,17,'red')])
+            + "</svg>"),
+    ],
+    'pop': [
+        art('tilt', [7, 7], 146,
+            "<svg viewBox='0 0 300 150'><g fill-opacity='1' stroke='none'>"
+            "<circle cx='231' cy='75' r='59' fill='pink'/><circle cx='211' cy='75' r='59' fill='lime'/>"
+            "<path d='M221 17A59 59 0 0 0 221 133A59 59 0 0 0 221 17' fill='#ff8861'/>"
+            "<path d='M181 146L242 4M157 52L265 98' stroke='#171649' stroke-width='6'/>"
+            "<text x='4' y='42' font-size='22' fill='white'>The tilt</text>"
+            "<text x='1' y='103' font-size='47' fill='lime'>23.4°</text></g></svg>"),
+    ],
+    'arcade': [
+        art('game', [8, 7], 144,
+            "<svg viewBox='0 0 300 150'><g stroke='none' fill-opacity='1'>"
+            "<text x='77' y='23' font-size='16' text-anchor='middle' fill='sky'>Winter</text>"
+            "<text x='221' y='23' font-size='16' text-anchor='middle' fill='gold'>Summer</text>"
+            + ''.join(
+                f"<g transform='translate({x} 0)'><path d='M0 118H31V110H62V103H78V110H119V118H138V132H0Z' fill='{c}'/>"
+                f"<path d='M99 109V82H106V109Z' fill='white'/><path d='M85 84V73H92V64H99V57H106V64H113V73H120V84Z' fill='{c}'/>"
+                f"<path d='M34 {y}h18v6h6v18h-6v6h-18v-6h-6v-18h6Z' fill='gold'/>"
+                "<path d='M72 40h8v4h-8ZM12 92h6v5h-6Z' fill='pink'/></g>"
+                for x,c,y in [(4,'sky',73),(158,'mint',34)])
+            + "</g></svg>"),
     ],
 }
 LOOKS = [n for n in sys.argv[2:] if n in MOMENTS] or list(MOMENTS)

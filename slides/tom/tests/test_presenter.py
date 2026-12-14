@@ -57,6 +57,74 @@ class Presenter(unittest.TestCase):
         self.wait("LIVE.L.micLabel==='USB Headset' && STT.stats().state==='listening'")
         self.assertEqual(self.ev("lastConstraint.deviceId.exact"), "usb")
 
+    def browser_mic(self):
+        # The launcher without an API key opens the plain URL.
+        self.p.add_init_script("""window.SpeechRecognition = class {
+          start(track) { (window.recognized ||= []).push(track); }
+          stop() {}
+        };""")
+        self.p.goto("http://127.0.0.1:8351/")
+        self.ev("""() => {
+          const md=navigator.mediaDevices, open=md.getUserMedia;
+          md.enumerateDevices=async()=>[{kind:'audioinput',deviceId:'usb',label:'USB mic'}];
+          md.getUserMedia=async({audio})=>{
+            if (window.deny) throw new DOMException('denied','NotAllowedError');
+            if (window.hold) await new Promise(done=>window.approve=done);
+            const stream=await open();
+            stream.getTracks()[0].label=audio.deviceId?.exact==='usb'?'USB mic':'Built-in';
+            return stream;
+          };
+          AudioContext.prototype.createAnalyser=()=>({getFloatTimeDomainData: a=>a.fill(.1)});
+          AudioContext.prototype.createGain=()=>({gain:{},connect(){}});
+          AudioContext.prototype.createScriptProcessor=()=>window.processor={connect(){},disconnect(){}};
+          window.feedStatus={hear:true};
+        }""")
+
+    def test_plain_url_uses_one_selected_mic_for_recognition_and_sound(self):
+        self.browser_mic()
+        self.p.click("#options")
+        self.p.click("#checkMic")
+        self.p.select_option("#inputSource", "usb")
+        self.wait("document.querySelector('#checkHint').innerText.includes('USB mic')")
+        self.p.click("#checkDone")
+        self.assertTrue(self.ev("tracks.every(t=>t.stopped) && !window.recognized"))
+        self.p.click("#go")
+        self.wait("LIVE.L.st.hear && window.recognized?.length===1 && window.processor")
+        self.assertTrue(self.ev("recognized[0]===tracks.at(-1) && recognized[0].label==='USB mic'"))
+        self.ev("""() => {
+          processor.onaudioprocess({inputBuffer:{getChannelData:()=>new Float32Array(128).fill(.08)}});
+          LIVE.L.rec.onend();
+        }""")
+        self.wait("recognized.length===2")
+        self.assertTrue(self.ev("recognized[1]===recognized[0] && LIVE.L.inputLevel>.07"))
+        self.assertEqual(self.ev("tracks.filter(t=>!t.stopped).length"), 1)
+        self.ev("LIVE.pause(false)")
+        self.assertTrue(self.ev("tracks.every(t=>t.stopped) && !LIVE.L.browserStream"))
+
+    def test_plain_url_permission_retry_and_mic_switch_stay_in_browser(self):
+        self.browser_mic()
+        self.ev("window.deny=true")
+        self.p.click("#go")
+        self.wait("LIVE.L.trouble==='blocked' && !LIVE.L.on")
+        self.p.keyboard.press("s")
+        self.ev("window.deny=false")
+        self.p.click("#micAction")
+        self.wait("window.recognized?.length===1")
+        self.p.select_option("#inputSource", "usb")
+        self.wait("recognized.length===2 && LIVE.L.micLabel==='USB mic'")
+        self.assertTrue(self.ev("tracks[0].stopped && !tracks[1].stopped && !sockets.length && !window.STT"))
+        self.ev("tracks[1].onended()")
+        self.wait("!LIVE.L.on && LIVE.L.trouble==='disconnected' && tracks[1].stopped")
+
+    def test_plain_url_late_permission_cannot_start_paused_mic(self):
+        self.browser_mic()
+        self.ev("window.hold=true")
+        self.p.click("#go")
+        self.wait("window.approve && LIVE.trouble()?.[0] === 'starting mic'")
+        self.ev("() => {LIVE.pause(false); approve()}")
+        self.wait("tracks.length===1 && tracks[0].stopped")
+        self.assertTrue(self.ev("!LIVE.L.on && !window.recognized && !LIVE.L.browserStream"))
+
     def capture_notes(self):
         self.ev("""() => {
             const original = fetch;
@@ -210,7 +278,7 @@ class Presenter(unittest.TestCase):
             self.assertGreater(width, 45, look)
             self.assertGreater(motion, 0, look)
             seen.add(name)
-        self.assertEqual(len(seen), 14)
+        self.assertEqual(len(seen), len(self.ev("BOARD.LOOKS")))
         self.p.goto("http://127.0.0.1:8351/?go=1&clean=1&mic=0&opening=off")
         self.wait("window.LIVE && LIVE.L.openingSid")
         self.assertFalse(self.p.locator("#firstInk").is_visible())
@@ -302,6 +370,29 @@ class Presenter(unittest.TestCase):
         self.wait("LIVE.L.ended && !LIVE.L.on")
         p.click('#bar [data-a="finish"]')
         self.wait("!LIVE.L.ended && !LIVE.L.on")
+
+    def test_words_and_restart_after_end(self):
+        self.p.goto("http://127.0.0.1:8351/")
+        self.p.click("#go")
+        self.wait("LIVE.L.sid && document.querySelector('#bar.up')")
+        self.p.click('[data-a="words"]')
+        self.assertEqual(self.p.get_attribute('#capt', 'aria-pressed'), 'true')
+        self.p.keyboard.press('c')
+        self.assertEqual(self.p.get_attribute('[data-a="words"]', 'aria-pressed'), 'false')
+        self.p.click('[data-a="finish"]')
+        self.wait("LIVE.L.ended && !LIVE.L.on")
+        self.ev("window.sid='previous'; LIVE.L.sid='previous'")
+        restart = self.p.locator('#bar [data-a="again"]')
+        restart.click()
+        self.assertIn('Press again', restart.text_content())
+        self.assertEqual(self.ev('sid'), 'previous')
+        self.wait("!document.querySelector('[data-a=again]').classList.contains('sure')",timeout=5200)
+        self.assertEqual(self.ev('sid'), 'previous')
+        self.p.mouse.move(35, 48)
+        restart.click()
+        restart.click()
+        self.wait("sid==='new' && !LIVE.L.ended && !LIVE.L.on")
+        restart.wait_for(state='hidden')
 
     def test_projector_fullscreen_and_private_elements(self):
         self.p.goto("http://127.0.0.1:8351/?go=1&clean=1&mic=1&keep=1&cap=1")
@@ -480,6 +571,96 @@ class Presenter(unittest.TestCase):
         self.wait("recorders.length===1 && recorders[0].state==='recording'")
         self.p.keyboard.press("Space")
         self.wait("tracks.every(t=>t.stopped) && recorders[0].state==='inactive'")
+
+    def install_display(self):
+        self.ev("""() => {
+          window.picks = [];
+          window.PresentationRequest = class {
+            constructor([url]) { this.url = url; }
+            start() {
+              if (window.castError) return Promise.reject(new DOMException('picker', castError));
+              return new Promise(resolve => {
+                const link = new EventTarget();
+                link.terminate = () => { link.done = true; link.dispatchEvent(new Event('terminate')); };
+                picks.push({url:this.url, link, connect:()=>resolve(link)});
+              });
+            }
+          };
+        }""")
+
+    def test_cast_before_start_then_stop_in_talk(self):
+        self.install_display()
+        self.p.locator("#cast").press("Enter")
+        self.assertTrue(self.p.locator("#cast").is_disabled())
+        self.ev("document.getElementById('cast').click()")
+        self.assertEqual(self.ev("picks.length"), 1)
+        self.assertEqual(self.ev("picks[0].url"), "http://127.0.0.1:8351/?go=1&clean=1&mic=0")
+        self.assertTrue(self.ev("!LIVE.L.started && tracks.length===0 && !requests.length"))
+        self.ev("picks[0].connect()")
+        self.wait("document.querySelector('#cast').ariaPressed==='true'")
+        self.p.click("#go")
+        self.wait("LIVE.L.on && LIVE.L.sid")
+        live = self.p.locator('[data-a="cast"]')
+        self.assertEqual(live.inner_text(), "Stop casting")
+        live.click()
+        self.assertTrue(self.ev("picks[0].link.done && LIVE.L.on"))
+        self.p.keyboard.press("Space")
+        self.assertTrue(self.ev("!LIVE.L.on && picks.length===1"))
+        self.p.keyboard.press("Space")
+        live.click()
+        self.ev("picks[1].connect()")
+        self.ev("picks[1].link.dispatchEvent(new Event('close'))")
+        self.assertEqual(live.inner_text(), "Cast")
+        self.assertTrue(self.ev("LIVE.L.on && !LIVE.L.ended"))
+
+    def test_cast_cannot_reopen_after_end(self):
+        self.install_display()
+        self.p.click("#go")
+        self.wait("LIVE.L.started && LIVE.L.sid")
+        self.p.click('[data-a="cast"]')
+        self.p.click('[data-a="finish"]')
+        self.ev("picks[0].connect()")
+        self.wait("picks[0].link.done")
+        self.assertTrue(self.ev("LIVE.L.ended && !LIVE.L.on"))
+
+    def test_cancel_cast_quietly_and_offer_a_tab_if_no_display(self):
+        self.install_display()
+        self.ev("window.castError='NotAllowedError'")
+        self.p.click("#cast")
+        self.assertFalse(self.p.locator("#castHelp").is_visible())
+        self.ev("window.castError='NotFoundError'")
+        self.p.click("#cast")
+        self.assertTrue(self.p.locator("#castTab").is_visible())
+        self.assertEqual(self.ev("document.querySelector('#castTab').href"),
+                         "http://127.0.0.1:8351/?go=1&clean=1&mic=0")
+        self.p.keyboard.press("Escape")
+        self.assertTrue(self.ev("!LIVE.L.started && tracks.length===0"))
+
+    def test_phone_mirror_mode_keeps_microphone_and_tap_restores_controls(self):
+        self.p.set_viewport_size({"width": 375, "height": 680})
+        self.p.add_init_script("""window.PresentationRequest=undefined;
+          Object.defineProperty(navigator,'userAgent',{value:'Android'});""")
+        self.p.reload()
+        self.p.click("#cast")
+        self.assertIn("Google Home", self.p.inner_text("#castSteps"))
+        self.p.click("#castHide")
+        self.p.click("#go")
+        self.wait("LIVE.L.on && LIVE.L.sid")
+        self.assertFalse(self.p.locator("#bar").is_visible())
+        self.assertFalse(self.p.locator("#panel").is_visible())
+        self.p.mouse.click(100,100)
+        self.assertTrue(self.p.locator("#bar").is_visible())
+        self.assertTrue(self.ev("LIVE.L.on && tracks.length===1"))
+
+    def test_iphone_offers_screen_mirroring_without_picking_a_display(self):
+        self.p.add_init_script("Object.defineProperty(navigator,'userAgent',{value:'iPhone'})")
+        self.p.reload()
+        self.assertEqual(self.p.inner_text("#cast"), "AirPlay")
+        self.p.click("#cast")
+        self.assertIn("Screen Mirroring", self.p.inner_text("#castSteps"))
+        self.assertFalse(self.p.locator("#castTab").is_visible())
+        self.p.click("#castDone")
+        self.assertTrue(self.ev("!LIVE.L.started && tracks.length===0"))
 
     def test_open_projector_again_focuses_without_reloading(self):
         self.ev("""() => {

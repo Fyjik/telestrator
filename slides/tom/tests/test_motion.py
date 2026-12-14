@@ -229,3 +229,66 @@ class Motion(unittest.TestCase):
         for fraction, expected in [(1/3, [6,3,37,1.2]), (.5, [9,4.5,11,1.3]), (2/3, [12,6,-15,1.2])]:
             for value, goal in zip(self.ev(f"sample(leaf,{fraction})"), expected):
                 self.assertAlmostEqual(value, goal, delta=.01)
+
+    def test_journey_lands_and_return_is_a_choice(self):
+        self.ev("""() => {
+          BOARD.quickly(() => ink({op:'add',kind:'art',id:'woods',at:[100,15],w:50,
+            svg:"<svg viewBox='0 0 100 60'><g id='friends'><circle cx='20' cy='20' r='5'/></g><path id='wing' d='M0 0L5 5'/></svg>"}));
+          window.cast = BOARD.state.slides[0].things.woods.shapes;
+          ink({op:'draw',id:'woods',animate:[
+            {id:'friends',move:[[0,0],[8,-4],[14,-6]],scale:[1,.8],about:[65,74],dur:4},
+            {id:'wing',rotate:[0,40],swing:true,times:3,dur:.3}
+          ]});
+          window.trip = cast.friends.getAnimations({subtree:true})[0];
+          window.flap = cast.wing.getAnimations()[0];
+        }""")
+        self.assertEqual(self.ev("trip.effect.getTiming().iterations"), 1)
+        self.assertEqual(self.ev("flap.effect.getTiming().iterations"), 6)
+        self.assertEqual(self.ev("flap.effect.getTiming().direction"), 'alternate')
+        self.ev("trip.finish(); flap.finish()")
+        self.assertEqual(self.ev("""() => {
+          const m = new DOMMatrix(getComputedStyle(trip.effect.target).transform);
+          return [m.e,m.f,m.a];
+        }"""), [14, -6, .8])
+        self.assertTrue(self.ev("new DOMMatrix(getComputedStyle(cast.wing).transform).isIdentity"))
+        self.ev("BOARD.quickly(()=>ink({op:'draw',id:'fig',motion:'travel',parts:['wheel'],by:[8,0]}))")
+        self.assertEqual(self.ev("wheel._mv[0]"), 8)
+
+    def test_flipbook_has_one_pose_even_on_a_late_projector(self):
+        self.ev("""() => {
+          const poses = ['up','out','down'];
+          window.bird = {op:'add',kind:'art',id:'bird',at:[102,15],w:50,
+            svg:"<svg viewBox='0 0 100 60'><g id='body'>" +
+              poses.map((id,i)=>"<path id='"+id+"' d='M10 20L40 "+(10+i*10)+"'/>").join('')+"</g></svg>",
+            animate:[{poses,dur:1.5,delay:.2},{id:'body',move:[36,0],steps:3,dur:1.5,delay:.2}]};
+          window.seen = () => poses.filter(id=>getComputedStyle(BOARD.state.slides[0].things.bird.shapes[id]).visibility==='visible');
+          ink(bird);
+          const parts = BOARD.state.slides[0].things.bird.shapes;
+          window.anim = parts.body.getAnimations({subtree:true}).filter(a=>a.id.startsWith('art-'));
+          window.atFrame = t => {
+            for (const a of anim) {a.pause();a.currentTime = a.effect.getTiming().delay + t}
+            return seen();
+          };
+        }""")
+        self.assertEqual(self.ev("anim.length"), 4)
+        for t, pose in [(-100, 'up'), (205, 'up'), (650, 'out'), (1150, 'down'), (1900, 'down')]:
+            self.assertEqual(self.ev(f"atFrame({t})"), [pose])
+        self.assertEqual(self.ev("""() => {
+          atFrame(690);
+          return new DOMMatrix(getComputedStyle(anim.find(a=>a.id==='art-transform').effect.target).transform).e;
+        }"""), 12)
+        self.ev("""() => {
+          BOARD.reset();
+          BOARD.quickly(()=>ink(bird));
+        }""")
+        self.assertEqual(self.ev("seen()"), ['down'])
+
+    def test_dark_type_on_a_light_prop_in_a_dark_scene(self):
+        self.ev("""() => BOARD.quickly(()=>{
+          ink({op:'look',name:'cutout',over:0});
+          ink({op:'add',kind:'art',id:'card',at:[100,15],w:50,
+            svg:"<svg viewBox='0 0 100 40'><text x='20' y='20' font-size='6' fill='#40243f'>Speaker</text></svg>"});
+          window.nameplate=BOARD.state.slides[0].things.card.svg.querySelector('text');
+        })""")
+        self.assertEqual(self.ev("nameplate.getAttribute('stroke')"), '#fffdf5')
+        self.assertLess(self.ev("Number(nameplate.getAttribute('stroke-width'))"), 1)

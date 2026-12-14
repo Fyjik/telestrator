@@ -137,6 +137,7 @@ body.cutout #stage::after {
 }
 body.cutout .slide header .ttx, body.cutout .big .main { font-family:var(--title); font-weight:850; letter-spacing:-.04em; text-shadow:.035em .055em #24102e, .057em .083em #a44c56; }
 body.cutout .slide header .ttx { font-size:2.03em; transform:rotate(-.55deg); }
+body.cutout svg.art .lbl { font-family: var(--title); font-weight: 650; }
 body.cutout .gl { display:none }
 body.cutout .pageno { bottom:1.2em; color:var(--soft) }
 body.cutout svg.art { filter:drop-shadow(.045em .085em .016em #180a2366) }
@@ -162,6 +163,85 @@ body.transit .w { transform:none!important }
 body.transit .ch { animation-name:setin; animation-duration:.21s }
 body.transit .gl { display:none }
 body.transit { --go: #9b221b; }
+/* A page of financial news. The double rule and the two registration marks
+   leave the centre clear so a plate or a time series can occupy the sheet. */
+body.press {
+  --bg:#f5dfcb; --bg2:#ffebd8; --ink:#24201f; --soft:#594d44; --faint:#958375; --go:#92221a;
+  --hand:'Lora',Georgia,serif; --title:'Lora',Georgia,serif; --loud:var(--title);
+  background:linear-gradient(104deg,#ffeede,transparent 58%),var(--bg);
+}
+body.press #stage::before {
+  content:""; position:absolute; pointer-events:none; inset:.39em .72em;
+  border-block:.115em double #362d29; background:
+    linear-gradient(#a0261e 0 0) 0 .14em / 1.6em .14em no-repeat,
+    linear-gradient(#a0261e 0 0) 100% calc(100% - .14em) / 1.6em .14em no-repeat;
+}
+body.press .slide header .ttx { font-size:2em; font-weight:700; letter-spacing:-.037em; }
+body.press .formula .main,body.press svg.art .lbl { font-family:system-ui,sans-serif; font-variant-numeric:tabular-nums; }
+body.press .big .main { font-weight:bold; letter-spacing:-.035em; }
+
+/* Film. A quiet panoramic edge and the warm reflection of a light. */
+body.cinema {
+  --bg:#141516; --bg2:#27282b; --ink:#f2e9d7; --soft:#c7c1b7; --faint:#908e89; --go:#f1c386;
+  --hand:'Handlee',cursive; --title:'Lora',Georgia,serif; --loud:var(--title);
+  background:radial-gradient(ellipse at 55% 42%,#2b2c2b 0%,#191b1d 58%,#090b0e 100%);
+}
+body.cinema #stage::before {
+  content:""; position:absolute; inset:0; pointer-events:none; border-block:.45em solid #030405;
+  background:linear-gradient(120deg,#edaa5d0e,transparent 40%); box-shadow:inset 0 0 3em #0005;
+}
+body.cinema .slide.free header { left:0; right:0; text-align:center; }
+body.cinema .slide header .ttx { font-size:1.85em; letter-spacing:.035em; font-weight:500; }
+body.cinema .canvas .txt { letter-spacing:.006em; text-shadow:0 .055em .19em #0006; }
+body.cinema .pageno { display:none }
+
+/* Field plates. Sparse pinpoints on sage and four crop marks at the edges. */
+body.fern {
+  --bg:#e7edd9; --bg2:#f3f5e6; --ink:#193b30; --soft:#475d44; --faint:#93a38c; --go:#8d380f;
+  --hand:'Architects Daughter',cursive; --title:'Lora',Georgia,serif; --loud:'Gaegu',cursive;
+  background:radial-gradient(#36543412 .026em,transparent .034em) 0 0/.58em .58em,radial-gradient(ellipse,var(--bg2),var(--bg));
+}
+body.fern #stage::before {
+  content:""; position:absolute; inset:.6em; pointer-events:none;
+  --rule:linear-gradient(#516947 0 0);
+  background:var(--rule) left top,var(--rule) left top,var(--rule) right bottom,var(--rule) right bottom,
+    var(--rule) left bottom,var(--rule) left bottom,var(--rule) right top,var(--rule) right top;
+  background-size:.045em .66em,.66em .045em; background-repeat:no-repeat;
+}
+body.fern .slide header .ttx { font-size:2.18em; font-weight:500; font-style:italic; }
+body.fern svg.art .lbl { font-family:system-ui,sans-serif; }
+
+/* Screen-printed poster. A single clipped corner and hard offset ink. */
+body.pop {
+  --bg:#2138b6; --bg2:#2339b5; --ink:#fffdf4; --soft:#cfd8ff; --faint:#96b2ff; --go:#e0ff53;
+  --hand:system-ui,sans-serif; --title:'Avenir Next',system-ui,sans-serif; --loud:var(--title);
+  background:var(--bg);
+}
+body.pop #stage::before {
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:linear-gradient(138deg,transparent 49%,#ffbbeb 49.3% 65%,#e0ff53 65.3%) bottom right / 2.7em 2.2em no-repeat;
+}
+body.pop .slide header .ttx, body.pop .big .main { font-weight:950; letter-spacing:-.05em; text-shadow:.047em .058em #131d75; }
+body.pop .canvas .txt { font-weight:650; }
+body.pop .pageno { right:3.2em; }
+
+/* Sprites. Square ends, small studs and a faint grid. Keep letterforms crisp. */
+body.arcade {
+  --bg:#18142e; --bg2:#211943; --ink:#f5f1ff; --soft:#c6bfe7; --faint:#948ab6; --go:#6cd9ff;
+  --hand:'Coming Soon',cursive; --title:'Architects Daughter',cursive; --loud:'Gaegu',cursive;
+  background:linear-gradient(#8172fc11 1px,transparent 1px) 0 0 / .8em .8em,
+    linear-gradient(90deg,#8172fc11 1px,transparent 1px) 0 0 / .8em .8em,var(--bg);
+}
+body.arcade #stage::before {
+  content:""; position:absolute; top:.46em; right:.5em; pointer-events:none; background:#ff9ddd;
+  width:.25em; height:.25em; box-shadow:-.42em 0 #ffdc68,-.84em 0 #64fbcf;
+}
+body.arcade .slide header .ttx { font-size:1.8em; font-weight:800; letter-spacing:.015em; text-shadow:.07em .08em #6146ac; }
+body.arcade .canvas .txt { letter-spacing:.02em; }
+body.arcade .slide header .ttx { text-transform:uppercase; }
+body.arcade .ch { animation-name:setin; animation-duration:.18s; animation-timing-function:steps(2); }
+body:is(.press,.cinema,.fern,.pop,.arcade) .w { transform:none !important; }
+
 body.transit .nib { filter:none; fill:var(--ink) }
 body.transit .pageno { font-weight:700; font-variant-numeric:tabular-nums }
 /* shared by the looks */
@@ -182,6 +262,9 @@ body.kraft .slide header .tun { margin-left: 3.3em; }
 /* borrowed manners: a thing on a slip of paper, whatever the board is */
 .thing.card { padding: .5em .7em .6em; transform: rotate(var(--tilt, -1.2deg)); box-shadow: 0 .25em .9em rgba(0,0,0,.32); --ink: #26231f; --soft: #5a554c; }
 .thing.card .txt, .thing.card .main { color: #26231f !important; text-shadow: none !important; -webkit-text-stroke: 0 !important; }
+.thing.card-tab { background:#fffdf4; border-left:.34em solid var(--cardc, #e66041); padding:.25em .65em; border-radius:0 .18em .18em 0; transform:rotate(var(--tilt,0deg)); }
+.thing.card-pennant { background:color-mix(in srgb, var(--cardc,#ffb347) 65%, #fff8ec); padding:.3em 1.35em .3em .55em; clip-path:polygon(0 0,100% 0,calc(100% - .65em) 50%,100% 100%,0 100%); }
+.thing.card-plaque { background:color-mix(in srgb, var(--cardc,#efe1bb) 30%,#fffaf0); border:.12em double #453831; outline:1px solid #453831; outline-offset:-.23em; padding:.4em .85em; font-family:'Lora',Georgia,serif; transform:rotate(var(--tilt,0deg)); }
 .thing.card-sticky { background: linear-gradient(175deg, var(--cardc, #ffe27a), color-mix(in srgb, var(--cardc, #ffe27a) 86%, #000)); border-bottom-right-radius: 1.1em .35em; }
 .thing.card-index { background: repeating-linear-gradient(#fbf8f0, #fbf8f0 1.25em, #c9d6ea 1.25em, #c9d6ea calc(1.25em + 1px)); border-top: .22em solid #d9534f; }
 .thing.card-torn { background: #f6f1e4; clip-path: polygon(0 3%, 6% 0, 14% 4%, 24% 1%, 37% 4%, 50% 0, 63% 3%, 76% 0, 88% 4%, 100% 1%, 100% 97%, 91% 100%, 80% 96%, 66% 100%, 52% 97%, 38% 100%, 25% 96%, 12% 100%, 0 97%); box-shadow: none; filter: drop-shadow(0 .2em .5em rgba(0,0,0,.35)); }
@@ -247,7 +330,7 @@ body { background: radial-gradient(120% 90% at 50% 40%, var(--bg2), var(--bg) 70
 .side .image img { height: 12em; }
 .slide footer { flex: none; display: flex; flex-wrap: wrap; gap: .2em 1.6em; font-size: calc(.52em / var(--k)); color: var(--soft); min-height: 0; padding-top: .3em; }
 .over { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
-.over.hl { mix-blend-mode: multiply; } body.night .over.hl, body.chalk .over.hl, body.blueprint .over.hl, body.neon .over.hl, body.kraft .over.hl, body.tablet .over.hl, body.cutout .over.hl, body.reef .over.hl { mix-blend-mode: screen; }
+.over.hl { mix-blend-mode: multiply; } body.night .over.hl, body.chalk .over.hl, body.blueprint .over.hl, body.neon .over.hl, body.kraft .over.hl, body.tablet .over.hl, body.cutout .over.hl, body:is(.reef,.arcade,.pop,.cinema) .over.hl { mix-blend-mode: screen; }
 .pageno { position: absolute; right: 1.1em; bottom: .7em; font-size: calc(.55em / var(--k)); color: var(--faint); font-family: var(--loud); }
 
 /* the free board: no columns; a thing sits where it is put, and can be moved, shrunk, wiped away */
@@ -533,8 +616,26 @@ body.kraft { --go: #fff5c8; }
   border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(45deg); margin-left:.62em;
 }
 #options[aria-expanded=true]::after { transform:rotate(225deg); vertical-align:0; }
-#projector { display:inline-flex; align-items:center; gap:.48em; }
-#projector svg { width:1em; height:1em; }
+#projector, .cast { display:inline-flex; align-items:center; justify-content:center; gap:.48em; }
+#projector svg, .cast svg { width:1.1em; height:1.1em; }
+.cast[aria-pressed=true], #bar [data-a=words][aria-pressed=true], :is(#bar,#panel) button.sure { color:var(--go) !important; }
+.cast[aria-disabled=true] { opacity:.7; cursor:wait; }
+#castHelp {
+  box-sizing:border-box; width:min(26rem,92vw); padding:1.45rem; border:0; border-radius:1rem;
+  color:#f7f8fc; background:#191d26; box-shadow:0 8px 45px #090b1254;
+  font:1rem/1.5 system-ui,sans-serif;
+}
+#castHelp::backdrop { background:#080a11a6; backdrop-filter:blur(5px); }
+#castHelp h2 { margin:0; font-size:1.25rem; }
+#castHelp p { margin:.8em 0; color:#d9deea; }
+#castHelp footer { display:flex; flex-wrap:wrap; gap:.55em; margin-top:1.25em; }
+#castHelp :is(button,a) {
+  padding:.65em .9em; border:0; border-radius:.65em; background:#ffdc91; cursor:pointer;
+  font:inherit; font-weight:550; color:#181c23; text-decoration:none;
+}
+#castHelp #castDone { color:inherit; background:#303644; }
+body.started.mirroring :is(#hud,#controls,#panel,#note,#cap) { display:none !important; }
+body.started.mirroring #stage { height:100dvh; }
 #start #spokenTip {
   font:400 clamp(1rem,1.35vw,1.125rem)/1.55 var(--hand); text-align:center; text-wrap:balance;
   margin-top:clamp(.75rem,3.5vh,2.5rem); max-width:36em;
@@ -594,7 +695,7 @@ body.started #note:not(:empty) {
 #checkPrivacy { margin-bottom: 0; }
 #micTools { margin: 15px 0; }
 #inputRow { display: flex; align-items: center; gap: 8px; }
-#micTools select, #micTools button, #checkDone, #liveLook, #capt, #finish, #deckLink, #privBtn, #panelClose { min-width: 0; padding: 8px 10px; border: 1px solid #ffffff30; font: inherit; color: inherit; cursor: pointer; border-radius: 8px; background: #282d38; }
+#micTools select, #micTools button, #checkDone, #liveLook, #capt, #finish, #again, #deckLink, #privBtn, #panelClose { min-width: 0; padding: 8px 10px; border: 1px solid #ffffff30; font: inherit; color: inherit; cursor: pointer; border-radius: 8px; background: #282d38; }
 #micTools select { flex: 1; text-overflow: ellipsis; color-scheme: dark; }
 #micTools button, #checkDone { background: #ffdc91; color: #181c23; font-weight: 550; white-space: nowrap; }
 #checkDone { width: 100%; margin-top: 18px; }
@@ -617,6 +718,17 @@ body.storybook #firstInk .tale, body.lecture #firstInk .fleur, body.tablet #firs
 body.neon #firstInk .prism, body.porcelain #firstInk .blossom { display:inline }
 #firstInk .spark, #firstInk .rule { transform-box:fill-box; transform-origin:center }
 body.reef #firstInk .jellyfish { display:inline }
+body.press #firstInk .print, body.cinema #firstInk .horizon, body.fern #firstInk .frond,
+body.pop #firstInk .shapes, body.arcade #firstInk .runner { display:inline; }
+@media (prefers-reduced-motion:no-preference) {
+  #firstInk .trace { stroke-dasharray:1; animation:fiTrace 2.6s ease-in-out both; }
+  #firstInk .rise { transform-box:fill-box; transform-origin:center; animation:fiRise 1.9s ease-out both; }
+  #firstInk .runner .rise { animation-timing-function:steps(5); }
+  #firstInk .second { animation-delay:.55s; }
+}
+@keyframes fiTrace { from {stroke-dashoffset:1} to {stroke-dashoffset:0} }
+@keyframes fiRise { from {opacity:0; transform:translateY(16px) scale(.6)} to {opacity:1;transform:none} }
+
 body.whiteboard #firstInk[data-opening="marker"] .marker,
 body.whiteboard #firstInk[data-opening="tale"] .tale,
 body.whiteboard #firstInk[data-opening="flight"] .flight,
@@ -714,6 +826,29 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
   <div id="slides"></div>
   <div id="firstInk" hidden aria-hidden="true">
     <svg viewBox="0 0 180 100" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+      <g class="print" stroke-linecap="square">
+        <path pathLength="1" class="trace" d="M45 18H125V82H45ZM125 34H136V74Q136 82 125 82M56 31H114M56 42H79V62H56ZM87 42H114M87 52H114M87 62H114M56 71H114"/>
+        <path class="rise second" d="M56 62L65 52L73 58L79 49V62Z" fill="#a52519" stroke="none"/>
+      </g>
+      <g class="horizon" stroke="#f1c386">
+        <circle class="rise" cx="89" cy="44" r="18" fill="#f1c386" />
+        <path class="trace second" pathLength="1" fill="#141516" d="M20 59L52 40L77 57L109 37L160 64M40 71H142"/>
+      </g>
+      <g class="frond" fill="#bbd3a6" stroke-width="2">
+        <path class="trace" pathLength="1" d="M54 89Q82 58 109 25" fill="none"/>
+        <path class="rise" d="M69 72Q37 67 40 40Q64 42 69 72M83 55Q58 45 66 21Q86 29 83 55M96 40Q93 11 124 10Q121 34 96 40"/>
+        <path class="rise second" d="M90 48Q117 32 135 47Q120 67 90 48M74 66Q100 57 112 77Q94 88 74 66"/>
+      </g>
+      <g class="shapes" stroke="none">
+        <circle class="rise" cx="62" cy="44" r="26" fill="#ffbbeb"/>
+        <path class="rise second" d="M67 74L103 13L144 74Z" fill="#e0ff53"/>
+        <path class="trace" d="M32 79L145 30" stroke="currentColor" stroke-width="6" pathLength="1"/>
+      </g>
+      <g class="runner" stroke="none">
+        <path d="M36 81H68V71H100V61H132V51H146" class="trace" pathLength="1" fill="none" stroke="#6cd9ff" stroke-width="5" stroke-linejoin="miter"/>
+        <path class="rise second" fill="#ffdc68" d="M80 25H105V31H111V49H105V55H80V49H74V31H80ZM85 32V47H100V32Z" fill-rule="evenodd"/>
+      </g>
+
       <!-- A wash of evening light. The hull, mast and sails ride the same swell. -->
       <g class="harbour" stroke="none">
         <circle cx="114" cy="43" r="16" fill="#f4ad65"/>
@@ -949,6 +1084,7 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     <button id="liveLook" aria-haspopup="dialog">Colors &amp; fonts</button>
     <button id="capt" aria-pressed="false">Show words</button>
     <button id="finish" style="margin-top:12px">End presentation</button>
+    <button id="again" title="Clear the board and begin a new talk. Tom stays connected.">Start over with a clean board</button>
     <div id="deckStatus" role="status" hidden></div>
     <a id="deckLink" hidden>Download PDF</a>
     <button id="privBtn" style="margin-top:8px" hidden>Private session: off</button>
@@ -957,13 +1093,26 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
   <div id="bar" role="group" aria-label="Presentation controls">
     <button data-a="listen">Pause mic</button>
     <button data-a="type">Type</button>
+    <button data-a="words" aria-pressed="false" title="Show what Tom is hearing, at the foot of your screen. Press C.">Words</button>
     <button data-a="full" title="Double-click the board or press F">Full screen</button>
+    <button class="cast" data-a="cast" title="Show the board on a TV or projector"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#castIcon"/></svg><span>Cast</span></button>
     <button data-a="project" title="Open a second window showing only the drawings">Audience window</button>
     <button data-a="finish">End</button>
+    <button data-a="again" hidden title="Clear the board and begin a new talk">Start over</button>
   </div>
   <input id="type" hidden enterkeyhint="send" aria-label="Type a line for Tom. Press Enter to send, Escape to close." placeholder="Type a line · Enter to send" autocomplete="off">
   </div>
 </div>
+<dialog id="castHelp" aria-labelledby="castTitle" aria-describedby="castSteps castTip">
+  <h2 id="castTitle"></h2>
+  <p id="castSteps"></p>
+  <p id="castTip"></p>
+  <footer>
+    <a id="castTab" target="_blank" rel="noopener">Open audience tab</a>
+    <button id="castHide">Hide controls</button>
+    <button id="castDone">Close</button>
+  </footer>
+</dialog>
 <dialog id="micCheck" aria-labelledby="checkTitle">
   <div>
     <h2 id="checkTitle">Check your microphone</h2>
@@ -1002,6 +1151,7 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
   <div id="choices">
     <button id="way" aria-haspopup="dialog" aria-controls="ways">choose a style</button>
     <button id="demo" hidden>watch an example</button>
+    <button class="cast" id="cast" title="Show the board on a TV or projector"><svg viewBox="0 0 24 24" aria-hidden="true"><g id="castIcon" stroke="currentColor" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8V5q0-1 1-1h18q1 0 1 1v14q0 1-1 1h-7M2 12a8 8 0 0 1 8 8M2 16a4 4 0 0 1 4 4"/><circle cx="2.4" cy="19.7" r=".5"/></g></svg><span>cast</span></button>
     <a id="projector" href="?go=1&amp;clean=1&amp;mic=0" target="_blank" rel="noopener" title="Open just the drawings for a second screen or a video call" aria-describedby="audienceHint">open audience window<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h5v6m0-6L9.5 14.5M10 5.5l-6 .2-.2 14.5 14.6-.3.2-6"/></svg></a>
     <span id="audienceHint" hidden>Just the drawings, for a second screen or a video call.</span>
   </div>
@@ -1028,6 +1178,11 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
 <filter id="hand-transit"><feOffset dx="0" dy="0"/></filter>
 <filter id="hand-porcelain" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".04" numOctaves="2" seed="23" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale=".72" xChannelSelector="R" yChannelSelector="G"/></filter>
 <filter id="hand-reef" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".028" numOctaves="2" seed="13" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="1.2" xChannelSelector="R" yChannelSelector="G"/></filter>
+<filter id="hand-press" x="-8%" y="-8%" width="116%" height="116%"><feTurbulence type="fractalNoise" baseFrequency=".04" numOctaves="2" seed="29" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="0.18" xChannelSelector="R" yChannelSelector="G"/></filter>
+<filter id="hand-cinema" x="-8%" y="-8%" width="116%" height="116%"><feTurbulence type="fractalNoise" baseFrequency=".04" numOctaves="2" seed="30" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="0.36" xChannelSelector="R" yChannelSelector="G"/></filter>
+<filter id="hand-fern" x="-8%" y="-8%" width="116%" height="116%"><feTurbulence type="fractalNoise" baseFrequency=".04" numOctaves="2" seed="31" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="1.6" xChannelSelector="R" yChannelSelector="G"/></filter>
+<filter id="hand-pop" x="-8%" y="-8%" width="116%" height="116%"><feTurbulence type="fractalNoise" baseFrequency=".04" numOctaves="2" seed="32" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="0.16" xChannelSelector="R" yChannelSelector="G"/></filter>
+<filter id="hand-arcade" x="-8%" y="-8%" width="116%" height="116%"><feTurbulence type="fractalNoise" baseFrequency=".04" numOctaves="2" seed="33" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="0" xChannelSelector="R" yChannelSelector="G"/></filter>
 <filter id="wash" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".02" numOctaves="3" seed="11" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="9" xChannelSelector="R" yChannelSelector="G" result="d"/><feGaussianBlur in="d" stdDeviation="1.6"/></filter>
 </defs></svg>
 <script src="scribe.js"></script>
@@ -1047,8 +1202,13 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
   document.title = SEE ? 'Telestrator — Board preview' : L.clean ? 'Telestrator — Audience' : 'Telestrator — Presenter (private)';
   if (L.clean) { L.wantMic = false; L.capOn = false; $('start').hidden = true; }
   const keepAudio = !L.clean && !SEE && Q.get('keep') === '1' ? talkRecorder(L) : null;
-  const liveControls = !SEE && !L.clean && Q.get('engine') === 'openai' && Q.get('stt') === 'live' && window.installPresenter
-    ? installPresenter({ L, $, pause, panel }) : null;
+  // Older recognizers silently ignore start(track) and open a different mic.
+  // Only offer input selection where the recognizer can honor that choice.
+  const browserMic = LOCAL && !SEE && !L.clean && !Q.get('stt') &&
+    !/Android/.test(navigator.userAgent) && Number(/Chrome\/(\d+)/.exec(navigator.userAgent)?.[1]) >= 135 &&
+    !!navigator.mediaDevices?.getUserMedia && !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+  const liveControls = !SEE && !L.clean && (browserMic || Q.get('engine') === 'openai' && Q.get('stt') === 'live') && window.installPresenter
+    ? installPresenter({ L, $, pause, panel, browserMic }) : null;
   if (liveControls) $('micTools').hidden = false;
   const post = (path, body) => { if (path === 'ear' && !body.off) L.claimed = false; return boardJSON(path, { method: 'POST', body: JSON.stringify(body) }).catch(() => ({})).then(r => { if (path === 'ear' && r && 'ear' in r) { L.st = r; if (r.ear === 'here') L.claimed = true; hud(); } return r; }); };
   const other = st => st && st.ear === 'other' && L.claimed !== false;
@@ -1133,7 +1293,13 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     styleBus?.postMessage({look: manualLook});
   };
   /* the starting look: a chooser with a small picture of a moment in each look. Only where the board begins: the author may change it as the talk goes (a look pinned in the address, ?look=NAME, is the one that stays) */
-  const LOOKSAY = { night: 'lines of light on deep blue-black', chalk: 'a green slate and fat chalk', blueprint: 'fine white line on drafting blue', paper: 'ruled notebook paper and blue-black ink', whiteboard: 'gloss white and four bold markers', neon: 'glowing tubes on a dark wall', storybook: 'sepia ink and watercolour on old paper', kraft: 'brown paper and wax crayons', lecture: 'ivory, hairlines and serif type: the formal one', tablet: 'thin bright pens on black, written as you watch', porcelain: 'cobalt brushwork on a pale glaze', cutout: 'paper figures on deep plum', transit: 'a warm yellow sign with bold lines', reef: 'translucent colour in dark water' };
+  const LOOKSAY = { night: 'lines of light on deep blue-black', chalk: 'a green slate and fat chalk', blueprint: 'fine white line on drafting blue', paper: 'ruled notebook paper and blue-black ink', whiteboard: 'gloss white and four bold markers', neon: 'glowing tubes on a dark wall', storybook: 'sepia ink and watercolour on old paper', kraft: 'brown paper and wax crayons', lecture: 'ivory, hairlines and serif type: the formal one', tablet: 'thin bright pens on black, written as you watch', porcelain: 'cobalt brushwork on a pale glaze', cutout: 'paper figures on deep plum', transit: 'a warm yellow sign with bold lines', reef: 'translucent colour in dark water',
+    press: 'black type on salmon newsprint, sharp rules, etched figures and a red editorial accent',
+    cinema: 'a widescreen charcoal stage, soft amber light, silhouettes and restrained ivory captions',
+    fern: 'a naturalist’s pale green plate, detailed specimens in forest ink, rust and soft washes',
+    pop: 'an ultramarine poster, giant lime type, flat candy colours and decisive graphic shapes',
+    arcade: 'pixel sprites and squared lettering on midnight violet, a world built from cells',
+  };
   const HOMELOOK = BOARD.look();
   const looksShut = () => $('ways').close();
   const lookChoose = (name, quiet) => {
@@ -1202,9 +1368,39 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     L.capOn = on;
     $('capt').setAttribute('aria-pressed', String(on));
     $('capt').textContent = on ? 'Hide words' : 'Show words';
+    $('bar').querySelector('[data-a="words"]').setAttribute('aria-pressed', String(on));
     if (!on) $('cap').classList.add('off');
   }
   showWords(L.capOn);
+  /* Start over: a clean board and a fresh record, with Tom still connected.
+     Two presses, so a stray tap in front of a room cannot clear a talk. */
+  let againBtn = null, againAt = 0, restarting = false;
+  async function again(btn) {
+    if (L.demo || restarting) return;
+    const was = btn.dataset.was || (btn.dataset.was = btn.textContent);
+    const settle = () => { if (againBtn === btn) againBtn = null; btn.textContent = was; btn.classList.remove('sure'); };
+    if (againBtn === btn && Date.now() - againAt < 4000) {
+      settle();
+      restarting = true;
+      btn.textContent = 'Starting over…';
+      try {
+        await boardJSON('new', {method:'POST', body:'{}'});
+        if (L.ended) $('finish').click();
+        $('panel').classList.remove('open');
+        settle();
+      } catch {
+        btn.textContent = 'Couldn’t confirm. Check the board.';
+        setTimeout(() => { if (!restarting && !againBtn) settle(); }, 4500);
+      } finally { restarting = false; }
+      return;
+    }
+    if (againBtn) { againBtn.textContent = againBtn.dataset.was; againBtn.classList.remove('sure'); }
+    againBtn = btn; againAt = Date.now();
+    btn.textContent = 'Clear the board? Press again';
+    btn.classList.add('sure');
+    setTimeout(() => { if (againBtn === btn && Date.now() - againAt >= 3900) settle(); }, 4000);
+  }
+  $('again').onclick = e => again(e.currentTarget);
   $('capt').onclick = () => showWords(!L.capOn);
   /* A private session: off unless switched on here, in the status view, or with ?private=1. The server does the work (no record written, the talk's files taken away when it ends); the page only shows and flips the switch, and only on the computer that runs the board. */
   const privShow = () => { const on = !!L.st.private; $('priv').setAttribute('aria-pressed', String(on)); $('priv').textContent = 'private session ' + (on ? 'on' : 'off'); $('privBtn').textContent = 'Private session: ' + (on ? 'on' : 'off'); $('priv').title = $('privBtn').title = on ? 'Nothing of this talk is kept on this computer once it ends. Click to keep a record again.' : 'A record of the talk is kept on this computer, as usual. Click for a session that leaves nothing behind.'; };
@@ -1285,12 +1481,23 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     if (Q.get('stt') === 'record') return record();
     if (!SR) { L.on = false; L.trouble = 'nosr'; return hud(); }     /* the other way (record) spends credits, so it is never begun unasked: r asks for it */
     const rec = new SR(); L.rec = rec; L.how = 'browser'; L.trouble = ''; rec.continuous = true; rec.interimResults = true; rec.lang = Q.get('lang') || navigator.language || 'en-US'; let fails = 0, began = 0;
-    rec.onstart = () => { began = performance.now(); }; rec.onaudiostart = () => { L.audioAt = L.audioAt || performance.now(); micName(); }; rec.onsoundstart = () => { L.soundAt = performance.now(); }; rec.onspeechstart = () => { L.speechAt = performance.now(); };
+    rec.onstart = () => { began = performance.now(); }; rec.onaudiostart = () => { L.audioAt = L.audioAt || performance.now(); if (!browserMic) micName(); }; rec.onsoundstart = () => { L.soundAt = performance.now(); }; rec.onspeechstart = () => { L.speechAt = performance.now(); };
     rec.onresult = e => { if (L.rec !== rec || !L.on) return; let interim = ''; for (let i = e.resultIndex; i < e.results.length; i++) { const r = e.results[i]; if (r.isFinal) say(r[0].transcript, true); else interim += r[0].transcript; } if (interim) say(interim, false); L.hearingAt = L.resAt = performance.now(); fails = 0; if (L.trouble === 'net') L.trouble = ''; $('mic').classList.add('loud'); setTimeout(() => $('mic').classList.remove('loud'), 260); };
     rec.onerror = e => { if (L.rec !== rec || !L.on) return; const k = e.error; if (k === 'not-allowed' || k === 'service-not-allowed') { L.on = false; L.trouble = 'blocked'; } else if (k === 'audio-capture') { L.on = false; L.trouble = 'nomic'; } else if (k === 'network') { fails += 2; if (fails > 5) L.trouble = 'net'; } else if (k === 'language-not-supported') L.trouble = 'lang'; hud(); };
     /* Chrome ends a recognition by itself every so often and after a silence: it is simply begun again, for ever. Only ends that come at once, over and over, count as trouble, and then it keeps trying more slowly */
-    rec.onend = () => { if (!L.on || L.rec !== rec) return; if (performance.now() - began < 700) fails++; if (fails > 8) L.trouble = L.trouble || 'net'; setTimeout(() => { if (L.on && L.rec === rec) { try { rec.start(); } catch (e) {} } }, fails > 8 ? 3000 : 180); hud(); };
-    try { rec.start(); } catch (e) { L.trouble = 'nosr'; L.on = false; } hud();
+    const active = () => L.on && L.rec === rec;
+    function begin() {
+      if (!active()) return;
+      try {
+        if (browserMic) rec.start(L.browserStream.getAudioTracks()[0]);
+        else rec.start();
+      } catch (e) { stopMic(browserMic ? 'disconnected' : 'nosr'); }
+    }
+    rec.onend = () => { if (!active()) return; if (performance.now() - began < 700) fails++; if (fails > 8) L.trouble = L.trouble || 'net'; setTimeout(begin, fails > 8 ? 3000 : 180); hud(); };
+    if (browserMic) {
+      openBrowserMic({L, active, stopMic, hud}).then(begin);
+    } else begin();
+    hud();
     /* Chrome's recogniser can stall without ending: speech is heard but no words come, or it falls silent for good. A watchdog begins it again (the end handler restarts it), and says so if it keeps happening */
     clearInterval(L.dog); L.resAt = performance.now(); L.dog = setInterval(() => { if (!L.on || L.rec !== rec) return; const t = performance.now(), last = Math.max(L.resAt || 0, began); if ((L.speechAt > last && t - L.speechAt > 9000) || t - last > 45000) { L.resAt = t; L.restarts = (L.restarts || 0) + 1; L.restartAt = t; try { rec.abort(); } catch (e) {} hud(); } }, 2000);
   }
@@ -1369,7 +1576,9 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     if (L.missed && now - L.missed < 12000) return ['check last words', 'some words may not have reached the board. repeat the point if needed.', 0];
     if (T === 'disconnected') return ['mic disconnected', 'press S to choose an input and reconnect, or Space to try the same mic again.', 1];
     if (L.on && L.inputMuted) return ['mic muted', 'check the mute switch on your microphone, or press S to choose another input.', 0];
-    if (T === 'blocked') return ['microphone blocked', 'Please allow the microphone in this site’s settings, then press Space. Or press T to type.', 1];
+    if (T === 'blocked') return ['microphone blocked', 'Open the site controls beside the address, allow the microphone, then press Space to retry.' + (browserMic && navigator.platform.startsWith('Mac') ? ' On Mac, also check System Settings → Privacy & Security → Microphone.' : ''), 1];
+    if (browserMic && L.on && L.how === 'browser' && !L.browserStream)
+      return ['starting mic', 'If Chrome asks, choose Allow to use the microphone.', 0];
     if (T === 'nomic') return ['no microphone', 'Check the microphone and press Space to try again. Or press T to type.', 1];
     if (T === 'nosr' || T === 'lang') return ['cannot listen here', 'this browser cannot write speech down by itself. open the page in Chrome' + (LOCAL ? ', or press r to have the Mac write it down (that uses ElevenLabs credits)' : '') + ', or press t and type.', 1];
     if (T === 'nostt') return ['cannot listen here', 'this screen cannot write speech down. open the page in Chrome, or press t and type.', 1];
@@ -1386,16 +1595,11 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     if (L.on && L.restartAt && now - L.restartAt < 6000 && L.restarts > 2) return ['listening again', 'the speech recogniser stalled and was begun again.', 0];
     if (L.started && st.scribe === false && !st.author && !st.artist) return ['waiting for Tom', 'ask your assistant to connect Tom to this board. You can keep talking.', 0];
     if (st.hand === 'quiet' && L.heardAt && now - L.heardAt < 60000 && st.words > 40) return ['the hand has gone quiet', 'words are arriving but the hand at the board has not taken a turn for over a minute. check the Telestrator window in Terminal.', 0];
-    if ((st.scribe || st.author) && L.heardAt && now - L.heardAt < 60000 && st.words > 40 && now - Math.max(L.lastOp, L.t0) > 45000) return ['nothing drawn lately', 'words are arriving but nothing has been drawn for a while. check the Telestrator window in Terminal.', 0];
+    /* An author that is taking turns and choosing to draw nothing is not a fault: the status line says so calmly (hud). */
     return null; }
   /* the room's own sound, for an author that can hear (status.hear): a second at a time to this computer's server, which keeps the last minute and a half in memory and nothing on disk; only while this page is the one listening */
-  const roomSound = (() => { let ctx = null, stream = null, node = null, buf = [], busy = false;
-    const stop = () => { try { node && node.disconnect(); stream && stream.getTracks().forEach(t => t.stop()); ctx && ctx.close(); } catch (e) {} ctx = stream = node = null; buf = []; };
-    const start = async () => { if (busy || ctx) return; busy = true; try { stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1 } }); ctx = new AudioContext(); const src = ctx.createMediaStreamSource(stream), k = ctx.sampleRate / 16000, mute = ctx.createGain(); mute.gain.value = 0; node = ctx.createScriptProcessor(4096, 1, 1); let acc = 0, sum = 0, cnt = 0;
-        node.onaudioprocess = e => { const d = e.inputBuffer.getChannelData(0); for (let i = 0; i < d.length; i++) { sum += d[i]; cnt++; acc++; if (acc >= k) { acc -= k; buf.push(Math.max(-1, Math.min(1, sum / cnt))); sum = 0; cnt = 0; } } if (buf.length >= 16000) { const pcm = new Int16Array(buf.length); for (let i = 0; i < buf.length; i++) pcm[i] = buf[i] * 32767; buf = []; fetch('sound?pid=' + L.pid, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: pcm.buffer }).catch(() => {}); } };
-        src.connect(node); node.connect(mute); mute.connect(ctx.destination); } catch (e) { stop(); } busy = false; };
-    return () => { const want = !!(L.st && L.st.hear) && L.on && !L.demo && !L.ended; if (want && !ctx) start(); else if (!want && ctx) stop(); }; })();
-  function hud() { keepAudio?.(); roomSound(); const tr = L.demo || L.clean ? null : trouble(), m = $('mic'), loud = m.classList.contains('loud'); m.className = (tr && tr[2] ? 'bad' : tr ? 'warn' : L.on ? 'on' : L.st.ear === 'other' ? 'far' : '') + (loud ? ' loud' : ''); const st = L.st, tom = L.tomAt && performance.now() - L.tomAt < 6000; $('who').textContent = tr ? tr[0] : !L.started ? '' : tom ? 'Tom heard you' : [L.on ? 'listening' : st.ear === 'other' ? 'listening on another screen' : '', st.hand === 'drawing' ? 'drawing' : '', st.private ? 'private' : ''].filter(Boolean).join(' \u00b7 '); $('hud').classList.toggle('tom', tom);
+  const roomSound = monitorRoom(L, browserMic);
+  function hud() { keepAudio?.(); roomSound(); const tr = L.demo || L.clean ? null : trouble(), m = $('mic'), loud = m.classList.contains('loud'); m.className = (tr && tr[2] ? 'bad' : tr ? 'warn' : L.on ? 'on' : L.st.ear === 'other' ? 'far' : '') + (loud ? ' loud' : ''); const st = L.st, tom = L.tomAt && performance.now() - L.tomAt < 6000; $('who').textContent = tr ? tr[0] : !L.started ? '' : tom ? 'Tom heard you' : [L.on ? 'listening' : st.ear === 'other' ? 'listening on another screen' : '', st.hand === 'drawing' ? 'drawing' : st.hand === 'listening' && L.on && (st.scribe || st.author) ? 'Tom is following' : '', st.private ? 'private' : ''].filter(Boolean).join(' \u00b7 '); $('hud').classList.toggle('tom', tom);
     // Offer typing on a failed mic without stealing focus or opening a phone keyboard.
     if (!L.on && !L.ended && !L.clean && !L.auto && !type.dataset.fallback &&
         ['blocked','nomic','nosr','nostt'].includes(L.trouble)) {
@@ -1404,6 +1608,8 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     }
     if (tr || $('who').textContent) $('hud').style.opacity = 1; const big = tr && !L.auto && (tr[2] || !L.lastOp) ? tr[1] : ''; if (big !== L.noteWas) { note(big); L.noteWas = big; }
     $('bar').querySelector('[data-a="finish"]').textContent = L.ended ? 'Resume' : 'End';
+    $('bar').querySelector('[data-a="again"]').hidden = !L.ended || !!L.demo;
+    $('again').hidden = !!L.demo;
     const b = $('bar').querySelector('[data-a="listen"]');
     b.textContent = L.on ? 'Pause mic' : 'Turn on mic'; return tr; }
   function panel() { const tr = hud(), p = $('panel');
@@ -1528,6 +1734,8 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     if (hello && Q.has('welcome') && !met && !L.auto && !L.clean && !L.started && !document.querySelector('dialog[open]') && !$('start').contains(document.activeElement) && !Q.get('demo') && !navigator.webdriver) { try { localStorage.setItem('tom-met', '1'); } catch (e) {} demo('welcome', true); }
   }).catch(()=>{});
   $('demo').onclick = async () => { const names = await (await fetch('demos')).json().catch(() => []); if (Q.get('demo')) demo(Q.get('demo')); else if (names.includes('welcome')) demo('welcome', true); else if (names.length) demo(names[0]); };
+  const audienceURL = $('projector').href;
+  if (!SEE && !L.clean) installCasting({L, $, audienceURL});
   let projectorWindow;
   function project() {
     try {
@@ -1535,7 +1743,7 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
         projectorWindow.focus(); return;
       }
     } catch (_) { /* The old window navigated away. */ }
-    const w = window.open('?go=1&clean=1&mic=0', 'TomProjector'+location.port, 'popup,width=1280,height=720');
+    const w = window.open(audienceURL, 'TomProjector'+location.port, 'popup,width=1280,height=720');
     if (w) {
       projectorWindow = w; w.focus();
       if (L.started) {
@@ -1689,9 +1897,14 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
   $('bar').onclick = e => {
     const a = e.target.closest('button')?.dataset.a;
     if (!a) return;
+    // After a mouse click, Space should pause the mic, not reopen the
+    // display picker. Keyboard users keep focus on the button.
+    if (a === 'cast' && e.detail) e.target.closest('button').blur();
     if (a === 'listen') pause(!L.on);
     else if (a === 'type') { type.hidden = false; type.focus(); }
     else if (a === 'finish') { $('finish').click(); $('panel').classList.add('open'); }
+    else if (a === 'words') showWords(!L.capOn);
+    else if (a === 'again') again(e.target.closest('button'));
     else if (a === 'project') project();
     else if (a === 'full') full();
     barUp();
