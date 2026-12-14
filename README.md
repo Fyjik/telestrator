@@ -143,9 +143,11 @@ You need Python 3, [cloudflared](https://github.com/cloudflare/cloudflared) (for
 
 Just talk. Try “Show me a butterfly that comes with me, and leave a flower here.” Turn to the side, then ask “Leave the butterfly here too.” A pinch is optional. The glasses animate and position the drawings locally, so a turn or a step doesn't need another model response.
 
-**Astra can draw and speak while you talk.** Leave Settings alone for direct audio with a compatible model and ffmpeg. The camera takes a picture as you start. During longer stretches of speech, Astra receives overlapping sound and updated views roughly every four seconds, with the last part sent at a pause. A short question travels once. A single conversation stays open. The agent can start sketching, speak up, check the view again or simply listen. Timing varies with the model and the connection.
+**To let Astra join in mid-sentence**, open Settings and turn on **Join in while I’m speaking**. The browser remembers your choice. You can also add `?stream=audio` to the address. This needs a model that hears audio directly and ffmpeg. A single conversation stays open. Astra can start sketching, speak up, check the view again or simply listen.
 
-**Use browser speech recognition** in Settings sends developing words instead. It starts off. Recognition can help with a long instruction but was slower on some short questions. The service may process speech remotely. Add `?stream=1` to try it directly in a compatible browser. Use `?stream=0` to return to sending sound at a pause. For local transcription, leave recognition off and configure Whisper below.
+The camera takes a picture as you start. With the setting on, longer requests send overlapping sound and updated views roughly every four seconds, then the last part at a pause. A short question travels once. This starts off because the next update after an early sketch can sometimes take several seconds. With it off, Astra still listens hands-free and receives the sound at a pause. To try that without changing your preference, add `?stream=0`.
+
+**Use browser speech recognition** appears instead for a compatible text watcher. It sends developing words and starts off. Recognition can help with a long instruction but was slower on some short questions. The service may process speech remotely. Add `?stream=1` to try it directly in a compatible browser. For local transcription, leave recognition off and configure Whisper below.
 
 **Try another medium.** Ask for a watercolor wildflower you can walk around, a butterfly with wings in broken strokes of color, or a flat painting of a lily pond. Say what you want to change as it appears. The examples are editable. See [things to try](tools/examples/README.md).
 

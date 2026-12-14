@@ -43,8 +43,42 @@ TOOLS = [
     tool("picture", "Find a reference image on Wikipedia. Send only generic search terms.", ["q"], q="string"),
 ]
 
-_SIMPLE = r'(?:"(?:more|keep)"\s*:\s*(?:true|false)\s*,\s*)*'
-EARLY = re.compile(r'^\{\s*' + _SIMPLE + r'"say"\s*:\s*("(?:[^"\\]|\\.)*")\s*,\s*' + _SIMPLE + r'"(?:items|steps|act|scene)"\s*:')
+# Only a complete top-level line, adjacent to drawing data, can start
+# playing early. Placement metadata often precedes it on the second piece.
+_DRAWING = re.compile(r',?\s*"(?:items|steps|act|scene)"\s*:')
+_JSON = json.JSONDecoder()
+
+
+def opening_line(prefix):
+    s = prefix.lstrip(" \n\t\r[,")
+    if not s.startswith("{") or '"say"' not in s:
+        return
+    line = None
+    try:
+        s = s[1:].lstrip()
+        for _ in range(9):
+            key, end = _JSON.raw_decode(s)
+            if key not in ("more", "keep", "hold", "subject", "style", "say"):
+                return
+            s = s[end:].lstrip()
+            if not s.startswith(":"):
+                return
+            value, end = _JSON.raw_decode(s[1:].lstrip())
+            if key == "say":
+                if not isinstance(value, str) or line is not None:
+                    return
+                line = value
+            elif isinstance(value, dict):
+                return
+            s = s[1:].lstrip()[end:].lstrip()
+            if not s.startswith(","):
+                return
+            if line and _DRAWING.match(s):
+                return line
+            s = s[1:].lstrip()
+    except (ValueError, RecursionError):
+        return
+
 
 FIELDS = {t["name"]: set(t["inputSchema"]["properties"]) for t in TOOLS}
 
@@ -55,6 +89,11 @@ together. Each draw call delivers one complete piece immediately.
 You are in the room with someone wearing glasses. A model or animation can take many seconds to
 write. What would help them right now? A useful first mark or a few words can land while you
 build the rest. A complete say string before items can start playing before you finish drawing.
+Carry this through the whole explanation. If building a big scene, send its next meaningful
+part while you make the rest. A sequence of small JSON objects can play as you write. A tool
+call or a single long list of items has to finish before any of that drawing appears.
+If you know the core answer but want to look up a detail, you can give the answer with
+draw and more:true, check the detail, then add it. Never guess to save time.
 Let a story unfold around them, point out the hinge, or simply answer. Sometimes give them a moment
 to look. There is no need to fill a silence.
 An ordinary question is enough, including a question unrelated to the camera. No wake word is needed.
@@ -70,8 +109,8 @@ answer. You still have every tool, including draw when you want feedback between
 This is one ongoing conversation. A sound window or a picture is an observation, not a
 request for a separate reply. With so_far:true they're still speaking. An update marked
 continues brings overlapping sound or revised words and a fresh view. You can begin as soon as
-you see a way to help. Often draw as they talk. Speak right away, even interrupt if timing
-matters, or leave room and listen. Use follow for the latest sound, words and view as you work, especially
+you see a way to help. Often draw as they talk. Let ink do the work when they have the
+floor. Speak up, even interrupt, if the timing helps. Use follow for the latest sound, words and view as you work, especially
 if the thought is unfinished. For a fragment with too little to act on, a quick {"skip":true}
 lets the next words come straight through. In either listening mode, follow can return a change of view alone. You can use its
 view as the look for draw. No need to answer a head turn. A settled phrase may simply
@@ -297,12 +336,8 @@ class Watcher:
         # A piece's spoken line is passed on once it is written and a drawing is following it in the same piece.
         if self.finished:
             return
-        found = EARLY.match(pending.lstrip(" \n\t\r[,"))
-        if found:
-            try:
-                line = json.loads(found.group(1))
-            except ValueError:
-                return
+        line = opening_line(pending)
+        if line:
             if line.strip() and line != self.early:
                 print(f'{self.look} +{time.monotonic()-self.start:.2f}s line ahead', flush=True)
                 result = self.handle("draw", {"piece": {"say": line, "more": True, "keep": True}})
@@ -372,6 +407,7 @@ class Watcher:
                 if stream.n < 40:
                     self.early_line(stream.pending)
             key = self.look
+            print(f"{key} started" + (" (still speaking)" if self.partial else ""), flush=True)
             answer = writer.submit(session.turn, json.dumps(data), None,
                                    feed if stream else None, images=photos,
                                    on_reset=stream.clear if stream else None, turn_key=key)

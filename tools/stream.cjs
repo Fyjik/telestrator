@@ -39,4 +39,20 @@ const { chromium } = require('playwright');
   await p.evaluate(() => { window.__deny = true; __sr.onerror({ error: 'aborted' }); __sr.onend(); }); await w(1800); n0 = posts.length; ok('refused: it gives up', await p.evaluate(() => window.__made) === 4 && await p.evaluate(() => T.WS.dead === true));
   // A subsequent rehearsal on this same server should not receive our last question.
   if (last()?.look) await p.evaluate(look => fetch('cancel?look=' + look, {method:'POST',body:'{}'}).then(r => r.json()),last().look);
+  // Direct sound and recognition share a control, but never a preference or a microphone.
+  await fetch(origin + '/next?who=Stream&listen=1&stream=1&wait=0');
+  const home = origin + '/?test=1&mic=1&company=0&hf=1&beds=0';
+  async function settings(query = '') {
+    await p.goto(home + query);
+    await p.click('#more');
+    await p.waitForFunction(() => document.querySelector('#liveLabel').textContent.includes('Join in'));
+    return p.isChecked('#optLive');
+  }
+  ok('direct sound starts without overlap', !(await settings()) && await p.isVisible('#liveChoice'));
+  await p.click('#liveChoice');
+  ok('overlapping sound survives a reload', await settings());
+  ok('stream=0 overrides the preference for this visit', !(await settings('&stream=0')) && !(await p.isVisible('#liveChoice')));
+  ok('a normal visit restores the preference', await settings());
+  await p.click('#goWin'); await w(1800);
+  ok('direct sound leaves browser recognition off', await p.evaluate(() => window.__made === 0));
   ok('no page errors', !errs.length); if (errs.length) console.log(errs.slice(0, 3)); console.log(JSON.stringify(posts)); await b.close(); if (failures) process.exitCode = 1; else console.log('all passed'); })();

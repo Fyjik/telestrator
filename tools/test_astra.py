@@ -261,6 +261,21 @@ class WatcherTests(unittest.TestCase):
         pieces = [(c.kwargs["look"], c.args[1].get("say")) for c in w.request.call_args_list]
         self.assertEqual(pieces, [("one",'A "bow".'), ("two",None), ("three",'A "bow".')])
 
+    def test_voice_can_precede_a_large_drawing_with_placement_metadata(self):
+        self.w.begin("one")
+        self.w.request = Mock(return_value={"ok":True})
+        for invalid in ('{"subject":["say","fake"],"items":', '{"hold":1,"say":"wait","pause":2,"items":',
+                        '{"items":[{"say":"nested","items":', '{"say":"wait","hold":4,"skip":'):
+            self.w.early_line(invalid)
+        self.assertFalse(self.w.request.called)
+        data = '{"keep":true,"subject":[0.5,0.7],"hold":120,"say":"Look here.","items":[{"type":"model"}]}'
+        for end in range(len(data)):
+            self.w.early_line(data[:end])
+        self.w.request.assert_called_once()
+        self.w.stream_piece(json.loads(data))
+        self.assertEqual(self.w.request.call_count,2)
+        self.assertNotIn("say", self.w.request.call_args.args[1])
+
     def test_hands_free_audio_reaches_a_listener_without_transcription(self):
         req = self.server()
         with ThreadPoolExecutor(1) as pool:

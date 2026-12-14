@@ -79,7 +79,7 @@
     <label class="opt"><input type="checkbox" id="optGlance" checked><canvas></canvas>Offers things to ask</label>
     <label class="opt"><input type="checkbox" id="optBed" checked><canvas></canvas>Soft sound while it thinks</label>
     <label class="opt"><input type="checkbox" id="optCal"><canvas></canvas>Line up the drawings first</label>
-    <label class="opt" id="liveChoice" hidden><input type="checkbox" id="optLive"><canvas></canvas>Use browser speech recognition</label>
+    <label class="opt" id="liveChoice" hidden><input type="checkbox" id="optLive"><canvas></canvas><span id="liveLabel">Use browser speech recognition</span></label>
     <div class="voices" id="voices"><span>Voice</span><button data-v="adam" data-d="young, natural, like a friend">Adam</button><button data-v="ryan" data-d="gentle, calm, American">Ryan</button><button data-v="don" data-d="casual, light, American">Don</button><button data-v="archer" data-d="calm, British">Archer</button><button data-v="luca" data-d="calm, steady, a little breathy">Luca</button><button data-v="bateman" data-d="deep and smooth">Bateman</button><button data-v="toby" data-d="youthful, British, a little raspy">Toby</button><button data-v="alexandra" data-d="conversational, real">Alexandra</button><button data-v="hope" data-d="warm and chatty">Hope</button><button data-v="jessica" data-d="bright and playful">Jessica</button><button data-v="alice" data-d="clear British teacher">Alice</button><button data-v="julian" data-d="deep, mature, British">Julian</button><button data-v="spuds" data-d="an old storyteller">Spuds</button><em id="voiceSays"></em></div>
     <div class="voices" id="looks"><span>Look</span><button data-l="" data-d="chosen to suit each thing">Its choice</button><button data-l="tele" data-d="lines of light, the home pen">Telestrator</button><button data-l="chalk" data-d="soft and loose, a blackboard">Chalk</button><button data-l="neon" data-d="bright tubes with a halo">Neon</button><button data-l="blueprint" data-d="fine, exact, pale blue">Blueprint</button><button data-l="museum" data-d="quiet labels, a gallery wall">Museum</button><button data-l="field" data-d="a naturalist's notebook">Field notes</button><em id="lookSays"></em></div>
     <select id="optVoiceId" hidden><option value="adam">Adam</option><option value="ryan">Ryan</option><option value="don">Don</option><option value="archer">Archer</option><option value="luca">Luca</option><option value="bateman">Bateman</option><option value="toby">Toby</option><option value="alexandra">Alexandra</option><option value="hope">Hope</option><option value="jessica">Jessica</option><option value="alice">Alice</option><option value="julian">Julian</option><option value="spuds">Spuds</option></select>
@@ -2914,7 +2914,11 @@ const STREAM_ASKED = Q.get('stream') === '1', STREAM = HF && Q.get('stream') !==
 // Recognition is useful for long requests, but can slow shorter ones.
 // Some headsets also give the recorder and recogniser exclusive mic access.
 $('optLive').checked = STREAM_ASKED;
-function wantsWords() { return STREAM && (STREAM_ASKED || (S.liveWords && $('optLive').checked)); }
+function wantsWords() { return STREAM && (STREAM_ASKED || (S.liveWords && !S.hearsDirect && $('optLive').checked)); }
+function liveAudio() { return STREAM && S.hearsDirect && S.liveWords && !STREAM_ASKED && (Q.get('stream') === 'audio' || $('optLive').checked); }
+$('optLive').addEventListener('change', () => {
+  if (S.hearsDirect) { PREF.liveAudio = $('optLive').checked; savePref(); }
+});
 const WS = { missed: 0, text: '', sentN: 0, sentText: '', first: null, at: -1e9, q: Promise.resolve(), timer: 0, on: false };   /* the sentence as it is being said goes to the agent as it grows, with a fresh picture each time: nothing waits for him to finish */
 function echoNote(cmd) { /* what our own voice is about to say, kept for two minutes: open-ear speakers let the recogniser hear it */ const lines = [cmd.say].concat((cmd.steps || []).map(x => x && x.say)).filter(x => typeof x === 'string'); if (!lines.length) return; const now = performance.now(); WS.own = (WS.own || []).filter(o => now - o.t < 120000); for (const l of lines) WS.own.push({ t: now, w: l.toLowerCase().replace(/\[[^\]]*\]/g, ' ').replace(/[^a-z0-9' ]/g, ' ').split(/\s+/).filter(Boolean) }); }
 function echoOf(text) { /* is this our own line coming back? only asked while the voice is playing or has just stopped: every word of it ours, in our order */ const pn = performance.now(); if (!(WS.own || []).length || !(pn < (S.voiceUntil || 0) + 1500)) return false; const w = text.toLowerCase().replace(/[^a-z0-9' ]/g, ' ').split(/\s+/).filter(Boolean); if (w.length < 2) return w.length === 1 && WS.own.some(o => pn - o.t < 30000 && o.w.includes(w[0])); const run = w.join(' '); return WS.own.some(o => (' ' + o.w.join(' ') + ' ').includes(' ' + run + ' ')) || (w.length >= 4 && WS.own.some(o => { let k = 0; for (const x of w) if (o.w.includes(x)) k++; return k / w.length >= .8; })); }
@@ -2931,11 +2935,17 @@ async function wordsSend(text, final) { const n = text.split(' ').length, gen = 
   WS.missed = 0;
   if (!WS.first) WS.first = id; WS.sentN = n; WS.sentText = text; WS.at = performance.now(); if (final) wordsDone(text); }
 function wordCapability(enabled) {
-  if (!HF || !!enabled === S.liveWords) return;
+  const native = !!S.hearsDirect;
+  if (!HF || (!!enabled === S.liveWords && native === S.audioChoice)) return;
   S.liveWords = !!enabled;
-  $('liveChoice').hidden = !S.liveWords || Q.has('stream') || !(window.SpeechRecognition || window.webkitSpeechRecognition || window.__SR);
+  S.audioChoice = native;
+  const choice = $('liveChoice');
+  choice.hidden = !S.liveWords || Q.has('stream') || !(native || window.SpeechRecognition || window.webkitSpeechRecognition || window.__SR);
+  $('liveLabel').textContent = native ? 'Join in while I’m speaking' : 'Use browser speech recognition';
+  $('optLive').checked = STREAM_ASKED || (native && (Q.get('stream') === 'audio' || (!Q.has('stream') && !!PREF.liveAudio)));
+  choice.redraw?.();
+  if (WS.on && !wantsWords()) wordsStop('watcher changed');
   if (S.liveWords) wordsEar();
-  else if (!STREAM_ASKED && WS.on) wordsStop('watcher changed');
 }
 function wordsEar() { /* the browser's own recogniser gives the growing sentence. Started with the ear; begun again when it ends, more slowly each time it fails; given up for this page when the browser refuses it, and then the level ear sends sound as it always did. Untried on the glasses. */ const SR = window.__SR || window.SpeechRecognition || window.webkitSpeechRecognition; if (!wantsWords() || !SR || WS.on || WS.dead || S.paused || EAR.off || Q.get('ear') === '0' || !S.mic || (Q.get('test') && !window.__SR)) return; WS.on = true; WS.fails = 0; const gen = WS.gen = (WS.gen || 0) + 1; let r;
   const begin = () => { if (WS.dead || gen !== WS.gen || S.paused) { if (gen === WS.gen) WS.on = false; return; } try { r = new SR(); r.continuous = true; r.interimResults = true; r.onresult = onres; r.onerror = onerr; r.onend = onend; r.start(); WS.rec = r; } catch (e) { crumb('stream: recogniser would not start', { err: String(e).slice(0, 80) }); onend(); } };
@@ -3016,7 +3026,7 @@ function earUtter(pn, lv) { /* he need not pinch to say something: when he has s
     if (HF && voiced && !sameSpeech(U) && !U.over && U.loud >= .18) { /* he is speaking over our voice: it steps down at once so he can be heard, and comes back up when he stops. What his words mean for the answer is the agent's to decide. */ U.over = true; S.overNow = true; duck(true); crumb('hands-free: he spoke over the voice'); }
     if (U.over && U.loud >= .45 && !S.heldEl && Q.get('hold') !== '0') voiceHold();
     if (HF && !U.pre && U.loud >= .27) { /* a quarter of a second of voice: take the picture now, while he is still looking at it, and wake the depth as a pinch does */ S.depthNeedAt = S.now; S.convAt = pn; hfOnset(U); }
-    if (STREAM && S.hearsDirect && S.liveWords && !wantsWords() && U.look &&
+    if (liveAudio() && U.look &&
         pn - (U.chain?.sentAt || U.t0) >= 3800) soundWindow(U,pn,false);
   }
   else if (U.on && pn - U.last > (HF ? 700 : 900)) { U.on = false; const pre = U.pre, look = U.look, utter = U.utter, ok = U.loud >= .45 && pn - U.t0 < 25000, over = U.over;
