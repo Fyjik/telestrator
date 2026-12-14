@@ -127,10 +127,43 @@
       { kind: 'path', closed: true, smooth: false, pts: [[0, H, 0], [.32 * H, .62 * H, 0], [0, .2 * H, 0], [-.32 * H, .62 * H, 0]], color: 'pink' },
       { kind: 'path', smooth: false, pts: [[0, H, 0], [0, .2 * H, 0]], color: 'cream' }, { kind: 'path', smooth: false, pts: [[-.32 * H, .62 * H, 0], [.32 * H, .62 * H, 0]], color: 'cream' },
       { kind: 'path', pts: [[0, .2 * H, 0], [.1 * H, .1 * H, .05 * H], [-.06 * H, 0, .1 * H], [.08 * H, -.14 * H, .16 * H], [-.04 * H, -.3 * H, .22 * H]], color: 'cream' }],
-    butterfly: H => [
-      { kind: 'path', name: 'left', closed: true, pts: [[0, .5 * H, 0], [-.5 * H, H, 0], [-.7 * H, .6 * H, 0], [-.3 * H, .42 * H, 0], [-.45 * H, .05 * H, 0]], color: 'orange' },
-      { kind: 'path', name: 'right', closed: true, pts: [[0, .5 * H, 0], [.5 * H, H, 0], [.7 * H, .6 * H, 0], [.3 * H, .42 * H, 0], [.45 * H, .05 * H, 0]], color: 'orange' },
-      { kind: 'path', smooth: false, pts: [[0, .25 * H, 0], [0, .75 * H, 0]], color: 'cream' }],
+    // The same two hinges work in light or in layered colour. Keep the
+    // "left" and "right" part names so earlier animations still fit.
+    butterfly: (H, p = {}) => {
+      const ink = '#17243e', pigment = p.color || '#3bd7dc', gold = '#ffbb63';
+      const parts = [], filled = p.solid || p.finish;
+      const line = (pts, color, weight, closed = false) => ({
+        kind: 'path', pts: pts.map(xyz => xyz.map(v => v*H)), color, closed, thick: weight*H
+      });
+      const upper = [[.018,.51],[.22,.79],[.62,.99],[.76,.96],[.71,.69],[.56,.51],[.22,.43]];
+      const lower = [[.02,.5],[.23,.56],[.54,.45],[.52,.25],[.42,.14],[.34,.13],[.28,.04],[.18,.13],[.09,.28]];
+      for (const side of [-1,1]) {
+        const wing = [];
+        for (const [i, shape] of [lower,upper].entries()) {
+          const outline = shape.map(([x,y]) => [side*x,y]);
+          if (filled) {
+            const patch = (pts, z, color) => ({kind:'relief', pts:pts.map(([x,y])=>[x*H,y*H]),
+              depth:.016*H, bevel:0, pos:[0,0,z*H], color, finish:'clean'});
+            wing.push(patch(outline, .04*i, ink));
+            wing.push(patch(outline.map(([x,y])=>[.84*x+.035*side, .84*y+(i ? .104 : .054)]), .04*i+.016, i ? pigment : '#3069ad'));
+          } else wing.push(line(outline.map(([x,y])=>[x,y,.02*i]), p.color || gold, .014, true));
+        }
+        for (const [x,y] of [[.64,.94],[.68,.73],[.5,.55],[.42,.22],[.25,.17]]) {
+          const z = y > .5 ? .068 : .026;
+          wing.push(line([[side*.027,.48,z],[side*x*.54,(y+.53)/2,z],[side*x,y,z]], filled ? ink : 'cream', .006));
+        }
+        for (const [x,y,r] of [[.68,.90,.037],[.69,.81,.019],[.61,.64,.023],[.36,.27,.073],[.21,.19,.025]]) {
+          wing.push({kind:'sphere', solid:true, finish:'clean', pos:[side*x*H,y*H,(y > .5 ? .067 : .028)*H],
+                     size:[r*H,r*H,.011*H],color:y<.4?gold:'#fff3c9'});
+        }
+        parts.push({kind:'group',name:side<0?'left':'right',about:[0,.5*H,0],parts:wing,
+          ...(p.flap ? {swing:[0,-side*46,0],dur:typeof p.flap==='number'?p.flap:.54} : {})});
+        parts.push(line([[0,.69,.083],[side*.042,.817,.086],[side*.125,.86,.087]],gold,.011));
+      }
+      parts.push({kind:'sphere',solid:true,finish:'clean',size:[.036*H,.248*H,.036*H],pos:[0,.46*H,.07*H],color:filled?ink:'cream'});
+      parts.push({kind:'sphere',solid:true,finish:'clean',size:.049*H,pos:[0,.706*H,.07*H],color:gold});
+      return parts;
+    },
     star: H => { const pts = []; for (let i = 0; i < 10; i++) { const r = i % 2 ? .2 * H : .5 * H, t = Math.PI / 2 + i / 10 * Math.PI * 2; pts.push([Math.cos(t) * r, .5 * H + Math.sin(t) * r, 0]); } return [{ kind: 'path', closed: true, smooth: false, pts, color: 'cream' }]; },
     saturn: H => [
       { kind: 'sphere', size: .3 * H, pos: [0, .5 * H, 0], color: 'orange' },

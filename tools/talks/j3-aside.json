@@ -1,0 +1,16 @@
+[
+ {
+  "say": "How does a sundial tell the time? Show me with a real shadow.",
+  "when": "start+4"
+ },
+ {
+  "say": "Hang on, I'm just talking to someone. Yeah, two minutes, I'll be right down.",
+  "when": "voice+3",
+  "cap": 60
+ },
+ {
+  "say": "Right. Different question. How far away is the horizon when you're standing on a beach?",
+  "when": "quiet+3",
+  "cap": 120
+ }
+]

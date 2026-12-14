@@ -1,0 +1,4 @@
+[
+  {"say":"Could you draw me a little butterfly that flaps its wings and comes along with me as I walk? And leave a flower here where I started.", "when":"start+3", "rate":140},
+  {"say":"Okay, let the butterfly stay here now. Take away just the flower.", "when":"ink+6", "cap":50}
+]

@@ -1,0 +1,8 @@
+[
+ {"say": "Hey, what's the tallest mountain in South America?", "when": "start+4"},
+ {"say": "What is that thing in front of me?", "when": "quiet+3"},
+ {"say": "Can you build me a little solar system I can walk around?", "when": "quiet+3"},
+ {"say": "Honey, did you take the bins out? Yeah, okay, thanks.", "when": "ink+3"},
+ {"say": "Go back to the mountain for a second. How tall was it compared to Everest?", "when": "quiet+4"},
+ {"say": "Give me something to play with while I think.", "when": "quiet+3"}
+]

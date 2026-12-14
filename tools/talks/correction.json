@@ -1,0 +1,5 @@
+[
+ {"say": "Hey, how does a heat pump actually warm a house?", "when": "start+4"},
+ {"say": "Wait, sorry, I meant in winter, when it's freezing outside. Where does the heat even come from?", "when": "voice+2.5"},
+ {"say": "Huh. Okay. And can you show me that loop bigger, like around the room?", "when": "quiet+3"}
+]

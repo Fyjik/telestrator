@@ -4,12 +4,13 @@
 
 | Ask | Try this |
 |---|---|
+| “Let a butterfly come with me and leave a flower here.” | Turn around, then ask “Leave the butterfly here, too.” Try bringing the flower back or erasing just one of them. |
 | “Can I conduct an orchestra?” | Raise a hand where the camera can see it. Bring it down and stop. Make a second beat, slower or stronger. Listen for the different sections as you turn. |
 | “Draw a wooden violin and a bow.” Then “Can I play that?” | Move the right hand sideways to sound the next note in the phrase. Touch the body to pluck a chord. |
 | “Paint me a meadow. Let my hand be the wind.” | Move a hand, then pause. Look between the layers of flowers and hills. |
 | “Show me the orbits. Can I move the planets?” | Lift and lower a hand. Try stopping partway round. |
 
-The watcher can choose a different answer. To try a specific drawing, ask it to use the scene named `conduct`, `violin` followed by `violin-play`, `meadow` or `orbit`. The music is a short score that follows your gestures. The orbital drawing is for exploring motion. You can ask for changes as you go.
+The watcher can choose a different answer. To try a specific drawing, ask it to use the scene named `butterfly`, `conduct`, `violin` followed by `violin-play`, `meadow` or `orbit`. The music is a short score that follows your gestures. The orbital drawing is for exploring motion. You can ask for changes as you go.
 
 ## For the watcher
 

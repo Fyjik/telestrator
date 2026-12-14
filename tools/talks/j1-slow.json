@@ -1,0 +1,12 @@
+[
+ {
+  "say": "Okay, so, could you draw me the whole solar system, with the Sun right here in front of me, and then the planets going round it, one after another, out as far as the walls?",
+  "rate": 135,
+  "when": "start+4"
+ },
+ {
+  "say": "And which one of those has the most moons?",
+  "when": "quiet+5",
+  "cap": 120
+ }
+]

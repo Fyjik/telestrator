@@ -1,0 +1,6 @@
+[
+ {"say": "Why is the sky blue?", "when": "start+4"},
+ {"say": "Can you make it a jazz band instead?", "when": "quiet+5", "cap": 90},
+ {"say": "Tell me a tiny story about a lighthouse keeper, and draw it around me.", "when": "quiet+5", "cap": 120},
+ {"say": "How does a bicycle stay up?", "when": "quiet+5", "cap": 120}
+]

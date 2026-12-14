@@ -1,0 +1,5 @@
+[
+ {"say": "Hey, why is the sky blue?", "when": "start+4"},
+ {"say": "Honey, did you take the bins out? Yeah, okay, thanks.", "when": "voice+2"},
+ {"say": "No wait, actually, why are sunsets red then?", "when": "voice+2", "cap": 40}
+]

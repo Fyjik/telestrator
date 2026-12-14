@@ -1,0 +1,25 @@
+{
+  "style": "field", "hold": 90,
+  "items": [
+    {
+      "name": "butterfly", "type": "model", "at": "near", "off": [0.1,0.092,-0.08],
+      "follow": true, "small": true, "bob": 0.009, "perch": true, "turn": [-14,-14,-12],
+      "parts": [{"kind":"butterfly","name":"wings","solid":true,"flap":0.74,"size":0.108,"color":"#4bdddb"}]
+    },
+    {
+      "name": "flower", "type": "model", "at": "near", "off": [-0.14,-0.06,-0.16],
+      "follow": false, "small": true, "grab": false, "grow": 1.4, "t": 0.15,
+      "parts": [
+        {"kind":"path","pts":[[0,0,0],[-0.014,0.072,0],[0.012,0.166,0],[0,0.207,0]],"solid":true,"color":"#72c69b","thick":0.003},
+        {"kind":"spindle","pos":[0.022,0.09,0],"rot":[15,0,-51],"size":[0.092,0.027],"solid":true,"finish":"gouache","color":"#6ecca6"},
+        {"kind":"spindle","pos":[-0.031,0.137,0],"rot":[-10,0,55],"size":[0.084,0.025],"solid":true,"finish":"gouache","color":"#97d996"},
+        {"kind":"group","pos":[0,0.205,0],"rot":[53,0,-14],"parts":[
+          {"kind":"sphere","size":[0.022,0.009,0.035],"copies":{"n":10,"ring":0.043},"solid":true,"finish":"gouache","color":"#fc698a","tint":"#ffbc98"},
+          {"kind":"sphere","size":[0.016,0.012,0.022],"pos":[0,0.008,0],"copies":{"n":10,"ring":0.03,"start":18},"solid":true,"finish":"gouache","color":"#ffb296"},
+          {"kind":"sphere","pos":[0,0.019,0],"size":[0.024,0.015,0.024],"solid":true,"finish":"gouache","color":"#f6ab31"},
+          {"kind":"sphere","pos":[0,0.03,0],"size":0.003,"copies":{"n":10,"ring":0.015},"solid":true,"color":"#ffe5a2","finish":"clean"}
+        ]}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+[
+ {
+  "say": "What's that thing on the left? Can you circle it and tell me what it's for?",
+  "when": "start+4"
+ },
+ {
+  "say": "No no, sorry, not that one. I meant the one on the right.",
+  "when": "ink+0.3",
+  "cap": 60
+ },
+ {
+  "say": "Okay. And how old is something like that?",
+  "when": "quiet+4",
+  "cap": 120
+ }
+]

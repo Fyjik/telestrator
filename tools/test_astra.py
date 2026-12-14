@@ -47,7 +47,7 @@ class WatcherTests(unittest.TestCase):
     def test_scene_is_a_normal_drawing_with_the_watchers_own_words(self):
         shutil.copytree(ROOT / "tools/examples", self.root / "tools/examples")
         req = self.server()
-        for name in ("conduct", "meadow", "orbit", "violin", "violin-play"):
+        for name in ("conduct", "meadow", "orbit", "violin", "violin-play", "butterfly"):
             seq = req("state")["seq"]
             self.assertTrue(req("draw", {"scene":name, "voice":False, "hold":80})["ok"])
             cmd = req("feed", since=seq)["cmds"][-1]
@@ -102,6 +102,152 @@ class WatcherTests(unittest.TestCase):
             self.assertTrue(d["ignored"])
             self.assertFalse((self.root / "looks" / (i + ".jpg")).exists())
         self.assertEqual(req("state")["queued"], [])
+
+    def words(self, req, text, n, root=None, final=False):
+        view = dict(why="hearing", utter=str(n), live=True, test=True, voice=False,
+                    jpeg="/9j/2Q==", size=[800, 400])
+        look = req("look", view)["look"]
+        return req("look/said", dict(look=look, utter=str(n), stream=True,
+                   stream_seq=n, said=text, continues=root, so_far=not final, final=final))
+
+    def test_follow_gets_latest_words_and_view_without_interrupting_a_drawing(self):
+        req = self.server()
+        root = self.words(req, "draw a", 1)["look"]
+        first = req("next", who="Astra", wait=0)
+        self.assertTrue(first["so_far"])
+        self.words(req, "draw a bus", 2, root)
+        changed = self.words(req, "draw a bow", 3, root)["look"]
+        self.assertTrue(self.words(req, "draw a bus", 2, root)["ignored"])
+        self.assertTrue(req("next", who="Astra", wait=0, during=root)["none"])
+        self.assertTrue(req("draw", {"say":"Here", "more":True}, look=root)["ok"])
+        self.w.request, self.w.options = req, {"who":"Astra"}
+        self.w.accept(first)
+        second = self.w.handle("follow", {})
+        self.assertEqual((second["look"], second["said"], second["continues"]), (changed, "draw a bow", root))
+        self.assertNotIn("try", second)
+        self.assertTrue(req("draw", {"say":"A bow", "more":True}, look=changed)["ok"])
+        both = req("feed", since=0)["cmds"]
+        self.assertEqual([(x["phrase"], x["look"]) for x in both], [(root, root), (root, changed)])
+        self.assertTrue(req("draw", {"say":"late"}, look=root)["superseded"])
+        self.assertEqual(self.w.count, 0)
+        self.words(req, "draw a bow", 4, root, final=True)
+        self.assertTrue(self.w.handle("follow", {})["final"])
+        self.assertEqual(self.w.count, 1)
+        self.assertTrue(self.words(req, "late", 5, root)["ignored"])
+        self.assertFalse(req("state")["queued"])
+
+    def test_stream_is_negotiated_independently_of_native_audio(self):
+        req = self.server()
+        self.assertFalse(req("hello")["live_words"])
+        req("next", who="Astra", wait=0, stream=1, listen=0)
+        self.assertTrue(req("hello")["live_words"])
+        self.assertFalse(req("hello")["direct"])
+        req("next", who="shell", wait=0)
+        self.assertFalse(req("hello")["live_words"])
+
+    def test_follow_after_a_complete_question_does_not_need_browser_recognition(self):
+        req = self.server()
+        self.w.request, self.w.options = req, {"who":"Astra", "stream":1, "listen":1}
+        root = req("look", dict(why="hearing", utter="u", live=True, test=True,
+                                  jpeg="/9j/2Q==", size=[800,400]))["look"]
+        req("look/said", dict(look=root, utter="u", said="what is over there"))
+        self.w.accept(req("next", wait=0, **self.w.options))
+        view = req("look", dict(why="view", source=root, jpeg="/9j/2Q==",
+                                test=True, view_change={"left_deg":80}))["look"]
+        result = self.w.handle("follow", {})
+        self.assertEqual(result["view"], view)
+        self.assertTrue(result["final"])
+        self.assertEqual(self.w.look, root)
+        self.assertFalse(req("state")["queued"])
+
+    def test_head_turn_replaces_only_the_optional_view_and_keeps_ownership(self):
+        req = self.server()
+        root = self.words(req, "show me", 1)["look"]
+        req("next", who="Astra", wait=0, stream=1)
+        src = self.words(req, "show me what moved", 2, root, final=True)["look"]
+        self.w.request, self.w.options = req, {"who":"Astra", "stream":1}
+        self.w.accept(req("next", wait=0, **self.w.options))
+        view = dict(why="view", source=src, jpeg="/9j/2Q==", test=True,
+                    size=[800,400], in_room=[{"name":"kite"}], view_change={"left_deg":70})
+        old = req("look", view)["look"]
+        new = req("look", view)["look"]
+        self.assertFalse(req("state")["queued"])
+        self.assertFalse((self.root / "looks" / (old+".jpg")).exists())
+        self.assertTrue(req("next", who="other", wait=0, follow=root)["none"])
+        updated = self.w.handle("follow", {})
+        self.assertEqual(updated["view"], new)
+        self.assertEqual(updated["in_room"], view["in_room"])
+        self.assertTrue(updated["final"])
+        self.assertEqual(self.w.look, src)
+        self.assertEqual(self.w.count, 1)
+        self.assertTrue(self.w.handle("follow", {})["none"])
+        req("motion", dict(look=root, moved_m=2, turned_deg=70, travel_mps={"right":1.3}))
+        cmd = dict(look=new, piece={"erase":"sun", "more":True})
+        reply = self.w.handle("draw", cmd)
+        self.assertEqual(reply["he_has_moved"]["travel_mps"]["right"], 1.3)
+        piece = req("feed", since=0)["cmds"][-1]
+        self.assertEqual((piece["look"], piece["phrase"]), (new, root))
+        self.assertTrue(piece["keep"])
+        req("cancel", {}, look=root)
+        self.assertTrue(req("look", view)["ignored"])
+        self.assertTrue(self.w.handle("draw", cmd)["superseded"])
+        self.assertEqual(len(req("feed", since=0)["cmds"]), 1)
+
+    def test_words_win_over_a_simultaneous_head_turn_and_edits_are_local(self):
+        req = self.server()
+        root = self.words(req, "please draw", 1)["look"]
+        req("next", who="agent", stream=1, wait=0)
+        req("look", dict(why="view", source=root, jpeg="/9j/2Q==", test=True))
+        last = self.words(req, "please draw the moon", 2, root, final=True)["look"]
+        self.assertEqual(req("next", who="agent", stream=1, follow=root, wait=0)["look"], last)
+        self.assertTrue(req("next", who="agent", stream=1, follow=root, wait=0)["none"])
+        for piece in ({"act":{"name":"moon","follow":True}},
+                      {"erase":"moon","items":[{"name":"sun","type":"model"}]},
+                      {"erase":"all"}, {"act":{"name":"sun"},"keep":False}):
+            req("draw", piece, look=last)
+        keeps = [bool(c.get("keep")) for c in req("feed", since=0)["cmds"]]
+        self.assertEqual(keeps, [True,True,False,False])
+
+    def test_stop_by_phrase_after_camera_moves_drops_unread_and_inflight(self):
+        req = self.server()
+        root = self.words(req, "Why is", 1)["look"]
+        req("next", who="Astra", wait=0)
+        current = self.words(req, "Why is the sky", 2, root)["look"]
+        req("next", who="Astra", follow=root, wait=0)
+        self.words(req, "Why is the sky blue", 3, root)
+        req("cancel", {}, look=root)
+        self.assertFalse(req("state")["queued"])
+        self.assertTrue(req("draw", {"say":"late"}, look=current)["superseded"])
+        self.assertTrue(self.words(req, "Why is the sky blue?", 4, root, True)["ignored"])
+
+    def test_follow_does_not_take_a_reversal_or_revive_a_cancelled_phrase(self):
+        req = self.server()
+        root = self.words(req, "draw the ship", 1)["look"]
+        req("next", who="Astra", wait=0)
+        new = self.words(req, "actually stop", 1)["look"]
+        self.assertTrue(req("next", who="Astra", wait=0, follow=root)["none"])
+        self.assertTrue(self.words(req, "draw the ship here", 2, root, True)["ignored"])
+        self.assertEqual(req("next", who="Astra", wait=0, during=root)["look"], new)
+        self.assertTrue(req("draw", {"say":"late"}, look=root)["superseded"])
+        req("cancel", {}, look=new)
+        self.assertTrue(self.words(req, "actually stop", 2, new, True)["ignored"])
+
+    def test_early_voice_survives_revisions_once_and_never_guesses_control_commands(self):
+        w = self.w
+        w.begin("one")
+        w.request = Mock(return_value={"ok":True})
+        for fragment in ('{"say":"no', '{"say":"no","skip":', '{"say":"no","wait":'):
+            w.early_line(fragment)
+        self.assertFalse(w.request.called)
+        partial = '[{"say":"A \\"bow\\".","items":['
+        w.early_line(partial)
+        w.begin("two", "one")
+        w.early_line(partial)
+        w.stream_piece({"say":'A "bow".', "items":[]})
+        w.begin("three")
+        w.early_line(partial)
+        pieces = [(c.kwargs["look"], c.args[1].get("say")) for c in w.request.call_args_list]
+        self.assertEqual(pieces, [("one",'A "bow".'), ("two",None), ("three",'A "bow".')])
 
     def test_hands_free_audio_reaches_a_listener_without_transcription(self):
         req = self.server()

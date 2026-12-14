@@ -139,7 +139,15 @@ You need Python 3, [cloudflared](https://github.com/cloudflare/cloudflared) (for
 
 **Both watchers can look back or watch what happens next.** They can revisit part of the last minute, listen for a correction, or ask the camera for a short movie of the next few seconds. The history is a sequence of pictures with sound. The full movie is recorded only on request. With ffmpeg installed, both can get timed pictures and a WAV from that movie. The shell gets the movie itself and defaults to pictures and available words. Use `--sound` for audio. Astra can slow down a detail by requesting more frames from the same movie. A watcher that can't listen directly can read the available words. A fresh measured view lets it draw where you're looking now.
 
-**Audio and camera.** In hands-free mode the glasses send the view as you start speaking, then the sound at a pause. Astra receives both together when the model can hear and ffmpeg is installed. It can start a drawing while writing the rest. Use `--words` for the transcription path, or `--senses` to extend direct hearing to spoken pinches. These options belong on `python3 tools/astra.py`. The old page remains available with `?classic=1`.
+### Talking and moving
+
+Just talk. Try “Show me a butterfly that comes with me, and leave a flower here.” Turn to the side, then ask “Leave the butterfly here too.” A pinch is optional. The glasses animate and position the drawings locally, so a turn or a step doesn't need another model response.
+
+**Start responding as I speak** in Settings lets Astra begin from the browser's evolving words and camera views. It can give a long request a head start. On short questions direct audio has often been quicker, so the switch starts off. In a supported browser with Astra connected, turn it on before Start or add `?stream=1` to the link. We tested the page in emulation. The actual headset's microphone, recognition service and speaker echo still need a field test. If recognition causes a chime or misses words, turn this off or use `?stream=0`.
+
+**Direct audio** is the usual path and stays available if recognition fails. The glasses take a picture as you begin. After a brief pause Astra hears your question directly if the model supports audio and ffmpeg is installed. In either mode the agent can review recent sound and motion, get another view and start showing an answer while it builds the rest. The browser's speech service may process audio remotely. For local transcription, disable browser recognition and configure Whisper below.
+
+**Other choices.** `?classic=1` restores the original pinch controls. With `python3 tools/astra.py`, use `--words` for transcription instead of direct question audio, `--senses` for direct hearing on pinches too, or `--effort medium` or `high` to change reasoning effort. Low is the default. A conventional Claude watcher gets complete questions and can use the same spatial tools. See the [watcher guide](WATCHER.md#in-conversation).
 
 **Transcription.** Claude and text-only sessions use the existing transcription service. On Apple silicon you can instead run the server in a Python environment with `mlx-whisper` and ffmpeg installed, setting `TELE_WHISPER` to the folder containing a downloaded MLX Whisper model. This keeps transcription local. Direct hearing does not need Whisper. Voice playback is a separate choice.
 
@@ -147,9 +155,9 @@ You need Python 3, [cloudflared](https://github.com/cloudflare/cloudflared) (for
 
 **Personal tools.** On your own machine, setting `TELE_PERSONAL_TOOLS=1` before starting the Codex author or watcher also exposes your installed plug-ins and tool servers to that session. Only use this with a trusted microphone and participants. Anyone who can submit speech or text to that room can influence its agent. Leave it unset for shared rooms and public links. The Slides `--no-search` switch takes priority.
 
-Astra receives the photo and question together, then sends the drawing in pieces while it explains. It can ask for a closer view and see that image directly. This experimental path requires a recent Codex app. The earlier shell watcher remains available in [AGENTS.md](AGENTS.md).
+Use a recent Codex app for Astra. For a shell-based watcher, see [AGENTS.md](AGENTS.md).
 
-Optional: put an ElevenLabs API key in a file called `elevenlabs.key` next to `server.py` for the voice and for transcribing spoken questions. Without that key the Mac uses `say` for playback. Spoken questions still work with Astra direct hearing or local Whisper. Set up transcription if you want the watcher to catch a correction during its own speech.
+Optional: put an ElevenLabs API key in a file called `elevenlabs.key` next to `server.py` for the voice and for transcribing spoken questions. Without that key the Mac uses `say` for playback. Spoken questions still work with Astra direct hearing or local Whisper. Astra can hear a correction during its own speech. Watchers that need written words can use transcription.
 
 The brief and some tools contain absolute paths from the machine this was built on (`/Users/hemanthasirvatham/Claude/telestrator`); change them to wherever you put the folder. The tests in `tools/*.cjs` expect Playwright, the IWER WebXR emulator and a `test/cam.y4m` camera file, which are not included.
 

@@ -1,0 +1,7 @@
+[
+ {"say": "Can I conduct an orchestra?", "when": "start+4"},
+ {"say": "Ooh. Can you make it a jazz band instead?", "when": "quiet+6", "cap": 120},
+ {"say": "Tell me a tiny story about a lighthouse keeper, and draw it around me.", "when": "quiet+5", "cap": 120},
+ {"say": "Wait, make the storm bigger.", "when": "voice+4", "cap": 60},
+ {"say": "Okay. Now just one small thing. How tall is that lighthouse, roughly?", "when": "quiet+4", "cap": 120}
+]
