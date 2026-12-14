@@ -23,7 +23,7 @@ const FF = fs.existsSync('/opt/homebrew/bin/ffmpeg') ? '/opt/homebrew/bin/ffmpeg
     if (!t0 && T0FILE && fs.existsSync(T0FILE)) { const v = parseFloat(fs.readFileSync(T0FILE, 'utf8')); if (v > 0) { t0 = v; console.log('recording from t=0 at ' + t0.toFixed(3)); } }
     if (!T0FILE && !t0) t0 = Date.now() / 1000;
     if (t0) try { stopped = !!(await (await fetch('http://127.0.0.1:' + PORT + '/state')).json()).stopped; } catch (e) {} }
-  if (CAP) { await p.evaluate(c => { const d = document.createElement('div'); d.textContent = c; d.style.cssText = 'position:fixed;right:64px;bottom:20px;z-index:99999;font:22px "Coming Soon",cursive;color:currentColor;opacity:0;transition:opacity .3s;letter-spacing:.02em'; document.body.appendChild(d); requestAnimationFrame(() => { d.style.opacity = '.5'; }); }, CAP); await sleep(1300); }
+  if (CAP) { await p.evaluate(c => { const d = document.createElement('div'); d.textContent = c; d.style.cssText = 'position:fixed;right:64px;bottom:20px;z-index:99999;font:22px "Coming Soon", system-ui, sans-serif;color:currentColor;opacity:0;transition:opacity .3s;letter-spacing:.02em'; document.body.appendChild(d); requestAnimationFrame(() => { d.style.opacity = '.5'; }); }, CAP); await sleep(1300); }
   else await sleep(300);
   const end = Date.now() / 1000; await cdp.send('Page.stopScreencast').catch(() => {}); await sleep(300); await b.close();
   if (!t0) { console.log('NOTHING RECORDED (no t=0 seen)'); process.exit(1); }

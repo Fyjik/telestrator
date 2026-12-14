@@ -235,6 +235,21 @@ class Attention(unittest.TestCase):
         self.ev("ink({op:'edit',id:'shown',byline:''})")
         self.assertEqual(self.ev("sheet.things.shown.credit.textContent"), "")
 
+    def test_diagram_labels_use_bundled_fonts_with_a_plain_fallback(self):
+        families = self.ev("""async () => {
+          BOARD.quickly(() => {
+            ink({op:'look',name:'blueprint'});
+            ink({op:'add',kind:'text',id:'named',text:'Output',font:'draft',at:[65,45]});
+          });
+          await document.fonts.load('20px "Architects Daughter"');
+          return ['a','named'].map(id =>
+            getComputedStyle(sheet.things[id].el.querySelector('.txt')).fontFamily);
+        }""")
+        for family in families:
+            self.assertIn("Architects Daughter", family)
+            self.assertNotIn("cursive", family)
+            self.assertTrue(family.endswith("sans-serif"))
+
     def test_number_belongs_to_its_point(self):
         self.ev("""() => {
           BOARD.state.onChange = v => window.reported = v;

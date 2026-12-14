@@ -12,6 +12,7 @@ GitHub runs this on Windows, macOS and Linux for every push (.github/workflows/s
 import glob
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -75,7 +76,11 @@ def one_run(private):
         if not private:
             page = get('/').decode('utf-8', 'replace')
             check('the page and its scripts are served', 'board.js' in page and len(get('/board.js')) > 10000 and len(get('/ink.js')) > 1000)
-            check('the handwriting fonts are served', len(get('/fonts/coming-soon-400.woff2')) > 10000)
+            fonts = set(re.findall(r"fonts/[\w.-]+\.(?:woff2|ttf)", page))
+            check('the board declares its bundled fonts', bool(fonts))
+            for font in sorted(fonts):
+                magic = b'wOF2' if font.endswith('.woff2') else b'\x00\x01\x00\x00'
+                check(font + ' is served', get('/' + font).startswith(magic))
             check('the pictures of the looks are served', len(get('/looks/storybook.jpg')) > 5000)
             code, out = go('--port', str(PORT), '--no-open')
             check('reopening a board with no author explains how to connect', code == 0 and 'AUTHOR PROMPT' in out)

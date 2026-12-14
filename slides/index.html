@@ -11,15 +11,16 @@
 @font-face { font-family: 'Dancing Script'; font-weight: 700; src: url('fonts/dancing-script-700.woff2') format('woff2'); font-display: block; }
 @font-face { font-family: 'Lora'; font-weight: 400 700; src: url('fonts/Lora-Variable.ttf') format('truetype'); font-display: block; }
 @font-face { font-family: 'Architects Daughter'; src: url('fonts/architects-daughter-400.woff2') format('woff2'); font-display: block; }
-:root { --bg: #0b0d12; --bg2: #141824; --ink: #f1ede4; --soft: #a9aeb8; --faint: #5a6170; --hand: 'Coming Soon', 'Architects Daughter', cursive; --loud: 'Gaegu', 'Coming Soon', cursive; }
+:root { --bg: #0b0d12; --bg2: #141824; --ink: #f1ede4; --soft: #a9aeb8; --faint: #5a6170; --hand: 'Coming Soon', 'Architects Daughter', system-ui, sans-serif; --loud: 'Gaegu', 'Coming Soon', system-ui, sans-serif; }
+/* Keep the named lettering. A generic cursive fallback can turn even small diagram labels into Apple Chancery. */
 /* ---- the looks: each one a whole manner. A surface and what stands on it, a hand and its heading, a weight of line (board.js LK), a box of colours (board.js PAL) ---- */
 :root { --title: var(--hand); --fk: 1; }
 /* chalk: a green slate in a wooden frame, dusty, wiped a hundred times */
-body.chalk { --bg: #1b3a30; --bg2: #2a5143; --ink: #f5f2e8; --soft: #c2d6ca; --faint: #7f9c8e; --hand: 'Handlee', 'Coming Soon', cursive; --loud: 'Gaegu', 'Handlee', cursive; --title: 'Gaegu', 'Handlee', cursive; --fk: 1.06; --tw: .022em; }
+body.chalk { --bg: #1b3a30; --bg2: #2a5143; --ink: #f5f2e8; --soft: #c2d6ca; --faint: #7f9c8e; --hand: 'Handlee', 'Coming Soon', system-ui, sans-serif; --loud: 'Gaegu', 'Handlee', system-ui, sans-serif; --title: 'Gaegu', 'Handlee', system-ui, sans-serif; --fk: 1.06; --tw: .022em; }
 body.chalk #stage::before { content: ''; position: absolute; inset: 0; pointer-events: none; border: .5em solid #6e4b2c; border-image: linear-gradient(135deg, #8a6038, #5c3d22 30%, #7c5431 55%, #4f341d 80%, #80582f) 1; box-shadow: inset 0 0 0 1px rgba(0,0,0,.5), inset 0 .25em 1.4em rgba(0,0,0,.45); background: radial-gradient(38% 22% at 24% 30%, rgba(255,255,255,.05), transparent 70%), radial-gradient(30% 26% at 72% 64%, rgba(255,255,255,.045), transparent 70%), radial-gradient(24% 14% at 58% 18%, rgba(255,255,255,.035), transparent 70%), linear-gradient(100deg, transparent 20%, rgba(255,255,255,.018) 30%, transparent 44%, rgba(255,255,255,.02) 62%, transparent 75%); }
 body.chalk #stage::after { display: block; background: var(--bg); -webkit-mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='320'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='4'/><feColorMatrix values='0 0 0 0 .13  0 0 0 0 .25  0 0 0 0 .21  5 0 0 0 -2.85'/></filter><rect width='320' height='320' filter='url(%23n)'/></svg>"); mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='320'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='4'/><feColorMatrix values='0 0 0 0 .13  0 0 0 0 .25  0 0 0 0 .21  5 0 0 0 -2.85'/></filter><rect width='320' height='320' filter='url(%23n)'/></svg>"); }
 /* blueprint: a sheet off the drafting table. Ruled, measured, in capitals, with its title block in the corner */
-body.blueprint { --bg: #0f3266; --bg2: #174486; --ink: #f2f7ff; --soft: #b9d0f0; --faint: #7d9bc9; --hand: 'Architects Daughter', 'Coming Soon', cursive; --loud: 'Architects Daughter', 'Coming Soon', cursive; --title: 'Architects Daughter', cursive; --fk: .9; }
+body.blueprint { --bg: #0f3266; --bg2: #174486; --ink: #f2f7ff; --soft: #b9d0f0; --faint: #7d9bc9; --hand: 'Architects Daughter', 'Coming Soon', system-ui, sans-serif; --loud: 'Architects Daughter', 'Coming Soon', system-ui, sans-serif; --title: 'Architects Daughter', system-ui, sans-serif; --fk: .9; }
 body.blueprint #stage::before { content: ''; position: absolute; inset: 0; pointer-events: none; background-image: linear-gradient(rgba(255,255,255,.1) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.1) 1px, transparent 1px), linear-gradient(rgba(255,255,255,.04) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.04) 1px, transparent 1px); background-size: 6em 6em, 6em 6em, 1.2em 1.2em, 1.2em 1.2em; box-shadow: inset 0 0 0 .7em var(--bg), inset 0 0 0 calc(.7em + 2px) rgba(255,255,255,.55), inset 0 0 0 .85em var(--bg), inset 0 0 0 calc(.85em + 1px) rgba(255,255,255,.3); }
 body.blueprint .txt, body.blueprint svg .lbl { text-transform: uppercase; letter-spacing: .07em; }
 body.blueprint svg .lbl { letter-spacing: 0; }
@@ -27,7 +28,7 @@ body.blueprint .formula .txt, body.blueprint .big .main, body.blueprint .card .t
 body.blueprint .w, body.lecture .w { transform: none !important; }
 body.blueprint .slide.free header { left: auto; top: auto; right: 1.7em; bottom: 1.6em; border: 1.5px solid rgba(255,255,255,.6); padding: .25em .9em .3em; background: var(--bg); display: none; }
 body.blueprint .slide.free header.has { display: block; }
-body.blueprint .slide.free header::before { content: 'SHEET ' attr(data-n) '   ·   NOT TO SCALE'; display: block; font-size: .6em; letter-spacing: .16em; color: var(--soft); border-bottom: 1px solid rgba(255,255,255,.4); margin: 0 -.9em .2em; padding: 0 .9em .2em; white-space: pre; }
+body.blueprint .slide.free header::before { content: 'SHEET ' attr(data-n); display: block; font-size: .6em; letter-spacing: .16em; color: var(--soft); border-bottom: 1px solid rgba(255,255,255,.4); margin: 0 -.9em .2em; padding: 0 .9em .2em; white-space: pre; }
 body.blueprint .ttx { font-size: 1.35em; letter-spacing: .12em; }
 body.blueprint .pageno { display: none; }
 /* paper: a notebook. Ruled cream, a red margin, blue-black ink from a fine pen, a highlighter */
@@ -35,13 +36,13 @@ body.paper { --bg: #f4eedf; --bg2: #faf6ea; --ink: #1f2a44; --soft: #56607a; --f
 body.paper #stage::before { content: ''; position: absolute; inset: 0; pointer-events: none; background-image: linear-gradient(90deg, transparent 1.45em, rgba(205,70,70,.4) 1.45em, rgba(205,70,70,.4) calc(1.45em + 1.5px), transparent calc(1.45em + 1.5px)), linear-gradient(rgba(60, 90, 140, .13) 1px, transparent 1px); background-size: 100% 100%, 100% 1.9em; background-position: 0 0, 0 1.2em; }
 body.paper #stage::after, body.storybook #stage::after, body.lecture #stage::after { display: block; opacity: .5; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='320'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.7' numOctaves='3' seed='2'/><feColorMatrix values='0 0 0 0 .98  0 0 0 0 .95  0 0 0 0 .86  3 0 0 0 -1.7'/></filter><rect width='320' height='320' filter='url(%23n)'/></svg>"); }
 /* whiteboard: gloss, an aluminium edge, a tray of four fat markers. Fast, bold, crossed out and written again */
-body.whiteboard { --bg: #f1f3f1; --bg2: #fdfefd; --ink: #1c2126; --soft: #4f5963; --faint: #a5adb5; --hand: 'Coming Soon', cursive; --loud: 'Gaegu', 'Coming Soon', cursive; --title: 'Gaegu', 'Coming Soon', cursive; --fk: 1.02; --tw: .045em; }
+body.whiteboard { --bg: #f1f3f1; --bg2: #fdfefd; --ink: #1c2126; --soft: #4f5963; --faint: #a5adb5; --hand: 'Coming Soon', system-ui, sans-serif; --loud: 'Gaegu', 'Coming Soon', system-ui, sans-serif; --title: 'Gaegu', 'Coming Soon', system-ui, sans-serif; --fk: 1.02; --tw: .045em; }
 body.whiteboard #stage::before { content: ''; position: absolute; inset: 0; pointer-events: none; border: .34em solid #c3c9ce; border-bottom-width: .95em; border-image: linear-gradient(180deg, #d9dee2, #aab2b9 60%, #8d969e) 1; box-shadow: inset 0 0 0 1px rgba(0,0,0,.12), inset 0 .2em .8em rgba(0,0,0,.08);
   background: linear-gradient(#1c2126,#1c2126) 61% 100% / 3.1em .42em no-repeat, linear-gradient(#1f5fd0,#1f5fd0) 67.5% 100% / 3.1em .42em no-repeat, linear-gradient(#d92b2b,#d92b2b) 74% 100% / 3.1em .42em no-repeat, linear-gradient(#1e9447,#1e9447) 80.5% 100% / 3.1em .42em no-repeat, linear-gradient(#5c6770,#5c6770) 90% 100% / 4.2em .62em no-repeat,
   linear-gradient(112deg, transparent 30%, rgba(255,255,255,.75) 36%, transparent 43%, transparent 58%, rgba(255,255,255,.5) 62%, transparent 66%), radial-gradient(30% 18% at 30% 66%, rgba(40,60,90,.035), transparent 70%), radial-gradient(26% 16% at 70% 28%, rgba(40,60,90,.03), transparent 70%); }
 body.whiteboard .sk .ink { mix-blend-mode: multiply; }
 /* neon: tubes of light on a dark brick wall. Few words, glowing; a sign, not a page */
-body.neon { --bg: #07050c; --bg2: #150c24; --ink: #fbf5ff; --soft: #b9a9d6; --faint: #5d5278; --hand: 'Handlee', 'Coming Soon', cursive; --loud: 'Dancing Script', 'Handlee', cursive; --title: 'Dancing Script', 'Handlee', cursive; --fk: 1.05; }
+body.neon { --bg: #07050c; --bg2: #150c24; --ink: #fbf5ff; --soft: #b9a9d6; --faint: #5d5278; --hand: 'Handlee', 'Coming Soon', system-ui, sans-serif; --loud: 'Dancing Script', 'Handlee', system-ui, sans-serif; --title: 'Dancing Script', 'Handlee', system-ui, sans-serif; --fk: 1.05; }
 body.neon #stage::before { content: ''; position: absolute; inset: 0; pointer-events: none; background-image: radial-gradient(90% 70% at 50% 45%, transparent 40%, rgba(0,0,0,.6)), url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='88' height='52' viewBox='0 0 88 52'><path d='M0 .5H88M0 26.5H88M.5 0V26M44.5 26V52' stroke='%23ffffff' stroke-opacity='.08' fill='none'/><rect x='2' y='2' width='40' height='22' fill='%23ffffff' fill-opacity='.012'/></svg>"); background-size: 100% 100%, 4.4em 2.6em; }
 body.neon .canvas > .thing .txt, body.neon .ttx { text-shadow: 0 0 .12em currentColor, 0 0 .5em currentColor, 0 0 1.1em currentColor; }
 body.neon .ttx { font-size: 2.5em; animation: neon-on 1.5s steps(1) 1; }
@@ -49,7 +50,7 @@ body.neon .big .main, body.neon .formula .main { letter-spacing: 0; }
 @keyframes neon-on { 0% { opacity: .15; } 8% { opacity: 1; } 12% { opacity: .2; } 20% { opacity: 1; } 34% { opacity: .35; } 40%, 100% { opacity: 1; } }
 body:not(.neon) .core { display: none; }
 /* storybook: sepia ink and watercolour on old paper, a chapter heading with a red initial, a ruled border with curled corners */
-body.storybook { --bg: #dcc79b; --bg2: #f2e6c8; --ink: #3f2d1c; --soft: #765f45; --faint: #b09a7c; --hand: 'Handlee', 'Coming Soon', cursive; --loud: 'Dancing Script', 'Handlee', cursive; --title: 'Dancing Script', 'Handlee', cursive; --fk: 1.04; }
+body.storybook { --bg: #dcc79b; --bg2: #f2e6c8; --ink: #3f2d1c; --soft: #765f45; --faint: #b09a7c; --hand: 'Handlee', 'Coming Soon', system-ui, sans-serif; --loud: 'Dancing Script', 'Handlee', system-ui, sans-serif; --title: 'Dancing Script', 'Handlee', system-ui, sans-serif; --fk: 1.04; }
 body.storybook #stage::before { content: ''; position: absolute; inset: 0; pointer-events: none; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'><g transform='translate(0 0)' fill='none' stroke='%23806040' stroke-opacity='.55' stroke-width='1.6' stroke-linecap='round'><path d='M10 110 V34 Q10 10 34 10 H110'/><path d='M18 110 V40 Q18 18 40 18 H110' stroke-width='.8'/><path d='M34 34 q14 -16 26 -2 q-16 -4 -18 10 q-2 12 10 12'/><circle cx='30' cy='30' r='2.4' fill='%23806040' fill-opacity='.5'/></g></svg>"), url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'><g transform='translate(120 0) scale(-1 1)' fill='none' stroke='%23806040' stroke-opacity='.55' stroke-width='1.6' stroke-linecap='round'><path d='M10 110 V34 Q10 10 34 10 H110'/><path d='M18 110 V40 Q18 18 40 18 H110' stroke-width='.8'/><path d='M34 34 q14 -16 26 -2 q-16 -4 -18 10 q-2 12 10 12'/><circle cx='30' cy='30' r='2.4' fill='%23806040' fill-opacity='.5'/></g></svg>"), url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'><g transform='translate(0 120) scale(1 -1)' fill='none' stroke='%23806040' stroke-opacity='.55' stroke-width='1.6' stroke-linecap='round'><path d='M10 110 V34 Q10 10 34 10 H110'/><path d='M18 110 V40 Q18 18 40 18 H110' stroke-width='.8'/><path d='M34 34 q14 -16 26 -2 q-16 -4 -18 10 q-2 12 10 12'/><circle cx='30' cy='30' r='2.4' fill='%23806040' fill-opacity='.5'/></g></svg>"), url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'><g transform='translate(120 120) scale(-1 -1)' fill='none' stroke='%23806040' stroke-opacity='.55' stroke-width='1.6' stroke-linecap='round'><path d='M10 110 V34 Q10 10 34 10 H110'/><path d='M18 110 V40 Q18 18 40 18 H110' stroke-width='.8'/><path d='M34 34 q14 -16 26 -2 q-16 -4 -18 10 q-2 12 10 12'/><circle cx='30' cy='30' r='2.4' fill='%23806040' fill-opacity='.5'/></g></svg>"), radial-gradient(110% 90% at 50% 50%, transparent 55%, rgba(120,80,30,.28)); background-repeat: no-repeat; background-size: 6em 6em, 6em 6em, 6em 6em, 6em 6em, 100% 100%; background-position: .5em .5em, calc(100% - .5em) .5em, .5em calc(100% - .5em), calc(100% - .5em) calc(100% - .5em), 0 0; }
 body.storybook .slide.free header, body.chalk .slide.free header { left: 0; right: 0; text-align: center; }
 body.storybook .slide.free header .tun, body.chalk .slide.free header .tun { margin: 0 auto; }
@@ -59,9 +60,9 @@ body.storybook .big .main, body.storybook .formula .main, body.storybook .gh { l
 body.storybook .sk .fl { filter: url(#wash); }
 /* kraft: brown wrapping paper taped to a wall, fat wax crayons. Big, bright, a little childish, glad of it */
 /* tablet: a teacher's drawing tablet. Plain black, bright thin pens, everything written and drawn at a real hand's pace with the pen point showing */
-body.tablet { --bg: #0b0b0c; --bg2: #121214; --ink: #f7f7f2; --soft: #b9bcc2; --faint: #63676e; --hand: 'Coming Soon', cursive; --loud: 'Coming Soon', cursive; --title: 'Coming Soon', cursive; --fk: 1.02; }
+body.tablet { --bg: #0b0b0c; --bg2: #121214; --ink: #f7f7f2; --soft: #b9bcc2; --faint: #63676e; --hand: 'Coming Soon', system-ui, sans-serif; --loud: 'Coming Soon', system-ui, sans-serif; --title: 'Coming Soon', system-ui, sans-serif; --fk: 1.02; }
 body.tablet { background: var(--bg); } body.tablet .ttx { font-size: 1.7em; } body.tablet .big .main { letter-spacing: 0; }
-body.kraft { --bg: #6f5237; --bg2: #8a6a48; --ink: #fffdf5; --soft: #f1dfc4; --faint: #cdb393; --hand: 'Gaegu', 'Coming Soon', cursive; --loud: 'Gaegu', 'Coming Soon', cursive; --title: 'Gaegu', cursive; --fk: 1.12; --tw: .03em; }
+body.kraft { --bg: #6f5237; --bg2: #8a6a48; --ink: #fffdf5; --soft: #f1dfc4; --faint: #cdb393; --hand: 'Gaegu', 'Coming Soon', system-ui, sans-serif; --loud: 'Gaegu', 'Coming Soon', system-ui, sans-serif; --title: 'Gaegu', system-ui, sans-serif; --fk: 1.12; --tw: .03em; }
 body.kraft .canvas .txt { letter-spacing: -.03em; word-spacing: -.12em; }
 body.kraft #stage::before { content: ''; position: absolute; inset: 0; pointer-events: none; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='80' viewBox='0 0 180 80'><rect x='30' y='26' width='120' height='30' transform='rotate(-38 90 40)' fill='%23f5ecd2' fill-opacity='.62'/></svg>"), url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='80' viewBox='0 0 180 80'><rect x='30' y='26' width='120' height='30' transform='rotate(38 90 40)' fill='%23f5ecd2' fill-opacity='.62'/></svg>"), linear-gradient(97deg, transparent 31%, rgba(0,0,0,.05) 31.3%, transparent 32%, transparent 63%, rgba(255,255,255,.04) 63.3%, transparent 64%), linear-gradient(4deg, transparent 47%, rgba(0,0,0,.045) 47.4%, transparent 48.2%); background-repeat: no-repeat; background-size: 9em 4em, 9em 4em, 100% 100%, 100% 100%; background-position: -1.6em -.9em, calc(100% + 1.6em) -.9em, 0 0, 0 0; }
 body.kraft #stage::after { display: block; opacity: .55; background: var(--bg); -webkit-mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='320'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' seed='9'/><feColorMatrix values='0 0 0 0 .44  0 0 0 0 .32  0 0 0 0 .2  5 0 0 0 -2.8'/></filter><rect width='320' height='320' filter='url(%23n)'/></svg>"); mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='320'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' seed='9'/><feColorMatrix values='0 0 0 0 .44  0 0 0 0 .32  0 0 0 0 .2  5 0 0 0 -2.8'/></filter><rect width='320' height='320' filter='url(%23n)'/></svg>"); }
@@ -100,8 +101,8 @@ body.porcelain .pageno { right: 1.8em; bottom: 1em; color: #9e501e; }
 /* Reef. A pool of deep colour with only a faint glint at the waterline. */
 body.reef {
   --bg: #041b27; --bg2: #0a3d47; --ink: #e5fffa; --soft: #b0d8dd; --faint: #78a8b4;
-  --hand: 'Handlee', 'Coming Soon', cursive; --loud: 'Gaegu', 'Handlee', cursive;
-  --title: 'Handlee', 'Coming Soon', cursive; --fk: 1.06;
+  --hand: 'Handlee', 'Coming Soon', system-ui, sans-serif; --loud: 'Gaegu', 'Handlee', system-ui, sans-serif;
+  --title: 'Handlee', 'Coming Soon', system-ui, sans-serif; --fk: 1.06;
   background: radial-gradient(ellipse 68% 54% at 85% -25%, #117d8361, transparent 82%), radial-gradient(120% 94% at 52% 16%, var(--bg2), var(--bg) 89%);
 }
 body.reef #stage::before {
@@ -120,7 +121,7 @@ body.reef { --go: #6dffcb; }
 /* Cutout. Scissor edges and a little relief, like a small paper theatre. */
 body.cutout {
   --bg:#321c39; --bg2:#432847; --ink:#fff1d8; --soft:#ebd5c3; --faint:#c6acca;
-  --hand:'Handlee',cursive; --loud:'Gaegu',cursive; --title:'Avenir Next','Trebuchet MS',sans-serif;
+  --hand:'Handlee', system-ui, sans-serif; --loud:'Gaegu', system-ui, sans-serif; --title:'Avenir Next','Trebuchet MS',sans-serif;
   background:radial-gradient(90% 98% at 44% 39%,var(--bg2),var(--bg));
 }
 body.cutout #stage::before,body.cutout #stage::after {
@@ -183,7 +184,7 @@ body.press .big .main { font-weight:bold; letter-spacing:-.035em; }
 /* Film. A quiet panoramic edge and the warm reflection of a light. */
 body.cinema {
   --bg:#141516; --bg2:#27282b; --ink:#f2e9d7; --soft:#c7c1b7; --faint:#908e89; --go:#f1c386;
-  --hand:'Handlee',cursive; --title:'Lora',Georgia,serif; --loud:var(--title);
+  --hand:'Handlee', system-ui, sans-serif; --title:'Lora',Georgia,serif; --loud:var(--title);
   background:radial-gradient(ellipse at 55% 42%,#2b2c2b 0%,#191b1d 58%,#090b0e 100%);
 }
 body.cinema #stage::before {
@@ -198,7 +199,7 @@ body.cinema .pageno { display:none }
 /* Field plates. Sparse pinpoints on sage and four crop marks at the edges. */
 body.fern {
   --bg:#e7edd9; --bg2:#f3f5e6; --ink:#193b30; --soft:#475d44; --faint:#93a38c; --go:#8d380f;
-  --hand:'Architects Daughter',cursive; --title:'Lora',Georgia,serif; --loud:'Gaegu',cursive;
+  --hand:'Architects Daughter', system-ui, sans-serif; --title:'Lora',Georgia,serif; --loud:'Gaegu', system-ui, sans-serif;
   background:radial-gradient(#36543412 .026em,transparent .034em) 0 0/.58em .58em,radial-gradient(ellipse,var(--bg2),var(--bg));
 }
 body.fern #stage::before {
@@ -228,7 +229,7 @@ body.pop .pageno { right:3.2em; }
 /* Sprites. Square ends, small studs and a faint grid. Keep letterforms crisp. */
 body.arcade {
   --bg:#18142e; --bg2:#211943; --ink:#f5f1ff; --soft:#c6bfe7; --faint:#948ab6; --go:#6cd9ff;
-  --hand:'Coming Soon',cursive; --title:'Architects Daughter',cursive; --loud:'Gaegu',cursive;
+  --hand:'Coming Soon', system-ui, sans-serif; --title:'Architects Daughter', system-ui, sans-serif; --loud:'Gaegu', system-ui, sans-serif;
   background:linear-gradient(#8172fc11 1px,transparent 1px) 0 0 / .8em .8em,
     linear-gradient(90deg,#8172fc11 1px,transparent 1px) 0 0 / .8em .8em,var(--bg);
 }
@@ -509,7 +510,7 @@ body.hello #cap { font-size: .8em; }
 #looksSay { min-height: 1.5em; margin: .8em 0 .1em; }
 #looksFoot { margin: .15em 0 0; font-size: .8em; color: var(--soft); }
 @media (max-width: 720px) { #looksGrid { grid-template-columns: repeat(3, 1fr); } }
-#skip { position: fixed; right: 2.2vw; top: 2.2vh; z-index: 30; font: 400 max(13px, 1.05vw) 'Coming Soon', cursive; color: var(--ink, #ddd); opacity: .38; pointer-events: none; }
+#skip { position: fixed; right: 2.2vw; top: 2.2vh; z-index: 30; font: 400 max(13px, 1.05vw) 'Coming Soon', system-ui, sans-serif; color: var(--ink, #ddd); opacity: .38; pointer-events: none; }
 #hud { position: absolute; right: 1.2em; top: .8em; font-size: .46em; color: var(--faint); display: flex; gap: .9em; align-items: center; transition: opacity .6s; }
 #mic { width: .7em; height: .7em; border-radius: 50%; background: var(--faint); transition: background .2s, box-shadow .2s, transform .15s; }
 #mic.on { background: #8be8b0; } #mic.loud { box-shadow: 0 0 .8em #8be8b0; transform: scale(1.35); } #mic.far { background: #8ec5ff; } #mic.warn { background: #ffb86b; } #mic.bad { background: #ff6b6b; } #hud.tom #who { color: var(--ink, inherit); font-weight: 600; }
@@ -561,8 +562,8 @@ body:is(.paper,.whiteboard,.lecture,.storybook) { --go: #754504; }
 body.kraft { --go: #fff5c8; }
 /* A chosen slide theme never changes the controls or the welcome lettering. */
 #start, #ways, #bar, #connect, #writeLine, #note, #panel {
-  --hand:'Coming Soon', 'Architects Daughter', cursive;
-  --loud:'Gaegu', 'Coming Soon', cursive;
+  --hand:'Coming Soon', 'Architects Daughter', system-ui, sans-serif;
+  --loud:'Gaegu', 'Coming Soon', system-ui, sans-serif;
 }
 #start { font-family:var(--hand); box-sizing: border-box; overflow-y: auto; justify-content: safe center; padding: 1em .8em; }
 #start > * { flex-shrink: 0; }

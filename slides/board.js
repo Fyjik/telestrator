@@ -53,7 +53,7 @@
     arcade: { w:1.2, glow:0, jit:0, cap:'square', title:'type', tcol:'sky', link:'elbow', cycle:['sky','gold','pink','mint','white','violet'] },
   };   /* hand: 'live' is a look that writes and draws at a real hand's pace with the pen point showing (a teacher's drawing tablet, a whiteboard video); any look can be asked to, on the look op */
   const LOOKS = Object.keys(LK), GLOW = {}; for (const k of LOOKS) GLOW[k] = LK[k].glow;
-  const FONTS = { sans: "system-ui, sans-serif", print: "'Coming Soon', cursive", round: "'Gaegu', cursive", soft: "'Handlee', cursive", draft: "'Architects Daughter', cursive", script: "'Dancing Script', cursive", type: "'Lora', Georgia, serif" };
+  const FONTS = { sans: "system-ui, sans-serif", print: "'Coming Soon', system-ui, sans-serif", round: "'Gaegu', system-ui, sans-serif", soft: "'Handlee', system-ui, sans-serif", draft: "'Architects Daughter', system-ui, sans-serif", script: "'Dancing Script', system-ui, sans-serif", type: "'Lora', Georgia, serif" };
   const handF = () => 'hand-' + theme;
   let NOW = PAL.night;   /* the box of colours in use: the look's own, or one leaning toward another look's (setTheme) */
   const col = name => (NOW[name] || NOW.white);

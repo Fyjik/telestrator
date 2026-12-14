@@ -25,7 +25,7 @@ const { chromium } = require('./chromium.cjs'); const path = require('path'), fs
         const ink = look.ink || '#eee', soft = look.soft || '#aaa', faint = look.faint || '#888';
         await p.setViewportSize({ width: 1280, height: 128 });
         await p.setContent('<base href="http://127.0.0.1:' + PORT + '/"><style>@font-face{font-family:"Coming Soon";src:url(fonts/coming-soon-400.woff2)}@font-face{font-family:"Handlee";src:url(fonts/handlee-400.woff2)}@font-face{font-family:"Architects Daughter";src:url(fonts/architects-daughter-400.woff2)}'
-          + 'body{margin:0;height:128px;box-sizing:border-box;display:flex;align-items:stretch;gap:24px;padding:12px 28px 12px 26px;background:' + (look.bg2 || '#2a2a2a') + ';border-top:2px dashed ' + faint + ';font-family:' + (look.hand || "'Coming Soon', cursive") + '}'
+          + 'body{margin:0;height:128px;box-sizing:border-box;display:flex;align-items:stretch;gap:24px;padding:12px 28px 12px 26px;background:' + (look.bg2 || '#2a2a2a') + ';border-top:2px dashed ' + faint + ';font-family:' + (look.hand || "'Coming Soon', system-ui, sans-serif") + '}'
           + '#k{flex:none;width:112px;align-self:center;color:' + soft + ';font-size:18px;line-height:1.2}#k small{display:block;margin-top:4px;font-size:12.5px;color:' + faint + '}'
           + '#w{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden}#t{font-size:19.5px;line-height:1.36}'
           + '#t .o0{color:' + faint + ';opacity:.7}#t .o1{color:' + faint + '}#t .o2{color:' + soft + '}#t .n{color:' + ink + '}#t .u{color:' + soft + ';font-style:italic}#t .c{color:' + ink + ';font-weight:bold;margin-left:2px}</style>'
