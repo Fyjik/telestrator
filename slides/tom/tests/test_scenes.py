@@ -151,6 +151,30 @@ class SceneTurns(unittest.TestCase):
         warnings = self.stage.icons_in(body)
         return warnings + self.stage.turn(body).get("warnings", [])
 
+    def test_spoken_animation_can_land_on_interim_words_only_once(self):
+        self.post(dict(op='add', kind='art', id='sea', svg="<path id='tide' d='M0 4H90'/>"))
+        tracks = [dict(id='tide', morph='M0 2Q45 8 90 2')]
+        s = self.stage
+        s.said('high tide', False)
+        self.assertFalse(self.post(dict(op='cue', when=['high tide'], on='sea', animate=tracks)))
+        before = s.S['seq']
+        s.said('high tide was yesterday', True)
+        self.assertEqual(s.S['seq'], before)
+        s.said('another high tide', False)
+        self.assertEqual(s.S['feed'][-1]['op'], dict(op='draw', id='sea', fast=True, animate=tracks))
+        s.said('another high tide', True)
+        self.assertEqual(s.S['seq'], before + 1)
+
+    def test_motion_cue_belongs_to_the_original_drawing(self):
+        art = dict(op='add',kind='art',id='sea',svg="<path id='tide' d='M0 4H90'/>")
+        cue = dict(op='cue',when='dawn',on='sea',animate=[dict(id='tide',move=[0,8])])
+        self.assertTrue(self.post(cue))
+        self.assertFalse(self.post(art, cue))
+        self.post(dict(op='slide'),art)
+        before = self.stage.S['seq']
+        self.stage.said('at dawn',True)
+        self.assertEqual(self.stage.S['seq'],before)
+
     def test_return_to_a_map_with_id_reused_on_the_next_board(self):
         self.post(dict(op="add", kind="map", id="m", of="europe"))
         self.post(dict(op="slide"), dict(op="add", kind="map", id="m", of="usa"))

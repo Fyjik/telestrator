@@ -2118,7 +2118,7 @@ def cue_words(t):
 
 
 def cue_check(text, final):
-    """An attention mark the author armed ({"op":"cue","when":[...],"on":...}) goes up the moment the speaker says its words: matched on the
+    """An armed mark or animation starts on the speaker’s phrase, matched on the
     unfinished words as they come, so it lands within a second of being said rather than after the author's next turn. Called under the lock."""
     now, sl, go = time.time(), S['slides'][S['cur']], []
     for c in S['cues']:
@@ -2129,6 +2129,15 @@ def cue_check(text, final):
             c['it'] = ''
         hit = next((w for w in c['when'] if w in cue_words(t)), None)
         if not hit:
+            continue
+        if 'animate' in c:
+            # This changes the existing drawing only. A later board can reuse its id.
+            if sl['things'].get(c['on']) is not c['target']:
+                c['done'] = now
+                continue
+            push(dict(op='draw', id=c['on'], animate=c['animate'], fast=True), c['by'])
+            log('cue', by=c['by'], words=hit.strip(), on=c['on'], armed_s=round(now - c['armed'], 1), interim=not final)
+            c['done'] = now
             continue
         root = str(c['mark'].get('on', '')).split('.')[0]
         if root not in sl['things'] and not resolve(sl, c['mark'].get('on'), c['by'])[0] and not any(root.lower() in str(th.get('text', '')).lower() for th in sl['things'].values()):
@@ -2686,16 +2695,6 @@ def turn(b):
                       'life': cnum(op.get('for', op.get('life')), max(6.0, min(24.0, 4 + len(tx) * .09)), 3, 60), 'leave': op.get('leave', 'sink'), 'card': op.get('card', 'veil'),
                       'at': op.get('at') or ('right of %s' % near if isinstance(near, str) and near else 'bottom'), **({'color': op['color']} if op.get('color') else {}), **({'w': op['w']} if op.get('w') else {})}
                 log('tom_reply', by=name, text=tx[:120])
-            if op.get('op') == 'cue':     # armed now, fired by the speaker's words (cue_check): a pointer that lands as he says it
-                ws = op.get('when'); ws = [ws] if isinstance(ws, str) else [x for x in (ws or []) if isinstance(x, str)]
-                ws = [cue_words(x) for x in ws if cue_words(x).strip()][:8]
-                if not ws or not op.get('on'):
-                    warnings.append('a cue needs "when" (the words he will say) and "on" (what to point at, a thing, a part, or words on the board)'); continue
-                mk = {k: v for k, v in op.items() if k in ('on', 'at', 'r', 'how', 'color', 'secs', 'dim', 'part', 'words', 'size')}
-                mk.setdefault('how', 'highlight'); mk.setdefault('secs', 7)
-                S.setdefault('cues', []).append({'when': ws, 'mark': mk, 'note': str(op.get('note') or '')[:40], 'by': name, 'armed': time.time(), 'sid': S['sid'], 'it': S['interim'], 'until': time.time() + cnum(op.get('for'), 240, 10, 900), 'again': bool(op.get('again'))})
-                log('cue_armed', by=name, when=[w.strip() for w in ws], on=mk.get('on'), how=mk.get('how'))
-                continue
             if op.get('op') == 'mark' and isinstance(op.get('on'), str) and op['on'] not in S['slides'][S['cur']]['things'] and not resolve(S['slides'][S['cur']], op['on'], name)[0]:     # a mark aimed at words: the thing on the board that says them
                 want = op['on'].lower().strip()
                 slm = S['slides'][S['cur']]
@@ -2729,6 +2728,29 @@ def turn(b):
             if isinstance(op, dict) and op.get('op') == 'refs':     # the reference material listed again (all of it, or "deck": one)
                 ask_refs = op.get('deck') or True
                 continue
+            if isinstance(op, dict) and op.get('op') == 'cue':  # bind after earlier drawings in this batch
+                ws = op.get('when'); ws = [ws] if isinstance(ws, str) else ws if isinstance(ws, list) else []
+                ws = [cue_words(x) for x in ws if isinstance(x, str) and cue_words(x).strip()][:8]
+                if not ws or not op.get('on'):
+                    warnings.append('a cue needs "when" (the words he will say) and "on" (what to point at, a thing, a part, or words on the board)'); continue
+                if 'animate' in op:
+                    target = S['slides'][S['cur']]['things'].get(op['on']) if isinstance(op['on'], str) else None
+                    tracks = op['animate']
+                    if (not target or target.get('kind') != 'art' or not isinstance(tracks, list)
+                            or not tracks or not all(isinstance(a, dict) for a in tracks)):
+                        warnings.append('For a motion cue put the existing art id in "on" and a list of tracks in "animate".')
+                        continue
+                    now = time.time()
+                    S.setdefault('cues', []).append(dict(when=ws, on=op['on'], target=target,
+                        animate=tracks[:12], by=name, armed=now, sid=S['sid'], it=S['interim'],
+                        until=now + cnum(op.get('for'), 240, 10, 900)))
+                    log('cue_armed', by=name, when=[w.strip() for w in ws], on=op['on'], how='animate')
+                    continue
+                mk = {k: v for k, v in op.items() if k in ('on', 'at', 'r', 'how', 'color', 'secs', 'dim', 'part', 'words', 'size')}
+                mk.setdefault('how', 'highlight'); mk.setdefault('secs', 7)
+                S.setdefault('cues', []).append({'when': ws, 'mark': mk, 'note': str(op.get('note') or '')[:40], 'by': name, 'armed': time.time(), 'sid': S['sid'], 'it': S['interim'], 'until': time.time() + cnum(op.get('for'), 240, 10, 900), 'again': bool(op.get('again'))})
+                log('cue_armed', by=name, when=[w.strip() for w in ws], on=mk.get('on'), how=mk.get('how'))
+                continue
             if isinstance(op, dict) and op.get('op') == 'plan':     # never drawn: the hand's own plan, kept and handed back every turn until replaced
                 S['plan'] = {'text': clip(str(op.get('text') or ''), 900), 'by': name, 't': time.time()}
                 log('plan', by=name, text=S['plan']['text'])
@@ -2747,7 +2769,7 @@ def turn(b):
                     how = clean['cues'] if isinstance(clean['cues'], str) and clean['cues'] in ('laser', 'scribble', 'highlight', 'ring', 'underline', 'spotlight') else 'scribble'
                     for gid, body in re.findall(r"<g[^>]*\bid=['\"]([\w-]+)['\"][^>]*>(.*?)</g>", clean['svg'], re.S)[:24]:
                         lab = ' '.join(re.findall(r'>([^<]{2,40})</text>', body)).strip()
-                        if len(cue_words(lab).strip()) >= 2 and not any(c['mark'].get('on') == '%s.%s' % (clean['id'], gid) for c in S.get('cues', []) if not c.get('done')):
+                        if len(cue_words(lab).strip()) >= 2 and not any(c.get('mark', {}).get('on') == '%s.%s' % (clean['id'], gid) for c in S.get('cues', []) if not c.get('done')):
                             S.setdefault('cues', []).append({'when': [cue_words(lab)], 'mark': {'on': '%s.%s' % (clean['id'], gid), 'how': how, 'secs': 6}, 'note': '', 'by': name, 'armed': time.time(), 'sid': S['sid'], 'it': S['interim'], 'until': time.time() + 600, 'again': True})
                     log('cue_armed', by=name, on=clean['id'], parts='labelled', how=how)
                     clean.pop('cues')

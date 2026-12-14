@@ -297,9 +297,26 @@ class Motion(unittest.TestCase):
         }""")
         for t, y in [(0,36), (2000,24), (4000,12)]:
             self.assertAlmostEqual(self.ev(f"bent.currentTime={t}; depth()"),y,delta=.12)
+        self.ev("bend('M10 22H90'); window.nextBend=line.getAnimations().find(a=>a.id==='art-morph'); nextBend.pause()")
+        self.assertAlmostEqual(self.ev("nextBend.currentTime=0; depth()"),12,delta=.15)
+        self.assertAlmostEqual(self.ev("nextBend.finish(); depth()"),22,delta=.15)
         self.ev("bend('original'); window.back=line.getAnimations().find(a=>a.id==='art-morph'); back.pause()")
-        self.assertAlmostEqual(self.ev("back.currentTime=0; depth()"),12,delta=.15)
+        self.assertAlmostEqual(self.ev("back.currentTime=0; depth()"),22,delta=.15)
         self.assertAlmostEqual(self.ev("back.finish(); depth()"),36,delta=.15)
+
+    def test_bending_a_wet_stroke_follows_the_pen(self):
+        self.ev("""() => {
+          ink({op:'add',kind:'art',id:'sheet',at:[100,16],w:50,
+            svg:"<svg viewBox='0 0 100 60'><path id='edge' d='M5 10H95' fill='none'/></svg>"});
+          ink({op:'draw',id:'sheet',animate:[{id:'edge',morph:'M5 40H95',dur:.15}]});
+          window.edge = BOARD.state.slides[0].things.sheet.shapes.edge.firstElementChild;
+          window.wet = edge.getAnimations().find(a=>a.id==='art-morph');
+          window.edgeY = ()=>edge.getPointAtLength(40).y;
+        }""")
+        self.assertGreater(self.ev("wet.effect.getTiming().delay"), 0)
+        self.assertAlmostEqual(self.ev("edgeY()"),10,delta=.1)
+        self.ev("Promise.all(edge.getAnimations().map(a=>a.finished)).then(()=>true)")
+        self.assertAlmostEqual(self.ev("edgeY()"),40,delta=.1)
 
     def test_reversing_a_closed_outline_and_changing_its_start_preserves_area(self):
         self.ev("""() => {
