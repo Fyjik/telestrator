@@ -71,10 +71,9 @@ S = {}
 
 
 PAGES = {}      # every open copy of the page, by its own id: when last seen, whether it is a board or was opened to listen. Kept across talks
-# ---- A private session. Off unless asked for (SLIDES_PRIVATE=1, tom.py --private, ?private=1, or the switch on the page). While it is on
-# nothing of the talk stays on this computer once it is over: no record or timeline is written, the talk's sound is not kept, and the few files a
-# talk needs while it runs (a picture fetched for the board, a picture of the board for the hand) are taken away when it ends. What the
-# transcriber and the author's model keep on their own side is theirs to say; README.md, "A private session", is plain about that.
+# Ultra privacy is off by default. Keep the live take usable whichever way
+# the speaker flips the switch. Its final value decides whether to discard
+# this take, including temporary recording files, or archive it in full.
 PRIVATE = {'on': os.environ.get('SLIDES_PRIVATE') == '1', 'since': time.time()}
 MADE = set()     # every file this talk has put on disk, private or not, so that a talk made private halfway can still take all of them away
 PRIVATE_MARK = os.path.join(SESS, '.private-%d' % PORT)     # holds the start time and session ID: if the server dies in a private talk, the next start clears what was left
@@ -3413,8 +3412,9 @@ def checkpoint(final=False):
         return
     S['next_save'] = time.monotonic() + 5
     start = S.setdefault('archive_start', time.time())
-    board = {key: S.get(key) for key in ('slides', 'cur', 'nid', 'look_open', 'feed', 'heard')}
+    board = {key: S.get(key) for key in ('slides', 'cur', 'nid', 'look_open', 'look', 'look_chosen', 'feed', 'heard')}
     elapsed = time.time() - start
+    board['offset'] = max(0, start - S['t0'])
     try:
         library.save(SESS, S, board, elapsed, final)
         S.pop('save_error', None)
@@ -3541,8 +3541,8 @@ class H(BaseHTTPRequestHandler):
         except OSError:
             self.send(404, {'error': 'not found'})
 
-    def trusted(self):
-        if not LOCAL_ONLY: return True
+    def trusted(self, local=False):
+        if not (LOCAL_ONLY or local): return True
         host = self.headers.get('Host')
         return (self.local() and host in ('127.0.0.1:%d' % PORT, 'localhost:%d' % PORT)
                 and self.headers.get('Origin', 'http://' + host) == 'http://' + host
@@ -3698,9 +3698,10 @@ class H(BaseHTTPRequestHandler):
             pass
 
     def do_POST(self):
-        if not self.trusted(): return self.send(403, {'error':'Open the local board.'})
         u = urlparse(self.path)
         p = u.path
+        if not self.trusted(local=p in ('/folder', '/audio')):
+            return self.send(403, {'error':'Open the local board.'})
         try:
             n = int(self.headers.get('Content-Length') or 0)
             if n > 12000000:

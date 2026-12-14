@@ -551,7 +551,11 @@ function talkRecorder(L) {
   }
   update.finish = () => {
     close();
-    return Promise.race([Promise.all([pending, ...closing]), new Promise(resolve => setTimeout(resolve, 3500))]);
+    let timer;
+    const timeout = new Promise(resolve => {
+      timer = setTimeout(() => { L.audioError = true; resolve(); }, 3500);
+    });
+    return Promise.race([Promise.all([pending, ...closing]), timeout]).finally(() => clearTimeout(timer));
   };
   return update;
 }

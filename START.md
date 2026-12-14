@@ -26,7 +26,7 @@ For a TV or projector, open Slides in desktop Chrome, click **Cast** and choose 
 
 For a call, click **Audience window** and share just **Telestrator — Audience** in Zoom or Meet. **Full screen** enlarges whichever window you’re using. Press **F** to switch back. Move your mouse or tap to bring the controls back.
 
-On the start screen, **Microphone** lets you test your input or start without one. **Ultra privacy mode** is off by default. Turn it on to skip the local record, handout and recent talks. Your speech and AI services still process the talk.
+On the start screen, hover over a control for a hint. **Microphone** lets you test the input, skip the mic or turn off **Save mic audio**. The default saves your mic audio, transcript and drawings on this computer. **Ultra privacy mode** starts off. Leave it on at **End** to discard this talk. Switch it off before ending to keep the whole talk. Speech and AI services still process the talk.
 
 **If it feels slow**, press **C** in the presenter window to see the words Tom hears. Say “Tom, draw a triangle.” If the words arrive late, press **S** to check the microphone and connection. If they arrive promptly but the drawing lags, ask your assistant to check Tom. To write instead, choose **Type** or press **T**. Try “Tom, draw a square.” Choose **Send** or press **Enter**. The **×** or **Esc** closes the line. Press **S** to compare the two times from recognized words to the next mark.
 
@@ -36,7 +36,7 @@ Next time, say “start Telestrator”. If you asked for a Codex shortcut, you c
 
 The start screen suggests something new to say every ten seconds. Click an example to see the next one. During a talk, say “Tom, …” to ask for a drawing. **Pause** turns off the board’s microphone and keeps the drawing in place. Use **Resume** to listen again. **Space** does both. **S** opens sound and status.
 
-Choose **End** and confirm to return home. **Start** opens a fresh board. On the presenting computer you can also **Resume** one of the last three non-private talks while Slides is running, or download its **PDF** when ready.
+Choose **End** and confirm to return home. **Start** gives you a fresh board. **Resume** continues your latest talk, even after a restart. **All talks** includes earlier versions. **Open folder** shows the local files. On a work computer, update the same installation you used for the talk, then try **All talks**. Older versions sometimes saved a transcript and board even when Resume was missing.
 
 ## If you are the assistant
 
@@ -73,7 +73,7 @@ If Codex reports **SQLite 14**, it could not open its own state database. Check 
 
 ### The steps
 
-1. **Get the code**, unless you are already inside a copy. With git: `git clone --depth 1 https://github.com/Fyjik/telestrator ~/Telestrator`. Without git: download `https://github.com/Fyjik/telestrator/archive/refs/heads/main.zip` and unpack it (`curl -L -o t.zip URL` then `python3 -m zipfile -e t.zip .`, or on Windows `Expand-Archive t.zip .`; it unpacks to `telestrator-main`, and any folder name works). Neither asks for a login. About 80 MB. Keep the whole project together. Slides loads its fonts automatically from the top-level `fonts` folder. For someone who already has it, `git -C ~/Telestrator pull --ff-only` brings it up to date; without git, download the zip again and unpack it over the old folder.
+1. **Get the code**, unless you are already inside a copy. With git: `git clone --depth 1 https://github.com/Fyjik/telestrator ~/Telestrator`. Without git: download `https://github.com/Fyjik/telestrator/archive/refs/heads/main.zip` and unpack it (`curl -L -o t.zip URL` then `python3 -m zipfile -e t.zip .`, or on Windows `Expand-Archive t.zip .`; it unpacks to `telestrator-main`, and any folder name works). Neither asks for a login. About 80 MB. Keep the whole project together. Slides loads its fonts automatically from the top-level `fonts` folder. For someone who already has it, `git -C ~/Telestrator pull --ff-only` brings it up to date; without git, update the files in the same installation. Preserve `slides/sessions/`, `slides/pictures/` and `slides/refs/`. Keep the same port so the presenter sees their library.
 
 2. **See what is there:** `python3 ~/Telestrator/slides/go.py check` (on Windows `python` or `py -3` in place of `python3`). Check Python, a listening browser, and which author it will use. For signed-in Codex, read the version and path of the client the launcher actually found. If it looks old, check for an update to that installation. A separate command-line copy can take precedence over the app. Ask before updating, then run the check again. A working setup can continue on its existing version. Never infer the version from an app name or model choice alone.
 

@@ -419,6 +419,38 @@ class Presenter(unittest.TestCase):
         self.wait("LIVE.L.sid==='new' && !LIVE.L.ended && LIVE.L.on")
         self.assertFalse(self.p.is_visible('#endChoice'))
 
+    def test_explanations_and_styles_stay_on_the_same_page(self):
+        p = self.p
+        self.wait("document.querySelector('#privacyHint').textContent.length > 0")
+        self.assertFalse(p.is_visible('#privacyHint'))
+        p.hover('#priv')
+        self.assertFalse(p.is_visible('#helpBubble'))
+        p.wait_for_selector('#helpBubble')
+        self.assertIn('only on this computer', p.inner_text('#helpBubble'))
+        p.hover('#projector')
+        self.wait("document.querySelector('#helpBubble:not([hidden])')?.textContent.includes('Zoom')")
+        p.click('#way')
+        self.assertTrue(p.is_visible('#ways'))
+        self.assertFalse(self.ev("document.querySelector('#ways').matches(':modal')"))
+        self.assertFalse(p.is_visible('#helpBubble'))
+        p.click('#way')
+        self.assertFalse(p.is_visible('#ways'))
+        self.assertFalse(self.ev('LIVE.L.started || tracks.length'))
+
+    def test_audio_can_be_disabled_separately(self):
+        self.ev("""() => {
+          window.feedStatus={record_key:'take'};
+          window.recorders=[];
+          window.MediaRecorder=class {constructor(){recorders.push(this)}};
+        }""")
+        self.p.click('#options')
+        self.p.click('#saveAudio')
+        self.assertEqual(self.p.get_attribute('#saveAudio', 'aria-pressed'), 'false')
+        self.assertEqual(self.p.get_attribute('#priv', 'aria-pressed'), 'false')
+        self.f.start()
+        self.wait("LIVE.L.st.record_key === 'take'")
+        self.assertFalse(self.ev('recorders.length || LIVE.L.recordAudio'))
+
     def test_recent_talk_and_private_mode_on_home_screen(self):
         self.browser_mic()
         self.ev("""() => {
@@ -438,10 +470,12 @@ class Presenter(unittest.TestCase):
         self.p.click('#priv')
         self.wait("LIVE.L.st.private")
         self.assertEqual(self.p.inner_text('#priv b'), 'On')
-        self.assertIn('No local history', self.p.inner_text('#privacyHint'))
+        self.assertIn('No local history', self.p.inner_text('#helpBubble'))
+        self.assertTrue(self.p.is_visible('#helpBubble'))
         self.assertFalse(self.p.is_visible('#recent'))
         self.p.click('#priv')
         self.p.wait_for_selector('#recent button')
+        self.assertIn('only on this computer', self.p.inner_text('#helpBubble'))
         self.assertIn('Planets', self.p.inner_text('#recent'))
         self.assertEqual(self.p.get_attribute('#recent a', 'href'), 'deck.pdf?talk=past')
         self.p.click('#recent button')

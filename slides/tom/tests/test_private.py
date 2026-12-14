@@ -162,6 +162,19 @@ class PrivateTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             s.restore('../unsafe')
 
+    def test_locked_folder_does_not_block_ending_or_resuming(self):
+        s = load()
+        self.place(s)
+        s.fresh()
+        s.said('My first talk', True, typed=True)
+        sid, folder = s.S['sid'], s.S['folder']
+        Path(s.SESS, sid + '.pdf').write_bytes(b'handout')
+        with s.lock, mock.patch.object(Path, 'rename', side_effect=PermissionError):
+            s.start_board(end=True)
+            self.assertEqual((folder / 'Slides.pdf').read_bytes(), b'handout')
+            s.start_board(resume=sid)
+            self.assertEqual(s.S['heard'][0]['text'], 'My first talk')
+
     def test_failed_write_does_not_clear_the_active_talk(self):
         s = load()
         self.place(s)

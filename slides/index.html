@@ -948,7 +948,7 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
 #panel #micTools:not([hidden]) { margin-top:.8rem; }
 #panel details { font-size:.95rem; border-block:1px solid color-mix(in srgb,var(--ink) 16%,transparent); margin:0 0 .95rem; }
 #panel #phelp { margin:.75rem 0; }
-#panel #rows .r { display:grid; grid-template-columns:8em 1fr; }
+#panel #rows .r { display:grid; grid-template-columns:7.5em 1fr; margin:.23em 0; }
 #extras #saveAudio { color:var(--ink); }
 #recent { font:400 1rem/1.4 var(--hand); color:var(--soft); width:min(31rem,94vw); text-align:center; }
 #recentList { max-height:min(36dvh,23rem); overflow:auto; }
@@ -1658,6 +1658,7 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
       return;
     }
     $('finish').disabled = $('keepGoing').disabled = $('privBtn').disabled = true;
+    const endingPrivate = L.st.private;
     life?.finish(true);
     await keepAudio?.finish();
     try {
@@ -1677,7 +1678,7 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     Object.assign(L, {started:false, auto:false, sid:'', seq:0, st:{}, trouble:'', noteWas:'',
       viewOnly:false, wantMic:Q.get('mic') !== '0', offline:false, connBad:0});
     resetInput(); BOARD.reset(); note('');
-    L.audioError = false;
+    audioWarning = !!L.audioError && !endingPrivate; L.audioError = false;
     type.hidden = true; type.value = ''; delete type.dataset.fallback;
     $('firstInk').hidden = true;
     $('bar').classList.remove('up');
@@ -1731,7 +1732,7 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
   addEventListener('resize', hideHelp);
   $('start').addEventListener('scroll', hideHelp);
   addEventListener('pointerdown', hideHelp);
-  let recentTimer, recentRequest = 0, showAll = false;
+  let recentTimer, recentRequest = 0, showAll = false, audioWarning = false;
   $('allTalks').onclick = () => { showAll = !showAll; recent(); };
   $('showFolder').onclick = async () => {
     try {
@@ -1764,7 +1765,7 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     const rows = [];
     $('allTalks').textContent = showAll ? 'Show latest' : 'All talks';
     $('allTalks').setAttribute('aria-expanded', String(showAll));
-    $('archiveNote').textContent = !r ? 'Couldn’t load saved talks.' : showAll && !r.items.length ? 'No earlier talks found.' : '';
+    $('archiveNote').textContent = !r ? 'Couldn’t load saved talks.' : audioWarning ? 'Some mic audio could not be saved.' : showAll && !r.items.length ? 'No earlier talks found.' : '';
     for (const item of (r?.items || []).slice(0, showAll ? undefined : 1)) {
       const row = document.createElement('div'), info = document.createElement('span');
       const time = when(item);
@@ -1804,10 +1805,10 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     const focused = $('recent').contains(document.activeElement) && document.activeElement.getAttribute('aria-label');
     $('recentList').replaceChildren(...rows);
     if (focused) rows.find(row => row.lastChild.getAttribute('aria-label') === focused)?.lastChild.focus();
-    $('recent').hidden = !rows.length && !r?.older && !showAll && !!r;
+    $('recent').hidden = !rows.length && !r?.older && !showAll && !audioWarning && !!r;
     if (r?.items?.some(x => x.pdf === 'saving')) recentTimer = setTimeout(recent, 1800);
   }
-  /* A private session: off unless switched on here, in the status view, or with ?private=1. The server does the work (no record written, the talk's files taken away when it ends); the page only shows and flips the switch, and only on the computer that runs the board. */
+  /* The switch at End decides whether the server keeps this whole take. */
   const privShow = () => {
     const on = !!L.st.private;
     for (const btn of [$('priv'), $('privBtn')]) {
@@ -1816,10 +1817,11 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     }
     const audio = L.recordAudio && window.MediaRecorder ? 'mic audio, transcript and drawings' : 'transcript and drawings';
     $('privacyHint').textContent = on
-      ? 'On · No local history after End. Turn this off before ending to save the whole talk. Speech and AI services still process it.'
+      ? 'On · No local history after End. Temporary audio is deleted at End or on restart after a crash. Turn off before ending to keep the whole talk.'
       : 'Off · Slides saves your ' + audio + ' only on this computer. You can resume here, even after a restart. Speech and AI services still process the talk.';
     $('livePrivacyHint').textContent = on ? 'End will discard this talk. Turn off to save all of it.' :
-      'End saves the whole talk on this computer.';
+      (keepAudio && L.recordAudio && window.MediaRecorder ? 'End saves audio, transcript and drawings here.' :
+        'End saves the transcript and drawings here.');
     recent();
   };
   async function privSet(on) {
@@ -2061,14 +2063,14 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
       ['Last words', L.heardText ? '“' + L.heardText.split(/\s+/).slice(-10).join(' ') + '”  ' + ago(L.heardAt) : 'No words yet'],
       ['Tom', st.hand === 'listening' ? (L.on || st.ear === 'other' ? 'Listening' : 'Ready') : st.hand === 'drawing' ? 'Drawing' : st.hand === 'quiet' ? 'Quiet for over a minute' : 'Waiting'],
       ['Board', L.connBad ? 'Disconnected' : L.lastOp ? 'Updated ' + ago(L.lastOp) : 'Ready'],
-      ['Save', st.private ? 'Discard at End' : L.audioError ? 'Check audio recording' : keepAudio && L.recordAudio && window.MediaRecorder ? 'Audio, words and board · this computer' : 'Words and board · this computer']];
+      ['Record', st.private ? 'Discard at End' : L.audioError ? 'Check audio recording' : keepAudio && L.recordAudio && window.MediaRecorder ? 'Audio, words and board · this computer' : 'Kept on this computer']];
     const times = Object.entries(st.next_mark_s || {}).map(([source, sec]) => source + ' ' + sec.toFixed(1) + ' s');
     if (times.length) rows.push(['Next mark', times.join(' · ')]);
     if (!$('privBtn').hidden && $('priv').getAttribute('aria-pressed') !== String(!!st.private)) privShow();
     $('ptr').textContent = st.save_error ? 'Can’t save this talk. Check disk space.' : tr ? tr[1] :
-      L.audioError ? 'Couldn’t save some microphone audio.' : ''; const R = $('rows'); R.textContent = ''; for (const [k, v] of rows) { const d = document.createElement('div'); d.className = 'r'; const a = document.createElement('span'); a.className = 'k'; a.textContent = k; const c = document.createElement('span'); c.className = 'v'; c.textContent = v; d.append(a, c); R.append(d); }
-    $('phelp').textContent = 'On Zoom, share the Audience window. Double-click it for full screen.' +
-      (matchMedia('(hover: hover)').matches ? ' Space pauses this mic. S opens status · T types a line · F full screen · ← → look back · N end talk' : '');
+      L.audioError ? 'Couldn’t save some microphone audio.' : '';
+    const R = $('rows'); R.textContent = ''; for (const [k, v] of rows) { const d = document.createElement('div'); d.className = 'r'; const a = document.createElement('span'); a.className = 'k'; a.textContent = k; const c = document.createElement('span'); c.className = 'v'; c.textContent = v; d.append(a, c); R.append(d); }
+    $('phelp').textContent = 'Share only Telestrator — Audience. Double-click there for full screen.';
   }
 
   // ---- what the scribe sends back
@@ -2212,7 +2214,8 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
   let resuming = false;
   function start(restored = false) {
     if ((resuming && !restored) || $('go').disabled || L.started || L.demo || document.querySelector('dialog[open]')) return;
-    hideHelp(); L.started = true;
+    hideHelp();
+    L.started = true;
     $('start').inert = true;
     $('start').classList.add('away');
     document.body.classList.add('started');

@@ -60,7 +60,7 @@ def save(sessions, state, board, elapsed, final):
                '%s · %s' % (stamp(elapsed), '1 page' if pages == 1 else '%d pages' % pages)]
     if info['continued_from']:
         heading.append('Continued from [%s]. Earlier audio stays in that folder.' % info['continued_from'])
-    transcript = ['[%s] %s' % (stamp(w['t']), w['text']) for w in words]
+    transcript = ['[%s] %s' % (stamp(w['t'] - board['offset']), w['text']) for w in words]
     log = Path(sessions) / (state['sid'] + '.jsonl')
     board['log_offset'] = log.stat().st_size if log.exists() else 0
     write(path / 'Board.json', json.dumps(board, ensure_ascii=False, separators=(',', ':')))
@@ -70,15 +70,21 @@ def save(sessions, state, board, elapsed, final):
         safe = re.sub(r'[<>:"/\\|?*\x00-\x1f]', ' ', name).strip(' .')[:48] or 'Talk'
         named = path.with_name('%s — %s [%s]' % (path.name[:19], safe, state['sid']))
         if path != named:
-            path.rename(named)
-            state['folder'] = named
-        handout(sessions, state['sid'], named)
+            try:
+                path.rename(named)
+                state['folder'] = named
+            except OSError:
+                pass  # Windows may be playing a recording. Keep the dated folder.
+        handout(sessions, state['sid'], state['folder'])
 
 
 def handout(sessions, sid, path):
     pdf = Path(sessions) / (sid + '.pdf')
     if pdf.is_file():
-        shutil.copyfile(pdf, path / 'Slides.pdf')
+        try:
+            shutil.copyfile(pdf, path / 'Slides.pdf')
+        except OSError as exc:
+            print('The PDF is available at %s. Could not copy it to the talk folder: %s' % (pdf, exc), flush=True)
 
 
 def saved(sessions, port):
@@ -113,11 +119,16 @@ def load(path, journal=None):
             raise ValueError('Invalid transcript')
     if data.get('slides') and 0 <= data['cur'] < len(data['slides']):
         board.update({k:data[k] for k in ('slides', 'cur', 'nid', 'look_open')})
+        board.update({k:data[k] for k in ('look', 'look_chosen') if data.get(k)})
     if journal and journal.is_file():
         tail = read_log(journal, data['log_offset'])
         board['heard'].extend(tail['heard'])
         if tail['feed']:
             board['extra'] = tail['feed']
+    # Ignore time spent sitting on the launch screen before Start.
+    for group in ('feed', 'heard', 'extra'):
+        for event in board.get(group, ()):
+            event['t'] = max(0, event['t'] - data.get('offset', 0))
     return board
 
 
@@ -158,7 +169,8 @@ def earlier(sessions, port, known):
 def discard(path):
     # Only this take. A continuation never owns its original.
     for entry in path.iterdir():
-        if entry.name in ('Talk.json', 'Transcript.txt', 'Board.json', 'Slides.pdf') or entry.name.startswith(('Recording ', '.saving-')):
+        if (entry.name in ('Talk.json', 'Transcript.txt', 'Board.json', 'Slides.pdf')
+                or entry.name.startswith('.saving-') or re.fullmatch(r'Recording (?:\d+\.(?:webm|m4a)|preview-[\w-]+\.mp3)', entry.name)):
             entry.unlink(missing_ok=True)
     try:
         path.rmdir()
