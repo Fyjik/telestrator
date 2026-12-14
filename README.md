@@ -8,6 +8,8 @@
 
 You can keep talking, ask about something else, or point to a detail. A pinch still works when the room is noisy or the microphone is unavailable. Two quick pinches stop an answer.
 
+**Try “Can I conduct an orchestra?”** Bring either hand down for a beat. Or ask for a violin, then ask to play the one you see. The [examples](tools/examples/) include music, a moving painting and an orbital model. Under **Look**, leave **Its choice** on or pick a starting style. You can change your mind out loud.
+
 The introduction is one sentence. If you prefer the original pinch-first experience and guided practice, add `?classic=1` to the glasses link.
 
 Watchers are asked to draw in the room itself before drawing a picture of it: a path can run in metres from a real object up to the ceiling and down to you, and a plan can be laid on the floor in front of you at its real size. Any drawn thing can be placed in metres (on the floor ahead, at the ceiling, beside you, or offset from a real object), and a small wire model can travel along a path through the room. The kit opens with one page on this, and the server adds a gentle note when an answer comes out flat. A small thing worth looking round (a lock, a molecule, a bottle) can be built at arm's length (`"at":"near"`) from free parts: any curve through the air, any outline turned about its axis, arrows, and beads of light flowing along a curve. Whether an answer goes across the room, on the object, close up or flat is the watcher's own choice each time.
