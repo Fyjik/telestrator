@@ -1772,6 +1772,19 @@ class H(SimpleHTTPRequestHandler):
                 return self.js({'error': 'there is no look %s; it was not sent. Looks lately: %s' % (look, ', '.join(recent) or 'none')}, 404)
             if look in dead and meta.get(look, {}).get('live'):
                 return self.js({'superseded': True})
+            # The agent may start with a complete, editable scene. Only the
+            # person at this machine can add to this small library of JSON art.
+            if 'scene' in d:
+                name = d.pop('scene')
+                if not isinstance(name, str) or not re.fullmatch(r'[a-z][a-z0-9-]{0,47}', name):
+                    return self.js({'error': 'Expected a scene name'}, 400)
+                try:
+                    with open(os.path.join(ROOT, 'tools', 'examples', name + '.json')) as f:
+                        scene = json.load(f)
+                    scene.pop('say', None)  # the watcher supplies the words, if any
+                    d = {**scene, **d}
+                except (OSError, ValueError, AttributeError, TypeError):
+                    return self.js({'error': 'Cannot load that scene'}, 400)
             d['look'] = look
             if d.get('wait') and len(d) == 2:
                 d['more'] = True

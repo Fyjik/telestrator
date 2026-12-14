@@ -42,6 +42,20 @@ class WatcherTests(unittest.TestCase):
                 time.sleep(0.05)
         return req
 
+    def test_scene_is_a_normal_drawing_with_the_watchers_own_words(self):
+        shutil.copytree(ROOT / "tools/examples", self.root / "tools/examples")
+        req = self.server()
+        for name in ("conduct", "meadow", "orbit", "violin", "violin-play"):
+            seq = req("state")["seq"]
+            self.assertTrue(req("draw", {"scene":name, "voice":False, "hold":80})["ok"])
+            cmd = req("feed", since=seq)["cmds"][-1]
+            self.assertFalse(cmd.get("say"))
+            self.assertEqual(cmd["hold"], 80)
+            self.assertTrue(cmd.get("items") or cmd.get("act"))
+            self.assertNotIn("scene",cmd)
+        with self.assertRaises(OSError):
+            req("draw", {"scene":"../other"})
+
     def test_live_brief_includes_the_choices_available_to_the_wearer(self):
         manual = brief()
         for example in ("style_wish", "pointing_at", '"wait":"company"', "wield"):
