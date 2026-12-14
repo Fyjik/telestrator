@@ -4,7 +4,7 @@ const { chromium } = require('playwright'); const path = require('path');
 const dir = (process.env.TELE_DIR || path.join(__dirname, '..')), PORT = +(process.env.PORT || 8822), cam = process.env.TELE_CAM || path.join(dir, 'test/cam.y4m'), wav = process.argv[2];
 if (!wav) { console.error('give a WAV with speech from 3 s'); process.exit(2); }
 (async () => { let fails = 0; const ok = (n, v, x) => { if (!v) fails++; console.log((v ? 'ok   ' : 'FAIL ') + n + (x !== undefined ? '  ' + JSON.stringify(x) : '')); };
-  const run = async (q, voice) => { const b = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--use-file-for-fake-video-capture=' + cam, '--use-file-for-fake-audio-capture=' + wav + '%noloop', '--autoplay-policy=no-user-gesture-required'] });
+  const run = async (q, voice) => { const b = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--use-file-for-fake-video-capture=' + cam, '--use-file-for-fake-audio-capture=' + path.resolve(wav) + '%noloop', '--autoplay-policy=no-user-gesture-required'] });
     try { const p = await b.newPage({ permissions: ['camera', 'microphone'], viewport: { width: 1280, height: 720 } }), errs = [], posts = [], talk = []; let t0 = 0, seq = 0;
       p.on('pageerror', e => errs.push(String(e.stack || e)));
       await p.exposeFunction('micOpened', () => { t0 = Date.now(); });
