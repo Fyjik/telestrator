@@ -2464,7 +2464,7 @@ async function hfSaid(lookP, utter, t0, t1, ok, pre, facts, said) { /* he has pa
     if (S.press && !S.press.released) return drop('a pinch got in first');
     const r = await (await fetch('look/said', { method: 'POST', body: JSON.stringify({ look: id, utter, audio: audio || undefined, said: said || undefined, held_s: +((t1 - ref) / 1000).toFixed(1), ...facts, test: Q.get('test') ? true : undefined }) })).json();
     if (!r || r.ignored) { S.pending.delete(id); crumb('hands-free: not for claude', { look: id }); return; }
-    S.lastLookAt = S.now; S.stats.looks++; if (!engagedNow() && S.watching) { S.skips = 0; S.waitingFor = id; S.waitingAt = S.now; S.waitHeard = id; } crumb('hands-free: asked without a pinch', { look: id });
+    S.lastLookAt = S.now; S.stats.looks++; const was = S.waitingFor; if (S.watching && (was || !engagedNow())) { /* a newer spoken question takes the place of the one being waited on: the server refuses the old one's late pieces, so the page waits for the new one */ if (was && was !== id && was !== 'pending') { S.cancelled.add(was); S.queued.delete(was); } S.skips = 0; S.waitingFor = id; S.waitingAt = S.now; S.waitHeard = id; S.curLook = id; S.curAt = S.now; } crumb('hands-free: asked without a pinch', { look: id, replaces: was && was !== id ? was : undefined });
   } catch (e) { crumb('hands-free: the words could not be sent', { err: String(e).slice(0, 100) }); } finally { S.busyHeard = false; } }
 T.hfSaid = hfSaid; T.HF = HF; T.handle = c => handle(c);
 
