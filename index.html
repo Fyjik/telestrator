@@ -479,11 +479,16 @@ function crayonFit(root, tops) { /* one hand drew the whole thing: the same cray
 function lumpy(geo, amt) { /* nothing a hand draws is exact: a ball is a little off round, an edge bows */ if (!(amt > 0)) return geo; geo.computeBoundingSphere(); const R = geo.boundingSphere.radius || .05, A = R * .05 * amt, pp = geo.attributes.position, K = []; for (let i = 0; i < 9; i++) K.push([(rnd() - .5) * 2, (rnd() - .5) * 2, (rnd() - .5) * 2].map(v => v * (1.1 + rnd() * 1.6) / R).concat(rnd() * 6.3)); const f = (j, x, y, z) => { let v = 0; for (let i = 0; i < 3; i++) { const k = K[j * 3 + i]; v += Math.sin(k[0] * x + k[1] * y + k[2] * z + k[3]); } return v / 1.6; }; for (let i = 0; i < pp.count; i++) { const x = pp.getX(i), y = pp.getY(i), z = pp.getZ(i); pp.setXYZ(i, x + A * f(0, x, y, z), y + A * f(1, x, y, z), z + A * f(2, x, y, z)); } pp.needsUpdate = true; return geo; }
 // A shape drawn in metres, cut out and bevelled. Local coordinates keep
 // the painted grain still on a moving part, even when picked up and turned.
-function relief(p) {
-  let path = (Array.isArray(p.pts) ? p.pts : []).slice(0, 100)
+function reliefPoints(p) {
+  const path = (Array.isArray(p.pts) ? p.pts : []).slice(0, 100)
     .filter(v => Array.isArray(v) && Number.isFinite(v[0]) && Number.isFinite(v[1]))
     .map(([x,y]) => new V3(x,y,0));
   if (path.length > 1 && path[0].equals(path[path.length-1])) path.pop();
+  if (p.mirror) path.push(...path.slice().reverse().filter(v => v.x !== 0).map(v => new V3(-v.x,v.y,0)));
+  return path;
+}
+function relief(p) {
+  let path = reliefPoints(p);
   if (path.length < 3) return new THREE.CircleGeometry(.05, 32);
   if (p.smooth !== false && path.length > 3) path = new THREE.CatmullRomCurve3(path, true).getPoints(4 * path.length);
   const shape = new THREE.Shape(path.map(v => new THREE.Vector2(v.x,v.y)));
@@ -580,6 +585,25 @@ function partMesh(p, st) { p = shapeAs(p);
       if (!neat && (p.spill === undefined ? rough === 1 : p.spill !== false)) { const sp = crayonMesh(geo, crayonMat(col, 2, { sc: sc0, th, thK: 2.7 * clamp(num(p.spill === true ? 1 : p.spill, 1), .2, 3), pushK: -1.1, pushDir: pd, rough })); sp.userData.baseOpacity = 1; sp.renderOrder = -.3; m.add(sp); } } }
   const pos = Array.isArray(p.pos) ? p.pos : [0, 0, 0]; m.position.set(num(pos[0], 0), num(pos[1], 0), num(pos[2], 0));
   const r = Array.isArray(p.rot) ? p.rot : [0, 0, 0]; m.rotation.set(num(r[0], 0) * Math.PI / 180, num(r[1], 0) * Math.PI / 180, num(r[2], 0) * Math.PI / 180);
+  if (k === 'relief' && (p.top || p.rim)) {
+    const pts = reliefPoints(p);
+    const inset = option => clamp(1-num(option.inset,0),.05,1.5);
+    let face = clamp(num(p.depth,.008),.0005,1)/2;
+    if (p.top && typeof p.top === 'object') {
+      const depth = clamp(num(p.top.depth,.005),.0005,.2), k = inset(p.top);
+      m.add(partMesh({kind:'relief',depth,pos:[0,0,face+depth/2],smooth:p.smooth,
+        color:p.top.color||p.color,tint:p.top.tint,finish:p.top.finish||p.finish,
+        pts:pts.map(v=>[v.x*k,v.y*k])},st));
+      face += depth;
+    }
+    for (const rim of (Array.isArray(p.rim) ? p.rim : [p.rim]).slice(0,4)) {
+      if (!rim || pts.length<3) continue;
+      const k = inset(rim);
+      m.add(partMesh({kind:'path',closed:true,thick:num(rim.thick,.0015),
+        color:rim.color||'accent',finish:rim.finish||'brass',
+        pts:pts.map(v=>[v.x*k,v.y*k,face+.0008])},st));
+    }
+  }
   m.userData.baseOpacity = m.material.opacity;
   if (k === 'sphere' && typeof p.look === 'string' && GLOBE[p.look] && p.outline !== false && !Array.isArray(s)) { /* a doodle's outline: one hand-drawn ring round the ball, facing whoever looks, while the ball turns inside it */ const R = a(0) * 1.05, ring = []; for (let i = 0; i < 44; i++) { const an = i / 44 * Math.PI * 2; ring.push(new V3(Math.cos(an) * R, Math.sin(an) * R, 0)); }
     const ol = lineMesh(handLine(ring, clamp(num(p.hand, st && typeof st.wobble === 'number' ? Math.max(.5, st.wobble * 1.5) : 1), 0, 3), true), new THREE.Color(p.look === 'sun' ? 0xffe9a8 : 0xf2f7ff), clamp(R * .032, .0004, .004), 0, false, false); if (ol) { drawOn(ol, 1); ol.material.transparent = true; ol.userData.baseOpacity = ol.material.opacity; const ls = ol.onBeforeRender, q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(); ol.onBeforeRender = function (rr, sc, cam) { m.getWorldQuaternion(q1); cam.getWorldQuaternion(q2); this.quaternion.copy(q1.invert()).multiply(q2); this.updateMatrix(); this.matrixWorld.multiplyMatrices(m.matrixWorld, this.matrix); if (ls) ls.apply(this, arguments); }; ol.frustumCulled = false; m.add(ol); } }
@@ -1087,7 +1111,9 @@ function wield(b, it) {
     grip.copy(h.palm);
     if (r.k1) grip.lerp(r.k1, .75);
     aim.copy(forward).addScaledVector(up, .75);
-    if (r.wrist && r.k1) aim.addScaledVector(r.k1.clone().sub(r.wrist).normalize(), 1.1);
+    if (Array.isArray(it.aim)) {
+      aim.copy(right).multiplyScalar(num(it.aim[0],0)).addScaledVector(up,num(it.aim[1],1)).addScaledVector(forward,-num(it.aim[2],0));
+    } else if (r.wrist && r.k1) aim.addScaledVector(r.k1.clone().sub(r.wrist).normalize(), 1.1);
     obj.position.copy(grip);
     obj.quaternion.setFromUnitVectors(up, aim.normalize());
     if (obj.parent) { obj.parent.worldToLocal(obj.position); obj.quaternion.premultiply(obj.parent.getWorldQuaternion(inverse).invert()); }

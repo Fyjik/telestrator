@@ -157,7 +157,7 @@ Use the room as freely as the subject calls for. A mark can follow a real edge. 
 
 A named object can gain new abilities in a later piece. Keep the scene and use `"act":{"name":"bell","touch":{"tune":"bells E5","gesture":"wobble"},"grab":true}`. You can add parts, change a pose, let them pull a lever, or attach sound to an action. Tell them just enough to discover what works. Notice what they actually try in `hands_did`.
 
-For a wand, paintbrush, bow or other tool, give a model `"wield":"either"` (or `"left"`, `"right"`). Put the grip at its origin, the tip up local Y. It follows the hand without a pinch. It can also be handed over later, even in silence:
+For a wand, paintbrush, bow or other tool, give a model `"wield":"either"` (or `"left"`, `"right"`). Put the grip at its origin, the tip up local Y. It follows the wrist, or set a direction such as `"aim":[-1,0.2,0]` for a bow across the strings (right, up, toward the wearer). It follows the hand without a pinch. It can also be handed over later, even in silence:
 
 ```json
 {"keep":true,"act":{"name":"wand","wield":"right","beat":{"parts":[{"at":"cellos","notes":"cello D3 A2 C3 D3"},"strings D4+F4 A4 G4 F4"]}}}
@@ -167,7 +167,7 @@ Each stroke sounds one column of the score locally. Give it a rest with `r`, a c
 
 ### Draw in colour and depth
 
-The pen is one choice. A floating painting can start with broad colour on a standing sketch. Layer cut shapes at slightly different depths, so a change of viewpoint separates the branches from the hill behind them. For a carved outline use a model part like `{"kind":"relief","pts":[[0,0.08],[-0.04,0],[0,-0.05],[0.04,0]],"depth":0.006,"finish":"gouache","color":"#206252","tint":"#fecb64"}`. Closed, rounded outline in local x,y metres. Use `smooth:false` for sharp facets. Use `bevel` in metres for the edge.
+The pen is one choice. A floating painting can start with broad colour on a standing sketch. Layer cut shapes at slightly different depths, so a change of viewpoint separates the branches from the hill behind them. For a carved outline use a model part like `{"kind":"relief","pts":[[0,0.08],[-0.04,0],[0,-0.05],[0.04,0]],"depth":0.006,"finish":"gouache","color":"#206252","tint":"#fecb64"}`. Closed, rounded outline in local x,y metres. Use `smooth:false` for sharp facets. Use `bevel` in metres for the edge. For a violin or a leaf, write one side from the top centre to the bottom centre and use `"mirror":true`. Reuse that outline with `"top":{"color":"#b57139","depth":0.004}` and `"rim":{"inset":0.05,"color":"#ffd595","thick":0.001}`. The rim follows the face 5% inward. A list of rims gives several inlays.
 
 On the whole model or individual parts, `finish` can be `gouache` (paint with broken strokes), `wood` (carved grain), `brass` (bright moving reflections) or `porcelain` (soft glaze). These make solids directly. Six-digit hex `color` and optional upper `tint` keep deep shadows and saturated accents. A brass rim on a wooden body may be all it takes. Try the violin and its playable follow-up in [tools/examples](tools/examples/).
 
