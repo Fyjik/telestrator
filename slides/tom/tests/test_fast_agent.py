@@ -217,8 +217,22 @@ class BridgeTests(unittest.TestCase):
             self.s.prepare("draw", bridge.MODEL)
         self.launch.assert_called_once()
 
-    def test_tools_remain_disabled(self):
-        f = self.run_turn()
+    def test_native_tools_never_leak_to_ink(self):
+        chunks, searches = [], []
+        f = self.run_turn(on_delta=chunks.append, on_search=searches.append)
+        self.assertTrue(self.s.started.wait(1))
+        self.s.notify("item/completed", turnId="old", item=dict(id="x", type="webSearch"))
+        for tool in ("webSearch", "commandExecution", "imageView", "mcpToolCall"):
+            for event in ("item/started", "item/completed"):
+                self.s.notify(event, turnId="t", item=dict(id="a", type=tool, query="subject"))
+        self.s.finish("[]")
+        self.assertEqual(f.result(1), "[]")
+        self.assertEqual(chunks, ["[]"])
+        self.assertEqual([s["query"] for s in searches], ["subject"])
+
+    def test_no_search_remains_restricted(self):
+        self.s.web_search = False
+        f = self.run_turn(web_search=False)
         self.assertTrue(self.s.started.wait(1))
         self.s.notify(
             "item/started", turnId="t", item=dict(id="bad", type="commandExecution")

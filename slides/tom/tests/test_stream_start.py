@@ -21,7 +21,9 @@ def client(args):
     if args[:2] == ["mcp", "get"]:
         sys.exit("Error: No MCP server named 'node_repl' found.")
     assert args[0] == "app-server"
-    assert "shell_tool" in args and "pets" not in args
+    restricted = Path(os.environ["CODEX_HOME"], "no-search").exists()
+    assert ('web_search="disabled"' if restricted else 'web_search="live"') in args
+    assert ("shell_tool" in args) == restricted and "pets" not in args
     assert "mcp_servers.node_repl.enabled=false" not in args
     if Path(os.environ["CODEX_HOME"], "broken").exists():
         sys.exit("SQLite (code: 14) unable to open database file /private/path")
@@ -82,6 +84,15 @@ class Launch(unittest.TestCase):
     def go(self, *args):
         cmd = [sys.executable, "-B", str(self.root / "go.py"), "--port", self.port, *args]
         return subprocess.run(cmd, env=self.env, timeout=35, text=True, capture_output=True)
+
+    def test_no_search_reaches_the_real_client(self):
+        (self.root / "no-search").touch()
+        try:
+            run = self.go("--no-open", "--author", "codex", "--no-search")
+            self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        finally:
+            if (self.root / ".go.json").exists():
+                self.go("stop")
 
     def test_waits_for_real_reply_before_offer_to_start(self):
         try:

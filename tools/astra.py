@@ -64,7 +64,7 @@ def brief():
     intro, rest = manual.split("## The loop", 1)
     body = rest[rest.index("## How an answer goes out"):rest.index("## Ending")]
     text = intro.replace("You are Claude,", "You are the watcher,") + body
-    text = re.sub(r"(?m)^- \*\*Look it up\.\*\*.*$", "", text)  # no generic web search
+    text = re.sub(r"You have a web search \(your .*?\),", "You can use native web search,", text)
     return re.sub(r"/Users/[^\s`]+/tools/", "", text) + "\n" + (ROOT / "KIT.md").read_text(encoding="utf-8")
 
 

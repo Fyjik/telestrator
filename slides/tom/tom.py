@@ -177,7 +177,7 @@ class Tom:
         if self.stopped.is_set() or room != self.room:
             return
         try:
-            fast_agent.warmup(room, self.system, self.model)
+            fast_agent.warmup(room, self.system, self.model, web_search=self.search is not None)
         except Exception as exc:
             self._record("warm_error", message=str(exc)[:120])
         finally:
@@ -199,7 +199,7 @@ class Tom:
             room = self._warming_spare = "tom:" + str(uuid.uuid4())
         ready = False
         try:
-            fast_agent.warmup(room, self.system, self.model)
+            fast_agent.warmup(room, self.system, self.model, web_search=self.search is not None)
             ready = True
         except Exception as exc:
             self._record("warm_error", message=str(exc)[:120])
@@ -264,7 +264,7 @@ class Tom:
                     time.sleep(0.1)
             else:
                 raise RuntimeError("Telestrator startup timed out.")
-            self.timing = fast_agent.warmup(self.room, self.system, self.model)
+            self.timing = fast_agent.warmup(self.room, self.system, self.model, web_search=self.search is not None)
             # A model that takes audio may ask to hear the room; the page then keeps
             # the last minute and a half of sound in the server's memory for it.
             self.hears = bool(self.timing.get("audio")) and os.environ.get("TOM_HEAR") != "0"
@@ -657,6 +657,8 @@ class Tom:
                 data,
                 model=self.model,
                 on_delta=stream,
+                web_search=self.search is not None,
+                on_search=lambda item: self._record("web_search", n=n, query=item.get("query")),
                 images=images,
                 on_reset=reset,
                 turn_key=n,
