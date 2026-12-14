@@ -13,7 +13,8 @@
   "done": "And that's it. Have a look around, and pinch at anything you're curious about.",
   "cal1": "Let's line things up. Look at something with clear edges a few steps away, drop your hand, and hold still for a second.",
   "cal2": "Now pinch and drag the blue outlines until they sit on the real edges. When they fit, pinch the tick, down below.",
-  "keepholding": "Keep it pinched while you say hi."
+  "keepholding": "Keep it pinched while you say hi.",
+  "intro_hf": "Hey, this is Telestrator. I can see what you're looking at... so just look at something, and ask me."
  },
  "steps": [
   {

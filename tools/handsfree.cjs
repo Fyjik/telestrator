@@ -1,0 +1,35 @@
+// node tools/handsfree.cjs -> hands-free in a window: no gesture to begin, a short talk-first opening, a look that goes ahead as he begins to speak and is completed by his words, a dropped utterance, no waiting show unless the watcher asks, and classic left as it was. The server's side of look/said is stood in for here.
+const { chromium } = require('/Users/hemanthasirvatham/Claude/middle-aged-earth/node_modules/playwright'); const path = require('path'), http = require('http');
+const dir = (process.env.TELE_DIR || path.join(__dirname, '..')), PORT = +(process.env.PORT || 8822), cam = process.env.TELE_CAM || path.join(dir, 'test/cam.y4m');
+const req = (method, p, body) => new Promise((res, rej) => { const r = http.request({ host: '127.0.0.1', port: PORT, path: p, method, headers: body ? { 'Content-Length': Buffer.byteLength(body) } : {} }, x => { let s = ''; x.on('data', d => s += d); x.on('end', () => { try { res(JSON.parse(s || '{}')); } catch (e) { res({}); } }); }); r.on('error', rej); if (body) r.write(body); r.end(); });
+(async () => {
+  const b = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--use-file-for-fake-video-capture=' + cam, '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+  let fails = 0; const ok = (n, v, x) => { if (!v) fails++; console.log((v ? 'ok   ' : 'FAIL ') + n + (x !== undefined ? '  ' + JSON.stringify(x) : '')); };
+  const open = async (q, tut) => { const ctx = await b.newContext({ permissions: ['camera', 'microphone'], viewport: { width: 1280, height: 720 } }), p = await ctx.newPage(), errs = [], posts = [];
+    p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(m.text()); }); p.on('pageerror', e => errs.push(String(e.stack || e)));
+    await p.route('**/look/said', async r => { const d = JSON.parse(r.request().postData() || '{}'); posts.push({ said: d }); await r.fulfill({ contentType: 'application/json', body: JSON.stringify(d.drop ? { look: d.look } : /^(yeah|ok)$/i.test(d.said || '') ? { ignored: true } : { look: d.look, stt: 'ok' }) }); });
+    await p.route('**/look', async r => { let d = {}; try { d = JSON.parse(r.request().postData() || '{}'); } catch (e) {} if (d.why === 'hearing') { posts.push({ hearing: { live: d.live, utter: d.utter, gaze: d.gaze, settled_s: d.settled_s, handsfree: d.handsfree, jpeg: (d.jpeg || '').length } }); return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ look: 'hf-' + posts.length, watching: true }) }); } return r.continue(); });
+    await p.goto('http://127.0.0.1:' + PORT + '/?nomic=1&test=1' + q); await p.waitForTimeout(1000); if (tut) await p.evaluate(() => { document.getElementById('optTut').checked = true; }); await p.click('#goWin'); await p.waitForTimeout(1800); return { p, errs, posts, ctx }; };
+  // 1. classic is as it was
+  { const { p, errs, ctx } = await open('', false); ok('a test page without ?hf=1 is classic', await p.evaluate(() => T.HF === false)); ok('classic: the conversation is closed before a pinch', !await p.evaluate(() => T.convOpen())); ok('classic: no page errors', !errs.length, errs.slice(0, 2)); await ctx.close(); }
+  // 2. the opening, with no gesture
+  { const { p, errs, ctx } = await open('&hf=1', true); const step = () => p.evaluate(() => T.TUT.step); ok('hands-free is on', await p.evaluate(() => T.HF === true));
+    ok('the opening begins by itself', await step() === 'intro1', await step()); let s = '', t0 = Date.now(); while (Date.now() - t0 < 14000 && (s = await step()) === 'intro1') await p.waitForTimeout(300);
+    ok('then one line: just ask (no examples, no pinch practice)', s === 'ask', s); await p.screenshot({ path: path.join(dir, 'shots', 'hf-ask.png') }).catch(() => {});
+    await p.evaluate(() => T.hfUtter('what is that on the wall?')); await p.waitForTimeout(900); ok('his first question ends the opening', await p.evaluate(() => !T.TUT.on)); ok('opening: no page errors', !errs.length, errs.slice(0, 2)); await ctx.close(); }
+  // 3. a question with no pinch at all
+  { const { p, errs, posts, ctx } = await open('&hf=1', false); const J = f => p.evaluate(f);
+    req('GET', '/next?who=Z&wait=40').catch(() => {}); await p.waitForTimeout(2500);   /* a watcher is at its post */
+    await J(() => T.hfUtter('hey what is that?')); await p.waitForTimeout(700); const h = posts.find(q => q.hearing), sd = posts.find(q => q.said);
+    ok('as he begins to speak a look goes ahead with the picture', !!h && h.hearing.live === true && h.hearing.jpeg > 5000 && !!h.hearing.utter, h && h.hearing);
+    ok('it says where he was looking and for how long', !!h && Array.isArray(h.hearing.gaze) && h.hearing.settled_s === 1.5);
+    ok('his words complete the same look', !!sd && sd.said.look === 'hf-1' && sd.said.utter === h.hearing.utter && sd.said.said === 'hey what is that?', sd && { look: sd.said.look, said: sd.said.said });
+    ok('only then does the page wait for an answer', await J(() => T.S.waitingFor === 'hf-1'));
+    await p.waitForTimeout(3500); ok('no waiting show by itself: no notes, no company, no music', await J(() => !T.COMPANY?.grp && !(T.NOTE?.live || []).some(n => n.waiting && !n.puffAt)), await J(() => ({ company: !!T.COMPANY?.grp, notes: (T.NOTE?.live || []).length })));
+    await J(() => T.handle({ look: 'hf-1', more: true, wait: 'company' })); await p.waitForTimeout(3200); ok('the watcher may ask for company while it works', await J(() => !!T.COMPANY?.grp)); await p.screenshot({ path: path.join(dir, 'shots', 'hf-company.png') }).catch(() => {});
+    await J(() => { T.S.waitingFor = null; }); await p.waitForTimeout(1500);
+    posts.length = 0; await J(() => T.hfUtter('yeah')); await p.waitForTimeout(600); ok('talk that is not for it: the look is let go and nothing waits', posts.some(q => q.said) && await J(() => !T.S.waitingFor && !T.S.pending.has('hf-1') ));
+    posts.length = 0; await J(() => T.hfUtter('', false)); await p.waitForTimeout(600); const dr = posts.find(q => q.said); ok('a cough: the look that went ahead is dropped', !!dr && dr.said.drop === true, dr && dr.said);
+    ok('hands-free: no page errors', !errs.length, errs.slice(0, 2)); await ctx.close(); }
+  console.log(fails ? fails + ' FAILED' : 'ALL GOOD'); await b.close(); process.exit(fails ? 1 : 0);
+})();
