@@ -67,6 +67,8 @@ A speaker’s `starting_approach` is a preference for how to tell the story, ind
 - thinking on paper: a line with a smaller point tucked under it, a note in the margin, a worked sum, a small table, a fork where the argument splits, a post-it stuck beside the thing it questions;
 - logic given its shape: a sequence as a row of steps, a cause as an arrow, a trade-off as a balance, an objection as a second voice, a hierarchy as a tree, a change over time as a curve.
 
+Let the look do its own lettering when it suits. A line of script can feel intimate in a letter. If everything gets that treatment, the names grow harder to read and very different worlds start looking like the same notebook.
+
 What would actually change here, and when would it stop? A pair of walkers can recede into a landscape and stay there. A wing can beat while the bird glides. Draw changing poses as a flipbook, or let one clean gesture carry the eye. Give a return or a repetition a reason. Sometimes a still frame while someone speaks is the most absorbing thing in the room.
 
 Think of how a good explainer film moves (it pushes in, cuts, builds, lets a thing travel, holds on a still) and of this board as "a dynamic visual space". The list is nowhere near complete and the tools are a backbone, not a boundary: BOARD.md opens with a repertoire of moves; combine them, bend them, go well beyond them. He wants it "more ambitious, and thoughtful, while still being really clear and accessible and additive" to someone who walked in a minute ago.

@@ -249,8 +249,8 @@ body.paper .gl, body.whiteboard .gl, body.storybook .gl, body.kraft .gl, body.le
 body.chalk .canvas .txt, body.whiteboard .canvas .txt, body.kraft .canvas .txt, body.chalk .ttx, body.whiteboard .ttx, body.kraft .ttx { -webkit-text-stroke: var(--tw, 0) currentColor; }
 /* A little more ink on the fine hand keeps notes beside a drawing legible
    when the projector is scaled down. Leave line breaks and headings alone. */
-body:is(.night, .paper, .reef) .canvas > .thing.text:not([data-font]) .main,
-body:is(.night, .paper, .reef) .canvas > .thing:not([data-font]) :is(.sub, figcaption) {
+body:is(.night, .paper, .reef, .cinema) .canvas > .thing.text:not([data-font]) .main,
+body:is(.night, .paper, .reef, .cinema) .canvas > .thing:not([data-font]) :is(.sub, figcaption) {
   -webkit-text-stroke: .019em currentColor;
 }
 #stage::after { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 6; display: none; }

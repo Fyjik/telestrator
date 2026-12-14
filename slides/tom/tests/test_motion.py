@@ -292,3 +292,42 @@ class Motion(unittest.TestCase):
         })""")
         self.assertEqual(self.ev("nameplate.getAttribute('stroke')"), '#fffdf5')
         self.assertLess(self.ev("Number(nameplate.getAttribute('stroke-width'))"), 1)
+
+    def test_connector_vocabulary_and_materials(self):
+        result = self.ev("""() => {
+          BOARD.reset();
+          BOARD.setTheme('press');
+          BOARD.quickly(()=>{
+            ink({op:'add',kind:'text',id:'a',text:'Input',at:[5,24],card:'tab'});
+            ink({op:'add',kind:'text',id:'z',text:'Output',at:[105,47],card:'plaque'});
+            for (const style of ['straight','elbow','trail','compare','bar','bold'])
+              ink({op:'link',style,from:'a',to:'z'});
+            ink({op:'add',kind:'art',id:'pen',at:[35,65],w:60,
+              svg:"<svg viewBox='0 0 300 70'><g stroke='none'><text x='5' y='20'>Ink</text>"+
+                "<path d='M0 30H75' stroke='fine:teal'/><path d='M85 30H160' stroke='felt:teal'/>"+
+                "<path d='M175 30H270' stroke='highlighter:teal'/></g></svg>"});
+          });
+          return new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>{
+            const s = BOARD.state.slides[0], svg = s.things.pen.svg;
+            resolve({
+              cards:['a','z'].map(id=>s.things[id].el.className),
+              ink:svg.querySelector('text').getAttribute('fill'),
+              widths:[...svg.querySelectorAll('path')].map(e=>+e.getAttribute('stroke-width')),
+              links:s.links.map(({g})=>{
+                const paths=g.querySelectorAll('path.ink'), p=paths[0];
+                return [paths.length,p?.getAttribute('d'),p?.getAttribute('stroke-dasharray'),+p?.getAttribute('stroke-width')];
+              })
+            });
+          })));
+        }""")
+        self.assertIn('card-tab', result['cards'][0])
+        self.assertIn('card-plaque', result['cards'][1])
+        self.assertNotEqual(result['ink'], 'none')
+        self.assertEqual(result['widths'], [1.2, 5, 13])
+        straight, elbow, trail, compare, bar, bold = result['links']
+        self.assertEqual(straight[1].count('L'), 1)
+        self.assertEqual(elbow[1].count('L'), 3)
+        self.assertTrue(trail[2])
+        self.assertEqual(compare[0], 5)
+        self.assertEqual(bar[0], 2)
+        self.assertGreater(bold[3], straight[3])

@@ -194,7 +194,7 @@ Colours: `gold coral sky mint pink violet amber white red blue green orange teal
 
 **Big enough for the back of the room.** The page will not write smaller than a projector audience can read: `tiny` and numeric sizes below about two thirds are raised, and so are captions and sub-lines. Tucked things on the shelf are the one exception. If something needs more words than fit at that size, it usually wants fewer words, or the picture.
 
-On any thing: `"font"` letters it in another hand (`print round soft draft script type`); `"card"` puts writing on a slip of paper (`sticky index torn tape`) or a small object (`tag ticket label badge stamp`; `color` is the paper, or a stamp's ink); `"tilt": 4` leans it.
+On any thing: `"font"` letters it in another hand (`print round soft draft script type sans`); `"card"` puts writing on a slip of paper (`sticky index torn tape`) or a small object (`tag ticket label badge stamp tab plaque pennant`; `color` is the paper, or a stamp's ink); `"tilt": 4` leans it.
 
 **Seeing your own work.** `tools/see.sh NAME` (a second call, well under a second) prints the path of a picture of the board as the room sees it now, with the last minute of talk under it; Read it. `{"op":"see"}` in a turn, or `see` as turn.sh's third argument, does the same from inside the turn and puts the path in the reply's `a_picture_of_the_board` (any hand can use it, a sandboxed one included). Worth doing after a drawing you care about, and whenever `look_again` says something is wrong. What you see, you can fix: move it, redraw the part, rub it out.
 
