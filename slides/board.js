@@ -1148,6 +1148,44 @@
       return { offset, transform: 'translate(' + at(x) + 'px, ' + at(y) + 'px) rotate(' + at(angle) + 'deg) scale(' + at(scale) + ', ' + at(scaleY) + ')' };
     });
   }
+  // Match distance along the two strokes. The artist can turn a straight
+  // line into a curve without counting points or matching SVG commands.
+  function bendStroke(path, target) {
+    const to = target === 'original' ? path.getAttribute('d') : target;
+    if (!to || to.length > 6000 || !/^\s*[Mm][\s\d.,eELlHhVvCcSsQqTtAa+-]*[Zz]?\s*$/.test(to) ||
+        !CSS.supports('d', 'path("' + to + '")')) return;
+    const source = getComputedStyle(path).d;
+    if (!source || source === 'none' || (source.match(/[Mm]/g) || []).length !== 1) return;
+    const end = sv('path', { d:to });
+    const count = 80;
+    function sample(e) {
+      const length = e.getTotalLength();
+      if (!Number.isFinite(length) || length <= 0) return;
+      return Array.from({length:count+1}, (_, i) => e.getPointAtLength(length*i/count));
+    }
+    const a = sample(path), b = sample(end);
+    if (!a || !b) return;
+    const dist = (u,v) => (u.x-v.x)**2 + (u.y-v.y)**2;
+    // Closed outlines may start anywhere or wind in opposite directions.
+    // Find the least travel, or a perfectly round sun can collapse to a dot.
+    const closed = dist(a[0],a[count]) < .0001 && dist(b[0],b[count]) < .0001;
+    if (closed) {
+      let best = Infinity, first = 0, step = 1;
+      for (const sign of [1,-1]) for (let start=0; start<count; start++) {
+        let sum = 0;
+        for (let i=0; i<count && sum<best; i++) sum += dist(a[i],b[(start+sign*i+count)%count]);
+        if (sum < best) { best=sum; first=start; step=sign; }
+      }
+      a.pop();
+      const aligned = a.map((_,i)=>b[(first+step*i+count)%count]);
+      b.splice(0,b.length,...aligned);
+    } else if (dist(a[0],b[count])+dist(a[count],b[0]) < dist(a[0],b[0])+dist(a[count],b[count])) {
+      b.reverse();
+    }
+    return [a,b].map(points => ({
+      d:'path("M' + points.map(p=>p.x.toFixed(3)+' '+p.y.toFixed(3)).join('L') + (closed?'Z':'') + '")'
+    }));
+  }
   // A finite change holds its last frame, including on a late projector.
   // Both transform tracks and hand-drawn poses use the same clock.
   function artAnimate(th, o, latest) {
@@ -1195,6 +1233,22 @@
       }
       const g = part(a.id);
       if (!g || !g.isConnected) continue;
+      // Separate tracks let a moving picture change shape, reveal a layer
+      // or breathe through its lettering without resetting the other tracks.
+      const shape = g.firstElementChild;
+      if (typeof a.morph === 'string' && shape?.localName === 'path') {
+        const keys = bendStroke(shape, a.morph);
+        if (keys) play(shape, keys, 'morph');
+      }
+      if (Array.isArray(a.iris) && a.iris.length >= 2 && a.iris.length <= 24 &&
+          a.iris.every(p=>Array.isArray(p) && p.length===4 && p.every(Number.isFinite) && p[2]>=0 && p[3]>=0)) {
+        play(g, a.iris.map(([x,y,w,h])=>({clipPath:'ellipse('+w+'px '+h+'px at '+x+'px '+y+'px)'})), 'iris');
+      }
+      if (shape?.localName === 'text' && Array.isArray(a.tracking) && a.tracking.length >= 2 &&
+          a.tracking.length <= 24 && a.tracking.every(Number.isFinite)) {
+        play(shape, a.tracking.map(n=>({letterSpacing:n+'px'})), 'tracking');
+      }
+      if (!Array.isArray(a.move) && !Array.isArray(a.rotate) && !Array.isArray(a.scale)) continue;
       let ab = a.about;
       if (!Array.isArray(ab)) {
         const b = g.getBBox();

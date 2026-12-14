@@ -283,6 +283,59 @@ class Motion(unittest.TestCase):
         }""")
         self.assertEqual(self.ev("seen()"), ['down'])
 
+    def test_a_line_can_change_shape_between_turns_and_come_back(self):
+        self.ev("""() => {
+          window.shore = {op:'add',kind:'art',id:'water',at:[100,16],w:50,
+            svg:"<svg viewBox='0 0 100 60'><path id='tide' d='M10 36H90' fill='none'/></svg>"};
+          BOARD.quickly(()=>ink(shore));
+          window.line = BOARD.state.slides[0].things.water.shapes.tide.firstElementChild;
+          window.depth = () => line.getPointAtLength(line.getTotalLength()/2).y;
+          window.bend = morph=>ink({op:'draw',id:'water', animate:[{id:'tide',morph,dur:4}]});
+          bend('M90 36 Q50 -12 10 36');
+          window.bent = line.getAnimations().find(a=>a.id==='art-morph');
+          bent.pause();
+        }""")
+        for t, y in [(0,36), (2000,24), (4000,12)]:
+            self.assertAlmostEqual(self.ev(f"bent.currentTime={t}; depth()"),y,delta=.12)
+        self.ev("bend('original'); window.back=line.getAnimations().find(a=>a.id==='art-morph'); back.pause()")
+        self.assertAlmostEqual(self.ev("back.currentTime=0; depth()"),12,delta=.15)
+        self.assertAlmostEqual(self.ev("back.finish(); depth()"),36,delta=.15)
+
+    def test_reversing_a_closed_outline_and_changing_its_start_preserves_area(self):
+        self.ev("""() => {
+          BOARD.quickly(()=>ink({op:'add',kind:'art',id:'box',at:[100,16],w:50,
+            svg:"<svg viewBox='0 0 100 60'><path id='rim' d='M30 10H70V50H30Z'/></svg>"}));
+          window.outline=BOARD.state.slides[0].things.box.shapes.rim.firstElementChild;
+          window.turn = morph=>ink({op:'draw',id:'box',animate:[{id:'rim',morph,dur:1}]});
+          turn('M70 50V10H30V50Z');
+          window.track=outline.getAnimations()[0];track.pause();track.currentTime=500;
+        }""")
+        self.assertAlmostEqual(self.ev("outline.getTotalLength()"),160,delta=.25)
+        for bad in ['M2 2L3', 'M1 1L10 10M3 4L5 6', 'M3 4', 'url(#bad)']:
+            self.ev(f"turn('{bad}')")
+        self.assertTrue(self.ev("outline.getAnimations()[0] === track"))
+
+    def test_iris_and_letter_spacing_share_the_clock_and_replay(self):
+        self.ev("""() => {
+          window.scene = {op:'add',kind:'art',id:'dawn',at:[100,16],w:50,
+            svg:"<svg viewBox='0 0 100 60'><g id='sky'><rect width='100' height='60' fill='#ff8000'/></g>"+
+                "<text id='word' x='50' y='32' text-anchor='middle' font-size='8'>DAWN</text></svg>"};
+          window.closeup = {op:'draw',id:'dawn',animate:[
+            {id:'sky',iris:[[50,30,60,40],[50,30,10,20]],dur:4},
+            {id:'word',tracking:[0,4],dur:4}]};
+          window.parts = ()=>BOARD.state.slides[0].things.dawn.shapes;
+          window.read = ()=>[getComputedStyle(parts().sky).clipPath,
+            parseFloat(getComputedStyle(parts().word.firstElementChild).letterSpacing)];
+          BOARD.quickly(()=>ink(scene));
+          ink(closeup);
+          for (const a of parts().sky.parentNode.getAnimations({subtree:true})) {
+            if (a.id.startsWith('art-')) {a.pause();a.currentTime=a.effect.getTiming().delay+2000}
+          }
+        }""")
+        self.assertEqual(self.ev("read()"), ['ellipse(35px 30px at 50px 30px)',2])
+        self.ev("BOARD.reset(); BOARD.quickly(()=>{ink(scene);ink(closeup)})")
+        self.assertEqual(self.ev("read()"), ['ellipse(10px 20px at 50px 30px)',4])
+
     def test_dark_type_on_a_light_prop_in_a_dark_scene(self):
         self.ev("""() => BOARD.quickly(()=>{
           ink({op:'look',name:'cutout',over:0});
