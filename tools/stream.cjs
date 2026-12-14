@@ -18,6 +18,20 @@ const { chromium } = require('playwright');
   ok('live words can be enabled in Settings with a capable watcher', optional && await p.evaluate(() => T.S.liveWords && !document.getElementById('liveChoice').hidden && document.getElementById('optLive').checked));
   ok('the recogniser was started with the ear', await p.evaluate(() => window.__made) === 1);
   await p.evaluate(() => __res([['why is', 0]])); await flushed(); ok('two words go while unfinished, marked so_far', said().length === 1 && last().said === 'why is' && last().so_far && !last().cont && last().seq === 1);
+  // Place a real audio clip in the answer queue while its own sentence
+  // is still open. No second model verdict is needed to hear this line.
+  await p.evaluate(() => {
+    const u = T.EAR.utt || (T.EAR.utt = {});
+    window.__before = T.S.voiceEl;
+    u.on = true; u.last = u.t0 = performance.now(); u.loud = 0;
+    T.playAudio('sounds/a-bells.mp3',T.WS.first);
+  });
+  await w(250);
+  ok('the first voice waits for the wearer to finish', await p.evaluate(()=>T.S.voiceEl===__before));
+  await p.evaluate(()=>{T.EAR.utt.on=false;});
+  await p.waitForFunction(()=>T.S.voiceEl && !T.S.voiceEl.paused, null, {timeout:3000});
+  ok('the same phrase starts speaking as soon as it settles',await p.evaluate(()=>!T.S.heldEl));
+  await p.evaluate(()=>{T.S.voiceEl.pause(); T.S.voiceUntil=0;});
   await p.evaluate(() => __res([['why is the ski', 0]])); await w(1100); ok('a longer sentence follows as a continuation', said().length === 2 && last().said === 'why is the ski' && last().cont);
   await p.evaluate(() => __res([['why is the sky', 0]])); await w(1100); ok('a same-length correction is sent', said().length === 3 && last().said === 'why is the sky');
   await p.evaluate(() => __res([['why is the sky blue', 1]])); await w(1100); ok('the settled sentence goes as final', said().length === 4 && last().final && !last().so_far && last().cont);
