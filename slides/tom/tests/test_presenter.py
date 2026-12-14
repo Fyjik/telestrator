@@ -341,6 +341,31 @@ class Presenter(unittest.TestCase):
         self.p.keyboard.press("Escape")
         self.assertFalse(self.ev("LIVE.trouble()?.[0] === 'microphone silent'"))
 
+    def test_examples_and_typing_work_without_a_microphone(self):
+        self.p.emulate_media(reduced_motion="reduce")
+        self.p.set_viewport_size({"width": 375, "height": 760})
+        self.browser_mic()
+        p = self.p
+        first = p.inner_text("#nextTip")
+        p.locator("#nextTip").focus()
+        p.keyboard.press("Enter")
+        self.assertNotEqual(first, p.inner_text("#nextTip"))
+        self.assertFalse(self.ev("LIVE.L.started || sent.length || tracks.length"))
+        self.assertFalse(self.ev("document.documentElement.scrollWidth > innerWidth"))
+        p.click("#options")
+        p.click("#show")
+        self.wait("LIVE.L.sid")
+        self.ev("LIVE.panel()")
+        self.assertEqual(p.inner_text("#note"), "")
+        self.assertIn("Coming Soon", self.ev("getComputedStyle(document.querySelector('#bar')).fontFamily"))
+        p.click("[data-a=type]")
+        p.fill("#type", "Tom, trace the route.")
+        p.click("#writeLine [type=submit]")
+        self.wait("sent.some(s=>s.typed && s.text==='Tom, trace the route.')")
+        p.click("#closeLine")
+        self.assertFalse(p.is_visible("#writeLine"))
+        self.assertFalse(self.ev("LIVE.L.on || tracks.length"))
+
     def test_first_screen_and_full_window_controls(self):
         p = self.p
         self.assertFalse(p.locator("#bar").is_visible())
@@ -408,8 +433,12 @@ class Presenter(unittest.TestCase):
           };
         }""")
         self.assertEqual(self.p.get_attribute('#priv', 'aria-pressed'), 'false')
+        self.assertIn('Ultra privacy mode', self.p.inner_text('#priv'))
+        self.assertEqual(self.p.inner_text('#priv b'), 'Off')
         self.p.click('#priv')
         self.wait("LIVE.L.st.private")
+        self.assertEqual(self.p.inner_text('#priv b'), 'On')
+        self.assertIn('No local history', self.p.inner_text('#privacyHint'))
         self.assertFalse(self.p.is_visible('#recent'))
         self.p.click('#priv')
         self.p.wait_for_selector('#recent button')

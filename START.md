@@ -26,17 +26,17 @@ For a TV or projector, open Slides in desktop Chrome, click **Cast** and choose 
 
 For a call, click **Audience window** and share just **Telestrator — Audience** in Zoom or Meet. **Full screen** enlarges whichever window you’re using. Press **F** to switch back. Move your mouse or tap to bring the controls back.
 
-On the start screen, **Microphone** lets you test your input or start without one. **Private mode** is off by default. Turn it on to skip the local record, handout and recent talks.
+On the start screen, **Microphone** lets you test your input or start without one. **Ultra privacy mode** is off by default. Turn it on to skip the local record, handout and recent talks. Your speech and AI services still process the talk.
 
-**If it feels slow**, press **C** in the presenter window to see the words Tom hears. Say “Tom, draw a triangle.” If the words arrive late, press **S** to check the microphone and connection. If they arrive promptly but the drawing lags, ask your assistant to check Tom. To skip the microphone, press **T**, type “Tom, draw a square,” press **Enter** to send, then **Esc** to close the box. Press **S** to compare the two times from recognized words to the next mark.
+**If it feels slow**, press **C** in the presenter window to see the words Tom hears. Say “Tom, draw a triangle.” If the words arrive late, press **S** to check the microphone and connection. If they arrive promptly but the drawing lags, ask your assistant to check Tom. To write instead, choose **Type** or press **T**. Try “Tom, draw a square.” Choose **Send** or press **Enter**. The **×** or **Esc** closes the line. Press **S** to compare the two times from recognized words to the next mark.
 
 If the page says **Waiting for Tom**, ask the assistant to connect Tom to the open board. If the browser blocked the mic, allow microphone access in the site settings and press Space.
 
 Next time, say “start Telestrator”. If you asked for a Codex shortcut, you can also double-click it on your Desktop.
 
-During a talk, say “Tom, …” to ask for a drawing. **Pause** turns off the board’s microphone and keeps the drawing in place. Use **Resume** to listen again. **Space** does both. **S** opens sound and status.
+The start screen suggests something new to say every ten seconds. Click an example to see the next one. During a talk, say “Tom, …” to ask for a drawing. **Pause** turns off the board’s microphone and keeps the drawing in place. Use **Resume** to listen again. **Space** does both. **S** opens sound and status.
 
-Choose **End → End presentation** to return home. **Start** opens a fresh board. On the presenting computer you can also **Resume** one of the last three non-private talks while Slides is running, or download its **PDF** when ready.
+Choose **End** and confirm to return home. **Start** opens a fresh board. On the presenting computer you can also **Resume** one of the last three non-private talks while Slides is running, or download its **PDF** when ready.
 
 ## If you are the assistant
 
@@ -119,7 +119,7 @@ The board, the launcher and the streaming Codex author are plain Python and run 
 
 | They want | Do this |
 |---|---|
-| No record kept of the talk | `go.py --private`, or **Private mode** (see `README.md`, "A private session") |
+| No record kept of the talk | `go.py --private`, or **Ultra privacy mode** (see `README.md`, "A private session") |
 | A particular surface to open on | `go.py --look chalk` (also paper, night, whiteboard, blueprint and nine more; the author may change it as the talk goes) |
 | A confidential subject, with the streaming author | `go.py --no-search`: nothing is looked up on the public web |
 | The board to know their own slides or notes | put PDFs, pictures or short notes in `slides/refs/` before starting |

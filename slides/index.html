@@ -530,12 +530,11 @@ body:not(.started) #hud { visibility:hidden; }
 #hud { min-height:32px; min-width:32px; align-items:center; justify-content:center; }
 #hud:focus-visible { outline:2px solid var(--ink); opacity:1 !important; }
 @media (min-width:801px), (orientation:landscape) {
-  body.idle #hud:not(:focus-visible,:has(.bad,.warn)) #who { display:none; }
   body.idle #hud:not(:focus-visible,:has(.bad,.warn)) { opacity:.5 !important; }
 
 }
 #bar { width:fit-content; max-width:calc(100% - 1.5rem); margin:auto; bottom:max(1rem, env(safe-area-inset-bottom)); gap:0 .25em;
-  padding:.25rem; border-radius:1rem; font:400 clamp(16px,1.35vw,1.25rem)/1.25 var(--hand);
+  padding:.25rem; border-radius:1rem; font:400 clamp(16px,1.35vw,18px)/1.25 var(--hand);
   box-shadow:0 3px 22px #0002; background:color-mix(in srgb,var(--bg2) 94%,transparent); border:1px solid color-mix(in srgb,var(--ink) 20%,transparent); color:var(--ink); }
 #bar button { background:none; min-height:44px; border-radius:.75rem; }
 #bar button:hover { background:color-mix(in srgb,var(--ink) 12%,transparent); }
@@ -551,7 +550,6 @@ body.idle:not(:has(dialog[open],#type:focus,#panel.open)), body.idle:not(:has(di
   #bar { position: fixed; bottom: .9em; opacity: 1; pointer-events: auto; font-size: clamp(14px, 4vw, 20px); } #bar button[data-a="status"], #bar button[data-a="full"] { display: none; }
   #cap { display: none; }
 }
-#type { position: absolute; left: 12%; right: 12%; bottom: 2.2em; z-index: 9; font: inherit; font-size: max(.7em, 16px); padding: .35em .7em; background: rgba(127, 127, 127, .12); color: var(--ink); border: 0; border-bottom: .08em dashed var(--soft); outline: none; display: none; }
 #start { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.1em; font-size: clamp(13px, min(2.2vw, 4vh), 28px); background: radial-gradient(120% 90% at 50% 40%, var(--bg2), var(--bg) 70%); transition: opacity .6s; z-index: 5; }
 #start.away { opacity: 0; pointer-events: none; }
 #name { width: min(72vw, 21em); overflow: visible; }
@@ -562,7 +560,7 @@ body { --go: #ffd98a; }
 body:is(.paper,.whiteboard,.lecture,.storybook) { --go: #754504; }
 body.kraft { --go: #fff5c8; }
 /* A chosen slide theme never changes the controls or the welcome lettering. */
-#start, #ways, #bar, #connect {
+#start, #ways, #bar, #connect, #writeLine, #note, #panel {
   --hand:'Coming Soon', 'Architects Daughter', cursive;
   --loud:'Gaegu', 'Coming Soon', cursive;
 }
@@ -570,10 +568,30 @@ body.kraft { --go: #fff5c8; }
 #start > * { flex-shrink: 0; }
 #start #line { max-width: min(92vw, 32em); text-align:center; text-wrap:balance;
   font: 400 clamp(1.125rem, 1.8vw, 1.5rem)/1.45 var(--hand); color:var(--ink); }
-#type:not([hidden]) { display:block; }
-#type { background:color-mix(in srgb, var(--bg) 96%, transparent); font-family:system-ui,sans-serif; }
-#type:focus { outline: 2px solid var(--ink); outline-offset:3px; }
+#writeLine {
+  display:none; position:relative; align-items:center; gap:.25rem; padding:.25rem .55rem .25rem 1rem;
+  font:400 clamp(17px,1.4vw,20px)/1.35 var(--hand); color:var(--ink);
+  background:var(--bg2); box-shadow:0 3px 18px #0002; border-radius:1.25rem;
+  border:1px solid color-mix(in srgb,var(--ink) 24%,transparent);
+  box-sizing:border-box; width:min(94vw,38rem); pointer-events:auto; z-index:9;
+}
+body.started:not(.clean) #writeLine:has(#type:not([hidden])) { display:flex; }
+#type {
+  font:inherit; color:inherit; flex:1; min-width:0; border:0; padding:.3rem 0;
+  background:none; border-bottom:1px dashed var(--faint);
+}
+#type:focus { outline:none; border-bottom:1.5px solid var(--go); }
 #type::placeholder { color:var(--soft); }
+#writeLine button { background:none; border:0; font:inherit; color:var(--go); min-height:44px; min-width:44px; cursor:pointer; }
+#writeLine #closeLine { color:var(--soft); font-size:1.45rem; }
+#writeLine button:hover { color:var(--ink); }
+#writeLine button:focus-visible { outline:2px solid var(--ink); border-radius:.6rem; }
+#type:placeholder-shown + button { display:none; }
+#bar [data-a=type] svg { width:1em; height:1em; vertical-align:-.12em; margin-right:.28em; }
+@media (prefers-reduced-motion:no-preference) {
+  #writeLine:has(#type:not([hidden])) { animation:writeIn .16s ease-out; }
+  @keyframes writeIn { from { opacity:0; transform:translateY(.35rem); } }
+}
 /* Keep the transient controls off the audience copy. Let a bottom reply
    clear the actual height of the controls, even when they wrap at zoom. */
 #controls { display:contents; }
@@ -584,13 +602,11 @@ body.kraft { --go: #fff5c8; }
     padding:0 0 max(1rem,env(safe-area-inset-bottom));
   }
   #controls #bar { position:relative; inset:auto; margin:0; }
-  #controls #type { position:static; box-sizing:border-box; width:min(85%,50rem); min-height:44px; pointer-events:auto; }
   #controls::before {
     content:""; position:absolute; z-index:-1; inset:-2rem 0 0;
     background:linear-gradient(transparent, color-mix(in srgb,var(--bg) 94%,transparent) 2rem);
     opacity:0; transition:opacity .25s;
   }
-  #controls:has(#type:focus) #bar { position:absolute; bottom:0; opacity:0; pointer-events:none; }
   #controls:has(#type:not([hidden])) #bar:not(.up,:has(:focus-visible)) { position:absolute; bottom:0; }
   #controls:has(#bar.up,:focus-visible,#type:not([hidden]))::before { opacity:1; }
   body.started:not(.clean) #stage:has(#bar.up,#bar :focus-visible,#type:not([hidden])) :is(.bottom-reply,#cap) {
@@ -639,7 +655,15 @@ body.started.mirroring #stage { height:100dvh; }
   font:400 clamp(1rem,1.35vw,1.125rem)/1.55 var(--hand); text-align:center; text-wrap:balance;
   margin-top:clamp(.75rem,3.5vh,2.5rem); max-width:36em;
 }
-#spokenTip q { display:block; color:var(--ink); font-size:1.12em; margin-top:.16em; }
+#spokenTip #nextTip {
+  display:flex; align-items:center; justify-content:center; min-height:44px; gap:.5em;
+  border:0; background:none; color:var(--ink); font:inherit; font-size:1.12em; cursor:pointer;
+  margin:auto; padding:0 .35em; max-width:92vw;
+}
+#nextTip svg { width:1.05em; flex:none; color:var(--soft); }
+#nextTip:hover svg, #nextTip:focus-visible svg { color:var(--go); }
+#nextTip q { text-wrap:balance; }
+@media (max-width:600px) { #spokenTip #nextTip { min-height:3.3em; } }
 #more, #extras { font:400 clamp(1rem,1.25vw,1.125rem)/1.4 var(--hand); }
 #more { color:var(--soft); margin-top:-.4em; }
 #more:not(:has(button:not([hidden]))) { display:none; }
@@ -652,6 +676,7 @@ body.started.mirroring #stage { height:100dvh; }
   #start #line { max-width:19em; }
   #choices { flex-direction:column; gap:0; }
   #start #spokenTip { margin-top:.8em; }
+  #start #privacyHint:not([hidden]) { margin-top:-.38rem; }
   #extras { margin-top:0; }
 }
 #go svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
@@ -659,7 +684,7 @@ body.started.mirroring #stage { height:100dvh; }
 body.started #note:not(:empty) {
   top:.75rem; transform:translateX(-50%); z-index:7; box-sizing:border-box;
   width:max-content; max-width:min(63%,35rem); border-radius:.8em; padding:.5em 1em;
-  font:clamp(15px,1.3vw,18px)/1.4 system-ui,sans-serif; color:var(--ink);
+  font:clamp(16px,1.3vw,18px)/1.4 var(--hand); color:var(--ink);
   background:color-mix(in srgb,var(--bg2) 96%,transparent); box-shadow:0 3px 16px #0002;
 }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: var(--vt, 1.8s); animation-timing-function: ease-in-out; }
@@ -675,7 +700,8 @@ body.started #note:not(:empty) {
 #panelHeading { display: flex; justify-content: space-between; align-items: center; }
 #panel { padding: 18px 20px; overflow: auto; z-index: 10; }
 @media (orientation: portrait) and (max-width: 800px) {
-  #type { position:fixed; top:calc(56.25vw + 16px); bottom:auto; left:4%; right:4%; min-height:44px; }
+  #writeLine { position:fixed; top:calc(56.25vw + 16px); left:3%; }
+  #bar [data-a=type] svg { display:none; }
   #phelp { display:none; }
 }
 #panel .r { margin: .4em 0; gap: 10px; }
@@ -804,13 +830,16 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
 @keyframes fiTurn { 0%,17% { transform:scaleX(1); opacity:0 } 27%,64% { opacity:1 } 74%,100% { transform:scaleX(-1); opacity:0 } }
 @keyframes fiRule { 0%,100% { transform:scaleX(.72); opacity:.66 } 50% { transform:scaleX(1); opacity:1 } }
 @keyframes fiLight { 0% { stroke-dashoffset:.17 } 75%,100% { stroke-dashoffset:-.99 } }
-/* Keep presentation controls independent of the board lettering. */
-#bar, #start #more, #start #extras, #start #privacyHint, #recent {
-  font: 500 15px/1.4 system-ui, sans-serif;
+/* The tray and end confirmation keep the hand used on the start screen. */
+#bar { border-radius:1.7rem 1.55rem 1.8rem 1.5rem / 1.5rem 1.75rem 1.45rem 1.7rem; }
+#bar::before {
+  content:""; position:absolute; inset:1px -2px -2px 0; pointer-events:none;
+  border:1px solid color-mix(in srgb,var(--ink) 10%,transparent);
+  border-radius:1.5rem 1.75rem 1.4rem 1.8rem / 1.75rem 1.4rem 1.65rem 1.5rem;
 }
-#bar #hud { position:static; font:inherit; padding:0 .75rem; gap:.55rem; flex-direction:row-reverse; display:flex; }
-#bar #who { width:13ch; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-#bar #mic { flex:none; }
+#bar #hud { position:static; font-size:.92em; padding:0 .75rem; gap:.55rem; flex-direction:row-reverse; display:flex; }
+#bar #who { min-width:9ch; white-space:nowrap; }
+#bar #mic { flex:none; width:.58em; height:.58em; }
 #bar #hud:hover, #bar #hud[aria-expanded=true] { color:var(--ink); }
 #bar #hud { color:var(--soft); }
 #bar button[data-a=finish] { color:var(--go); font-weight:650; }
@@ -821,6 +850,7 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
   border-color:color-mix(in srgb,var(--ink) 18%,transparent); box-shadow:0 6px 24px #0003;
 }
 #controls #panel.open { display:block; }
+#panel #panelHeading { font:700 1.6em/1.1 var(--loud); }
 #panel summary { cursor:pointer; margin:.6rem 0; color:var(--soft); }
 #panel :is(.v, #ptr, #panelClose) { color:var(--ink); }
 #panel :is(.k, #phelp) { color:var(--soft); }
@@ -836,34 +866,49 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
 #panel button:hover { background:color-mix(in srgb,var(--ink) 12%,transparent); }
 #panel details:not([open]) { margin-bottom:.6rem; }
 #endChoice {
-  position:absolute; bottom:calc(100% + .55rem); right:0; transform-origin:bottom right;
-  text-align:right; box-sizing:border-box; padding:1rem; border-radius:1rem; width:min(19rem,90vw);
-  background:var(--bg2); border:1px solid color-mix(in srgb,var(--ink) 20%,transparent);
-  box-shadow:0 6px 24px #0003;
+  position:absolute; bottom:calc(100% + .85rem); right:0; transform-origin:bottom right;
+  width:min(18rem,90vw); box-sizing:border-box; padding:1.2rem 1.4rem .95rem; text-align:center;
+  isolation:isolate; font-size:1.05rem;
 }
-#endChoice strong, #endHint { display:block; text-align:left; }
-#endHint { font-size:.9em; color:var(--soft); margin:.25rem 0 .75rem; }
-#bar #finish { background:var(--ink); color:var(--bg); padding:0 .9rem; }
-#bar #finish:hover { opacity:.87; }
+#endChoice svg { position:absolute; inset:0; width:100%; height:calc(100% + .9rem); z-index:-1;
+  color:var(--ink); fill:var(--bg2); filter:drop-shadow(0 4px 10px #0002); }
+#endQuestion { display:block; font:700 1.45em/1.1 var(--loud); margin-bottom:.5rem; }
+#endHint:not(:empty) { display:block; color:var(--soft); margin:.4rem 0; }
+#bar #finish { color:var(--go); font-weight:bold; border:1.5px solid; padding:0 1.3rem; margin-left:.5rem;
+  border-radius:52% 48% 50% 46% / 56% 49% 51% 44%; }
+#bar #finish:hover { background:color-mix(in srgb,var(--go) 10%,transparent); }
 @media (prefers-reduced-motion:no-preference) {
   #endChoice:not([hidden]) { animation:openEnd .16s ease-out; }
   @keyframes openEnd { from { opacity:0; transform:translateY(.4rem) scale(.93); } }
 }
 @media (orientation:portrait) and (max-width:800px) {
   #controls #panel { position:fixed; inset:auto .75rem 10.5rem; margin:auto; max-height:calc(100dvh - 12rem); }
-  #bar { font-size:14px; gap:0; }
+  #bar { font-size:16px; gap:0; }
   #bar button { padding-inline:.42em; }
-  #bar #who { width:11ch; }
+  #bar #who { min-width:8ch; }
   #bar #hud { padding-inline:.4rem; }
   #bar [data-a=finish] { margin-left:auto; }
 }
-#priv::before {
-  content:""; display:inline-block; width:2rem; height:1.2rem; margin-right:.5rem;
-  vertical-align:-.22rem; border-radius:1rem; background:radial-gradient(circle at .6rem 50%,var(--bg) .41rem,transparent .45rem) var(--soft);
+.privateSwitch:not([hidden]) { display:inline-flex; align-items:center; gap:.55em; }
+.privateSwitch i { display:inline-block; width:2.2rem; height:1.22rem; box-sizing:content-box;
+  border:1.5px solid currentColor; border-radius:52% 45% 46% 52% / 56% 56% 48% 48%; }
+.privateSwitch i::before {
+  content:""; display:block; width:.88rem; height:.88rem; border-radius:50%;
+  margin:.17rem; background:currentColor;
 }
-#priv[aria-pressed=true]::before { background:radial-gradient(circle at calc(100% - .6rem) 50%,var(--bg) .41rem,transparent .45rem) var(--go); }
-#priv[aria-pressed=true] { color:var(--go) !important; }
-#start #privacyHint { margin-top:-.75rem; text-align:center; }
+@media (prefers-reduced-motion:no-preference) { .privateSwitch i::before { transition:transform .16s; } }
+.privateSwitch[aria-pressed=true] i { color:var(--go); background:color-mix(in srgb,var(--go) 15%,transparent); }
+.privateSwitch[aria-pressed=true] i::before { transform:translateX(.98rem); }
+.privateSwitch b { color:var(--ink); min-width:1.7em; text-align:left; }
+.privateSwitch[aria-pressed=true] b { color:var(--go); }
+#start #privacyHint, #recent { font:400 1rem/1.4 var(--hand); }
+#start #privacyHint { margin-top:max(-.85em,-1.3vh); text-align:center; text-wrap:balance; max-width:33em; }
+#panel #privBtn.privateSwitch:not([hidden]) {
+  display:flex; font:400 1rem/1.4 var(--hand); background:transparent; border:none; padding-left:0;
+}
+#panel #liveLook:not([hidden]) { font:400 1rem/1.4 var(--hand); }
+#livePrivacyHint { display:block; font-size:.94em; color:var(--soft); }
+#livePrivacyHint:empty { display:none; }
 #recent { color:var(--soft); width:min(25rem,92vw); text-align:center; }
 #recentList > div { display:flex; gap:.8rem; align-items:center; border-top:1px solid color-mix(in srgb,var(--ink) 18%,transparent); }
 #recentList span { margin-right:auto; text-align:left; min-width:0; }
@@ -879,7 +924,7 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
 }
 </style>
 </head>
-<body>
+<body class="night">
 <div id="stage">
   <div id="slides"></div>
   <div id="firstInk" hidden aria-hidden="true">
@@ -1140,25 +1185,35 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     </div></div>
     <details><summary>Connection details</summary><div id="rows"></div><div id="phelp"></div></details>
     <button id="liveLook" aria-haspopup="dialog">Colors &amp; fonts</button>
-    <button id="privBtn" style="margin-top:8px" hidden>Private mode: off</button>
+    <button id="privBtn" class="privateSwitch" aria-pressed="false" aria-describedby="livePrivacyHint" hidden>Ultra privacy mode <i aria-hidden="true"></i><b>Off</b></button>
+    <small id="livePrivacyHint"></small>
   </div>
   <div id="bar" role="group" aria-label="Presentation controls">
     <div id="hud" role="button" tabindex="0" aria-label="Sound and status" title="Microphone and status · S" aria-controls="panel" aria-expanded="false"><span id="who"></span><span id="mic"></span></div>
     <button data-a="listen">Pause</button>
-    <button data-a="type">Type</button>
+    <button data-a="type" aria-controls="writeLine" title="Type a line for Tom · T"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M3 17l1-4L14 2q1-1 2 0l2 2q1 1 0 2L7 16zM12 4l4 4M4 13l3 3M10 17q4-1 8 0"/></svg>Type</button>
     <button id="capt" data-a="words" aria-pressed="false" title="Show what Tom is hearing, at the foot of your screen. Press C.">Captions</button>
     <button data-a="full" title="Fill this screen with the board · F">Full screen</button>
     <button class="cast" data-a="cast" title="Show the board on a TV or projector"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#castIcon"/></svg><span>Cast</span></button>
     <button data-a="project" title="Open a second window with only the drawings. Share it on Zoom or move it to a projector.">Audience window</button>
     <button data-a="finish" aria-expanded="false" aria-controls="endChoice">End</button>
     <div id="endChoice" role="group" aria-labelledby="endQuestion" hidden>
-      <strong id="endQuestion">End this presentation?</strong>
+      <svg viewBox="0 0 290 136" preserveAspectRatio="none" aria-hidden="true">
+        <path stroke="currentColor" stroke-opacity=".36" stroke-width="1.2" vector-effect="non-scaling-stroke"
+          d="M39 12 Q51 2 89 6 Q133 -1 175 6 Q225 0 249 12 C275 10 289 28 284 51 Q294 85 274 104 Q264 114 250 114 L252 133 Q236 128 225 118 Q190 125 164 120 Q108 127 71 120 Q38 124 24 110 Q1 102 7 76 Q-2 54 9 38 Q13 15 39 12Z"/>
+        <path d="M18 25Q28 11 47 11M210 120Q221 120 226 117Q238 127 247 129" fill="none" stroke="currentColor" stroke-opacity=".28"/>
+      </svg>
+      <strong id="endQuestion">End this talk?</strong>
       <span id="endHint" role="status"></span>
-      <button id="keepGoing">Cancel</button>
-      <button id="finish">End presentation</button>
+      <button id="keepGoing">Keep going</button>
+      <button id="finish" aria-label="End presentation">End</button>
     </div>
   </div>
-  <input id="type" hidden enterkeyhint="send" aria-label="Type a line for Tom. Press Enter to send, Escape to close." placeholder="Type a line · Enter to send" autocomplete="off">
+  <form id="writeLine" aria-label="Write to Tom">
+    <input id="type" hidden enterkeyhint="send" aria-label="Type a line for Tom. Enter to send, Escape to close." placeholder="Ask Tom to draw…" autocomplete="off">
+    <button type="submit">Send</button>
+    <button type="button" id="closeLine" aria-label="Close typing">×</button>
+  </form>
   </div>
 </div>
 <dialog id="castHelp" aria-labelledby="castTitle" aria-describedby="castSteps castTip">
@@ -1213,12 +1268,18 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     <a id="projector" href="?go=1&amp;clean=1&amp;mic=0" target="_blank" rel="noopener" title="A second window with only the drawings, for Zoom or a projector" aria-describedby="audienceHint">open audience window<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h5v6m0-6L9.5 14.5M10 5.5l-6 .2-.2 14.5 14.6-.3.2-6"/></svg></a>
     <span id="audienceHint" hidden>A separate window with just the drawings. Share it on Zoom or move it to a projector.</span>
   </div>
-  <p id="spokenTip"><span>Guide Tom anytime. Try saying</span> <q>Tom, show those two ideas side by side.</q></p>
+  <p id="spokenTip"><span>Guide Tom anytime. Try saying</span>
+    <button id="nextTip" title="Another example" aria-describedby="tipAction">
+      <q>Tom, show those two ideas side by side.</q>
+      <svg aria-hidden="true" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14C5 6 12 4 19 9M14 3l5 6-7 2"/></svg>
+    </button>
+    <span hidden id="tipAction">Show another example</span>
+  </p>
   <div id="more">
-    <button id="options" aria-expanded="false" aria-controls="extras">Microphone</button>
-    <button id="priv" hidden aria-pressed="false" aria-describedby="privacyHint">Private mode</button>
+    <button id="options" aria-expanded="false" aria-controls="extras">microphone</button>
+    <button id="priv" class="privateSwitch" hidden aria-pressed="false" aria-describedby="privacyHint">Ultra privacy mode <i aria-hidden="true"></i><b>Off</b></button>
   </div>
-  <p id="privacyHint" hidden>No local recording, PDF or resume for this talk.</p>
+  <p id="privacyHint" hidden></p>
   <div id="extras" hidden>
     <button id="show">Start without a mic</button>
     <button id="checkMic" hidden>Check microphone</button>
@@ -1327,6 +1388,34 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     const selected = L.pinned ? BOARD.look() : L.chose;
     $('paper').textContent = selected ? 'Colors & fonts · ' + selected : 'Colors & fonts';
   }
+
+  // These are suggestions for the speaker. None are sent to Tom.
+  const tip = $('nextTip').querySelector('q');
+  const examples = [
+    tip.textContent,
+    'Tom, draw the path a raindrop takes.',
+    'Tom, turn those numbers into a graph.',
+    'Tom, show me why the moon has phases.',
+    'Tom, slow down. Stay on this drawing.',
+    'Tom, trace the trip on a map.',
+    'Tom, put us inside the story. No words.',
+    'Tom, bring back the first diagram.',
+    'Tom, make that gear turn.',
+    'Tom, try this in watercolor.'
+  ];
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  let tipIndex = 0;
+  function nextTip() {
+    tip.textContent = examples[++tipIndex % examples.length];
+    if (!still.matches) tip.animate([{opacity:0}, {opacity:1}], 480);
+  }
+  $('nextTip').onclick = nextTip;
+  if (!L.clean && !SEE) setInterval(async () => {
+    if (L.started || L.demo || document.hidden || still.matches ||
+        document.querySelector('dialog[open], #nextTip:is(:hover,:focus)')) return;
+    await tip.animate([{opacity:1}, {opacity:0}], 360).finished;
+    nextTip();
+  }, 10000);
 
   // ---- the opening page: the name written by the pen, the word start with a ring thrown round it
   function opening() {
@@ -1443,9 +1532,10 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     $('endChoice').hidden = !open;
     endButton.setAttribute('aria-expanded', String(open));
     if (open) {
+      type.hidden = true;
       $('panel').classList.remove('open');
       endingTalk = L.sid;
-      $('endHint').textContent = L.st.private ? 'This private talk cannot be resumed.' : 'You’ll return to the start screen.';
+      $('endHint').textContent = L.st.private ? 'This private talk cannot be resumed.' : '';
       $('keepGoing').focus();
     }
     barUp();
@@ -1552,10 +1642,16 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
   /* A private session: off unless switched on here, in the status view, or with ?private=1. The server does the work (no record written, the talk's files taken away when it ends); the page only shows and flips the switch, and only on the computer that runs the board. */
   const privShow = () => {
     const on = !!L.st.private;
-    $('priv').setAttribute('aria-pressed', String(on));
-    $('privacyHint').hidden = !on;
-    $('privBtn').textContent = 'Private mode: ' + (on ? 'on' : 'off');
-    $('priv').title = $('privBtn').title = 'Private mode skips the local record, PDF and recent talks.';
+    for (const btn of [$('priv'), $('privBtn')]) {
+      btn.setAttribute('aria-pressed', String(on));
+      btn.querySelector('b').textContent = on ? 'On' : 'Off';
+    }
+    $('privacyHint').hidden = false;
+    $('privacyHint').textContent = on
+      ? 'No local history, recording or PDF. Speech and AI services still process your talk.'
+      : 'This computer saves your words and drawings.';
+    $('livePrivacyHint').textContent = on ? $('privacyHint').textContent :
+      'Turning this on removes this talk’s local record and disables resume.';
     recent();
   };
   async function privSet(on) {
@@ -1565,8 +1661,8 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
       L.st.private = r.private;
       privShow(); panel();
     } catch {
-      if (L.started) note('Couldn’t change private mode.');
-      else $('line').textContent = 'Couldn’t change private mode. Check the connection.';
+      if (L.started) note('Couldn’t change ultra privacy mode.');
+      else $('line').textContent = 'Couldn’t change ultra privacy mode. Check the connection.';
     } finally { $('priv').disabled = $('privBtn').disabled = $('go').disabled = false; }
   }
   if (LOCAL && !L.clean && !SEE) {
@@ -1755,10 +1851,8 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     if (L.on && !typing && L.audioAt && !L.soundAt && now - L.audioAt > 20000)
       return ['microphone silent', 'Can’t hear you. Check your microphone or press T to type.', 0];
     if (L.on && !typing && L.soundAt && !L.heardAt && now - L.audioAt > 25000) return ['sound, but no words', 'there is sound but no words have come out of it yet. speak a little nearer the microphone. for another language add ?lang=fr-FR (or the like) to the address.', 0];
-    if (L.viewOnly && !L.on && st.ear !== 'other' && !L.lastOp && !L.heardText && type.hidden)
-      return ['mic off', 'Press T to type, or Space to turn on the microphone.', 0];
-    if (L.started && !L.on && !L.viewOnly && !L.auto && st.ear !== 'other' && st.ear !== undefined)
-      return ['mic paused', 'Press Space or choose Resume to continue.', 0];
+    // An intentional pause or a typed talk needs only the status in the bar.
+    if (L.started && !L.on && st.ear !== 'other' && !T && (L.viewOnly || !L.auto)) return null;
     if (L.started && !L.on && st.ear === 'other' && st.heard_s_ago > 50 && st.words > 20) return ['the listening screen hears nothing', 'another screen is meant to be listening, but no words have come from it for ' + Math.round(st.heard_s_ago) + ' s. if someone is speaking, press space here (or tap "listen here") to listen on this screen instead.', 0];
     if (L.on && L.restartAt && now - L.restartAt < 6000 && L.restarts > 2) return ['listening again', 'the speech recogniser stalled and was begun again.', 0];
     if (L.started && st.scribe === false && !st.author && !st.artist) return ['waiting for Tom', 'ask your assistant to connect Tom to this board. You can keep talking.', 0];
@@ -1768,8 +1862,8 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
   /* the room's own sound, for an author that can hear (status.hear): a second at a time to this computer's server, which keeps the last minute and a half in memory and nothing on disk; only while this page is the one listening */
   const roomSound = monitorRoom(L, browserMic);
   function hud() { keepAudio?.(); roomSound(); const tr = L.demo || L.clean ? null : trouble(), m = $('mic'), loud = m.classList.contains('loud'); m.className = (tr && tr[2] ? 'bad' : tr ? 'warn' : L.on ? 'on' : L.st.ear === 'other' ? 'far' : '') + (loud ? ' loud' : ''); const st = L.st, tom = L.tomAt && performance.now() - L.tomAt < 6000;
-    $('who').textContent = tr ? tr[0] : !L.started ? '' : st.private ? 'Private mode' : tom ? 'Tom heard you' :
-      L.on ? (st.hand === 'drawing' ? 'Drawing' : 'Listening') : st.ear === 'other' ? 'Other mic' : 'Mic off';
+    $('who').textContent = tr ? tr[0] : !L.started ? '' : st.private ? 'Private' : tom ? 'Got it' :
+      L.on ? (st.hand === 'drawing' ? 'Drawing' : 'Listening') : st.ear === 'other' ? 'Other mic' : L.viewOnly ? 'Mic off' : 'Paused';
     $('hud').classList.toggle('tom', tom);
     // Offer typing on a failed mic without stealing focus or opening a phone keyboard.
     if (!L.on && !L.ended && !L.clean && !L.auto && !type.dataset.fallback &&
@@ -1797,7 +1891,7 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
       ['Last words', L.heardText ? '“' + L.heardText.split(/\s+/).slice(-10).join(' ') + '”  ' + ago(L.heardAt) : 'No words yet'],
       ['Tom', st.hand === 'listening' ? (L.on || st.ear === 'other' ? 'Listening' : 'Ready') : st.hand === 'drawing' ? 'Drawing' : st.hand === 'quiet' ? 'Quiet for over a minute' : 'Waiting'],
       ['Board', L.connBad ? 'Disconnected' : L.lastOp ? 'Updated ' + ago(L.lastOp) : 'Ready'],
-      ['Record', st.private ? 'Private · nothing of this talk is kept on this computer' : 'Kept on this computer']];
+      ['Record', st.private ? 'Ultra privacy mode · no local record' : 'Kept on this computer']];
     const times = Object.entries(st.next_mark_s || {}).map(([source, sec]) => source + ' ' + sec.toFixed(1) + ' s');
     if (times.length) rows.push(['Next mark', times.join(' · ')]);
     if (!$('privBtn').hidden && $('priv').getAttribute('aria-pressed') !== String(!!st.private)) privShow();
@@ -2079,7 +2173,7 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     if (e.detail) e.target.closest('button').blur();
     if (a !== 'finish' && !$('endChoice').hidden) askEnd(false);
     if (a === 'listen') pause(!L.on);
-    else if (a === 'type') { type.hidden = false; type.focus(); }
+    else if (a === 'type') openLine();
     else if (a === 'finish') askEnd($('endChoice').hidden);
     else if (a === 'words') showWords(!L.capOn);
     else if (a === 'project') project();
@@ -2095,12 +2189,34 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
   $('panelClose').onclick = () => { $('panel').classList.remove('open'); $('hud').focus(); panel(); barUp(); };
   $('hud').onclick = () => {
     if (!$('endChoice').hidden) askEnd(false);
+    if (!$('panel').classList.contains('open')) type.hidden = true;
     $('panel').classList.toggle('open'); panel(); barUp();
   };
   addEventListener('pointerdown', barUp);
   addEventListener('mousemove', barUp);
   const type = $('type');
-  type.addEventListener('blur', () => { if (!type.value) type.hidden = true; });
+  function openLine() {
+    $('panel').classList.remove('open');
+    type.hidden = false;
+    type.focus();
+  }
+  function closeLine() {
+    type.hidden = true;
+    type.blur();
+    barUp();
+  }
+  $('closeLine').onclick = closeLine;
+  $('writeLine').onsubmit = e => {
+    e.preventDefault();
+    const line = type.value.trim();
+    if (!line || !L.started || L.ended) return;
+    type.value = '';
+    say(line, true, true);
+    type.focus();
+  };
+  $('writeLine').addEventListener('focusout', e => {
+    if (!type.value && !$('writeLine').contains(e.relatedTarget)) type.hidden = true;
+  });
   addEventListener('keydown', e => {
     if (e.metaKey || e.altKey || e.ctrlKey || e.isComposing || document.querySelector('dialog[open]')) return;
     if (L.started && !L.clean && document.activeElement !== type) barUp();
@@ -2113,18 +2229,21 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     if (e.key === 'Escape' && $('panel').classList.contains('open')) { $('panelClose').click(); return; }
     if ($('panel').contains(document.activeElement) && $('panel').getClientRects().length && e.key.toLowerCase() !== 's') return;
     if ($('bar').contains(document.activeElement) && (e.key === ' ' || e.key === 'Enter')) return;
-    if (document.activeElement === type) { if (e.key === 'Enter') { const v = type.value.trim(); type.value = ''; if (v) say(v, true, true); } if (e.key === 'Escape') { type.hidden = true; type.blur(); barUp(); } return; }
+    if ($('writeLine').contains(document.activeElement)) {
+      if (e.key === 'Escape') closeLine();
+      return;
+    }
     if (!$('start').classList.contains('away')) {
       // Let focused controls handle activation. Checking the mic or opening
       // the projector with the keyboard must never start a live session.
-      if ($('recent').contains(document.activeElement) || $('more').contains(document.activeElement) || $('extras').contains(document.activeElement) || $('choices').contains(document.activeElement)) return;
+      if ($('start').contains(document.activeElement) && document.activeElement !== $('go')) return;
       if (e.key === 'Enter' || e.key === ' ') start();
       if (e.key === 'd') $('demo').onclick();
       return;
     }
     if (e.key === 'End' && !e.repeat) { e.preventDefault(); BOARD.live(); return; }
     if ((L.ended || L.offline) && ['l','r'].includes(e.key)) return;
-    if (e.key === ' ') { e.preventDefault(); if (!e.repeat) pause(!L.on); } else if (e.key === 't' || e.key === '/') { e.preventDefault(); type.hidden = false; type.focus(); }
+    if (e.key === ' ') { e.preventDefault(); if (!e.repeat) pause(!L.on); } else if (e.key === 't' || e.key === '/') { e.preventDefault(); openLine(); }
     else if (e.key === 'ArrowLeft' || e.key === 'PageUp') BOARD.peek(-1); else if (e.key === 'ArrowRight' || e.key === 'PageDown') BOARD.peek(1); else if (e.key.toLowerCase() === 'f' && !e.repeat) full();
     else if (e.key.toLowerCase() === 's' || e.key === '?') $('hud').click(); else if (e.key === 'r' && LOCAL && !L.demo && ['nosr', 'net', 'lang'].includes(L.trouble)) { L.on = true; post('ear', { pid: L.pid, how: 'record' }); record(); }
     else if (e.key === 'l' && !L.demo) liveToggle();
