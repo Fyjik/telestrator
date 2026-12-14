@@ -222,7 +222,10 @@ function namedItem(nm) { if (typeof nm !== 'string' || !nm) return null; const l
 const THROWN = { speed: [10, ' m/s', 1], far: [10, ' m', 1], high: [3, ' m', 1], spin: [1, '', 0], throws: [10, '', 0] };
 function thrownRead(nm) { /* what a thing he threw did: "NAME.far" (metres across the floor), "NAME.speed" (as it left his hand), "NAME.high", "NAME.spin" (1 if it left spinning), "NAME.throws". v is the real number; k is 0 to 1 for things that follow */ const m = /^(.+)\.(speed|far|high|spin|throws)$/.exec(nm); if (!m) return null; const b = namedItem(m[1]); if (!b || !b.thrown) return null; const v = b.thrown[m[2]] || 0, T = THROWN[m[2]]; return { v, k: clamp(v / T[0], 0, 1), unit: T[1], dp: T[2] }; }
 function handClose(key, c, reach) { /* how close his nearest fingertip is to a place: 0 out of reach, 1 touching, eased so that it never jumps. Anything that can follow a handle can follow this ("with": "hand" on a thing's own parts, "with": "NAME.hand" from anywhere), so a thing can open, brighten or stir as he reaches toward it, without his touching it */ let r = HANDK.get(key); if (!r) { r = { v: 0, t: S.now }; HANDK.set(key, r); if (HANDK.size > 80) HANDK.delete(HANDK.keys().next().value); return 0; } if (r.t !== S.now) { const dt = clamp(S.now - r.t, 0, .1); r.t = S.now; let best = 0; if (c) for (const q of tipsNow()) best = Math.max(best, clamp(1 - (q.p.distanceTo(c) - .05) / (reach || .3), 0, 1)); r.v += (best - r.v) * Math.min(1, dt * 6); } return r.v; }
-function handleK(nm) { /* where another model's handle stands, 0 to 1, by that model's name; "NAME.y" is the second way of a two-way handle ("NAME.x" the first) */ if (typeof nm !== 'string') return null; if (nm === 'hands' || nm.slice(0, 5) === 'hand.') return handRead(nm); for (const h of HANDLES) if (h.name === nm && h.alive() && typeof h.k === 'number' && !h.free) return h.k; { const tr = thrownRead(nm); if (tr) return tr.k; } const m = /^(.+)\.(x|y|hand)$/.exec(nm); if (m && m[2] === 'hand') { const c = namedPoint(m[1]); return c ? handClose(nm, c) : null; } if (m) for (const h of HANDLES) if (h.name === m[1] && h.alive()) return m[2] === 'y' ? (h.two ? h.k2 : null) : h.k; return null; }
+function handleK(nm) { /* where another model's handle stands, 0 to 1, by that model's name; "NAME.y" is the second way of a two-way handle ("NAME.x" the first) */ if (typeof nm !== 'string') return null; const signal = /^(.+)\.(beat|step|strength|tempo|side)$/.exec(nm);
+  if (signal) { const b = namedItem(signal[1]), v = b && b.stroke; if (v) return signal[2] === 'beat' ? clamp(1 - (S.now - v.at) / .32, 0, 1) : v[signal[2]]; }
+  if (signal) return 0;
+  if (nm === 'hands' || nm.slice(0, 5) === 'hand.') return handRead(nm); for (const h of HANDLES) if (h.name === nm && h.alive() && typeof h.k === 'number' && !h.free) return h.k; { const tr = thrownRead(nm); if (tr) return tr.k; } const m = /^(.+)\.(x|y|hand)$/.exec(nm); if (m && m[2] === 'hand') { const c = namedPoint(m[1]); return c ? handClose(nm, c) : null; } if (m) for (const h of HANDLES) if (h.name === m[1] && h.alive()) return m[2] === 'y' ? (h.two ? h.k2 : null) : h.k; return null; }
 function pt(P, a, dDef) { if (a && a.w && a.w.isVector3) return { w: a.w.clone(), d: clamp(num(a[2], dDef), .25, 400) }; if (typeof a === 'string' && !/^(me|you|floor|ground)$/i.test(a)) { const w = namedPoint(a); if (w) return { w, d: clamp(w.distanceTo(new V3().setFromMatrixPosition(P.M)), .25, 400) }; }   /* placed in the room in metres (roomAt): exactly there */
   if (a === 'me' || a === 'you') { const w = mePoint(P); return { w, d: .5 }; } if (a === 'floor' || a === 'ground') { const w = floorAhead(P, 1.8); return { w, d: w.distanceTo(new V3().setFromMatrixPosition(P.M)) }; } if (!Array.isArray(a)) a = [0.5, 0.5]; let dd = num(a[2], NaN); if (!isFinite(dd)) { dd = dDef; let sn = null; if (P.cloud) { try { sn = sensedAt(P, num(a[0], .5), num(a[1], .5)); } catch (e) {} } const far = P.thin ? 1.15 : 2.5; if (sn && sn > dDef * .6 && sn < dDef * far) dd = sn * .985; else if (P.planes) { try { const h = surfaceHit(P, num(a[0], .5), num(a[1], .5)); if (h && h.d > dDef * .6 && h.d < dDef * far) dd = h.d * .985; } catch (e) {} } dd = shifted(P, num(a[0], .5), num(a[1], .5), dd); } const d = clamp(dd, 0.25, 400), far = typeof a[2] === 'number' ? 2.6 : .3; return { w: W(P, clamp(num(a[0], .5), -far, 1 + far), clamp(num(a[1], .5), -far, 1 + far), d), d }; }   /* a point given with its own distance is deliberate and may lie well outside the picture: the floor at his feet, a wall beside him */
 function bodyP(P) { /* run 30, his first walk with it: "if I just move forward a few steps ... things can be animated behind me now"; "if it meant for something to be right in front of me, that it's still right in front of me right before it places it there". So what is placed relative to him (near, me, the floor or a table ahead, the ceiling over that) goes where he stands and faces when the piece lands, not where he was at the pinch. Marks on real things stay on their things */
@@ -234,7 +237,14 @@ function roomAt(P, it, dDef) { /* any item can be placed in the room in metres: 
   if (!it || typeof it !== 'object' || Array.isArray(it.local) || (it.at && it.at.w)) return it; const word = typeof it.at === 'string' ? it.at.toLowerCase() : null, off = Array.isArray(it.off) ? it.off : null; if (!word && !(off && Array.isArray(it.at))) return it;
   const P0 = P; if (word && /^(floor|ground|ceiling|me|you|table|tabletop|near|close|hand)$/.test(word) && P.bodyNow && P.bodyNow !== P) P = P.bodyNow;   /* run 30: placed from where he stands and faces as this piece lands (bodyP) */
   const fl = word === 'floor' || word === 'ground'; if (fl && it.type === 'sketch' && !it.stand) return P !== P0 ? { ...it, _bodyP: P } : it;   /* a floor drawing lays itself (sketchItem) */ let A;
-  if (fl) A = floorAhead(P, clamp(num(it.ahead, 1.8), .3, 12)); else if (word === 'ceiling') { A = floorAhead(P, clamp(num(it.ahead, 1.2), 0, 12)); A.y = roomY(P).ceil - .03; } else if (word === 'me' || word === 'you') A = mePoint(P); else if (word === 'table' || word === 'tabletop' || ((word === 'near' || word === 'close') && (it.body || P.tableTop))) { /* a table-top in front of him, low enough that he looks down onto it (a board held up at eye level is seen edge-on, as the first carrom rehearsal showed); everything put here keeps its own size, so the pieces fit their board */ const ah = clamp(num(it.ahead, .6), .35, 1.4), eye = new V3().setFromMatrixPosition(P.M).y; A = floorAhead(P, ah); A.y = Math.max(roomY(P).floor + .3, eye - clamp(ah * .78, .34, .8)); } else if (word === 'near' || word === 'close' || word === 'hand') { it = { ...it, _near: 1 }; /* held up for him to look round: at arm's length, a little under his eyes, staying put in the room so that he can lean in and move round it */ A = floorAhead(P, clamp(num(it.ahead, .55), .3, 1.2)); A.y = new V3().setFromMatrixPosition(P.M).y - .16; { /* the bottle's model stood right over the real bottle in a rehearsal: when the thing he asked about is close and straight ahead, the held-up thing steps aside so that both can be seen */ const sj = P.subject, uv0 = sj && toUV(P, A), sd = sj ? num(dDef, 9) : 9; if (uv0 && sd < 1.7 && Math.abs(uv0[0] - sj[0]) < .13 && Math.abs(uv0[1] - sj[1]) < .3) { const Fn = frameAt(P, A); A.addScaledVector(Fn.x, (sj[0] >= uv0[0] ? -1 : 1) * .17); } } } else if (Array.isArray(it.at)) A = pt(P, it.at, dDef).w; else if (word && namedPoint(it.at)) A = namedPoint(it.at); else return it;
+  if (word === 'around') {
+    // Use the heading of the original look for the whole scene, even as the wearer turns.
+    const yaw = num(it.yaw, 0) * Math.PI / 180, pitch = clamp(num(it.pitch, 0), -90, 90) * Math.PI / 180;
+    const X = new V3(1, 0, 0).transformDirection(P.M); X.y = 0; X.normalize();
+    const F = new V3().crossVectors(new V3(0, 1, 0), X);
+    const ray = F.multiplyScalar(Math.cos(yaw)).addScaledVector(X, Math.sin(yaw)).multiplyScalar(Math.cos(pitch)); ray.y = Math.sin(pitch);
+    A = new V3().setFromMatrixPosition(P.M).addScaledVector(ray, clamp(num(it.distance, 2), .25, 60));
+  } else if (fl) A = floorAhead(P, clamp(num(it.ahead, 1.8), .3, 12)); else if (word === 'ceiling') { A = floorAhead(P, clamp(num(it.ahead, 1.2), 0, 12)); A.y = roomY(P).ceil - .03; } else if (word === 'me' || word === 'you') A = mePoint(P); else if (word === 'table' || word === 'tabletop' || ((word === 'near' || word === 'close') && (it.body || P.tableTop))) { /* a table-top in front of him, low enough that he looks down onto it (a board held up at eye level is seen edge-on, as the first carrom rehearsal showed); everything put here keeps its own size, so the pieces fit their board */ const ah = clamp(num(it.ahead, .6), .35, 1.4), eye = new V3().setFromMatrixPosition(P.M).y; A = floorAhead(P, ah); A.y = Math.max(roomY(P).floor + .3, eye - clamp(ah * .78, .34, .8)); } else if (word === 'near' || word === 'close' || word === 'hand') { it = { ...it, _near: 1 }; /* held up for him to look round: at arm's length, a little under his eyes, staying put in the room so that he can lean in and move round it */ A = floorAhead(P, clamp(num(it.ahead, .55), .3, 1.2)); A.y = new V3().setFromMatrixPosition(P.M).y - .16; { /* the bottle's model stood right over the real bottle in a rehearsal: when the thing he asked about is close and straight ahead, the held-up thing steps aside so that both can be seen */ const sj = P.subject, uv0 = sj && toUV(P, A), sd = sj ? num(dDef, 9) : 9; if (uv0 && sd < 1.7 && Math.abs(uv0[0] - sj[0]) < .13 && Math.abs(uv0[1] - sj[1]) < .3) { const Fn = frameAt(P, A); A.addScaledVector(Fn.x, (sj[0] >= uv0[0] ? -1 : 1) * .17); } } } else if (Array.isArray(it.at)) A = pt(P, it.at, dDef).w; else if (word && namedPoint(it.at)) A = namedPoint(it.at); else return it;
   let w = A; if (off) { const F = frameAt(P, A); w = loc(F, [off[0], typeof off[1] === 'string' ? 0 : off[1], off[2]]); if (typeof off[1] === 'string') w.y = /ceil/i.test(off[1]) ? roomY(P).ceil - .03 : /floor|ground/i.test(off[1]) ? roomY(P).floor + .01 : w.y; }
   const uv = toUV(P, w) || [.5, .5], at = [uv[0], uv[1], Math.max(.25, w.distanceTo(new V3().setFromMatrixPosition(P.M)))]; at.w = w; const out = { ...it, at, _room: true }; if (P !== P0) out._bodyP = P; delete out.off; if (fl && out.surface === undefined && !it.stand && ['label', 'text', 'script', 'figure', 'model'].indexOf(it.type) < 0) out.surface = 'floor'; return out; }
 T.roomAt = roomAt; T.pt = pt;
@@ -244,7 +254,7 @@ function frameAt(P, A) { // metres around a point: x to his right, y up, z towar
 }
 const loc = (F, a) => F.o.clone().addScaledVector(F.x, num(a[0], 0)).addScaledVector(F.y, num(a[1], 0)).addScaledVector(F.z, num(a[2], 0));
 function pathOf(P, it, dDef) { // an item's line: either picture points, or metres around "at"
-  if (Array.isArray(it.local) && it.at) { let at0 = it.at; if (typeof at0 === 'string' || Array.isArray(it.off)) { try { at0 = roomAt(P, { type: 'label', at: it.at, ahead: it.ahead, off: it.off }, dDef).at; } catch (e) { at0 = it.at; } }   /* the anchor may be a room word ("me", "floor", "ceiling") and may be shifted by "off" */ const A = pt(P, at0, dDef); if (!Array.isArray(it.off) && (it.at === 'floor' || it.at === 'ground') && it.ahead !== undefined) { A.w = floorAhead(P, clamp(num(it.ahead, 1.8), .3, 12)); A.d = A.w.distanceTo(new V3().setFromMatrixPosition(P.M)); }   /* the same spot a floor drawing with that `ahead` is centred on, so a path can meet it */ const F = frameAt(P, A.w), H = roomY(P), out = [];   /* metres round a real point; a height may be "ceiling" or "floor", and a whole point may be "me" */
+  if (Array.isArray(it.local) && it.at) { let at0 = it.at; if (typeof at0 === 'string' || Array.isArray(it.off)) { try { at0 = roomAt(P, { type: 'label', at: it.at, ahead: it.ahead, off: it.off, yaw: it.yaw, pitch: it.pitch, distance: it.distance }, dDef).at; } catch (e) { at0 = it.at; } }   /* the anchor may be a room word ("me", "floor", "ceiling") and may be shifted by "off" */ const A = pt(P, at0, dDef); if (!Array.isArray(it.off) && (it.at === 'floor' || it.at === 'ground') && it.ahead !== undefined) { A.w = floorAhead(P, clamp(num(it.ahead, 1.8), .3, 12)); A.d = A.w.distanceTo(new V3().setFromMatrixPosition(P.M)); }   /* the same spot a floor drawing with that `ahead` is centred on, so a path can meet it */ const F = frameAt(P, A.w), H = roomY(P), out = [];   /* metres round a real point; a height may be "ceiling" or "floor", and a whole point may be "me" */
     for (const a of it.local.slice(0, 200)) { if (a === 'me' || a === 'you') { out.push(mePoint(P, out[out.length - 1] || A.w)); continue; } if (!Array.isArray(a)) continue; const q = loc(F, [a[0], typeof a[1] === 'string' ? 0 : a[1], a[2]]); if (typeof a[1] === 'string') q.y = /ceil/i.test(a[1]) ? H.ceil - .03 : (/floor|ground/i.test(a[1]) ? H.floor + .02 : q.y); out.push(q); } return { pts: out, d: A.d }; }
   let arr = Array.isArray(it.pts) ? it.pts.slice(0, 200) : [], d = dDef;
   if (arr.some(a => typeof a === 'string')) { /* picture points with "me" among them: each is placed by itself */ const out = []; for (const a of arr) { if (a === 'me' || a === 'you') out.push(mePoint(P, out[out.length - 1])); else if (Array.isArray(a)) { const q = pt(P, a, d); d = q.d; out.push(q.w); } } return { pts: out, d: Array.isArray(arr[0]) ? pt(P, arr[0], dDef).d : dDef }; }
@@ -381,7 +391,7 @@ const SHAPES = { spindle: t => Math.pow(Math.sin(Math.PI * t), .8), egg: t => Ma
 function partLight(p, st) { p = shapeAs(p); /* a part of a model drawn the way everything else is: in lines of light. Its edges, its axis, its coil, standing in the room */
   const k = str(p.kind || 'box', 20), s = p.size, a = i => Array.isArray(s) ? num(s[i], .1) : num(s, .1), col = colour(st, p.color), g = new THREE.Group(), w = clamp(num(p.thick, .003) * num(p.thickK, 1), .0006, .03), hand = clamp(num(p.hand, st && typeof st.wobble === 'number' ? st.wobble * 1.3 : .7), 0, 3);   /* "hand": how freely the lines are drawn. Unless told it follows the pen: loose in chalk, steady in tele, near exact in blueprint */
   if ((window.PROPS && PROPS[k]) || (k === 'group' && Array.isArray(p.parts))) { /* a ready-made thing (props.js): a bulb, a lamp, a plug, a gear ... standing on y 0, "size" tall. Or a "group": parts of your own held together, so that a limb with its hand, or a head with its ears, turns as one about its pin */ const H = clamp(Array.isArray(s) ? num(s[0], .12) : num(s, .12), .005, 6), sub = {}; let list = []; try { list = spreadParts(k === 'group' ? p.parts.slice(0, 30) : (PROPS[k](H, p) || [])); } catch (e) {}
-    for (const q of list) { if (!q || typeof q !== 'object') continue; const q2 = { thick: k === 'group' ? p.thick : num(p.thick, clamp(H * .014, .0009, .005)), ...q, color: q.color || p.color, ghost: q.ghost || p.ghost, hand: q.hand !== undefined ? q.hand : p.hand, finish: q.finish !== undefined ? q.finish : p.finish }, m2 = q.solid ? partMesh(q2, st) : partLight(q2, st); let n = m2; if (Array.isArray(q.about)) { n = new THREE.Group(); n.position.set(num(q.about[0], 0), num(q.about[1], 0), num(q.about[2], 0)); m2.position.sub(n.position); n.add(m2); } if (Array.isArray(q.swing)) n.userData.swing = { rot: q.swing.map(v => num(v, 0) * Math.PI / 180), dur: clamp(num(q.dur, .6), .08, 20), ph: num(q.phase, 0) }; g.add(n); if (q.name) sub[q.name] = n; } g.userData.sub = sub;
+    for (const q of list) { if (!q || typeof q !== 'object') continue; const q2 = { thick: k === 'group' ? p.thick : num(p.thick, clamp(H * .014, .0009, .005)), ...q, color: q.color || p.color, ghost: q.ghost || p.ghost, hand: q.hand !== undefined ? q.hand : p.hand, finish: q.finish !== undefined ? q.finish : p.finish }, m2 = q.solid || q.kind === 'relief' || finishes.includes(q2.finish) ? partMesh(q2, st) : partLight(q2, st); let n = m2; if (Array.isArray(q.about)) { n = new THREE.Group(); n.position.set(num(q.about[0], 0), num(q.about[1], 0), num(q.about[2], 0)); m2.position.sub(n.position); n.add(m2); } if (Array.isArray(q.swing)) n.userData.swing = { rot: q.swing.map(v => num(v, 0) * Math.PI / 180), dur: clamp(num(q.dur, .6), .08, 20), ph: num(q.phase, 0) }; g.add(n); if (q.name) sub[q.name] = n; } g.userData.sub = sub;
     const pos = Array.isArray(p.pos) ? p.pos : [0, 0, 0]; g.position.set(num(pos[0], 0), num(pos[1], 0), num(pos[2], 0)); const r = Array.isArray(p.rot) ? p.rot : [0, 0, 0]; g.rotation.set(num(r[0], 0) * Math.PI / 180, num(r[1], 0) * Math.PI / 180, num(r[2], 0) * Math.PI / 180); return g; }
   const add = (pts, closed, wide, over) => { const n0 = pts.length; pts = handLine(pts, hand, closed, over); const r = wide || w, m = lineMesh(pts, col, r, 0, false, !(hand > 0 && n0 > 2 && !wide)); if (!m) return; drawOn(m, 1); m.material.transparent = true; const h = lineMesh(pts, col, r * 3.2, 0, 'halo'); if (h) { drawOn(h, 1); h.material.opacity = p.ghost ? .25 : .5; h.userData.baseOpacity = h.material.opacity; g.add(h); } if (p.ghost) { m.material.opacity = .45; m.userData.baseOpacity = .45; } g.add(m); };
   const ring = (R, y, ax, n) => { const pts = []; n = n || 40; for (let i = 0; i < n; i++) { const an = i / n * Math.PI * 2, c = Math.cos(an) * R, d = Math.sin(an) * R; pts.push(ax === 'z' ? new V3(c, d, y) : ax === 'x' ? new V3(y, c, d) : new V3(c, y, d)); } return pts; };
@@ -466,10 +476,88 @@ function crayonFit(root, tops) { /* one hand drew the whole thing: the same cray
   const fit = fl => { if (!fl.length) return; const bx = new THREE.Box3(), rs = []; for (const n of fl) { bx.expandByObject(n); rs.push(n.geometry.boundingSphere ? n.geometry.boundingSphere.radius : .05); } rs.sort((a, b) => a - b); const R = Math.min(bx.getSize(new V3()).length() / 2 || .1, 3.3 * rs[Math.floor(rs.length * .75)]), th = clamp(R * .021, .0005, .007); for (const f of fl) f.traverse(n => { const m = n.material; if (!m || !m.userData || !m.userData.cray) return; const u = m.uniforms, ud = m.userData; u.sc.value = Math.max(.21 / R, .8); u.Ld.value.copy(Ld);   /* a crayon is only so wide: on a life-size thing the strokes stay crayon strokes */ if (ud.cray !== 'fill') { u.th.value = th * ud.thK; u.push.value.copy(ud.pushDir).multiplyScalar(th * ud.pushK); } }); };
   const pool = []; let n = 0; for (const t of (tops && tops.length ? tops : [root])) { const f = fills(t); n += f.length; if (f.length > 1) fit(f); else pool.push(...f); } fit(pool); return n; }
 function lumpy(geo, amt) { /* nothing a hand draws is exact: a ball is a little off round, an edge bows */ if (!(amt > 0)) return geo; geo.computeBoundingSphere(); const R = geo.boundingSphere.radius || .05, A = R * .05 * amt, pp = geo.attributes.position, K = []; for (let i = 0; i < 9; i++) K.push([(rnd() - .5) * 2, (rnd() - .5) * 2, (rnd() - .5) * 2].map(v => v * (1.1 + rnd() * 1.6) / R).concat(rnd() * 6.3)); const f = (j, x, y, z) => { let v = 0; for (let i = 0; i < 3; i++) { const k = K[j * 3 + i]; v += Math.sin(k[0] * x + k[1] * y + k[2] * z + k[3]); } return v / 1.6; }; for (let i = 0; i < pp.count; i++) { const x = pp.getX(i), y = pp.getY(i), z = pp.getZ(i); pp.setXYZ(i, x + A * f(0, x, y, z), y + A * f(1, x, y, z), z + A * f(2, x, y, z)); } pp.needsUpdate = true; return geo; }
+// A shape drawn in metres, cut out and bevelled. Local coordinates keep
+// the painted grain still on a moving part, even when picked up and turned.
+function relief(p) {
+  let path = (Array.isArray(p.pts) ? p.pts : []).slice(0, 100)
+    .filter(v => Array.isArray(v) && Number.isFinite(v[0]) && Number.isFinite(v[1]))
+    .map(([x,y]) => new V3(x,y,0));
+  if (path.length > 1 && path[0].equals(path[path.length-1])) path.pop();
+  if (path.length < 3) return new THREE.CircleGeometry(.05, 32);
+  if (p.smooth !== false && path.length > 3) path = new THREE.CatmullRomCurve3(path, true).getPoints(4 * path.length);
+  const shape = new THREE.Shape(path.map(v => new THREE.Vector2(v.x,v.y)));
+  const depth = clamp(num(p.depth,.008),.0005,1), bevel = clamp(num(p.bevel,.001),0,depth*.25);
+  const geo = new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:bevel>0,bevelSize:bevel,bevelThickness:bevel,bevelSegments:3});
+  geo.translate(0,0,-depth*.5);
+  return geo;
+}
+const finishes = ['wood','brass','porcelain','gouache'];
+function studioMesh(geo, p, col) {
+  geo.computeBoundingBox();
+  const size=geo.boundingBox.getSize(new V3()), centre=geo.boundingBox.getCenter(new V3());
+  const pigment=c=>/^#[0-9a-f]{6}$/i.test(c) ? new THREE.Color(c) : col;
+  const mat = new THREE.ShaderMaterial({
+    transparent:true, side:THREE.DoubleSide,
+    uniforms:{pigment:{value:pigment(p.color)}, tint:{value:p.tint ? pigment(p.tint) : pigment(p.color)}, opacity:{value:1},
+      finish:{value:finishes.indexOf(p.finish)}, centre:{value:centre}, scale:{value:Math.max(.001,size.x,size.y,size.z)}},
+    vertexShader:`
+      uniform vec3 centre; uniform float scale;
+      varying vec3 localPos, normalV, eye;
+      void main(){
+        localPos=(position-centre)/scale;
+        vec4 v=modelViewMatrix*vec4(position,1.);
+        normalV=normalMatrix*normal; eye=-v.xyz;
+        gl_Position=projectionMatrix*v;
+      }`,
+    fragmentShader:`
+      uniform vec3 pigment,tint; uniform float opacity; uniform int finish;
+      varying vec3 localPos,normalV,eye;
+      float hash(vec2 p){ return fract(52.982*fract(dot(p,vec2(.06711,.00584)))); }
+      float noise(vec2 p){
+        vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
+        return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);
+      }
+      void main(){
+        vec3 n=normalize(normalV)*(gl_FrontFacing ? 1. : -1.), v=normalize(eye);
+        vec3 l=normalize(vec3(-.55,.85,.72));
+        float light=dot(n,l)*.5+.5, rim=pow(1.-max(0.,dot(n,v)),3.);
+        float shine=pow(max(0.,dot(n,normalize(v+l))),42.);
+        vec3 base=mix(pigment,tint,smoothstep(-.5,.5,localPos.y));
+        vec2 uv=localPos.xy+localPos.z*vec2(.53,.19);
+        vec3 c=base*(.24+.93*light*light);
+        if(finish==0){
+          float cut=uv.x+.024*sin(uv.y*12.+uv.x*7.)+.04*noise(uv*vec2(7.,3.));
+          float grain=noise(vec2(cut*126.,uv.y*3.));
+          float curl=sin(uv.y*154.+12.*noise(uv*5.));
+          c*=.76+.55*grain+.09*curl;
+          c+=vec3(1.,.72,.38)*(.39*shine+.18*rim);
+        }else if(finish==1){
+          vec3 r=reflect(-v,n);
+          float band=.5+.5*sin(10.*r.y+2.*r.x);
+          c=base*(.22+.55*light+.85*band*band)+vec3(1.,.84,.61)*(shine+.28*rim+.23*pow(band,18.));
+        }else if(finish==2){
+          c=mix(c,base,.16)+vec3(.67,.83,1.)*(.15*rim+.04*(1.-light))+.72*shine;
+        }else{
+          vec2 brush=mat2(.93,.36,-.36,.93)*uv;
+          float wash=noise(uv*8.), dabs=noise(brush*vec2(24.,110.)+wash*3.);
+          float tone=floor(light*4.+.55*dabs)*.25;
+          c=base*(.36+.58*tone+.25*dabs)+vec3(.97,.81,.61)*(.05*wash+.04*dabs+.05*rim);
+        }
+        gl_FragColor=vec4(c,opacity);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`
+  });
+  mat.color=mat.uniforms.pigment.value;
+  const mesh = new THREE.Mesh(geo,mat);
+  mesh.onBeforeRender=()=>{mat.uniforms.opacity.value=mat.opacity;};
+  return mesh;
+}
 function partMesh(p, st) { p = shapeAs(p);
   if ((window.PROPS && PROPS[str(p.kind, 20)]) || p.kind === 'group') return partLight(p, st);   /* a ready-made thing is built by its own recipe, solid or in light as that says */
   const k = str(p.kind || 'box', 20), s = p.size; const a = i => Array.isArray(s) ? num(s[i], .1) : num(s, .1); let geo;
-  if (k === 'sphere') { geo = new THREE.SphereGeometry(1, 24, 16); geo.scale(a(0), Array.isArray(s) ? a(1) : a(0), Array.isArray(s) ? a(2) : a(0)); }
+  if (k === 'relief') geo = relief(p);
+  else if (k === 'sphere') { geo = new THREE.SphereGeometry(1, 24, 16); geo.scale(a(0), Array.isArray(s) ? a(1) : a(0), Array.isArray(s) ? a(2) : a(0)); }
   else if (k === 'cylinder') geo = new THREE.CylinderGeometry(a(0), a(0), Array.isArray(s) ? a(1) : a(0) * 2, 24);
   else if (k === 'cone') geo = new THREE.ConeGeometry(a(0), Array.isArray(s) ? a(1) : a(0) * 2, 24);
   else if (k === 'torus' || k === 'ring') geo = new THREE.TorusGeometry(a(0), Array.isArray(s) ? a(1) : a(0) * .12, 12, 40);
@@ -483,6 +571,7 @@ function partMesh(p, st) { p = shapeAs(p);
   if (p.wire) m = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 20), new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 1 }));
   else if (k === 'sphere' && typeof p.look === 'string' && globeTex(p.look)) { const tx = globeTex(p.look); m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tx, color: p.look === 'sun' ? 0xffffff : 0x666666, emissive: 0xffffff, emissiveMap: tx, emissiveIntensity: p.look === 'sun' ? 1 : .62, roughness: .9, metalness: 0, transparent: true, opacity: 1 })); }
   else if (p.ghost) m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: .62, roughness: .9, metalness: 0, transparent: true, opacity: .35, side: THREE.DoubleSide }));
+  else if (finishes.includes(p.finish)) m = studioMesh(geo, p, col);
   else { /* a solid thing, in one of four finishes ("finish" on the part, its group or the whole model). "sketch", the one used unless told, keeps to the way everything else here is drawn: a hand's line of light in the thing's own colour round its form, and inside it only a thin streaky tint ("wash": 0.24), so that it is a drawing with a body and not a toy. "soft": clear colour, the strokes showing only as a change of tone, a hand's line round it, very slightly off true. "crayon": a crayon drawing in the round, well off true, paper showing between the strokes, the line wavering and breaking, colour running past it. "clean" (or "neat":true): exact, flat colour, an even line, for when the shape itself is the lesson. "lumpy", "spill", "outline", "edge", "line" turn the pieces of it; "plain":true is flat colour with no shade (the white of an eye) */
     const fin = p.neat === true ? 'clean' : str(p.finish || 'sketch', 12).toLowerCase(), sk = fin !== 'soft' && fin !== 'crayon' && fin !== 'clean', rough = fin === 'crayon' ? 1 : fin === 'clean' ? 0 : sk ? .5 : .35, neat = fin === 'clean', flat = k === 'plane' || k === 'disc', plain = p.plain === true; if (!flat && !neat && !plain) lumpy(geo, clamp(num(p.lumpy, rough === 1 ? 1 : .45), 0, 3)); geo.computeBoundingSphere(); const R = geo.boundingSphere.radius || .05, th = clamp(R * .04, .0006, .02), sc0 = .16 / R, pd = new V3(rnd() - .5, rnd() - .5, rnd() - .5).normalize();
     m = crayonMesh(geo, crayonMat(col, 0, { sc: sc0, plain, two: flat, rough, wash: sk && !plain ? clamp(num(p.wash, .24), .03, 1) : 0 })); if (sk && !plain) m.renderOrder = -.4;   /* the tint goes down first and holds its depth, so the line behind it shows only round the edge */
@@ -951,6 +1040,102 @@ function tipsNow() { /* each hand in view, worked out once a frame: p the index 
     if (rec.thumb) five.push(rec.thumb); q.open += (open - q.open) * Math.min(1, dt * 18); if (q.open > .6) q.wasOpen = S.now;
     out.push({ p: rec.tip, v: q.v, still: q.still, pinched: !!(rec.thumb && rec.thumb.distanceTo(rec.tip) < .025), rec, src, q, palm, vel: q.vel, w: q.w, open: q.open, n: n || (rec.n && rec.n.isVector3 ? rec.n : null), five, size }); }
     if (TIPS.prev.size > 6) for (const k of [...TIPS.prev.keys()]) if (!S.rays.has(k)) TIPS.prev.delete(k); } } catch (e) {} TIPS.list = out; return out; }
+/* A local instrument. The watcher invents the object, score and what responds
+   to the strokes. Once given to the wearer, all three run on the headset. */
+function wield(b, it) {
+  if (!b || !b.obj) return b;
+  if (b.unwield) b.unwield();
+  if (!it.wield) return b;
+  if (b.handy) b.handy.off();
+  const side = ['left', 'right'].includes(it.wield) ? it.wield : 'either';
+  const spec = it.beat || {}, axis = spec.axis || 'down', obj = b.obj;
+  const base = obj.position.clone(), rot = obj.quaternion.clone(), run = b.update && b.update.bind(b);
+  const parts = (Array.isArray(spec.parts) ? spec.parts : [spec.parts]).slice(0, 4).flatMap(part => {
+    const line = typeof part === 'string' ? part : part && part.notes;
+    if (!line || typeof line !== 'string') return [];
+    const tokens = line.trim().split(/\s+/).filter(x => x && x !== '|');
+    const inst = Object.hasOwn(SND.inst, tokens[0]) ? tokens.shift() : 'kalimba';
+    return [{ inst, notes: tokens.slice(0, 64), at: part.at }];
+  });
+  const count = Math.max(1, ...parts.map(p => p.notes.length));
+  const score = Array.from({ length: count }, (_, i) => parts.flatMap(p =>
+    p.notes[i] && p.notes[i] !== 'r' ? [{ line: p.inst + ' ' + p.notes[i], at: p.at }] : []));
+  for (const chord of score) if (chord.length) tune(chord.map(p => p.line), true, 'warm');
+  const up = new V3(0, 1, 0), aim = new V3(), forward = new V3(), right = new V3(), grip = new V3();
+  const state = b.stroke = { n: 0, at: -10, strength: 0, step: 0, tempo: 0, side: .5 };
+  const yawAxis = new V3(), origin = new V3(), times = [], inverse = new THREE.Quaternion();
+  let source, prevAt = -1, peak, low, rising, last, speed = 0, turned = false, falling = false, hardest = 0;
+  const live = b.live, cast = b.cast;
+  b.unwield = () => {
+    b.live = live; b.cast = cast; b.stroke = null; b.unwield = null;
+    b.update = run || (() => {}); obj.position.copy(base); obj.quaternion.copy(rot); obj.visible = true;
+  };
+  b.live = true; b.cast = true;
+  b.update = function (t) {
+    obj.position.copy(base); obj.quaternion.copy(rot); if (run) run(t);
+    const hands = tipsNow(), h = hands.find(q => q.src === source) ||
+      hands.find(q => side === 'either' || q.rec.hand === side || q.src.handedness === side);
+    const now = S.now;
+    if (now - state.at > 1.6) state.tempo = 0;
+    if (!h || S.paused || now - h.q.seen > .15) {
+      obj.visible = false; source = null; return;
+    }
+    const r = h.rec, dt = now - prevAt;
+    forward.set(0, 0, -1).transformDirection(S.head); forward.y = 0; forward.normalize();
+    right.crossVectors(forward, up);
+    grip.copy(h.palm);
+    if (r.k1) grip.lerp(r.k1, .75);
+    aim.copy(forward).addScaledVector(up, .75);
+    if (r.wrist && r.k1) aim.addScaledVector(r.k1.clone().sub(r.wrist).normalize(), 1.1);
+    obj.position.copy(grip);
+    obj.quaternion.setFromUnitVectors(up, aim.normalize());
+    if (obj.parent) { obj.parent.worldToLocal(obj.position); obj.quaternion.premultiply(obj.parent.getWorldQuaternion(inverse).invert()); }
+    if (!it.beat) { source = h.src; return; }
+    const horizontal = axis === 'left' || axis === 'right';
+    if (h.src !== source) yawAxis.copy(right);
+    const pos = (horizontal ? grip.dot(yawAxis) : grip.y) * (axis === 'left' || axis === 'down' ? -1 : 1);
+    const fresh = h.src !== source || dt > .15 || Math.abs(pos - last) > Math.min(.20, .025 + 4 * dt);
+    prevAt = now; source = h.src;
+    if (fresh) { peak = low = last = pos; turned = falling = false; speed = hardest = 0; rising = now; return; }
+    if (dt <= 0) return;
+    speed += ((pos - last) / dt - speed) * Math.min(1, dt * 30);
+    last = pos;
+    // Hysteresis: a sustained movement makes one event. Lift to play again.
+    if (turned) {
+      peak = Math.max(peak, pos);
+      if (peak - pos >= .04) { turned = false; low = pos; rising = now; }
+      return;
+    }
+    if (!falling) {
+      if (pos <= low || now - rising > .65) { low = pos; rising = now; hardest = 0; }
+      hardest = Math.max(hardest, speed);
+      if (pos - low < .05 || hardest < .18 || now - rising < .035) return;
+      falling = true; peak = pos;
+    }
+    // A beat belongs at the bottom. Wait for a reversal or a definite stop.
+    peak = Math.max(peak, pos); hardest = Math.max(hardest, speed);
+    if (speed > .10 && peak - pos < .004) return;
+    turned = true; falling = false;
+    if (now - state.at < .14) return;
+    const i = state.n++ % count;
+    if (now - state.at > 1.6) times.length = 0;
+    times.push(now); if (times.length > 3) times.shift();
+    state.tempo = times.length < 2 ? 0 : clamp((times.length - 1) / (now - times[0]) / 4, 0, 1);
+    state.at = now; state.strength = clamp(hardest / 1.2, .18, 1); state.step = i / Math.max(1, count - 1);
+    origin.setFromMatrixPosition(S.head);
+    state.side = clamp(.5 + grip.clone().sub(origin).dot(right) / .7, 0, 1);
+    for (const part of score[i]) {
+      const player = typeof part.at === 'string' && namedPoint(part.at);
+      const pan = player ? player.clone().sub(origin).normalize().dot(right) : 0;
+      tune({parts: part.line, pan, beat: num(spec.beat, .46), vol: .25 + .75 * state.strength}, false, 'stroke');
+    }
+    const label = str(it.name, 35) || 'instrument';
+    if (S.did && S.did.length && S.did[S.did.length-1].instrument === state) S.did.pop();
+    did(label + ': ' + state.n + (state.n === 1 ? ' stroke' : ' strokes'));
+    S.did[S.did.length-1].instrument = state;
+  };
+  return b;
+}
 function handThrow(src) { /* how the hand was moving as it let go. Measured as ground covered over about a tenth of a second, not frame to frame, so a jump in the tracking cannot fling a thing; and the fastest such stretch in the last moments is taken, since a hand is already slowing when the fingers part */
   const q = TIPS.prev.get(src), v = new V3(), w = new V3(); if (!q || q.hist.length < 4 || S.now - q.seen > .25) return { v, w }; const H = q.hist, n = H.length; let best = 0;
   for (let e = n - 1; e >= Math.max(3, n - 5); e--) { let s0 = e - 1; while (s0 > 0 && H[e].t - H[s0].t < .085) s0--; const dt = H[e].t - H[s0].t; if (dt < .04 || dt > .3) continue; const d = H[e].p.clone().sub(H[s0].p).divideScalar(dt), mid = H[(e + s0) >> 1].p, bow = mid.distanceTo(H[e].p.clone().lerp(H[s0].p, .5)); if (bow > .5 * H[e].p.distanceTo(H[s0].p) + .02) continue;   /* a stretch that doubles back on itself is jitter, not a throw */
@@ -1022,7 +1207,7 @@ function handy(P, it, b) { /* three small ways a drawn thing can answer his hand
       if (B.sunk) { zm = Math.max(.002, 1 - (S.now - B.sunkAt) / .28); off.y = -Math.min(.03, (S.now - B.sunkAt) * .12); } }
     if (H && !H.held && tips.length && !(fly && !fly.rest)) { const c = centre().clone().add(off); for (const q of tips) { const shut = !q.pinched && q.rec && q.rec.wrist && q.open < .2 && S.now - q.q.wasOpen < .7 && q.palm.distanceTo(c) < Math.max(H.reach, rad + .05) && !S.grab && !HANDLES.some(h => h.held && h.held.src === q.src); q.q.shut = shut ? (q.q.shut || 0) + 1 : 0; if (shut && q.q.shut >= 3) { const pp = pinchPoint(q.src); if (pp) { H.grab(q.src, pp, true); break; } } } }   /* a hand closed round it takes it too, not only finger and thumb */
     if (blow && tips.length && !(H && H.held) && !fly && S.now - blownAt > .8) { const c = centre().clone().add(off); for (const q of tips) { const sp = q.vel.length(); if (sp > 1.2 && !q.pinched && q.n && q.open > .65 && Math.abs(q.vel.dot(q.n)) > sp * .55 && Math.min(q.palm.distanceTo(c), q.p.distanceTo(c)) < rad + .12) { blownAt = S.now; backing = false; launch(q.vel.clone().multiplyScalar(.55).clampLength(0, 1.6), q.w, FLY.float, 'blown'); try { sfxAny('swish'); } catch (e) {} if (!said) { said = true; crumb('thing: blown', { name: b.name || it.type }); } break; } } }   /* a hand swept past sends it drifting off on the draught, and it finds its way back */
-    if (Tc && tips.length && S.now - touchedAt > again && !(H && H.held) && !(fly && !fly.rest)) { const c = centre().clone().add(off), lim = rad * .7 + .02; for (const q of tips) if (q.p.distanceTo(c) < lim) { touchedAt = S.now; b.touched = (b.touched || 0) + 1; try { if (Tc.sfx !== false) sfxAny(Tc.sfx || 'pluck'); if (Tc.gesture !== false && (Tc.gesture || !Tc.act)) layer(() => alive(P, { type: 'act', gesture: Tc.gesture || 'jump' }, b, undefined, true)); if (Tc.act) actDo(Tc.act); if (Tc.burst && b.burstNow) b.burstNow(Tc.burst); if (Tc.point) pointDo(Tc.point); if (!said) { said = true; crumb('thing: touched', { name: b.name || it.type }); } } catch (e) { console.warn('touch', e); } break; } }
+    if (Tc && tips.length && S.now - touchedAt > again && !(H && H.held) && !(fly && !fly.rest)) { const c = centre().clone().add(off), lim = rad * .7 + .02; for (const q of tips) if (q.p.distanceTo(c) < lim) { touchedAt = S.now; b.touched = (b.touched || 0) + 1; try { if (Tc.tune) tune(Tc.tune); else if (Tc.sfx !== false) sfxAny(Tc.sfx || 'pluck'); if (Tc.gesture !== false && (Tc.gesture || !Tc.act)) layer(() => alive(P, { type: 'act', gesture: Tc.gesture || 'jump' }, b, undefined, true)); if (Tc.act) actDo(Tc.act); if (Tc.burst && b.burstNow) b.burstNow(Tc.burst); if (Tc.point) pointDo(Tc.point); if (!said) { said = true; crumb('thing: touched', { name: b.name || it.type }); } } catch (e) { console.warn('touch', e); } break; } }
     apply(); };
   return b; }
 function piecesOf(m) { /* the pieces of a game, listed on their board in a line each (a rehearsal watcher wrote twenty-five near-identical lines for five carrom coins): each becomes a small solid model that slides (`body`) on the board it was listed on */
@@ -1035,7 +1220,7 @@ function lazyGrab(P, it, b) { /* run 27: "could I have just picked up that potte
   const box = new THREE.Box3(), c = new V3(), sz = new V3(); let at = -9, rad = .1, real = null, dead = false;
   const turn = () => { if (real) return real; const i = HANDLES.indexOf(H); if (i >= 0) HANDLES.splice(i, 1); it.grab = true; handy(P, it, b); real = HANDLES.find(h => h.what === 'thing' && h !== H && h.r !== undefined && h.alive() && h.pos().distanceTo(c) < .02) || HANDLES[HANDLES.length - 1]; crumb('thing: a model became something for his hands', { name: b.name || null, size_cm: Math.round(rad * 200) }); return real; };
   const H = { what: 'thing', free: true, lazy: true, reach: .08, name: it.name || null, get held() { return real ? real.held : null; }, get r() { return rad; },
-    alive() { if (real || dead) return false; let q = b.obj; while (q.parent) q = q.parent; return q === scene && b.obj.visible !== false && !b.gone && !b.handy; },
+    alive() { if (real || dead) return false; let q = b.obj; while (q.parent) q = q.parent; return q === scene && b.obj.visible !== false && !b.gone && !b.handy && !b.unwield; },
     pos() { if (S.now - at > .3) { at = S.now; try { box.setFromObject(b.obj); if (!box.isEmpty()) { box.getCenter(c); rad = box.getSize(sz).length() * .5; } else b.obj.getWorldPosition(c); } catch (e) {} } this.reach = rad > .45 || c.distanceTo(S.headPos) > 1.1 ? 0 : clamp(rad * .62, .05, .16) / 1.7; return c; },   /* only a pinch truly on it, and only a thing of a size and nearness to be held: reach is divided by the margin a pinch is given */
     grab(src, pp, fist, again) { const h = turn(); if (h && h.grab) h.grab(src, pp, fist, again); }, grab2(a, b2) { const h = turn(); if (h && h.grab2) h.grab2(a, b2); }, release(l) { if (real) real.release(l); }, self() { return real || H; }, drag() {}, zoomBy(k) { if (real && real.zoomBy) real.zoomBy(k); }, zoomNow() { return real && real.zoomNow ? real.zoomNow() : 1; }, flying() { return !!(real && real.flying && real.flying()); } };
   HANDLES.push(H); { const sh = b.setHandle; if (typeof sh === 'function') b.setHandle = function (hd) { if (!real) { dead = true; const i = HANDLES.indexOf(H); if (i >= 0) HANDLES.splice(i, 1); } return sh.call(b, hd); }; }   /* a model given a handle later is worked by that handle, not carried off */ return b; }
@@ -1050,12 +1235,16 @@ function actDo(a) { /* a later step sets something already standing in motion, b
   const film = S.film || 0; for (let z of (Array.isArray(a) ? a : [a]).slice(0, 6)) { if (!z || typeof z !== 'object') continue; z = circleTravel(z); const names = (Array.isArray(z.name) ? z.name : [z.name]).map(String);
     setTimeout(() => { if (film !== (S.film || 0)) return; for (const G of S.groups) if (G.born >= 0 && !G.retired && G.P) for (const b of G.items) if (b.name && names.includes(b.name) && !b.gone && b.obj) { if (G.dimTo !== undefined) { G.g.traverse(n => { if (n.material && n.userData.dimBase !== undefined) { n.material.opacity = n.userData.dimBase; delete n.userData.dimBase; } }); delete G.dimTo; delete G.dimNow; } G.stepsAgo = 0;
       if (typeof b.animate === 'function' && (Array.isArray(z.animate) || z.part !== undefined)) { try { b.animate(Array.isArray(z.animate) ? z.animate : [z]); } catch (e) { console.warn('act animate failed', e); } }
-      try { if (z.add && typeof b.add === 'function') b.add(z.add, z.draw); if (z.handle && typeof b.setHandle === 'function') b.setHandle(z.handle); if (z.rate !== undefined && b.setRate) b.setRate(z.rate); if (z.burst && b.burstNow) b.burstNow(z.burst); if (z.push !== undefined && b.handy && b.handy.push) b.handy.push(z.push); if (z.home === true && b.handy && b.handy.home) b.handy.home(); if (z.colors && b.setColors) b.setColors(z.colors); if (z.touch || z.grab || z.perch || z.throw || z.blow) handy(G.P, z, b); } catch (e) { console.warn('act extras failed', e); }
+      try { if (z.add && typeof b.add === 'function') b.add(z.add, z.draw); if (z.handle && typeof b.setHandle === 'function') b.setHandle(z.handle); if (z.rate !== undefined && b.setRate) b.setRate(z.rate); if (z.burst && b.burstNow) b.burstNow(z.burst); if (z.push !== undefined && b.handy && b.handy.push) b.handy.push(z.push); if (z.home === true && b.handy && b.handy.home) b.handy.home(); if (z.colors && b.setColors) b.setColors(z.colors); if (z.wield !== undefined) wield(b, z);
+        else if (z.touch || z.grab || z.perch || z.throw || z.blow) {
+          if (b.unwield) b.unwield();
+          handy(G.P, { ...b.handyIt, ...z }, b);
+        } } catch (e) { console.warn('act extras failed', e); }
       if ((typeof z.pose === 'string' || typeof z.mood === 'string') && b.it && b.it.type === 'model' && Array.isArray(b.it.parts)) { /* "pose": the figure takes a new pose where it stands (it is drawn afresh in the same place) */ try { const FIG = ['bear', 'teddy', 'kid', 'child', 'grownup', 'adult', 'cat', 'dog', 'rabbit', 'bunny', 'bird', 'dino', 'trex'], remap = ps => ps.map(q => !q || typeof q !== 'object' ? q : (q.pose !== undefined || FIG.includes(q.kind)) ? { ...q, ...(typeof z.pose === 'string' ? { pose: z.pose } : {}), ...(typeof z.mood === 'string' ? { mood: z.mood } : {}) } : (typeof z.mood === 'string' && (q.kind === 'eyes' || q.kind === 'smile')) ? { ...q, mood: z.mood, sad: undefined } : (q.kind === 'group' && Array.isArray(q.parts)) ? { ...q, parts: remap(q.parts) } : q), it2 = { ...b.it, parts: remap(b.it.parts), grow: 0, build: 0, travel: undefined, circle: undefined, life: 0 }, o0 = b.obj, par = o0.parent, nb = buildItem0(G.P, b.st, it2, b.dDef); if (nb && nb.obj && par) { nb.obj.position.copy(o0.position); nb.obj.quaternion.copy(o0.quaternion); nb.obj.scale.copy(o0.scale); par.add(nb.obj); par.remove(o0); const t0 = b.t0, nm = b.name, bd = b.board; const hi = b.handyIt; if (b.handy) b.handy.off(); Object.assign(b, nb, { t0, name: nm, board: bd, it: it2 }); if (hi) handy(G.P, hi, b); } } catch (e) { console.warn('pose failed', e); } }
       if (z.trail) { try { if (b.trail && b.trail.pm.parent) b.trail.pm.parent.remove(b.trail.pm); b.trail = mkTrail(z.trail, colour(b.st, z.trailColor || (b.it && b.it.color) || 'accent')); } catch (e) {} }
       try { alive(G.P, { ...z, type: 'act', travel: Array.isArray(z.travel) ? z.travel : (Array.isArray(z.to) ? [z.to] : undefined) }, b, undefined, true); } catch (e) { console.warn('act failed', e); } } }, clamp(num(z.at, 0), 0, 20) * 1000); } }
 function circleTravel(it) { /* "circle": 0.3 takes it round a ring of that radius (metres) that passes through where it stands, facing the way it goes; "centre":[x,y,z], in metres from where it stands, puts the ring's middle there instead (two dancers given the same middle go round each other); a negative radius goes the other way */ if (!it || typeof it !== 'object' || it.travel || !num(it.circle, 0)) return it; const r = num(it.circle, 0), c = Array.isArray(it.centre) ? [num(it.centre[0], 0), num(it.centre[1], 0), num(it.centre[2], 0)] : [Math.abs(r), 0, 0], R = Math.hypot(c[0], c[2]) || Math.abs(r), a0 = Math.atan2(-c[2], -c[0]), dir = r < 0 ? -1 : 1, pts = []; for (let i = 1; i < 8; i++) { const an = a0 + dir * i / 8 * Math.PI * 2; pts.push([c[0] + Math.cos(an) * R, c[1], c[2] + Math.sin(an) * R]); } return { ...it, travel: pts, loop: it.loop === undefined ? true : it.loop, face: it.face === undefined ? true : it.face }; }
-function buildItem(P, st, it, dDef) { it = circleTravel(it); const prev = ZB, g0 = GLARE; ZB = it && (it.behind || it.front) ? { behind: it.behind === true ? true : (num(it.behind, 0) || 0), front: it.front === true ? -1 : (num(it.front, 0) || 0) } : null; try { const k = glareFor(P, it); if (k > .05) { GLARE = k; if (GLARE_MARKS.includes(it.type)) st = { ...st, width: st.width * (1 + .45 * k), textK: (st.textK || 1) * (1 + .2 * k) }; } } catch (e) {} try { return handy(P, it, alive(P, it, buildItem0(P, st, it, dDef), dDef)); } finally { ZB = prev; GLARE = g0; } }   /* a sketch already weighs its own lines by the wall behind it */
+function buildItem(P, st, it, dDef) { it = circleTravel(it); const prev = ZB, g0 = GLARE; ZB = it && (it.behind || it.front) ? { behind: it.behind === true ? true : (num(it.behind, 0) || 0), front: it.front === true ? -1 : (num(it.front, 0) || 0) } : null; try { const k = glareFor(P, it); if (k > .05) { GLARE = k; if (GLARE_MARKS.includes(it.type)) st = { ...st, width: st.width * (1 + .45 * k), textK: (st.textK || 1) * (1 + .2 * k) }; } } catch (e) {} try { const b = alive(P, it, buildItem0(P, st, it, dDef), dDef); return it.wield ? wield(b, it) : handy(P, it, b); } finally { ZB = prev; GLARE = g0; } }   /* a sketch already weighs its own lines by the wall behind it */
 let PICMASK = null; function picMask() { /* the edge of a shown picture: not a hard rectangle but a soft, slightly uneven one, as a wash of paint ends */ if (PICMASK) return PICMASK; const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, 256, 256); x.filter = 'blur(3.5px)'; x.fillStyle = '#fff'; x.beginPath(); const n = 44; for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2, cx = Math.cos(a), sy = Math.sin(a), k = 1 / Math.max(Math.abs(cx), Math.abs(sy)), r = Math.min(k, 1.36) * (119 + 2.2 * Math.sin(a * 5 + 1) + 1.6 * Math.sin(a * 11 + 2)); x[i ? 'lineTo' : 'moveTo'](128 + cx * r, 128 + sy * r); } x.closePath(); x.fill(); x.filter = 'none'; PICMASK = new THREE.CanvasTexture(c); return PICMASK; }
 /* ---------- little experiments: a plot whose dot goes where a handle is, and a number that follows one. His words: "there might be like a live plot that allows like a little experiment where I can see how things react" */
 const PLOTFN = { linear: x => x, square: x => x * x, cube: x => x * x * x, sqrt: x => Math.sqrt(x), inverse: x => .1 / (.1 + .9 * x), decay: x => Math.exp(-4 * x), saturate: x => 1 - Math.exp(-4 * x), s: x => 1 / (1 + Math.exp(-10 * (x - .5))), bell: x => Math.exp(-18 * (x - .5) * (x - .5)), sine: x => .5 + .5 * Math.sin(x * 6.2832), step: x => x < .5 ? .06 : .94, flat: x => .5 };
@@ -1214,7 +1403,7 @@ function buildItem0(P, st, it, dDef) {
   if (type === 'model') {
     if (Array.isArray(it.at) && !it.at.w) it.at = [clamp(num(it.at[0], .5), .14, .86), clamp(num(it.at[1], .5), .16, .84), it.at[2]]; const a = pt(P, it.at, dDef); const F = frameAt(P, a.w); const g = new THREE.Group(); const off = Array.isArray(it.off) ? it.off : [0, 0, 0]; g.position.copy(loc(F, off));
     g.quaternion.setFromRotationMatrix(new M4().makeBasis(F.x, F.y, F.z)); if (Array.isArray(it.turn)) g.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(num(it.turn[0], 0) * Math.PI / 180, num(it.turn[1], 0) * Math.PI / 180, num(it.turn[2], 0) * Math.PI / 180)));   /* "turn": the whole model tipped or turned where it stands, degrees about x, y, z (an orbit tilted so that it is not seen edge-on, a machine lying on its side) */ const inner = new THREE.Group(); g.add(inner);
-    const nodes = [], named = {}, mkNode = p => { const pp = { ...(p || {}), ...(p && it.hand !== undefined && p.hand === undefined ? { hand: it.hand } : {}), ...(p && it.finish !== undefined && p.finish === undefined ? { finish: it.finish } : {}) }, m = it.light !== false && !(p && p.solid) ? partLight(pp, st) : partMesh(pp, st); let node = m; if (p && Array.isArray(p.about)) { node = new THREE.Group(); node.position.set(num(p.about[0], 0), num(p.about[1], 0), num(p.about[2], 0)); m.position.sub(node.position); node.add(m); } if (p && Array.isArray(p.swing)) node.userData.swing = { rot: p.swing.map(v => num(v, 0) * Math.PI / 180), dur: clamp(num(p.dur, .6), .08, 20), ph: num(p.phase, 0) };   /* a part that rocks to and fro by itself: "swing":[0,0,20] is twenty degrees each way about z, about its pin ("about") */ inner.add(node); nodes.push(node); if (p && typeof p.name === 'string') { named[p.name] = node; if (m.userData && m.userData.sub) for (const sn in m.userData.sub) named[p.name + '.' + sn] = m.userData.sub[sn]; }  return node; }; for (const p of spreadParts(Array.isArray(it.parts) ? it.parts.slice(0, 40) : []).slice(0, 80)) { try { mkNode(p); } catch (e) { nodes.push(null); } }
+    const nodes = [], named = {}, mkNode = p => { const pp = { ...(p || {}), ...(p && it.hand !== undefined && p.hand === undefined ? { hand: it.hand } : {}), ...(p && it.finish !== undefined && p.finish === undefined ? { finish: it.finish } : {}) }, m = it.light !== false && !pp.solid && pp.kind !== 'relief' && !finishes.includes(pp.finish) ? partLight(pp, st) : partMesh(pp, st); let node = m; if (p && Array.isArray(p.about)) { node = new THREE.Group(); node.position.set(num(p.about[0], 0), num(p.about[1], 0), num(p.about[2], 0)); m.position.sub(node.position); node.add(m); } if (p && Array.isArray(p.swing)) node.userData.swing = { rot: p.swing.map(v => num(v, 0) * Math.PI / 180), dur: clamp(num(p.dur, .6), .08, 20), ph: num(p.phase, 0) };   /* a part that rocks to and fro by itself: "swing":[0,0,20] is twenty degrees each way about z, about its pin ("about") */ inner.add(node); nodes.push(node); if (p && typeof p.name === 'string') { named[p.name] = node; if (m.userData && m.userData.sub) for (const sn in m.userData.sub) named[p.name + '.' + sn] = m.userData.sub[sn]; }  return node; }; for (const p of spreadParts(Array.isArray(it.parts) ? it.parts.slice(0, 40) : []).slice(0, 80)) { try { mkNode(p); } catch (e) { nodes.push(null); } }
     const cast = crayonFit(g, nodes) > 0; const flows = [], swings = [], ticks = []; inner.traverse(o => { if (o.userData && typeof o.userData.tick === 'function') ticks.push(o); if (o.userData && o.userData.flow) flows.push(o.userData.flow); if (o.userData && o.userData.swing) swings.push({ n: o, r0: o.rotation.clone(), ...o.userData.swing }); });
     const D2R = Math.PI / 180, spreadA = l => (Array.isArray(l) ? l.slice(0, 10) : []).flatMap(a => a && Array.isArray(a.part) ? a.part.slice(0, 12).map(q => ({ ...a, part: q })) : [a]), mkAnim = a => { const n = a && (typeof a.part === 'number' ? nodes[a.part] : named[a.part]); return n ? { n, r0: n.rotation.clone(), p0: n.position.clone(), s0: n.scale.clone(), rot: Array.isArray(a.rot) ? a.rot : null, move: Array.isArray(a.move) ? a.move : null, scale: Array.isArray(a.scale) ? a.scale : null, color: a.color ? colour(st, a.color) : null, ramp: a.colors ? ramp(st, a.colors) : null, mats: a.color || a.colors ? (() => { const ms = []; n.traverse(m => { const mt = m.material; if (!mt) return; const c = mt.uniforms && mt.uniforms.col ? mt.uniforms.col.value : mt.color; if (c && c.isColor) ms.push({ c, c0: c.clone() }); }); return ms; })() : null, dur: clamp(num(a.dur, 1.4), .15, 30), snap: !!a.snap, loop: a.loop, delay: num(a.delay, 0), withH: a.with === 'handle' || a.with === 'handle.x' ? true : a.with === 'handle.y' ? 2 : (typeof a.with === 'string' && a.with ? a.with : false) } : null; }, anims = spreadA(it.animate).map(mkAnim).filter(Boolean), SNAP = u => u < .55 ? .1 * u / .55 : u < .7 ? .1 + .9 * (1 - Math.pow(1 - (u - .55) / .15, 3)) : 1;   /* "with": "handle" follows this model's own handle, "with": "NAME" the handle of the model of that name; with "snap" the part hangs back and then jumps as the handle passes the middle, as a sprung contact does */   /* parts that move: a lever about its pin ("about"), a spring squeezed, a piston sliding. There and back unless loop is false (once) or true (round and round) */
     const phase = (A, t, turn) => { const x = Math.max(0, t - .5 - A.delay) / A.dur; if (A.loop === true && turn) return x; const u = A.loop === false ? Math.min(1, x) : (x % 2 < 1 ? x % 2 : 2 - x % 2); if (A.loop === true && !A.snap) return .5 - .5 * Math.cos(Math.PI * x); return A.snap ? (u < .55 ? .1 * u / .55 : u < .7 ? .1 + .9 * (1 - Math.pow(1 - (u - .55) / .15, 3)) : 1) : u * u * (3 - 2 * u); };
@@ -1983,13 +2172,21 @@ function under(name) { const n = name === false || name == null || name === 'off
   S.sndAt = S.now; if (BED.on) { BED.on = null; sndStop('bed', 1); } sndPlay(n, { loop: true, edges: true, vol: .13, keep: 'under', bus: true, fade: 1.4, when: () => SND.underName === n }); SND.underT = setTimeout(() => under(false), 40000); crumb('underscore', { name: n }); }
 T.under = under;
 T.BED = BED;
-function tune(spec, own) { if (!own) S.sndAt = S.now; /* a tune written on the spot: "kalimba D5 F#5 A5:2", or several such lines to sound together. A note is a name and octave, ":beats" after it (1 if left out), r a rest, + joins notes into a chord */
+function tune(spec, own, mode) { if (!own) S.sndAt = S.now; /* a tune written on the spot: "kalimba D5 F#5 A5:2", or several such lines to sound together. A note is a name and octave, ":beats" after it (1 if left out), r a rest, + joins notes into a chord */
   if (!AC || !PREF.voice || !spec) return; try { const o = typeof spec === 'object' && !Array.isArray(spec) ? spec : { parts: spec }, parts = (Array.isArray(o.parts) ? o.parts : [o.parts || o.notes]).filter(q => typeof q === 'string').slice(0, 4), beat = clamp(num(o.beat, .24), .06, 1.5), vol = clamp(num(o.vol, 1), .1, 1.6) * .42, PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }, notes = [], need = new Set();
     const midi = n => { const m = /^([A-Ga-g])([#b]?)(-?\d)$/.exec(n); return m ? 12 * (+m[3] + 1) + PC[m[1].toUpperCase()] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) : null; };
     for (const line of parts) { const toks = line.trim().split(/\s+/); let inst = 'kalimba', t = 0; if (SND.inst[toks[0].replace(':', '')]) inst = toks.shift().replace(':', ''); const I = SND.inst[inst];
       for (const tok of toks.slice(0, 64)) { if (tok === '|') continue; const [nm, b] = tok.split(':'), len = clamp(num(parseFloat(b), 1), .1, 16) * beat; if (nm !== 'r') for (const one of nm.split('+')) { const p = midi(one); if (p === null) continue; const sp = clamp(I[0] + Math.round((p - I[0]) / 6) * 6, I[0], I[0] + Math.floor((I[1] - I[0]) / 6) * 6); need.add('i-' + inst + '-' + sp); notes.push({ t, len, p, sp, inst, long: I[2] }); } t += len; if (t > 14) break; } }
-    if (!notes.length) return; Promise.all([...need].map(sndLoad)).then(() => { const t0 = AC.currentTime + .06 + clamp(num(o.at, 0), 0, 10);
-      for (const n of notes) { const b = SND.buf['i-' + n.inst + '-' + n.sp]; if (!b) continue; const src = AC.createBufferSource(), g = AC.createGain(), a = t0 + n.t; src.buffer = b; src.playbackRate.value = Math.pow(2, (n.p - n.sp) / 12); g.gain.setValueAtTime(vol, a); if (n.long) { g.gain.setValueAtTime(vol, a + Math.max(.05, n.len - .04)); g.gain.linearRampToValueAtTime(0, a + n.len + .18); } src.connect(g).connect(sndBus()); src.start(a); src.stop(a + (n.long ? n.len + .25 : Math.max(n.len, .2) + 2.2)); } }); } catch (e) { console.warn('tune', e); } }
+    if (!notes.length) return;
+    if (mode === 'warm') { need.forEach(sndLoad); return; }
+    // The live hand never waits for the network. Avoid a late chord after a stop.
+    if (mode === 'stroke' && !notes.some(n => SND.buf['i-' + n.inst + '-' + n.sp])) { pluck(440, .03, .1); return; }
+    (mode === 'stroke' ? Promise.resolve() : Promise.all([...need].map(sndLoad))).then(() => { const t0 = AC.currentTime + (mode === 'stroke' ? .006 : .06) + clamp(num(o.at, 0), 0, 10);
+      for (const n of notes) { const b = SND.buf['i-' + n.inst + '-' + n.sp]; if (!b) continue; const src = AC.createBufferSource(), g = AC.createGain(), a = t0 + n.t; src.buffer = b; src.playbackRate.value = Math.pow(2, (n.p - n.sp) / 12); g.gain.setValueAtTime(vol, a); if (n.long) { g.gain.setValueAtTime(vol, a + Math.max(.05, n.len - .04)); g.gain.linearRampToValueAtTime(0, a + n.len + .18); } src.connect(g);
+        if (mode === 'stroke' && o.pan && AC.createStereoPanner) {
+          const pan = AC.createStereoPanner(); pan.pan.value = clamp(o.pan, -1, 1); g.connect(pan).connect(sndBus());
+        } else g.connect(sndBus());
+        src.start(a); src.stop(a + (n.long ? n.len + .25 : Math.max(n.len, .2) + 2.2)); } }); } catch (e) { console.warn('tune', e); } }
 T.SND = SND; T.tune = tune; T.motif = motif;
 function duck(on) { S.ducked = !!on; try { if (S.voiceEl) S.voiceEl.volume = on ? .1 : 1; } catch (e) {} }
 function stopVoice() { S.audioGen = (S.audioGen || 0) + 1; try { voiceSrc && voiceSrc.stop(); } catch (e) {} voiceSrc = null; S.voiceUntil = 0; try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) {} }
@@ -2443,7 +2640,7 @@ function hfPoint(P) { /* an index finger held out and still, in his view: where 
       const v = h.p.clone().applyMatrix4(P.Minv).applyMatrix4(P.Pm), x = (v.x + 1) / 2, y = (1 - v.y) / 2; if (x > .02 && x < .98 && y > .02 && y < .98) return [+x.toFixed(3), +y.toFixed(3)]; } } catch (e) {} return undefined; }
 function hfSettled() { /* how long his head has rested on what he is looking at, in seconds */ try { return +Math.min(30, S.now - (S.hfMovedAt || 0)).toFixed(1); } catch (e) { return undefined; } }
 function hfOnset(U) { /* the picture and his pose go ahead as a look that is only being heard so far; the words complete it when he pauses */
-  try { const utter = Math.random().toString(36).slice(2, 10), settled = U.settled; U.utter = utter; U.pre = grabNext(); U.look = U.pre.then(P => { if (!P) return null; U.point = hfPoint(P); const mid = S.waitingFor ? 'waiting' : filmOn() ? 'drawing' : undefined; return sendLook(P, 'hearing', '', U.point, { live: true, utter, handsfree: true, gaze: [.5, .5], settled_s: settled, pointing_at: U.point, while: mid, of: mid ? (S.waitingFor && S.waitingFor !== 'pending' ? S.waitingFor : S.curLook) || undefined : undefined }); }).then(id => typeof id === 'string' && id !== 'ignored' ? id : null, () => null); } catch (e) { U.pre = null; U.look = null; } crumb('hands-free: he began to speak, picture sent ahead'); }
+  try { const utter = Math.random().toString(36).slice(2, 10), settled = U.settled; U.utter = utter; U.pre = grabNext(); U.look = U.pre.then(P => { if (!P) return null; U.point = hfPoint(P); const mid = S.waitingFor ? 'waiting' : filmOn() ? 'drawing' : undefined; return sendLook(P, 'hearing', '', U.point, { live: true, utter, handsfree: true, hands_did: handsDid(), gaze: [.5, .5], settled_s: settled, pointing_at: U.point, while: mid, of: mid ? (S.waitingFor && S.waitingFor !== 'pending' ? S.waitingFor : S.curLook) || undefined : undefined }); }).then(id => typeof id === 'string' && id !== 'ignored' ? id : null, () => null); } catch (e) { U.pre = null; U.look = null; } crumb('hands-free: he began to speak, picture sent ahead'); }
 T.hfUtter = (words, ok) => { /* a test's stand-in for someone speaking and pausing */ const U = { settled: 1.5 }, pn = performance.now(); hfOnset(U); return hfSaid(U.look, U.utter, pn - 1800, pn, ok !== false, U.pre, { handsfree: true, settled_s: U.settled }, words); };
 function earUtter(pn, lv) { /* he need not pinch to say something: when he has spoken and then paused, what he said goes to Claude with what he was looking at, and Claude judges whether it was meant for it. Classic: only in an open conversation, and the picture is taken after the pause. Hands-free: always, and the picture is taken as he begins to speak, which is when he is looking at the thing. */
   const U = EAR.utt || (EAR.utt = { on: false, t0: 0, last: 0, loud: 0 }), busy = HF ? pn < (S.voiceUntil || 0) + 400 || (TUT.on && TUT.step === 'intro1') : engagedNow() /* hands-free: the ear stays open through a wait and while pieces are drawn; only our own voice shuts it, and what he says over that goes by /talk as before */, tut = TUT.on && TUT.step !== 'done' && !(HF && TUT.step === 'ask');

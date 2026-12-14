@@ -15,7 +15,7 @@ import wave
 
 import moment
 
-from astra import ROOT, Watcher, codex, images
+from astra import ROOT, Watcher, brief, codex, images
 
 
 class WatcherTests(unittest.TestCase):
@@ -42,6 +42,12 @@ class WatcherTests(unittest.TestCase):
                 time.sleep(0.05)
         return req
 
+    def test_live_brief_includes_the_choices_available_to_the_wearer(self):
+        manual = brief()
+        for example in ("style_wish", "pointing_at", '"wait":"company"', "wield"):
+            self.assertIn(example, manual, example)
+        self.assertNotIn("## The loop", manual)
+
     def test_ask_without_a_gesture_and_reject_a_stale_completion(self):
         req = self.server()
         view = dict(why="hearing", utter="one", live=True, test=True, voice=False,
@@ -49,12 +55,14 @@ class WatcherTests(unittest.TestCase):
                     pointing_at=[.7, .4], style_wish="field")
         look = req("look", view)["look"]
         self.assertFalse(req("state")["queued"])
+        self.assertEqual(req("state")["looks"], 0)
         self.assertTrue(req("draw", {"say": "early"}, look=look)["superseded"])
         self.assertEqual(req("state")["seq"], 0)
         self.assertTrue(req("look/said", dict(look=look, utter="other", said="hello"))["ignored"])
         phrase = dict(look=look, utter="one", said="Again")
         self.assertEqual(req("look/said", phrase)["look"], look)
         self.assertTrue(req("look/said", phrase)["ignored"])
+        self.assertEqual(req("state")["looks"], 1)
         ask = req("next", who="Claude", wait=0)
         self.assertEqual((ask["why"], ask["said"], ask["style_wish"]), ("heard", "Again", "field"))
         self.assertEqual((ask["pointing_at"], ask["gaze"]), ([.7, .2], [.5, .25]))

@@ -151,6 +151,26 @@ Each step adds the thing its own line is about, so the drawing and the voice arr
 
 Things to know. A thing must be big enough to read from where he stands: about a tenth of its distance (twenty centimetres at two metres), so build a figure beside a far thing at that size, or bring a small one to `"near"`. And a big thing needs room to be seen whole: stand it at least its own width away (`"ahead":4` for a bell three metres across), or he is inside it looking at a wall of lines. Items that share an anchor share an origin: two models both at `"near"` (or both at the same `[u,v]`) are measured from the same point, so a thing can be built up over several steps. **A name is a place.** Wherever a point is wanted (`at`, `from`, `to`), the `name` of an earlier thing stands for where that thing is now: `{"type":"arc","from":"fred","to":"fire"}` is a jet from one to the other, `{"type":"label","at":"ted","off":[0,0.2,0],"text":"Ted"}` a name over a head, `{"type":"rays","at":"fire"}` sparks where the fire is. `"name.part"` is one named part of a model, wherever it has moved to: steam `"from":"kettle.spout"`, a label `"at":"sw.spring"`, a pour `"from":"jug.lip","to":"cup"`. It works inside the piece that builds the thing too, so a model and the steam rising from it can go out together. Every item, the marks included (`rays`, `stamp`, `script`, `label`, `circle`), takes `"at":"near"` and the other room words, with `off`. Marks that belong on a model go in the room with it (`"at":"near","off":[x,y,z]` on a `label`, `script` or `circle`), not at a `[u,v]` on the picture, which lands on whatever real thing is behind.
 
+### Give the wearer the controls
+
+Use the room as freely as the subject calls for. A mark can follow a real edge. To step inside an idea, stand models or drawings all around the wearer with `"at":"around","yaw":-45,"pitch":12,"distance":2`. Angles in degrees from the original heading, positive right and up. Distance in metres. They stay there when the wearer turns. Start where the eye already is and give a reason to look elsewhere.
+
+A named object can gain new abilities in a later piece. Keep the scene and use `"act":{"name":"bell","touch":{"tune":"bells E5","gesture":"wobble"},"grab":true}`. You can add parts, change a pose, let them pull a lever, or attach sound to an action. Tell them just enough to discover what works. Notice what they actually try in `hands_did`.
+
+For a wand, paintbrush, bow or other tool, give a model `"wield":"either"` (or `"left"`, `"right"`). Put the grip at its origin, the tip up local Y. It follows the hand without a pinch. It can also be handed over later, even in silence:
+
+```json
+{"keep":true,"act":{"name":"wand","wield":"right","beat":{"parts":[{"at":"cellos","notes":"cello D3 A2 C3 D3"},"strings D4+F4 A4 G4 F4"]}}}
+```
+
+Each stroke sounds one column of the score locally. Give it a rest with `r`, a chord with `+`, an optional location by item name. Set `beat.axis` to down, up, left or right. Omit parts for silent play. A motion elsewhere can follow `"with":"wand.beat"` for a pulse, `wand.step` for progress through the score, `wand.strength` for intensity, `wand.side` for position across the body, `wand.tempo` for speed. Each ranges from 0 to 1. Stop wielding with `"act":{"name":"wand","wield":false}`. The same stroke can make a bird take wing, rock a boat or push a pulse along a wire. The wearer sets the pace.
+
+### Draw in colour and depth
+
+The pen is one choice. A floating painting can start with broad colour on a standing sketch. Layer cut shapes at slightly different depths, so a change of viewpoint separates the branches from the hill behind them. For a carved outline use a model part like `{"kind":"relief","pts":[[0,0.08],[-0.04,0],[0,-0.05],[0.04,0]],"depth":0.006,"finish":"gouache","color":"#206252","tint":"#fecb64"}`. Closed, rounded outline in local x,y metres. Use `smooth:false` for sharp facets. Use `bevel` in metres for the edge.
+
+On the whole model or individual parts, `finish` can be `gouache` (paint with broken strokes), `wood` (carved grain), `brass` (bright moving reflections) or `porcelain` (soft glaze). These make solids directly. Six-digit hex `color` and optional upper `tint` keep deep shadows and saturated accents. A brass rim on a wooden body may be all it takes. Try the violin and its playable follow-up in [tools/examples](tools/examples/).
+
 ## Motion in the room
 
 | Item | What it does |

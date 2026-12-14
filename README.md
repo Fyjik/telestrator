@@ -124,7 +124,7 @@ All of the above has been tested with stand-in microphones and several headless 
 - `tools/see.cjs` replays a stored answer over its own picture and makes contact sheets, and also shows it from the side and from above with its size in the room, which is how answers are judged and the brief improved. `TILT=30` films it as he would see it looking down at the floor. `tools/rehearse.py` replays stored looks, with or without spoken requests, to a watcher on a staging copy, so that the whole loop can be practised and timed without the glasses. `tools/room.cjs` tests that things placed in metres land where they should, `tools/near.cjs` the close-up models, and `tools/strip.cjs` films the whole tutorial at a picture a second.
 - `CLAUDE.md` describes the system for a Claude Code session working on it: how to boot it, how the parts fit, how to test.
 
-Gestures: a quick pinch asks about what you are looking at; pinch and hold to ask aloud; hold and move to circle one thing; two quick pinches stop everything. For two minutes after a pinch or an answer, anything said aloud that sounds meant for Claude is answered without a pinch. A pinch while an offered question is showing takes it up.
+Gestures: a quick pinch asks about what you are looking at; pinch and hold to ask aloud; hold and move to circle one thing; two quick pinches stop everything. Hands-free conversation starts when the page opens the microphone. In classic mode it lasts for two minutes after a pinch or an answer. A pinch while an offered question is showing takes it up.
 
 ## Running it
 
@@ -147,13 +147,13 @@ You need Python 3, [cloudflared](https://github.com/cloudflare/cloudflared) (for
 
 Astra receives the photo and question together, then sends the drawing in pieces while it explains. It can ask for a closer view and see that image directly. This experimental path requires a recent Codex app. The earlier shell watcher remains available in [AGENTS.md](AGENTS.md).
 
-Optional: put an ElevenLabs API key in a file called `elevenlabs.key` next to `server.py` for the voice and for transcribing spoken questions. Without it the Mac's `say` voice is used and spoken questions are not understood.
+Optional: put an ElevenLabs API key in a file called `elevenlabs.key` next to `server.py` for the voice and for transcribing spoken questions. Without that key the Mac uses `say` for playback. Spoken questions still work with Astra direct hearing or local Whisper. Set up transcription if you want the watcher to catch a correction during its own speech.
 
 The brief and some tools contain absolute paths from the machine this was built on (`/Users/hemanthasirvatham/Claude/telestrator`); change them to wherever you put the folder. The tests in `tools/*.cjs` expect Playwright, the IWER WebXR emulator and a `test/cam.y4m` camera file, which are not included.
 
 ## Privacy
 
-The page sends pictures from the glasses' camera, and speech from the microphone while it is in use (within two minutes of a pinch or an answer), to the server on your own computer, which keeps them. With an ElevenLabs key, that speech and the answers' words go to ElevenLabs to be transcribed and spoken; a watcher's web search carries only the name of a thing. The link made by `start.sh` is public while the tunnel is running. Pictures, recordings, transcripts and keys are not part of this repository.
+The page sends pictures from the glasses' camera, and speech from the microphone while listening, to the server on your own computer, which keeps them. Your chosen agent receives the material it uses to answer. A web lookup sends the search terms. If you use ElevenLabs for transcription or playback, the audio or words needed for that step go to ElevenLabs. The link made by `start.sh` is public while the tunnel is running. Pictures, recordings, transcripts and keys are not part of this repository.
 
 ## Credits
 

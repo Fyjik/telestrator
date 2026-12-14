@@ -1,5 +1,5 @@
 // node tools/handsfree.cjs -> hands-free in a window: no gesture to begin, a short talk-first opening, a look that goes ahead as he begins to speak and is completed by his words, a dropped utterance, no waiting show unless the watcher asks, and classic left as it was. The server's side of look/said is stood in for here.
-const { chromium } = require('/Users/hemanthasirvatham/Claude/middle-aged-earth/node_modules/playwright'); const path = require('path'), http = require('http');
+const { chromium } = require('playwright'); const path = require('path'), http = require('http');
 const dir = (process.env.TELE_DIR || path.join(__dirname, '..')), PORT = +(process.env.PORT || 8822), cam = process.env.TELE_CAM || path.join(dir, 'test/cam.y4m');
 const req = (method, p, body) => new Promise((res, rej) => { const r = http.request({ host: '127.0.0.1', port: PORT, path: p, method, headers: body ? { 'Content-Length': Buffer.byteLength(body) } : {} }, x => { let s = ''; x.on('data', d => s += d); x.on('end', () => { try { res(JSON.parse(s || '{}')); } catch (e) { res({}); } }); }); r.on('error', rej); if (body) r.write(body); r.end(); });
 (async () => {

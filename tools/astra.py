@@ -70,7 +70,7 @@ Use the sharp picture with rulers for the drawing. If the wearer moved, peek for
 def brief():
     manual = (ROOT / "WATCHER.md").read_text(encoding="utf-8")
     intro, rest = manual.split("## The loop", 1)
-    body = rest[rest.index("## How an answer goes out"):rest.index("## Ending")]
+    body = rest[rest.index("## In conversation"):rest.index("## Ending")]
     text = intro.replace("You are Claude,", "You are the watcher,") + body
     text = re.sub(r"You have a web search \(your .*?\),", "You can use native web search,", text)
     return re.sub(r"/Users/[^\s`]+/tools/", "", text) + "\n" + (ROOT / "KIT.md").read_text(encoding="utf-8")

@@ -1,0 +1,27 @@
+{
+  "keep": true,
+  "act": [
+    {
+      "name": "bow",
+      "wield": "right",
+      "beat": {
+        "axis": "right",
+        "parts": [
+          {
+            "at": "violin",
+            "notes": "strings A4 E5 D5 C5 B4 G4 A4:2"
+          }
+        ],
+        "beat": 0.52
+      }
+    },
+    {
+      "name": "violin",
+      "touch": {
+        "tune": "pizz G3+D4",
+        "gesture": false
+      },
+      "grab": true
+    }
+  ]
+}

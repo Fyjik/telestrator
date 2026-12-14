@@ -1128,7 +1128,7 @@ def prepare(d, vmax=1.0):
     def items(lst, where):
         if not isinstance(lst, list):
             return lst
-        if len(lst) > 7:
+        if len(lst) > 7 and not any(isinstance(v, dict) and v.get('at') == 'around' for v in lst):
             W('%s has %d items; a step reads best with one to four' % (where, len(lst)))
         out = []
         for it in lst:
@@ -1554,7 +1554,7 @@ class H(SimpleHTTPRequestHandler):
             if not self.local():
                 return self.send_error(403)
             with cv:
-                return self.js({'mode': state.get('mode', 'handsfree'), 'queued': list(looks), 'looks': state['n'], 'seq': state['seq'], 'watcher_waiting': state['waiting'],
+                return self.js({'mode': state.get('mode', 'handsfree'), 'queued': list(looks), 'looks': len(meta), 'seq': state['seq'], 'watcher_waiting': state['waiting'],
                                 'watchers_waiting': [who for who, n in state.get('ww', {}).items() if n], 'voice': voice_state.get('fault') or 'ok',
                                 'page_seen_s_ago': round(time.time() - state['page'], 1) if state['page'] else None})
         if u.path == '/stop':
