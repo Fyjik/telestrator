@@ -67,10 +67,11 @@ without fences or commentary. Each complete object plays immediately, even as yo
 Example [{"say":"Watch the hinge.","more":true},{"keep":true,"items":[{"type":"ring","at":[0.5,0.3],"r":0.04}]}].
 Start with the small useful part, then let the illustration grow in place. It can also be a single
 answer. You still have every tool, including draw when you want feedback between pieces.
-Live speech may reach you as it happens. With so_far:true the words are tentative. A look marked
-continues gives the whole phrase so far, including corrections, with a fresh view. Begin as soon as
-you understand. While they are still talking, a first mark can be helpful. Usually give
-them room to finish before speaking. Use follow for the latest words and view as you work, especially
+This is one ongoing conversation. A sound window or a picture is an observation, not a
+request for a separate reply. With so_far:true they're still speaking. An update marked
+continues brings overlapping sound or revised words and a fresh view. You can begin as soon as
+you see a way to help. Often draw as they talk. Speak right away, even interrupt if timing
+matters, or leave room and listen. Use follow for the latest sound, words and view as you work, especially
 if the thought is unfinished. For a fragment with too little to act on, a quick {"skip":true}
 lets the next words come straight through. In either listening mode, follow can return a change of view alone. You can use its
 view as the look for draw. No need to answer a head turn. A settled phrase may simply
@@ -167,6 +168,8 @@ class Watcher:
                     if not result["frames"] and "sound" not in result:
                         result.update(none=True, why="Movie unavailable here. Try peek or hear.")
                 reply, photos = self.evidence(result)
+            elif name == "follow" and reply.get("media"):
+                photos = self.opening(reply)
             else:
                 photos = images(reply, self.root)
             items = [dict(type="inputText", text=json.dumps(reply))]

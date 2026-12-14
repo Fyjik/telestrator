@@ -2043,7 +2043,10 @@ class H(SimpleHTTPRequestHandler):
                     state['finished'] = {'look': look, 't': time.time()}
             if d.get('now') is True and look in live:       # the watcher judged that he broke in on the answer being given: this one takes over
                 with cv:
-                    for j in [j for j in live if j != look]:
+                    # Interrupt the old answer, never the rest of the
+                    # sentence that is correcting it (possibly in flight).
+                    phrase = meta[look].get('continues', look)
+                    for j in [j for j in live if meta[j].get('continues', j) != phrase]:
                         live.remove(j)
                         dead.add(j)
                         if j in looks:

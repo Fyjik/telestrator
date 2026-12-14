@@ -136,6 +136,18 @@ class WatcherTests(unittest.TestCase):
         self.assertTrue(self.words(req, "late", 5, root)["ignored"])
         self.assertFalse(req("state")["queued"])
 
+    def test_interrupting_an_answer_preserves_the_rest_of_the_correction(self):
+        req = self.server()
+        root = self.words(req, "no no sorry", 1)["look"]
+        req("next", who="Astra", stream=1, wait=0)
+        partial = self.words(req, "no no sorry I meant", 2, root)["look"]
+        req("next", who="Astra", stream=1, wait=0, follow=root)
+        self.words(req, "no no sorry I meant the right one", 3, root, final=True)
+        req("draw", {"now": True, "more": True}, look=partial)
+        final = req("next", who="Astra", stream=1, wait=0, follow=root)
+        self.assertEqual(final["said"], "no no sorry I meant the right one")
+        self.assertTrue(final["final"])
+
     def test_stream_is_negotiated_independently_of_native_audio(self):
         req = self.server()
         self.assertFalse(req("hello")["live_words"])

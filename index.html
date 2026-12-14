@@ -79,7 +79,7 @@
     <label class="opt"><input type="checkbox" id="optGlance" checked><canvas></canvas>Offers things to ask</label>
     <label class="opt"><input type="checkbox" id="optBed" checked><canvas></canvas>Soft sound while it thinks</label>
     <label class="opt"><input type="checkbox" id="optCal"><canvas></canvas>Line up the drawings first</label>
-    <label class="opt" id="liveChoice" hidden><input type="checkbox" id="optLive"><canvas></canvas>Start responding as I speak</label>
+    <label class="opt" id="liveChoice" hidden><input type="checkbox" id="optLive"><canvas></canvas>Use browser speech recognition</label>
     <div class="voices" id="voices"><span>Voice</span><button data-v="adam" data-d="young, natural, like a friend">Adam</button><button data-v="ryan" data-d="gentle, calm, American">Ryan</button><button data-v="don" data-d="casual, light, American">Don</button><button data-v="archer" data-d="calm, British">Archer</button><button data-v="luca" data-d="calm, steady, a little breathy">Luca</button><button data-v="bateman" data-d="deep and smooth">Bateman</button><button data-v="toby" data-d="youthful, British, a little raspy">Toby</button><button data-v="alexandra" data-d="conversational, real">Alexandra</button><button data-v="hope" data-d="warm and chatty">Hope</button><button data-v="jessica" data-d="bright and playful">Jessica</button><button data-v="alice" data-d="clear British teacher">Alice</button><button data-v="julian" data-d="deep, mature, British">Julian</button><button data-v="spuds" data-d="an old storyteller">Spuds</button><em id="voiceSays"></em></div>
     <div class="voices" id="looks"><span>Look</span><button data-l="" data-d="chosen to suit each thing">Its choice</button><button data-l="tele" data-d="lines of light, the home pen">Telestrator</button><button data-l="chalk" data-d="soft and loose, a blackboard">Chalk</button><button data-l="neon" data-d="bright tubes with a halo">Neon</button><button data-l="blueprint" data-d="fine, exact, pale blue">Blueprint</button><button data-l="museum" data-d="quiet labels, a gallery wall">Museum</button><button data-l="field" data-d="a naturalist's notebook">Field notes</button><em id="lookSays"></em></div>
     <select id="optVoiceId" hidden><option value="adam">Adam</option><option value="ryan">Ryan</option><option value="don">Don</option><option value="archer">Archer</option><option value="luca">Luca</option><option value="bateman">Bateman</option><option value="toby">Toby</option><option value="alexandra">Alexandra</option><option value="hope">Hope</option><option value="jessica">Jessica</option><option value="alice">Alice</option><option value="julian">Julian</option><option value="spuds">Spuds</option></select>
@@ -2348,13 +2348,12 @@ function audioFor(key, ms) { const e = S.aud[key] || (S.aud[key] = {}); if (e.ur
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 function playAudio(url, phrase) { // queued: a new line starts when the one before it has finished; played a little slower than recorded, at the same pitch
   const gen = S.audioGen || 0; return S.audioQ = (S.audioQ || Promise.resolve()).then(async () => {
-    // An early drawing is welcome while the wearer finishes the request.
-    // Give that same sentence room to finish before its voice begins. A
-    // different sentence is a real interruption and still uses voiceHold.
-    while (phrase && WS.first === phrase && EAR.utt?.on && performance.now() - EAR.utt.last < 750 &&
-           !S.paused && gen === (S.audioGen || 0)) await sleep(50);
     if (gen !== (S.audioGen || 0) || (phrase && S.cancelled.has(phrase)) || !PREF.voice || S.paused) return; const rate = clamp(+Q.get('pace') || .92, .7, 1.2);
-    try { const el = new Audio(url); S.voiceEl = el; if (S.ducked) { if ((S.press && !S.press.released) || S.overNow) el.volume = .1; else { duck(false); crumb('voice was left turned down: restored', { at: 'a new line' }); } }   /* quiet under him only while his pinch is held (run 29: a drawn mark made while an answer played left every later line at a tenth) */ el.preservesPitch = true; el.playbackRate = rate; await new Promise((res, rej) => { el.addEventListener('loadedmetadata', res, { once: true }); el.addEventListener('error', () => rej(new Error('audio element')), { once: true }); setTimeout(() => rej(new Error('audio slow')), 2500); });
+    try { const el = new Audio(url);
+      // The person continuing the very sentence we are answering is not
+      // interrupting us. Tag just this line, not the next time they speak.
+      el.phrase = phrase;
+      S.voiceEl = el; if (S.ducked) { if ((S.press && !S.press.released) || S.overNow) el.volume = .1; else { duck(false); crumb('voice was left turned down: restored', { at: 'a new line' }); } }   /* quiet under him only while his pinch is held (run 29: a drawn mark made while an answer played left every later line at a tenth) */ el.preservesPitch = true; el.playbackRate = rate; await new Promise((res, rej) => { el.addEventListener('loadedmetadata', res, { once: true }); el.addEventListener('error', () => rej(new Error('audio element')), { once: true }); setTimeout(() => rej(new Error('audio slow')), 2500); });
       if (gen !== (S.audioGen || 0)) return; await el.play(); voiceSrc = { stop() { try { el.pause(); } catch (e) {} } }; const known = isFinite(el.duration) && el.duration > 0, t0 = performance.now(); let dur = (known ? el.duration : (S.audEst[url] || 4)) / rate; S.voiceUntil = t0 + dur * 1000;   /* a line still arriving has no length yet: go by the estimate, and by the true length as soon as the player learns it */
       if (!known) el.addEventListener('durationchange', () => { if (isFinite(el.duration) && el.duration > 0 && S.voiceEl === el) { dur = el.duration / rate; S.voiceUntil = t0 + dur * 1000; } });
       await new Promise(r => { let lim = t0 + (known ? dur * 1000 + 600 : dur * 1600 + 4000); el.more = ms => { lim += ms; }; const done = () => { clearInterval(iv); r(); }, iv = setInterval(() => { if (gen !== (S.audioGen || 0) || (!el.held && performance.now() > lim)) done(); }, 150); el.addEventListener('ended', done, { once: true }); el.addEventListener('pause', () => { if (!el.held) done(); }); });   /* a line held while he speaks over it (voiceHold) has not ended */ if (S.voiceEl === el && !known) S.voiceUntil = Math.min(S.voiceUntil, performance.now()); return; } catch (e) { if (!S.elCrumb) { S.elCrumb = true; crumb('audio element failed, using the other player', { err: String(e).slice(0, 80) }); } }
@@ -2872,15 +2871,56 @@ function voiceResume(why) { /* it was not for us, or no word came back: the line
 function voiceLetGo(why) { /* what he said was for us and a newer answer has come: the held line is dropped and the queue moves on */ const el = S.heldEl; if (!el) return; S.heldEl = null; S.heldFor = null; el.held = 0; el.more && el.more(-1e9); if (S.voiceEl === el) S.voiceUntil = Math.min(S.voiceUntil || 0, performance.now()); crumb('hands-free: the held line is let go', { why }); }
 function heldTick(pn) { const el = S.heldEl; if (!el) return; if (S.voiceEl !== el) { el.held = 0; S.heldEl = null; return; } S.voiceUntil = pn + S.heldLeft; if (S.heldCap && pn > S.heldCap) voiceResume('no word back'); }
 function overEnd(U, why) { U.over = false; if (S.overNow) { S.overNow = false; if (!(S.press && !S.press.released)) duck(false); if (S.heldEl) { if (why) voiceResume(why); else S.heldCap = performance.now() + 9000; } if (why) crumb('hands-free: the voice came back up', { why }); } }
+// Reuse the microphone and the same phrase protocol for native sound.
+// Short requests still take a single trip. A long explanation can supply
+// several overlapping windows, each with its own measured camera view.
+function soundWindow(U, pn, final) {
+  const chain = U.chain || (U.chain = {gen:WS.gen, start:U.t0, seq:0});
+  if (chain.sending && !final) return;
+  const first = !chain.seq, at = first ? U : {settled:hfSettled(), over:U.over};
+  if (!first) hfOnset(at);
+  const {look,utter,pre,point,over} = at, seq = ++chain.seq;
+  chain.sentAt = pn;
+  const current = () => chain.gen === WS.gen && !S.paused && S.started && !S.cancelled.has(chain.root);
+  const send = async () => {
+    const id = await look;
+    if (!current() || !id) return;
+    const ok = await hfSaid(look, utter, Math.max(chain.start,pn-12000), pn, true, pre, {
+      handsfree:true, stream:true, so_far:!final, final, continues:chain.root, stream_seq:seq,
+      settled_s:at.settled, pointing_at:point, asked_while_you_spoke:over || undefined,
+      spoke_s:+((pn-chain.start)/1000).toFixed(2), quiet_s: final ? .7 : 0
+    }, undefined, current);
+    if (ok && !chain.root) chain.root=id;
+  };
+  // Preserve order even when the wearer stops during an upload.
+  chain.sending = Promise.resolve(chain.sending).then(send).catch(()=>{}).finally(()=>{
+    if (seq===chain.seq) chain.sending=null;
+  });
+}
+function sameSpeech(U) {
+  const id = S.voiceEl?.phrase;
+  return !!(id && U.on && (U.chain?.root===id || WS.first===id));
+}
+T.sameSpeech = sameSpeech;
 function earUtter(pn, lv) { /* he need not pinch to say something: when he has spoken and then paused, what he said goes to Claude with what he was looking at, and Claude judges whether it was meant for it. Classic: only in an open conversation, and the picture is taken after the pause. Hands-free: always, and the picture is taken as he begins to speak, which is when he is looking at the thing. */
   const U = EAR.utt || (EAR.utt = { on: false, t0: 0, last: 0, loud: 0 }), voiced = pn < (S.voiceUntil || 0) + 400, busy = HF ? (voiced && !BARGE && !U.over) || (TUT.on && TUT.step === 'intro1') : engagedNow() /* hands-free: the ear stays open through a wait, while pieces are drawn, and under our own voice, where the bar is higher and the voice steps down the moment he is heard (?barge=0: our voice shuts the ear, as it did) */, tut = TUT.on && TUT.step !== 'done' && !(HF && TUT.step === 'ask');
   if (HF) { const hd = S.headDir; if (hd) { if (!S.hfDir || S.hfDir.angleTo(hd) > .14) { S.hfDir = hd.clone(); S.hfMovedAt = S.now; } } }
   if (!((HF || convOpen(pn)) && S.started && !S.paused && !tut && !(S.press && !S.press.released) && !S.listening && !busy && !EAR.busy && !S.busyHeard && !S.busyGlance && Q.get('talk') !== '0' && S.an && S.micWorks)) { U.on = false; U.pre = null; if (U.over) overEnd(U, 'the ear closed'); return; }
-  if (lv > earBar() * (HF && voiced && !S.ducked ? 3 : 1)) { if (!U.on) { U.on = true; U.t0 = pn; U.loud = 0; U.pre = null; U.over = false; U.settled = HF ? hfSettled() : undefined; } U.last = pn; U.loud += .09;
-    if (HF && voiced && !U.over && U.loud >= .18) { /* he is speaking over our voice: it steps down at once so he can be heard, and comes back up when he stops. What his words mean for the answer is the agent's to decide. */ U.over = true; S.overNow = true; duck(true); crumb('hands-free: he spoke over the voice'); }
+  if (lv > earBar() * (HF && voiced && !S.ducked ? 3 : 1)) { if (!U.on) { U.chain = null; U.on = true; U.t0 = pn; U.loud = 0; U.pre = null; U.over = false; U.settled = HF ? hfSettled() : undefined; } U.last = pn; U.loud += .09;
+    if (HF && voiced && !sameSpeech(U) && !U.over && U.loud >= .18) { /* he is speaking over our voice: it steps down at once so he can be heard, and comes back up when he stops. What his words mean for the answer is the agent's to decide. */ U.over = true; S.overNow = true; duck(true); crumb('hands-free: he spoke over the voice'); }
     if (U.over && U.loud >= .45 && !S.heldEl && Q.get('hold') !== '0') voiceHold();
-    if (HF && !U.pre && U.loud >= .27) { /* a quarter of a second of voice: take the picture now, while he is still looking at it, and wake the depth as a pinch does */ S.depthNeedAt = S.now; S.convAt = pn; hfOnset(U); } }
-  else if (U.on && pn - U.last > (HF ? 700 : 900)) { U.on = false; const pre = U.pre, look = U.look, utter = U.utter, ok = U.loud >= .45 && pn - U.t0 < 25000, over = U.over; U.pre = U.look = null; if (over) overEnd(U);
+    if (HF && !U.pre && U.loud >= .27) { /* a quarter of a second of voice: take the picture now, while he is still looking at it, and wake the depth as a pinch does */ S.depthNeedAt = S.now; S.convAt = pn; hfOnset(U); }
+    if (STREAM && S.hearsDirect && S.liveWords && !wantsWords() && U.look &&
+        pn - (U.chain?.sentAt || U.t0) >= 3800) soundWindow(U,pn,false);
+  }
+  else if (U.on && pn - U.last > (HF ? 700 : 900)) { U.on = false; const pre = U.pre, look = U.look, utter = U.utter, ok = U.loud >= .45 && pn - U.t0 < 25000, over = U.over;
+    if (U.chain) {
+      soundWindow(U,pn,true);
+      U.chain = U.pre = U.look = null;
+      if (over) overEnd(U);
+      return;
+    }
+    U.pre = U.look = null; if (over) overEnd(U);
     if (wantsWords() && look && (WS.first || WS.at >= U.t0 - 350 || WS.text || WS.echoAt >= U.t0)) { look.then(id => { if (id) { fetch('look/said', { method: 'POST', body: JSON.stringify({ look: id, utter, drop: true }) }).catch(() => {}); S.pending.delete(id); } }); } else if (HF && look) { if (ok) {
       WS.soundAt = pn;
       // Some browsers advertise recognition but return no words beside
@@ -2890,22 +2930,25 @@ function earUtter(pn, lv) { /* he need not pinch to say something: when he has s
       }
     }
     hfSaid(look, utter, U.t0, pn, ok, pre, { handsfree: true, settled_s: U.settled, pointing_at: U.point, asked_while_you_spoke: over || undefined, offer_showing: S.offer && S.now < S.offer.until ? S.offer.text : undefined, spoke_s: +((U.last - U.t0) / 1000).toFixed(2), quiet_s: +((pn - U.last) / 1000).toFixed(2) }); } else if (ok) heardNow(U.t0, pn, undefined, undefined, pre, HF ? { live: true, handsfree: true, settled_s: U.settled, pointing_at: U.point } : undefined); U.point = undefined; } }
-async function hfSaid(lookP, utter, t0, t1, ok, pre, facts, said) { /* he has paused: the sound completes the look that went ahead as he began to speak, or the look is let go (a cough, a word too short to be a question, a pinch that got in first). Nothing of a look is shown before it is completed. (said: a test's stand-in for the sound) */
+async function hfSaid(lookP, utter, t0, t1, ok, pre, facts, said, current) { /* he has paused: the sound completes the look that went ahead as he began to speak, or the look is let go (a cough, a word too short to be a question, a pinch that got in first). Nothing of a look is shown before it is completed. (said: a test's stand-in for the sound) */
   const id = await lookP, drop = why => { if (id) { fetch('look/said', { method: 'POST', body: JSON.stringify({ look: id, utter, drop: true, test: Q.get('test') ? true : undefined }) }).catch(() => {}); S.pending.delete(id); } crumb('hands-free: let go', { look: id, why }); voiceResume('let go: ' + why); };
   if (!id) { voiceResume('no look'); if (ok) return heardNow(t0, t1, said, undefined, pre, { ...facts, live: true }); return; }
-  if (!ok) return drop('too short'); if (S.busyHeard) return drop('busy'); S.busyHeard = true;
+  if (!ok) return drop('too short');
+  if (!current) { if (S.busyHeard) return drop('busy'); S.busyHeard = true; }
   try { const ref = t0 - 500; let audio = null;
-    if (!said) { EAR.busy = true; try { await earCut(); const url = b => new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.onerror = () => r(null); fr.readAsDataURL(b); }); audio = [];
-        for (const c of EAR.seg.slice()) { if (!c.blob || c.blob.size < 800 || c.t1 < ref) continue; const data = await url(c.blob); if (data) { audio.push({ data, t0: +((c.t0 - ref) / 1000).toFixed(2), t1: +((c.t1 - ref) / 1000).toFixed(2) }); c.sent = true; } } } finally { EAR.busy = false; }
+    if (!said) { if (!current) EAR.busy = true; try { await earCut(); const url = b => new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.onerror = () => r(null); fr.readAsDataURL(b); }); audio = [];
+        for (const c of EAR.seg.slice()) { if (!c.blob || c.blob.size < 800 || c.t1 < ref) continue; const data = await url(c.blob); if (data) { audio.push({ data, t0: +((c.t0 - ref) / 1000).toFixed(2), t1: +((c.t1 - ref) / 1000).toFixed(2) }); c.sent = true; } } } finally { if (!current) EAR.busy = false; }
       audio = audio.slice(-3); if (!audio.length) return drop('no sound kept'); }
+    if (current && !current()) return drop('no longer listening');
     if (S.press && !S.press.released) return drop('a pinch got in first');
     const r = await (await fetch('look/said', { method: 'POST', body: JSON.stringify({ look: id, utter, audio: audio || undefined, said: said || undefined, held_s: +((t1 - ref) / 1000).toFixed(1), ...facts, test: Q.get('test') ? true : undefined }) })).json();
+    if (current && !current()) return;
     if (r && r.stt && !(facts && facts.stream)) { const d = r.stt === 'native'; if (d !== S.hearsDirect) { S.hearsDirect = d; crumb(d ? 'the agent hears him directly: nothing is sent to be written down' : 'the agent reads his words: talk is written down as before'); } }
     if (!r || r.ignored) { S.pending.delete(id); crumb('hands-free: not for claude', { look: id }); voiceResume('not for it'); return; } if (S.heldEl) S.heldFor = (facts && facts.continues) || id;   /* the held line waits for the agent's word on what he said: a skip and it carries on, an answer and it is let go */ if (facts && facts.offer_showing) offerEnd();   /* what he said while an offered question was up has gone to the agent with that question: a yes, or a question of his own */
     watchFrom(id);
     S.lastLookAt = S.now; S.stats.looks++; const was = S.waitingFor; if (facts && facts.continues && was === facts.continues) { /* the same sentence, longer: the answer is still awaited under its first look */ } else if (S.watching && (was || !engagedNow())) { /* a newer spoken question takes the place of the one being waited on: the server refuses the old one's late pieces, so the page waits for the new one */ if (was && was !== id && was !== 'pending' && !(facts && facts.continues === was)) { S.cancelled.add(was); S.queued.delete(was); } S.skips = 0; S.waitingFor = (facts && facts.continues) || id; S.waitingAt = S.now; S.waitHeard = S.waitingFor; S.curLook = S.waitingFor; S.curAt = S.now; } crumb('hands-free: asked without a pinch', { look: id, replaces: was && was !== id ? was : undefined });
     return true;
-  } catch (e) { voiceResume('not sent'); crumb('hands-free: the words could not be sent', { err: String(e).slice(0, 100) }); } finally { S.busyHeard = false; } }
+  } catch (e) { voiceResume('not sent'); crumb('hands-free: the words could not be sent', { err: String(e).slice(0, 100) }); } finally { if (!current) S.busyHeard = false; } }
 T.hfSaid = hfSaid; T.HF = HF; T.handle = c => handle(c);
 
 async function heardNow(t0, t1, said, meanwhile, pre, facts) { /* (said: a test's stand-in for the sound, or words already written down; meanwhile: they were said while the last answer played) */
