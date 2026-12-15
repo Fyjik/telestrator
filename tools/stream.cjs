@@ -5,17 +5,18 @@ const { chromium } = require('playwright');
   const origin = 'http://127.0.0.1:' + (process.env.PORT || 8828);
   const state = await (await fetch(origin + '/state')).json();
   if (state.queued.length || state.watcher_waiting) throw new Error('Use a fresh rehearsal server');
-  await fetch(origin + '/next?who=Stream&stream=1&wait=0');
+  // Use the real shell watcher's negotiation for a text-only session.
+  require('child_process').execFileSync(__dirname + '/wait.sh', ['Stream', '0'], {
+    env: { ...process.env, TELE_PORT: new URL(origin).port }
+  });
   await p.goto(origin + '/?test=1&mic=1&company=0&hf=1&beds=0');
   await p.click('#more');
   await p.waitForSelector('#liveChoice');
-  const optional = !await p.isChecked('#optLive');
-  await p.click('#liveChoice');
   await p.click('#goWin'); await p.waitForTimeout(2500);
   let failures = 0; const ok = (name, c) => (c || failures++, console.log((c ? 'ok   ' : 'FAIL ') + name)); const w = ms => p.waitForTimeout(ms);
   const flushed = async () => { await w(700); await p.evaluate(() => T.WS.q); await w(100); };
   const said = () => posts.filter(x => x.said); const last = () => said()[said().length - 1];
-  ok('live words can be enabled in Settings with a capable watcher', optional && await p.evaluate(() => T.S.liveWords && !document.getElementById('liveChoice').hidden && document.getElementById('optLive').checked));
+  ok('a shell watcher gets live words by default', await p.evaluate(() => T.S.liveWords && !document.getElementById('liveChoice').hidden && document.getElementById('optLive').checked));
   ok('the recogniser was started with the ear', await p.evaluate(() => window.__made) === 1);
   await p.evaluate(() => __res([['why is', 0]])); await flushed(); ok('two words go while unfinished, marked so_far', said().length === 1 && last().said === 'why is' && last().so_far && !last().cont && last().seq === 1);
   await p.evaluate(() => {
@@ -48,9 +49,12 @@ const { chromium } = require('playwright');
     await p.waitForFunction(() => document.querySelector('#liveLabel').textContent.includes('Join in'));
     return p.isChecked('#optLive');
   }
-  ok('direct sound starts without overlap', !(await settings()) && await p.isVisible('#liveChoice'));
+  ok('direct sound starts live', await settings() && await p.isVisible('#liveChoice'));
   await p.click('#liveChoice');
-  ok('overlapping sound survives a reload', await settings());
+  ok('choosing to wait for pauses survives a reload', !(await settings()));
+  ok('stream=audio overrides the opt-out for one visit', await settings('&stream=audio'));
+  ok('the opt-out is still remembered', !(await settings()));
+  await p.click('#liveChoice');
   ok('stream=0 overrides the preference for this visit', !(await settings('&stream=0')) && !(await p.isVisible('#liveChoice')));
   ok('a normal visit restores the preference', await settings());
   await p.click('#goWin'); await w(1800);

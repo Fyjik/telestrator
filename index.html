@@ -2911,13 +2911,14 @@ function hfOnset(U) { /* the picture and his pose go ahead as a look that is onl
 T.hfUtter = (words, ok) => { /* a test's stand-in for someone speaking and pausing */ const U = { settled: 1.5 }, pn = performance.now(); hfOnset(U); return hfSaid(U.look, U.utter, pn - 1800, pn, ok !== false, U.pre, { handsfree: true, settled_s: U.settled }, words); };
 const BARGE = HF && Q.get('barge') !== '0';
 const STREAM_ASKED = Q.get('stream') === '1', STREAM = HF && Q.get('stream') !== '0';
-// Recognition is useful for long requests, but can slow shorter ones.
-// Some headsets also give the recorder and recogniser exclusive mic access.
+// A compatible watcher can join a thought as it develops. Never start a
+// second recogniser alongside native hearing. Remember each choice separately.
 $('optLive').checked = STREAM_ASKED;
 function wantsWords() { return STREAM && (STREAM_ASKED || (S.liveWords && !S.hearsDirect && $('optLive').checked)); }
 function liveAudio() { return STREAM && S.hearsDirect && S.liveWords && !STREAM_ASKED && (Q.get('stream') === 'audio' || $('optLive').checked); }
 $('optLive').addEventListener('change', () => {
-  if (S.hearsDirect) { PREF.liveAudio = $('optLive').checked; savePref(); }
+  PREF[S.hearsDirect ? 'liveAudio' : 'liveWords'] = $('optLive').checked;
+  savePref();
 });
 const WS = { missed: 0, text: '', sentN: 0, sentText: '', first: null, at: -1e9, q: Promise.resolve(), timer: 0, on: false };   /* the sentence as it is being said goes to the agent as it grows, with a fresh picture each time: nothing waits for him to finish */
 function echoNote(cmd) { /* what our own voice is about to say, kept for two minutes: open-ear speakers let the recogniser hear it */ const lines = [cmd.say].concat((cmd.steps || []).map(x => x && x.say)).filter(x => typeof x === 'string'); if (!lines.length) return; const now = performance.now(); WS.own = (WS.own || []).filter(o => now - o.t < 120000); for (const l of lines) WS.own.push({ t: now, w: l.toLowerCase().replace(/\[[^\]]*\]/g, ' ').replace(/[^a-z0-9' ]/g, ' ').split(/\s+/).filter(Boolean) }); }
@@ -2942,7 +2943,8 @@ function wordCapability(enabled) {
   const choice = $('liveChoice');
   choice.hidden = !S.liveWords || Q.has('stream') || !(native || window.SpeechRecognition || window.webkitSpeechRecognition || window.__SR);
   $('liveLabel').textContent = native ? 'Join in while I’m speaking' : 'Use browser speech recognition';
-  $('optLive').checked = STREAM_ASKED || (native && (Q.get('stream') === 'audio' || (!Q.has('stream') && !!PREF.liveAudio)));
+  const enabledByUser = PREF[native ? 'liveAudio' : 'liveWords'] !== false;
+  $('optLive').checked = STREAM_ASKED || (native && Q.get('stream') === 'audio') || (!Q.has('stream') && enabledByUser);
   choice.redraw?.();
   if (WS.on && !wantsWords()) wordsStop('watcher changed');
   if (S.liveWords) wordsEar();
@@ -2996,6 +2998,7 @@ function soundWindow(U, pn, final) {
   const first = !chain.seq, at = first ? U : {settled:hfSettled(), over:U.over};
   if (!first) hfOnset(at);
   const {look,utter,pre,point,over} = at, seq = ++chain.seq;
+  const quiet = Math.max(0, pn - U.last);
   chain.sentAt = pn;
   const current = () => chain.gen === WS.gen && !S.paused && S.started && !S.cancelled.has(chain.root);
   const send = async () => {
@@ -3004,7 +3007,7 @@ function soundWindow(U, pn, final) {
     const ok = await hfSaid(look, utter, Math.max(chain.start,pn-12000), pn, true, pre, {
       handsfree:true, stream:true, so_far:!final, final, continues:chain.root, stream_seq:seq,
       settled_s:at.settled, pointing_at:point, asked_while_you_spoke:over || undefined,
-      spoke_s:+((pn-chain.start)/1000).toFixed(2), quiet_s: final ? .7 : 0
+      spoke_s:+((pn-chain.start-quiet)/1000).toFixed(2), quiet_s:+(quiet/1000).toFixed(2)
     }, undefined, current);
     if (ok && !chain.root) chain.root=id;
   };
@@ -3027,9 +3030,9 @@ function earUtter(pn, lv) { /* he need not pinch to say something: when he has s
     if (U.over && U.loud >= .45 && !S.heldEl && Q.get('hold') !== '0') voiceHold();
     if (HF && !U.pre && U.loud >= .27) { /* a quarter of a second of voice: take the picture now, while he is still looking at it, and wake the depth as a pinch does */ S.depthNeedAt = S.now; S.convAt = pn; hfOnset(U); }
     if (liveAudio() && U.look &&
-        pn - (U.chain?.sentAt || U.t0) >= 3800) soundWindow(U,pn,false);
+        (U.chain ? pn - U.chain.sentAt >= 3800 : pn - U.t0 >= 2500)) soundWindow(U,pn,false);
   }
-  else if (U.on && pn - U.last > (HF ? 700 : 900)) { U.on = false; const pre = U.pre, look = U.look, utter = U.utter, ok = U.loud >= .45 && pn - U.t0 < 25000, over = U.over;
+  else if (U.on && pn - U.last > (U.chain ? 500 : HF ? 700 : 900)) { U.on = false; const pre = U.pre, look = U.look, utter = U.utter, ok = U.loud >= .45 && pn - U.t0 < 25000, over = U.over;
     if (U.chain) {
       soundWindow(U,pn,true);
       U.chain = U.pre = U.look = null;

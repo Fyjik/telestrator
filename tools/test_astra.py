@@ -244,6 +244,31 @@ class WatcherTests(unittest.TestCase):
         req("cancel", {}, look=new)
         self.assertTrue(self.words(req, "actually stop", 2, new, True)["ignored"])
 
+    def test_pause_can_reach_the_active_agent_once_between_pieces(self):
+        req = self.server()
+        root = self.words(req, "draw a", 1)["look"]
+        req("next", who="Astra", wait=0, stream=1)
+        poll = dict(who="Astra", stream=1, during=root, wait=0)
+        self.words(req, "draw a bow", 2, root)
+        self.assertTrue(req("next", settled=1, **poll)["none"])
+        last = self.words(req, "draw a boat", 3, root, final=True)["look"]
+        self.assertTrue(req("next", settled=0, **poll)["none"])
+        self.assertEqual(req("next", settled=1, **poll)["look"], last)
+        self.assertTrue(req("next", who="Astra", follow=root, growing=1, wait=1)["none"])
+        self.assertFalse(req("state")["queued"])
+
+    def test_sound_overlap_uses_the_last_heard_window_even_after_a_gap(self):
+        self.w.temp = str(self.root)
+        self.w.can_hear = True
+        media = {"audio": [{"t0": 0, "t1": 12}]}
+        with patch.object(moment, "listen", return_value="audio.wav"), patch.object(self.w, "evidence", return_value=({"frame_seconds":[]}, [])):
+            def play(**data):
+                self.w.lead_in(data, media)
+                return data["audio_duration_s"]
+            self.assertEqual(play(stream=True, look="a", spoke_s=3), 12)
+            self.assertEqual(play(stream=True, look="c", continues="a", spoke_s=10, quiet_s=.5), 9)
+            self.assertEqual(play(stream=True, look="d", spoke_s=11), 12)
+
     def test_early_voice_survives_revisions_once_and_never_guesses_control_commands(self):
         w = self.w
         w.begin("one")
@@ -275,6 +300,25 @@ class WatcherTests(unittest.TestCase):
         self.w.stream_piece(json.loads(data))
         self.assertEqual(self.w.request.call_count,2)
         self.assertNotIn("say", self.w.request.call_args.args[1])
+
+    def test_live_words_watcher_leaves_untranscribed_sound_for_astra(self):
+        req = self.server()
+        with ThreadPoolExecutor(2) as pool:
+            text = pool.submit(req, "next", who="Shell", wait=5, stream=1)
+            sound = pool.submit(req, "next", who="Astra", wait=5, stream=1, listen=1)
+            try:
+                for _ in range(100):
+                    if req("state")["watcher_waiting"] == 2:
+                        break
+                    time.sleep(.01)
+                self.assertEqual(req("state")["watcher_waiting"], 2)
+                clip = dict(data="data:audio/webm;base64,QQ==", t0=0, t1=2.5)
+                req("look", dict(why="heard", live=True, stream=True, so_far=True,
+                                 test=True, jpeg="/9j/2Q==", audio=[clip], prefer="Shell"))
+                self.assertEqual(sound.result()["media"]["audio"], [clip])
+                self.assertFalse(text.done())
+            finally:
+                req("stop")
 
     def test_hands_free_audio_reaches_a_listener_without_transcription(self):
         req = self.server()

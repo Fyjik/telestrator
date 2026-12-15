@@ -3,7 +3,7 @@
 //   start+N  N seconds after the page starts          voice+N  N seconds into the next line of its voice (an interruption)
 //   ink+N    N seconds after the next thing is drawn  quiet+N  N seconds after voice and drawing have both stopped     after+N  N seconds after the turn before
 // His voice is played into the page's own microphone path (getUserMedia hands the page a stream fed from sound files), so the ear, the recorder and the upload are the real ones.
-// TELE_QUERY="&hf=1&beds=0&stream=audio" enables overlapping audio during longer requests.
+// Live sound is the default with a capable watcher. Use TELE_QUERY="&hf=1&beds=0&stream=0" to compare pause-only delivery.
 // TELE_WALK=1 drives an emulated headset during the first spoken request.
 // It simulates movement, not the view, which still comes from TELE_CAM.
 // TELE_WORDS=1 also simulates browser recognition from the script, in time with its speech. By default only the audio goes in.

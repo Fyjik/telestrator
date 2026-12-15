@@ -1304,10 +1304,15 @@ class H(SimpleHTTPRequestHandler):
                         # One watcher may be listening for a new question at
                         # the same time it asks for more of the current one.
                         if q.get('during') and meta[c].get('continues') == q['during']:
-                            return False
+                            if q.get('settled') != '1' or not meta[c].get('final'):
+                                return False
                         if q.get('follow') and meta[c].get('continues') != q['follow']:
                             return False
                         if meta[c].get('stream') and state['streams'] and not streamer:
+                            return False
+                        # A text watcher can follow live words, but a native
+                        # sound window belongs to the watcher that can hear it.
+                        if meta[c].get('stream') and state['listeners'] and not listener and state.get('clips', {}).get(c, {}).get('direct'):
                             return False
                         if not meta[c].get('stream') and meta[c].get('live') and state['listeners'] and not listener:
                             return False
@@ -1326,6 +1331,10 @@ class H(SimpleHTTPRequestHandler):
                                 and view[1] in live and time.time() - view[2]['t'] < 5)
 
                     while not mine() and not fresh_view() and epoch == state['stop_epoch'] and time.time() < end:
+                        # If the other poll already took the pause (or a new
+                        # question), release follow so its writer can take the cue.
+                        if q.get('growing') == '1' and q.get('follow') != state.get('phrase'):
+                            break
                         cv.wait(min(.5 if looks else 5, max(.05, end - time.time())))
                     if not mine() and fresh_view() and epoch == state['stop_epoch']:
                         _, _, m, jpg = state.pop('fresh_view')
@@ -1361,6 +1370,7 @@ class H(SimpleHTTPRequestHandler):
                     # A growing phrase can replace a queued draft. Retire its
                     # previous camera anchor only when handing over the new one.
                     if m.get('continues'):
+                        cv.notify_all()
                         for old in list(live):
                             if old != take and meta[old].get('continues', old) == m['continues']:
                                 live.remove(old)

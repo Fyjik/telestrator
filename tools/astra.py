@@ -108,10 +108,13 @@ Start with the small useful part, then let the illustration grow in place. It ca
 answer. You still have every tool, including draw when you want feedback between pieces.
 This is one ongoing conversation. A sound window or a picture is an observation, not a
 request for a separate reply. With so_far:true they're still speaking. An update marked
-continues brings overlapping sound or revised words and a fresh view. You can begin as soon as
-you see a way to help. Often draw as they talk. Let ink do the work when they have the
-floor. Speak up, even interrupt, if the timing helps. Use follow for the latest sound, words and view as you work, especially
-if the thought is unfinished. For a fragment with too little to act on, a quick {"skip":true}
+continues brings overlapping sound or revised words and a fresh view. Choose your moment.
+You can sketch silently as they talk. A quick acknowledgment or an occasional interruption
+can feel natural. Usually, if words would help, take up the thread promptly when they pause.
+final:true means a likely pause, not necessarily a finished thought. Consider their pace and
+what they seem about to say. You can give them a beat, let the drawing answer or stay quiet.
+Use follow to catch up on sound, words and view. If you already have something useful,
+let them see or hear it as you go, including after a first mark. For a fragment with too little to act on, a quick {"skip":true}
 lets the next words come straight through. In either listening mode, follow can return a change of view alone. You can use its
 view as the look for draw. No need to answer a head turn. A settled phrase may simply
 confirm what you already heard. Keep what works. Continue a drawing without replaying the opening.
@@ -163,6 +166,7 @@ class Watcher:
         self.look = None
         self.phrase = None
         self.partial = False
+        self.heard_through = (None, 0)
         self.count = 0
         self.checked = False
         self.can_hear = False
@@ -247,8 +251,18 @@ class Watcher:
         if clips and self.can_hear:
             end = min(60, max(0, float(clips[-1].get("t1",0))))
             duration = min(20, max(1, end-float(clips[0].get("t0",0))))
+            # Retain a little overlap, measuring from the last sound this
+            # watcher actually received. Intermediate windows can be skipped.
+            phrase, through = self.heard_through
+            elapsed = data.get("spoke_s")
+            if isinstance(elapsed, (float, int)):
+                elapsed += float(data.get("quiet_s", 0))
+            if phrase and data.get("continues") == phrase and isinstance(elapsed, (float, int)) and elapsed > through:
+                duration = min(duration, elapsed - through + 1.5)
             audio = moment.listen(clips, end-duration, duration, folder/"question.wav")
             if audio:
+                if data.get("stream") and isinstance(elapsed, (float, int)):
+                    self.heard_through = (data.get("continues") or data.get("look"), elapsed)
                 raw["sound"] = str(audio)
                 data["view_at_audio_s" if data.get("live") else "pinch_at_audio_s"] = round(duration-end, 2)
                 data["audio_duration_s"] = round(duration,2)
@@ -271,7 +285,7 @@ class Watcher:
             if not self.live:
                 return {"none": True, "final": True}
             wait = min(3, max(0, float(args.get("wait", 0))))
-            update = self.request("next", follow=self.phrase, wait=wait, **self.options)
+            update = self.request("next", follow=self.phrase, growing=int(self.partial), wait=wait, **self.options)
             if update.get("view"):
                 self.seen.add(update["view"])
             if not self.partial:
@@ -402,7 +416,12 @@ class Watcher:
             self.accept(data)
             session.end = time.monotonic() + 150
             stream = codex.Pieces(self.stream_piece) if data.get("live") else None
+            started = False
             def feed(delta):
+                nonlocal started
+                if delta and not started:
+                    started = True
+                    print(f'{self.look} +{time.monotonic()-self.start:.2f}s first text', flush=True)
                 stream.feed(delta)
                 if stream.n < 40:
                     self.early_line(stream.pending)
@@ -413,9 +432,9 @@ class Watcher:
                                    on_reset=stream.clear if stream else None, turn_key=key)
             following = None
             while stream and not answer.done() and (not limit or self.count < limit):
-                # Leave growing words available to follow(). Repeated steers
-                # would truncate the same drawing at each recognition update.
-                busy = dict(during=self.phrase, wait=.2) if self.partial else dict(wait=1)
+                # Leave drafts for follow(). Bring a likely pause to the
+                # agent's attention once, between pieces of the drawing.
+                busy = dict(during=self.phrase, settled=int(not stream.pending), wait=.2) if self.partial else dict(wait=1)
                 incoming = self.request("next", **busy, **options)
                 if incoming.get("stop"):
                     answer.result()
@@ -426,10 +445,12 @@ class Watcher:
                 if incoming.get("live") and not self.finished and not answer.done():
                     # The current anchor remains valid until Codex accepts the
                     # interruption. An unaccepted question gets a normal turn.
-                    text = json.dumps(dict(incoming, interrupt=self.look))
+                    same = incoming.get("continues") == self.phrase
+                    text = json.dumps(incoming if same else dict(incoming, interrupt=self.look))
                     if session.steer(text, turn_key=key, media=media,
                                      accepted=lambda update=incoming: self.accept(update)):
-                        print(f"{key} interrupted by {self.look}", flush=True)
+                        event = "settled at" if same else "interrupted by"
+                        print(f"{key} {event} {self.look}", flush=True)
                         continue
                 following = incoming, media
                 break

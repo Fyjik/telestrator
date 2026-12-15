@@ -58,12 +58,12 @@ With the wearer's permission, start the server and tunnel (`./start.sh`). Run `p
 
 Every watcher can request sight and sound as needed (see **Watch a moment** in `WATCHER.md`). The shell tool writes under `looks/moment-*` and prints local paths. Run from the checkout. On another server set `TELE_DIR` to its directory and `TELE_PORT` to its local port. In a mixed pair either watcher can take an ask. A faster one may take most of them. The `earlier` entries include `by` and `said`. A finite Astra rehearsal (`--limit 3`) prints RELAY at the limit.
 
-For the experimental direct path add `--senses` to both Astra commands. It needs ffmpeg and an audio-capable model. A moving or held ask can include the lead-in. When only direct listeners are waiting, a clear pinch with audio can go straight to Astra. The question may then be absent from the written journal. Mixed pairs, ambiguous interruptions and open conversation still use the regular speech path. Keep this opt-in pending a real walk.
+Astra hears hands-free speech directly by default with ffmpeg and an audio-capable model. It can act mid-sentence or listen. A likely pause arrives as a cue. The wearer can opt out in Settings. Shell watchers can follow developing words in browsers that support speech recognition. Keep the microphone open for corrections. The optional `--senses` flag also includes the lead-in to a gesture and allows direct audio for a clear pinch when only direct listeners are waiting.
 
 For a shell watcher, open the printed link on the glasses. A watcher reads `WATCHER.md` and `KIT.md` (the kit is long: read it in two halves if your reader truncates files), then loops:
 
 ```bash
-tools/wait.sh NAME            # blocks until the wearer pinches; prints the look as JSON, with the path of a picture to read
+tools/wait.sh NAME            # waits for speech, a gesture or a new look; prints the look as JSON, with the path of a picture to read
 echo '{...}' | tools/draw.sh LOOK_ID      # the answer: steps of things to draw in the room, each with words to speak
 ```
 
