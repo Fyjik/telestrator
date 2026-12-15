@@ -2125,6 +2125,9 @@ const hud = new THREE.Group(); scene.add(hud); hud.visible = false;
 const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,226,150,.85)'); g.addColorStop(.4, 'rgba(255,208,104,.34)'); g.addColorStop(1, 'rgba(255,190,80,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
 function micLevel() { if (!S.an) return 0; if (!S.anF || S.anF.length !== S.an.fftSize) S.anF = new Float32Array(S.an.fftSize); S.an.getFloatTimeDomainData(S.anF); let q = 0; for (let i = 0; i < S.anF.length; i += 3) { const a = Math.abs(S.anF[i]); if (a > q) q = a; } return Math.min(1, q); }
 function viewTan() { const m = (S.mode === 'xr' && S.viewerPose && S.viewerPose.views[0]) ? S.viewerPose.views[0].projectionMatrix : camera.projectionMatrix.elements; return [1 / m[0], 1 / m[5]]; }
+// One quiet glint below the sightline. It needs no depth read or text repaint.
+const glint = new THREE.Sprite(new THREE.SpriteMaterial({map: glowTex, transparent:true, depthTest:false, depthWrite:false}));
+glint.visible = false; hud.add(glint);
 const WAVE = { g: null, bars: [], lv: 0 };
 function waveShow(on, level, k, now, b, D) { // the sign that it is listening
   if (!WAVE.g) { const g = new THREE.Group(), n = 13, pal = PALS[1], u = .02; for (let i = 0; i < n; i++) { const f = i / (n - 1) * (pal.length - 1), j = Math.min(pal.length - 2, Math.floor(f)), q = f - j, c = new THREE.Color().setRGB((pal[j][0] + (pal[j + 1][0] - pal[j][0]) * q) / 255, (pal[j][1] + (pal[j + 1][1] - pal[j][1]) * q) / 255, (pal[j][2] + (pal[j + 1][2] - pal[j][2]) * q) / 255, THREE.SRGBColorSpace);
@@ -2132,12 +2135,25 @@ function waveShow(on, level, k, now, b, D) { // the sign that it is listening
   WAVE.g.visible = on; if (!on) return; WAVE.lv += (Math.min(1, level * 3.2) - WAVE.lv) * .35; WAVE.g.position.set(0, -b * .46, -D * 1.12); WAVE.g.scale.setScalar(2.3);
   for (const q of WAVE.bars) { const a = .14 + q.env * (.1 + .12 * Math.sin(now * 2.2 + q.ph * .4) + WAVE.lv * (1.1 + .9 * Math.sin(now * (9 + (q.ph % 3)) + q.ph))); q.bar.scale.y = Math.max(.08, a); q.m.material.opacity = .96 * k; q.h.material.opacity = .9 * k; } }
 function tickHud(now, dt) {
-  if (S.waitingFor && now - S.waitingAt > 32) { S.waitingFor = null; penSay('no answer, pinch again', 'ask', 3); }
+  if (S.waitingFor && now - S.waitingAt > 32) { S.waitingFor = null; penSay(HF ? 'try asking again' : 'no answer, pinch again', 'ask', 3); }
   const mlv = (S.listening || (S.press && EAR.cur)) ? micLevel() : 0; if (S.busy > .02 && S.press && !S.press.released) { S.press.peak = Math.max(S.press.peak || 0, mlv); if (mlv > .04) S.micWorks = true; if (mlv > Math.max(.06, S.press.peak * .35)) S.press.loudAt = performance.now(); }   // how loud he is during a pinch, once it is listening or an answer is pending (as it has always been on the glasses)
-  const want = S.listening ? 2 : (S.waitingFor ? 1 : 0); if (want) S.hudKind = want; S.busy = (S.busy || 0) + ((want ? 1 : 0) - (S.busy || 0)) * Math.min(1, dt * 4);
-  hud.visible = S.hudKind === 2 && S.busy > .02; if (!hud.visible) return;   // only the listening sign lives here now; while it thinks there is nothing to draw
+  const pn = performance.now();
+  const waiting = HF && S.waitingFor && S.waitHeard === S.waitingFor && !S.paused &&
+    !EAR.utt?.on && !(S.press && !S.press.released) && !filmOn() && !S.netBadAt && S.watching &&
+    S.waitChoice !== S.waitingFor && now - S.waitingAt > 1.25 &&
+    pn - (S.voiceUntil || -1e5) > 1350 && now - (S.lastAnswerAt || -99) > 1.25;
+  const want = S.listening ? 2 : (waiting ? 1 : 0); if (want) S.hudKind = want; S.busy = (S.busy || 0) + ((want ? 1 : 0) - (S.busy || 0)) * Math.min(1, dt * 4);
+  hud.visible = S.busy > .02; if (!hud.visible) return;
   if (S.mode === 'xr') { hud.position.copy(S.headPos); hud.quaternion.setFromRotationMatrix(S.head); } else { hud.position.set(0, 0, 0); hud.quaternion.identity(); }
-  const [, ty] = viewTan(), D = 1.4; waveShow(true, mlv, S.busy, now, ty * D * .84, D);
+  const [, ty] = viewTan(), D = 1.4;
+  glint.visible = S.hudKind === 1;
+  if (WAVE.g) WAVE.g.visible = !glint.visible;
+  if (glint.visible) {
+    const breath = .5 - .5 * Math.cos(now * 3.1);
+    glint.position.set(.022 * Math.sin(now * 2.2), -ty * D * .38, -D);
+    glint.scale.setScalar(.032 + .012 * breath);
+    glint.material.opacity = S.busy * (.55 + .35 * breath);
+  } else waveShow(true, mlv, S.busy, now, ty * D * .84, D);
 }
 
 // ---------- the tutorial: three moves, each shown by a small hand that performs it, a couple of words, and an answer to what he does:
@@ -2448,13 +2464,17 @@ function tune(spec, own, mode) { if (!own) S.sndAt = S.now; /* a tune written on
         src.start(a); src.stop(a + (n.long ? n.len + .25 : Math.max(n.len, .2) + 2.2)); } }); } catch (e) { console.warn('tune', e); } }
 T.SND = SND; T.tune = tune; T.motif = motif;
 function duck(on) { S.ducked = !!on; try { if (S.voiceEl) S.voiceEl.volume = on ? .1 : 1; } catch (e) {} }
-function stopVoice() { S.audioGen = (S.audioGen || 0) + 1; if (S.heldEl) { S.heldEl.held = 0; S.heldEl = null; S.heldFor = null; } try { voiceSrc && voiceSrc.stop(); } catch (e) {} voiceSrc = null; S.voiceUntil = 0; try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) {} }
-S.aud = {}; S.audSay = {}; S.audEst = {};   /* audEst: about how long each line lasts, for a line that starts playing while it is still arriving */
+function stopVoice() { S.audioQ = null; S.audioGen = (S.audioGen || 0) + 1; if (S.heldEl) { S.heldEl.held = 0; S.heldEl = null; S.heldFor = null; } try { voiceSrc && voiceSrc.stop(); } catch (e) {} voiceSrc = null; S.voiceUntil = 0; try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) {} }
+S.aud = {}; S.audEst = {};   /* audEst: about how long each line lasts, for a line that starts playing while it is still arriving */
 function audioFor(key, ms) { const e = S.aud[key] || (S.aud[key] = {}); if (e.url) return Promise.resolve(e.url); return new Promise(r => { e.res = r; setTimeout(() => r(null), ms); }); }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-function playAudio(url, phrase) { // queued: a new line starts when the one before it has finished; played a little slower than recorded, at the same pitch
+function playAudio(url, phrase, fallback) { // queued: a new line starts when the one before it has finished; played a little slower than recorded, at the same pitch
   const gen = S.audioGen || 0; return S.audioQ = (S.audioQ || Promise.resolve()).then(async () => {
+    // Reserve a place for each spoken line when its text arrives. Audio can
+    // finish out of order. It never needs to hold up the next drawing.
+    url = await url;
     if (gen !== (S.audioGen || 0) || (phrase && S.cancelled.has(phrase)) || !PREF.voice || S.paused) return; const rate = clamp(+Q.get('pace') || .92, .7, 1.2);
+    if (!url) { if (fallback) speakHere(fallback); return; }
     try { const el = new Audio(url);
       // The person continuing the very sentence we are answering is not
       // interrupting us. Tag just this line, not the next time they speak.
@@ -2462,7 +2482,7 @@ function playAudio(url, phrase) { // queued: a new line starts when the one befo
       S.voiceEl = el; if (S.ducked) { if ((S.press && !S.press.released) || S.overNow) el.volume = .1; else { duck(false); crumb('voice was left turned down: restored', { at: 'a new line' }); } }   /* quiet under him only while his pinch is held (run 29: a drawn mark made while an answer played left every later line at a tenth) */ el.preservesPitch = true; el.playbackRate = rate; await new Promise((res, rej) => { el.addEventListener('loadedmetadata', res, { once: true }); el.addEventListener('error', () => rej(new Error('audio element')), { once: true }); setTimeout(() => rej(new Error('audio slow')), 2500); });
       if (gen !== (S.audioGen || 0)) return; await el.play(); voiceSrc = { stop() { try { el.pause(); } catch (e) {} } }; const known = isFinite(el.duration) && el.duration > 0, t0 = performance.now(); let dur = (known ? el.duration : (S.audEst[url] || 4)) / rate; S.voiceUntil = t0 + dur * 1000;   /* a line still arriving has no length yet: go by the estimate, and by the true length as soon as the player learns it */
       if (!known) el.addEventListener('durationchange', () => { if (isFinite(el.duration) && el.duration > 0 && S.voiceEl === el) { dur = el.duration / rate; S.voiceUntil = t0 + dur * 1000; } });
-      await new Promise(r => { let lim = t0 + (known ? dur * 1000 + 600 : dur * 1600 + 4000); el.more = ms => { lim += ms; }; const done = () => { clearInterval(iv); r(); }, iv = setInterval(() => { if (gen !== (S.audioGen || 0) || (!el.held && performance.now() > lim)) done(); }, 150); el.addEventListener('ended', done, { once: true }); el.addEventListener('pause', () => { if (!el.held) done(); }); });   /* a line held while he speaks over it (voiceHold) has not ended */ if (S.voiceEl === el && !known) S.voiceUntil = Math.min(S.voiceUntil, performance.now()); return; } catch (e) { if (!S.elCrumb) { S.elCrumb = true; crumb('audio element failed, using the other player', { err: String(e).slice(0, 80) }); } }
+      await new Promise(r => { let lim = t0 + (known ? dur * 1000 + 600 : dur * 1600 + 4000); el.more = ms => { lim += ms; }; const done = () => { clearInterval(iv); r(); }, iv = setInterval(() => { if (gen !== (S.audioGen || 0) || (!el.held && performance.now() > lim)) done(); }, 150); el.addEventListener('ended', done, { once: true }); el.addEventListener('pause', () => { if (!el.held) done(); }); });   /* a line held while he speaks over it (voiceHold) has not ended */ if (S.voiceEl === el) S.voiceUntil = Math.min(S.voiceUntil, performance.now()); return; } catch (e) { if (!S.elCrumb) { S.elCrumb = true; crumb('audio element failed, using the other player', { err: String(e).slice(0, 80) }); } }
     if (!AC || gen !== (S.audioGen || 0)) return;
     try { const ab = await AC.decodeAudioData(await (await fetch(url)).arrayBuffer()); if (gen !== (S.audioGen || 0)) return; const src = AC.createBufferSource(); src.buffer = ab; src.playbackRate.value = .96; src.connect(AC.destination); src.start(); voiceSrc = src; S.voiceUntil = performance.now() + ab.duration / .96 * 1000;
       await new Promise(r => { src.onended = r; setTimeout(r, ab.duration / .96 * 1000 + 400); }); } catch (e) { console.warn('audio failed', e); } });
@@ -2786,7 +2806,13 @@ function zoomOf(mk, asp) { // the middle of what he marked, as a box [u0, v0, u1
 }
 async function sendLook(P, why, said, pointing, extra, marks, zoom) {
   if (!P) { flash('No camera picture'); return; }
-  const src = P.canvas || shot, w = src.width, hm = src.height, F = document.createElement('canvas'), full = P.full || P.big, hi = P.big && why !== 'glance' && why !== 'peek' && Q.get('pic') !== 'small' && !(S.picSmall > 0) ? P.big : null, K = hi ? hi.width / w : 1; let z = null;   /* asked looks go at the camera's own size (about twice the detail each way: small print stays readable); everything drawn over the picture is still laid out on a 1000-wide page, scaled up */
+  const started = performance.now();
+  const src = P.canvas || shot, w = src.width, hm = src.height, F = document.createElement('canvas'), full = P.full || P.big;
+  // Keep speech and motion updates light on the headset's uplink. A deliberate
+  // peek or pinch can still inspect the full picture, in the same coordinates.
+  const automatic = why === 'hearing' || why === 'view';
+  const detail = Q.get('pic') === 'full' || (!automatic && why !== 'glance' && Q.get('pic') !== 'small' && !(S.picSmall > 0));
+  const hi = detail && P.big, K = hi ? hi.width / w : 1; let z = null;
   if (zoom && full) { const sx = zoom[0] * full.width, sy = zoom[1] * full.height, sw = (zoom[2] - zoom[0]) * full.width, sh = (zoom[3] - zoom[1]) * full.height, k = Math.min(1.5, (w - 60) / sw, 500 / sh), dw = Math.round(sw * k), dh = Math.round(sh * k); z = { sx, sy, sw, sh, dw, dh, x: Math.round((w - dw) / 2), y: hm + 34 }; }
   const Hc = hm + (z ? z.dh + 46 : 0); F.width = Math.round(w * K); F.height = Math.round(Hc * K); const x = F.getContext('2d'); x.scale(K, K); const c = { width: w, height: Hc, getContext: () => x }; x.drawImage(hi || src, 0, 0, w, hm);
   if (z) { x.fillStyle = '#15171b'; x.fillRect(0, hm, w, c.height - hm); x.drawImage(full, z.sx, z.sy, z.sw, z.sh, z.x, z.y, z.dw, z.dh); x.strokeStyle = '#00e5ff'; x.lineWidth = 2; x.strokeRect(z.x - 1, z.y - 1, z.dw + 2, z.dh + 2);
@@ -2806,6 +2832,8 @@ async function sendLook(P, why, said, pointing, extra, marks, zoom) {
   const body = { test: Q.get('test') ? true : undefined, depth_m: dm ? +dm.toFixed(2) : undefined, depths: dg, ...(extra && extra.seconds_ago ? {} : roomFacts(P)), ...(extra || {}), your_drawing_is_showing: shown || undefined, style_wish: (STYLES[Q.get('look')] && Q.get('look')) || (STYLES[PREF.look] && PREF.look) || undefined, voice: PREF.voice, cam: { hfov: CFG.camHfov, yaw: CFG.yaw, pitch: CFG.pitch, px: CFG.px || undefined, py: CFG.py || undefined, lag_ms: Math.round((LAG.lag != null ? LAG.lag : CFG.camLag) * 1000), lag_measured: LAG.lag != null, turn_dps: P.turn }, why, said: said || undefined, size: [w, hm], zoom: z ? { rect: [z.x, z.y, z.dw, z.dh], box: zoom.map(q => +q.toFixed(4)) } : undefined, mode: P.src, pointing: pointing ? pointing.map(q => +q.toFixed(3)) : undefined, since_last_s: S.now - S.lastLookAt < 1e6 ? Math.round(S.now - S.lastLookAt) : undefined, pose: P.M.elements.map(q => +q.toFixed(4)), jpeg };
   if (why !== 'peek' && why !== 'heard' && why !== 'hearing' && why !== 'view') { S.lastLookAt = S.now; S.stats.looks++; }   /* something said aloud counts as a look only once it is taken up */
   try { const tSend = performance.now(), r = await (await fetch('look', { method: 'POST', body: JSON.stringify(body) })).json(), net = performance.now() - tSend - num(r.spent_ms, 0); if (hi && net > 2500) { S.picSmall = 4; crumb('slow link: smaller pictures for the next few looks', { net_ms: Math.round(net), kb: Math.round(jpeg.length / 1370) }); } else if (S.picSmall > 0 && why !== 'glance' && why !== 'peek') S.picSmall--;   /* the full-size picture is worth about a third of a megabyte: on a link that takes seconds to carry it, the wait matters more */
+    if (automatic) crumb('camera update', {why, look:r.look, kb:Math.round(jpeg.length / 1370),
+      prepare_ms:Math.round(tSend - started), roundtrip_ms:Math.round(net)});
     if (r.ignored) return 'ignored'; P.why = why; S.pending.set(r.look, P); moments.set(r.look, captured); if (moments.size>60) moments.delete(moments.keys().next().value); if (why !== 'glance' && why !== 'peek' && why !== 'view') { S.lookPose = S.lookPose || {};
       for (const [id, pose] of Object.entries(S.lookPose)) if (S.now - pose.t > 90) delete S.lookPose[id];
       S.lookPose[r.look] = { pos: new V3().setFromMatrixPosition(P.M), yaw: yawOf(P.M), t: S.now }; } if (r.stt === 'failed') crumb('transcription failed on the Mac for this look', { look: r.look }); if (mine && body.behind) S.lastLookId = r.look; else if (mine) { if (S.askLook && S.askLook !== r.look) { S.cancelled.add(S.askLook); fetch('cancel?look=' + S.askLook, { method: 'POST', body: '{}' }).catch(() => {}); } S.askLook = r.look; S.lastLookId = r.look; } S.watching = r.watching; if (!r.watching && mine) { S.rangAt = S.rangAt || performance.now(); if (S.mode !== 'xr' || Q.get('test')) flash(performance.now() - S.rangAt > 75000 ? 'Claude has not woken up. Ask it in the chat' : 'Claude was asleep. Waking it: about half a minute', 4); } /* in the glasses the waking notes say it */ for (const k of S.pending.keys()) if (S.pending.size <= 12) break; else if (k !== S.waitingFor && k !== WS.source && k !== WS.first) S.pending.delete(k); return r.look; }
@@ -3372,7 +3400,13 @@ async function handle(cmd) {
           for (const c of EAR.seg.slice()) { if (!c.blob || c.blob.size < 800 || c.t1 < pn - secs * 1000 || c.sent) continue; const data = await url(c.blob); if (data) { c.sent = true; out.push({ data, t0: +((c.t0 - pn) / 1000).toFixed(2), t1: +((c.t1 - pn) / 1000).toFixed(2) }); } } } finally { EAR.busy = false; } } } catch (e) {}
       fetch('heard', { method: 'POST', body: JSON.stringify({ id: cmd.id, audio: out.slice(-7), test: Q.get('test') ? true : undefined }) }).catch(() => {}); })(); return; }   // a watcher asked what was said in the last while: the sound kept on the glasses goes to be written down
   if (cmd.type === 'meanwhile') { S.mw = { look: cmd.for_look, audio: cmd.audio, est: cmd.est, text: cmd.text, said: false }; return; }   /* a line to say if a pause opens after the first words (see tickThink) */
-  if (cmd.type === 'audio') { if (cmd.step !== undefined) { const e = S.aud[cmd.for + ':' + cmd.step] || (S.aud[cmd.for + ':' + cmd.step] = {}); e.url = cmd.audio; S.audEst[cmd.audio] = cmd.est; e.res && e.res(cmd.audio); } else { S.audSay[cmd.for] = cmd.audio; S.audEst[cmd.audio] = cmd.est; if (S.sayFor === cmd.for) { clearTimeout(S.sayTimer); playAudio(cmd.audio, S.sayPhrase); } } return; }
+  if (cmd.type === 'audio') {
+    const key = cmd.for + ':' + (cmd.step ?? 'say');
+    const e = S.aud[key] || (S.aud[key] = {});
+    e.url = cmd.audio; S.audEst[cmd.audio] = cmd.est;
+    e.res?.(cmd.audio);
+    return;
+  }
   if (S.paused) return; if (cmd.look && S.cancelled.has(cmd.phrase || cmd.look)) { S.stats.dropped++; return; } if (STREAM) echoNote(cmd);
   if (cmd.look && S.mw && S.mw.said && !S.mw.done && S.mw.look === cmd.look) { const m = S.mw, t0 = performance.now(), gen = S.audioGen || 0; m.done = true; while (gen === (S.audioGen || 0) && performance.now() - t0 < 7000 && (performance.now() - m.saidAt < 700 || performance.now() < (S.voiceUntil || 0))) await sleep(50); const held = performance.now() - t0; if (gen === (S.audioGen || 0) && held > 60) await sleep(280); crumb('meanwhile: the next piece waited for it to finish', { waited_s: +(held / 1000).toFixed(1) }); if (S.paused || S.cancelled.has(cmd.look)) return; }   /* he asked that the line always be said whole: "don't let it go halfway and then like, oh yeah, the thing is in, let's just run it" */
   if (cmd.look && S.queued.has(cmd.phrase || cmd.look)) { if (S.duckFor === cmd.look) { S.duckFor = null; duck(false); }
@@ -3381,8 +3415,9 @@ async function handle(cmd) {
     else if (engagedNow()) { S.queued.get(cmd.look).push(cmd); return; }
     else { S.queued.delete(cmd.look); if (S.nextUp === cmd.look) S.nextUp = null; S.curLook = cmd.look; S.curAt = S.now; S.askLook = cmd.look; } }
   { const P0 = cmd.look ? S.pending.get(cmd.look) : null; if (P0 && P0.why === 'glance' && S.waitingFor) { S.stats.dropped++; return; } } if (cmd.look && ((cmd.phrase || cmd.look) === S.waitingFor || S.waitingFor === 'pending')) S.waitingFor = null; if (cmd.more === true && cmd.look) { S.waitingFor = cmd.phrase || cmd.look; S.waitingAt = S.now; S.thinkCalm = (cmd.say || (Array.isArray(cmd.steps) && cmd.steps.some(q => q && q.say))) ? S.now : 0; }
-  if (cmd.wait !== undefined && cmd.look) { S.waitAsk = cmd.wait ? { look: cmd.look, kind: cmd.wait === true ? 'all' : ['all', 'company', 'music', 'note'].includes(String(cmd.wait)) ? String(cmd.wait) : 'note' } : null; if (S.waitAsk && S.waitAsk.kind === 'note' && typeof cmd.wait === 'string' && !['note'].includes(cmd.wait) && !cmd.note) cmd.note = cmd.wait; crumb('the watcher asked for a moment', { how: S.waitAsk ? S.waitAsk.kind : 'none' }); }
-  if (HF && typeof cmd.note === 'string' && cmd.note && !(S.waitAsk && S.waitAsk.look === cmd.look && S.waitAsk.kind === 'all')) { try { penSay(str(cmd.note, 60), null, 3.2); } catch (e) {} if (!cmd.say && !cmd.items && !cmd.steps && !cmd.skip) return; }
+  if (cmd.look && (cmd.wait !== undefined || cmd.note)) S.waitChoice = cmd.phrase || cmd.look;
+  if (cmd.wait !== undefined && cmd.look) { S.waitAsk = cmd.wait ? { look: cmd.phrase || cmd.look, kind: cmd.wait === true ? 'all' : ['all', 'company', 'music', 'note'].includes(String(cmd.wait)) ? String(cmd.wait) : 'note' } : null; if (S.waitAsk && S.waitAsk.kind === 'note' && typeof cmd.wait === 'string' && !['note'].includes(cmd.wait) && !cmd.note) cmd.note = cmd.wait; crumb('the watcher asked for a moment', { how: S.waitAsk ? S.waitAsk.kind : 'none' }); }
+  if (HF && typeof cmd.note === 'string' && cmd.note && !(S.waitAsk && S.waitAsk.look === (cmd.phrase || cmd.look) && S.waitAsk.kind === 'all')) { try { penSay(str(cmd.note, 60), null, 3.2); } catch (e) {} if (!cmd.say && !cmd.items && !cmd.steps && !cmd.skip) return; }
   else if (typeof cmd.note === 'string' && cmd.note) { S.thinkSay = cmd.note; if (NOTE.cur && !NOTE.cur.one && NOTE.mode === 'think') { puff(NOTE.cur); NOTE.cur = null; NOTE.gapAt = S.now - .5; } if (!cmd.say && !cmd.items && !cmd.steps && !cmd.skip) return; }   /* the watcher says what it is doing (looking closer, looking it up): written as the next waiting note */   // a first mark that says more is on its way keeps the waiting sign up
   let P = cmd.look ? S.pending.get(cmd.look) : null; const why = P ? P.why : 'free'; cmd.why = why;
   if (cmd.look && cmd.look === S.lastLookId) { for (const k of INK.live) k.life = Math.min(k.life || 9, (S.now - k.done) + 3.5); }
@@ -3395,13 +3430,17 @@ async function handle(cmd) {
     const off = w0 && S.mode === 'xr' ? w0.clone().sub(S.headPos).angleTo(S.headDir) * 180 / Math.PI : 0;
     if (off > 32 || S.now - P.t > 40) { S.stats.dropped++; return; } S.skips = 0; if (typeof cmd.offer === 'string' && cmd.offer) { offerShow(cmd, P); return; } S.unasked = true; S.unaskedAt = S.now; blip(660, .1, .035); setTimeout(() => blip(880, .16, .03), 140); crumb('an unasked remark', { look: cmd.look });   // two soft notes: it is about to mention something
   }
-  if (cmd.keep === true && cmd.say && S.voiceUntil > performance.now()) await new Promise(r => setTimeout(r, Math.min(9000, S.voiceUntil - performance.now() + 120)));
+  // Voice playback is serialized by playAudio. Leave the drawing queue free.
   let shift = null; if (cmd.keep === true && P.settled) shift = P.shift || null; else try { const r = await settle(cmd, P); if (r && r.gone && why === 'glance') { S.stats.dropped++; return; } if (r && r.shift) { const tg = target(cmd), d = clamp(num(tg && tg[2], num(cmd.depth, 2.5)), .25, 400); if (r.shift.length() < d * .35) shift = r.shift; } P.settled = true; P.shift = shift; } catch (e) { console.warn('settle', e); }
   if (cmd.keep !== true) for (const G of S.groups) if (G.born >= 0) { try { for (const b of (G.items || [])) if (typeof b.home === 'function') b.home(); } catch (e) {} G.hold = 0; G.end = Math.min(G.end, S.now - G.born); }
   if (cmd.keep !== true) { P.placed = []; P.boards = {}; S.film = (S.film || 0) + 1; stopVoice(); }
   if (Array.isArray(cmd.steps) && cmd.steps.length) { const gen = S.film || 0; if (S.filmGen !== gen) { S.filmGen = gen; S.filmBusy = 0; } S.filmBusy++; S.filmQ = (cmd.keep === true && S.filmQ ? S.filmQ : Promise.resolve()).then(() => gen === (S.film || 0) ? runFilm(cmd, P, shift) : null).catch(e => console.warn('film', e)).then(() => { if (S.filmGen === gen) S.filmBusy = Math.max(0, S.filmBusy - 1); }); return; }
   const G = addAnswer(cmd, P, shift); G.born = S.now; S.lastAnswerAt = S.now; itemSounds(cmd.items); if (cmd.sfx) sfxAny(cmd.sfx, .3); if (cmd.motif) setTimeout(() => motif(cmd.motif), 300); if (cmd.tune) tune(cmd.tune); if (cmd.zoom) zoomDo(cmd.zoom); if (cmd.act) actDo(cmd.act, cmd.hold); if (cmd.point) pointDo(cmd.point); if (cmd.under !== undefined) { under(cmd.under); if (SND.underName && cmd.more !== true) { clearTimeout(SND.underT); SND.underT = setTimeout(() => under(false), Math.max(8, num(G.end, 0) + 4) * 1000); } }
-  if (cmd.say) { S.sayFor = cmd.seq; S.sayPhrase = cmd.phrase; clearTimeout(S.sayTimer); if (!PREF.voice || cmd.caption) showCaption(cmd.say); else if (!cmd.voice_coming) speakHere(cmd.say); else if (S.audSay[cmd.seq]) playAudio(S.audSay[cmd.seq], cmd.phrase); else S.sayTimer = setTimeout(() => speakHere(cmd.say), 6000); } else blip(660, .09, .05);
+  if (cmd.say) {
+    if (!PREF.voice || cmd.caption) showCaption(cmd.say);
+    else if (!cmd.voice_coming) speakHere(cmd.say);
+    else playAudio(audioFor(cmd.seq + ':say', 6000), cmd.phrase || cmd.look, cmd.say);
+  } else if (!HF) blip(660, .09, .05);
 }
 async function runFilm(cmd, P, shift) { // a lesson in steps: each step's drawing begins as its line is spoken, and the next waits for both to finish
   const mine = S.film || 0, steps = cmd.steps.slice(0, 10).filter(x => x && typeof x === 'object'), made = (cmd.keep === true && P.filmMade) || (P.filmMade = []);

@@ -1,4 +1,4 @@
-// node tools/handsfree.cjs -> hands-free in a window: no gesture to begin, a short talk-first opening, a look that goes ahead as he begins to speak and is completed by his words, a dropped utterance, no waiting show unless the watcher asks, and classic left as it was. The server's side of look/said is stood in for here.
+// node tools/handsfree.cjs -> hands-free in a window: no gesture to begin, a short talk-first opening, a look that goes ahead as he begins to speak and is completed by his words, a dropped utterance, a quiet glint unless the watcher chooses something else, and classic left as it was. The server's side of look/said is stood in for here.
 const { chromium } = require('playwright'); const path = require('path'), http = require('http');
 const dir = (process.env.TELE_DIR || path.join(__dirname, '..')), PORT = +(process.env.PORT || 8822), cam = process.env.TELE_CAM || path.join(dir, 'test/cam.y4m');
 const req = (method, p, body) => new Promise((res, rej) => { const r = http.request({ host: '127.0.0.1', port: PORT, path: p, method, headers: body ? { 'Content-Length': Buffer.byteLength(body) } : {} }, x => { let s = ''; x.on('data', d => s += d); x.on('end', () => { try { res(JSON.parse(s || '{}')); } catch (e) { res({}); } }); }); r.on('error', rej); if (body) r.write(body); r.end(); });
@@ -26,11 +26,39 @@ const req = (method, p, body) => new Promise((res, rej) => { const r = http.requ
     ok('his words complete the same look', !!sd && sd.said.look === 'hf-1' && sd.said.utter === h.hearing.utter && sd.said.said === 'hey what is that?', sd && { look: sd.said.look, said: sd.said.said });
     ok('only then does the page wait for an answer', await J(() => T.S.waitingFor === 'hf-1'));
     await p.waitForTimeout(3500); ok('no waiting show by itself: no notes, no company, no music', await J(() => !T.COMPANY?.grp && !(T.NOTE?.live || []).some(n => n.waiting && !n.puffAt)), await J(() => ({ company: !!T.COMPANY?.grp, notes: (T.NOTE?.live || []).length })));
+    ok('a quiet glint after a pause', await J(() => T.S.hudKind === 1 && T.S.busy > .8));
+    await p.screenshot({ path: path.join(dir, 'shots', 'hf-glint.png') });
+    await J(() => T.handle({look:'hf-1',more:true,wait:false}));
+    await p.waitForTimeout(1300);
+    ok('the agent can leave the wait completely quiet',await J(() => T.S.busy < .03));
     await J(() => T.handle({ look: 'hf-1', more: true, wait: 'company' })); await p.waitForTimeout(3200); ok('the watcher may ask for company while it works', await J(() => !!T.COMPANY?.grp)); await p.screenshot({ path: path.join(dir, 'shots', 'hf-company.png') }).catch(() => {});
     posts.length = 0; await J(() => T.hfUtter('no, I meant the lamp')); await p.waitForTimeout(700); const h2 = posts.find(q => q.hearing); ok('a correction while it waits goes ahead marked as such', !!h2, h2 && h2.hearing); ok('and the page now waits for the newer question', await J(() => /^hf-/.test(T.S.waitingFor) && T.S.waitingFor !== 'hf-1'), await J(() => T.S.waitingFor));
     await J(() => { T.S.waitingFor = null; }); await p.waitForTimeout(1500);
     posts.length = 0; await J(() => T.hfUtter('yeah')); await p.waitForTimeout(600); ok('talk that is not for it: the look is let go and nothing waits', posts.some(q => q.said) && await J(() => !T.S.waitingFor));
     posts.length = 0; await J(() => T.hfUtter('', false)); await p.waitForTimeout(600); const dr = posts.find(q => q.said); ok('a cough: the look that went ahead is dropped', !!dr && dr.said.drop === true, dr && dr.said);
+    // Two streamed lines can finish synthesizing in either order. Neither
+    // should block the drawing queue or be replaced by a newer voice URL.
+    const played = await J(async () => {
+      const old = window.Audio, history = [];
+      window.Audio = class extends EventTarget {
+        constructor(url) {
+          super(); this.url = url; this.duration = .1;
+          setTimeout(() => this.dispatchEvent(new Event('loadedmetadata')), 5);
+        }
+        async play() {
+          history.push(this.url);
+          setTimeout(() => this.dispatchEvent(new Event('ended')), 50);
+        }
+        pause() {}
+      };
+      try {
+        for (const seq of [71,72]) await T.handle({seq, keep:true, say:'line '+seq, voice_coming:true});
+        for (const id of [72,71]) await T.handle({type:'audio', for:id, audio:'voice'+id, est:.1});
+        await T.S.audioQ;
+        return history;
+      } finally { window.Audio = old; }
+    });
+    ok('both spoken lines play once in the intended order', played.join() === 'voice71,voice72', played);
     ok('hands-free: no page errors', !errs.length, errs.slice(0, 2)); await ctx.close(); }
   console.log(fails ? fails + ' FAILED' : 'ALL GOOD'); await b.close(); process.exit(fails ? 1 : 0);
 })();

@@ -93,7 +93,10 @@ Carry this through the whole explanation. If building a big scene, send its next
 part while you make the rest. A sequence of small JSON objects can play as you write. A tool
 call or a single long list of items has to finish before any of that drawing appears.
 If you know the core answer but want to look up a detail, you can give the answer with
-draw and more:true, check the detail, then add it. Never guess to save time.
+draw and more:true, check the detail, then add it. If the lookup can wait, give them
+the useful part of the story first. A teaser followed by silence can feel like a stall.
+For a quick spoken start, send a short say piece on its own. A large draw tool call
+holds back its words until the whole drawing is written. Never guess to save time.
 Let a story unfold around them, point out the hinge, or simply answer. Sometimes give them a moment
 to look. There is no need to fill a silence.
 An ordinary question is enough, including a question unrelated to the camera. No wake word is needed.
@@ -340,6 +343,12 @@ class Watcher:
             return
         if self.early and piece.get("say") == self.early:
             piece = {k: v for k, v in piece.items() if k != "say"}   # its line went out while the rest was being written
+            # A narrated sequence sometimes repeats its opening in step one.
+            # Keep the stage directions and any intentional later repetition.
+            steps = piece.get("steps")
+            if isinstance(steps, list) and steps and isinstance(steps[0], dict) and steps[0].get("say") == self.early:
+                first = {k: v for k, v in steps[0].items() if k != "say"}
+                piece["steps"] = ([first] if first else []) + steps[1:]
         self.early = None
         if piece.keys() <= {"more", "keep"}:
             self.finished = not piece.get("more")

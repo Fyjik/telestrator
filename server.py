@@ -927,7 +927,7 @@ def kit_names():
         return set(), set()
 
 
-PT_KEYS = ('at', 'to', 'from', 'pivot', 'tip', 'beside', 'subject', 'target')
+PT_KEYS = ('at', 'to', 'from', 'pivot', 'tip', 'beside', 'subject', 'target', 'spring', 'into')
 
 
 def _num(q):
@@ -957,15 +957,21 @@ def to_page(d, asp, zoom=None):
             return [pts(q) for q in v]
         return one(v)
 
-    def walk(o):
+    def walk(o, action=False):
         if isinstance(o, list):
-            return [walk(q) for q in o]
+            return [walk(q, action) for q in o]
         if not isinstance(o, dict):
             return o
         t = o.get('type')
         out = {}
         for k, v in o.items():
-            if k in PT_KEYS:
+            # An action's "to" and "centre" are in metres. Only its launch
+            # and landing points are measured on the camera picture.
+            if k == 'act':
+                out[k] = walk(v, True)
+            elif action and k not in ('spring', 'into'):
+                out[k] = v
+            elif k in PT_KEYS:
                 out[k] = pts(v)
             elif k in ('pts', 'paths') and t != 'graph':
                 out[k] = pts(v)

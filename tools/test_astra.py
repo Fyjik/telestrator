@@ -58,6 +58,21 @@ class WatcherTests(unittest.TestCase):
         with self.assertRaises(OSError):
             req("draw", {"scene":"../other"})
 
+    def test_launch_and_landing_use_the_picture_but_motion_stays_in_metres(self):
+        req = self.server()
+        look = req("look", dict(test=True, voice=False, jpeg="/9j/2Q==", size=[1000,563]))["look"]
+        move = {"name": "liner", "to": [.1, .2, .3], "centre": [.2, .3, .4]}
+        item = {"type": "model", "name": "liner", "spring": [.63, .22], "at": "near"}
+        req("draw", {"items": [item], "act": move, "steps": [
+            {"act": [{"name": "liner", "into": [.39, .42]}, move]},
+            {"act": {"name": "liner", "into": True}}]}, look=look)
+        cmd = req("feed", since=0)["cmds"][0]
+        self.assertEqual(cmd["items"][0]["spring"], [.63, .3908])
+        self.assertEqual(cmd["act"], move)
+        self.assertEqual(cmd["steps"][0]["act"][0]["into"], [.39, .746])
+        self.assertEqual(cmd["steps"][0]["act"][1], move)
+        self.assertIs(cmd["steps"][1]["act"]["into"], True)
+
     def test_live_brief_includes_the_choices_available_to_the_wearer(self):
         manual = brief()
         for example in ("style_wish", "pointing_at", '"wait":"company"', "wield"):
@@ -285,6 +300,22 @@ class WatcherTests(unittest.TestCase):
         w.early_line(partial)
         pieces = [(c.kwargs["look"], c.args[1].get("say")) for c in w.request.call_args_list]
         self.assertEqual(pieces, [("one",'A "bow".'), ("two",None), ("three",'A "bow".')])
+
+    def test_narrated_steps_do_not_replay_the_line_already_sent(self):
+        self.w.begin("wrapped")
+        self.w.request = Mock(return_value={"ok": True})
+        line = "That sells out too."
+        action = {"name": "paper", "into": [.4, .4]}
+        piece = {"say": line, "keep": True, "steps": [
+            {"say": line, "act": action}, {"say": "Watch."}, {"say": line}]}
+        stream = codex.Pieces(self.w.stream_piece)
+        for char in json.dumps([piece]):
+            stream.feed(char)
+            self.w.early_line(stream.pending)
+        opening, rest = [call.args[1] for call in self.w.request.call_args_list]
+        self.assertEqual(opening["say"], line)
+        self.assertNotIn("say", rest)
+        self.assertEqual(rest["steps"], [{"act": action}, {"say": "Watch."}, {"say": line}])
 
     def test_voice_can_precede_a_large_drawing_with_placement_metadata(self):
         self.w.begin("one")
