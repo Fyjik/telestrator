@@ -175,7 +175,20 @@ class Frame:
         self.H = round((y1 - y0) * self.s, 1)
         # Start small or tall maps at reading size, even during the pen stroke.
         width = width if isinstance(width, (int, float)) and width > 0 else 96
+        self.width = width
         self.letter = round(min(22, max(13, 2.8 * W / width, 2.8 * self.H / 76)), 1)
+
+    def snapshot(self):
+        """Keep the editable map on the board as plain data, like a crowd."""
+        return dict(box=self.box, W=self.W, width=self.width, points=self.points, regions=self.regions)
+
+    @classmethod
+    def from_snapshot(cls, data):
+        frame = cls(data['box'], data['W'], data['width'])
+        # A rejected layer must not change the live board's pins or region IDs.
+        frame.points = dict(data['points'])
+        frame.regions = dict(data['regions'])
+        return frame
 
     def xy(self, lon, lat):
         return (round((lon - self.box[0]) * self.k * self.s, 1), round((self.box[3] - lat) * self.s, 1))

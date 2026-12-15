@@ -2511,15 +2511,15 @@ def scene_ops(ops, warnings):
         try:
             if k in ('add', 'swap', 'fill') and kind in ('map', 'crowd'):
                 art, w, state = (scenes.map_art if kind == 'map' else scenes.crowd_art)(op)
-                scene = dict(scene=kind, _scene=state)
+                scene = dict(scene=kind, _scene=state.snapshot() if kind == 'map' else state)
                 if kind == 'map':
                     scene['bounds'] = list(state.box)
                 out = [art]
             elif (k == 'draw' and not op.get('svg') and not op.get('shapes')
                   and th.get('scene') == 'map' and any(key in op for key in ('color', 'cities', 'routes'))):
-                frame = deepcopy(th['_scene'])
+                frame = scenes.Frame.from_snapshot(th['_scene'])
                 layer, w = scenes.map_draw(op, frame)
-                out, scene = [layer], dict(_scene=frame)
+                out, scene = [layer], dict(_scene=frame.snapshot())
             elif (k == 'draw' and not op.get('svg') and th.get('scene') == 'crowd'
                   and any(key in op for key in ('arrange', 'tint', 'groups', 'center', 'spread'))):
                 crowd = deepcopy(th['_scene'])

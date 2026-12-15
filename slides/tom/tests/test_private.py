@@ -123,6 +123,37 @@ class PrivateTests(unittest.TestCase):
             self.assertEqual(newest['continued_from'], sid)
             self.assertNotIn('More', (folder / 'Transcript.txt').read_text(encoding='utf-8'))
 
+    @mock.patch.dict(os.environ, {"SLIDES_DECK": "0"})
+    def test_map_survives_checkpoint_restart_and_new_layers(self):
+        def draw(op):
+            result = s.turn(dict(name='Tom', role='author', post_only=True, ops=[op]))
+            self.assertFalse(result.get('warnings'))
+
+        s = load()
+        self.place(s)
+        s.fresh()
+        with s.lock:
+            sid = s.S['sid']
+            s.said('Across the border', True, typed=True)
+            draw(dict(op='add', kind='map', id='border', of=[-74, 42, -70, 46], w=52,
+                      states=True, color={'Vermont': 'teal', 'New Hampshire': 'gold'},
+                      cities=[dict(name='West bank', at=[-72.4, 43.7])]))
+            s.S['next_save'] = 0
+            s.checkpoint()
+            self.assertFalse(s.S.get('save_error'))
+            draw(dict(op='draw', id='border', cities=[dict(name='East bank', at=[-72.2, 43.7])]))
+            s.start_board(end=True)
+        s = load()
+        self.place(s)
+        s.fresh()
+        with s.lock:
+            s.start_board(resume=sid)
+            draw(dict(op='draw', id='border', routes=[['West bank', 'East bank']]))
+            self.assertIn('data-route', s.S['feed'][-1]['op']['svg'])
+            self.assertNotIn('_scene', json.dumps(s.S['feed']))
+            s.start_board(end=True)
+            self.assertEqual(s.recent_talks()[0]['continued_from'], sid)
+
     def test_crash_replays_last_words_and_marks_after_checkpoint(self):
         s = load()
         self.place(s)
