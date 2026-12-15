@@ -849,6 +849,20 @@ function sketchItem(P, st, it, dDef, col) { // a drawing of his own, written as 
             fm = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: paint(fill), transparent: true, opacity: 0, side: THREE.DoubleSide, depthTest: false, depthWrite: false })); fm.userData.op = op; fm.userData.baseOpacity = op; fm.renderOrder = 3; sub.add(fm); if (paintK) { /* coloured in by hand: slanted crayon strokes laid across the shape, a little uneven, lighter than the wash under them */ const P2 = pts.map(q => [q.x, q.y]), zz = pts[0].z, sl = .55 + ((pts.length * 7) % 5) * .12, gap = Math.max(vb.w * k * .011, .0012), hp = []; let lo = 1e9, hi = -1e9; for (const q of P2) { const c2 = q[1] - sl * q[0]; lo = Math.min(lo, c2); hi = Math.max(hi, c2); } for (let c2 = lo + gap * .6, n2 = 0; c2 < hi && n2 < 400; c2 += gap * (.75 + ((n2 * 37) % 10) * .05), n2++) { const xs = []; for (let i = 0; i < P2.length; i++) { const A = P2[i], B = P2[(i + 1) % P2.length], fa = A[1] - sl * A[0] - c2, fb = B[1] - sl * B[0] - c2; if ((fa < 0) !== (fb < 0)) { const u = fa / (fa - fb); xs.push(A[0] + (B[0] - A[0]) * u); } } xs.sort((p, q) => p - q); for (let i = 0; i + 1 < xs.length; i += 2) { const j = ((n2 * 13 + i) % 7 - 3) * gap * .12, x0 = xs[i] + gap * .3, x1 = xs[i + 1] - gap * .3; if (x1 > x0) hp.push(x0, sl * x0 + c2 + j, zz, x1, sl * x1 + c2 - j, zz); } } if (hp.length) { const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute(hp, 3)); const hc = paint(fill).clone().lerp(new THREE.Color(1, 1, 1), .35), hm = new THREE.LineSegments(hg, new THREE.LineBasicMaterial({ color: hc, transparent: true, opacity: 0, depthTest: false, depthWrite: false })); hm.renderOrder = 4; fm.userData.hatch = hm; sub.add(hm); } } } catch (e) {} }
         if (!s0 && !fm) continue; const D = s0 ? s0.dur : .4; if (s0) lines.push(...s0.lines); b = { obj: sub, dur: D, update(t) { s0 && s0.update(t); if (fm) { const fo = clamp((t - D * .5) / .4, 0, 1); fm.material.opacity = fm.userData.op * fo; if (fm.userData.hatch) fm.userData.hatch.material.opacity = .75 * clamp((t - D * .5) / .9, 0, 1); } } }; }
       if (!b) continue; parent.add(b.obj); b.obj.visible = false; b.t0 = isFinite(tA) ? tA : cursor; if (isFinite(tE)) b.t1 = tE; cursor = Math.max(cursor, b.t0 + (inh(el, 'data-quick') ? .035 : b.dur * .8 + .05));   /* data-quick: a figure of many small shapes is sketched all at once, not shape by shape */ parts.push(b); } };
+    // Sampling a whole path by length joins separate pen strokes across
+    // empty space. Keep absolute moves separate (e.g. dots on a pattern).
+    for (const path of live.querySelectorAll('path')) {
+      const d = (path.getAttribute('d') || '').trim();
+      if (!d.includes('M', 1) || inh(path, 'fill-rule') === 'evenodd') continue;
+      const strokes = d.split(/(?=M)/);
+      if (strokes.length > 128) continue;
+      path.replaceWith(...strokes.map(stroke => {
+        const part = path.cloneNode(false);
+        part.setAttribute('d', stroke);
+        part.setAttribute('data-quick', '1');
+        return part;
+      }));
+    }
     walk(live, g, 0);
     const anims = (Array.isArray(it.animate) ? it.animate.slice(0, 12) : []).map(an => { const o = an && named[str(an.id, 40)]; if (!o) return null; const ab = Array.isArray(an.about) ? an.about : [vb.x + vb.w / 2, vb.y + vb.h / 2], rot = Array.isArray(an.rotate) ? an.rotate : [0, num(an.rotate, 0)], mv = Array.isArray(an.move) ? an.move : [0, 0, 0], sc = Array.isArray(an.scale) ? an.scale : [1, num(an.scale, 1)];
       return { o, piv: L(num(ab[0], 0) - vb.x, num(ab[1], 0) - vb.y, 0), r0: -num(rot[0], 0) * Math.PI / 180, r1: -num(rot[1], 0) * Math.PI / 180, mv: new V3(num(mv[0], 0) * k, -num(mv[1], 0) * k, num(mv[2], 0) * k), s0: num(sc[0], 1), s1: num(sc[1], 1), t: an.t === undefined ? null : num(an.t, 0), dur: clamp(num(an.dur, 1.2), .1, 20), loop: an.loop === undefined ? 'yoyo' : an.loop, snap: !!an.snap }; }).filter(Boolean);
@@ -1609,7 +1623,9 @@ function buildItem0(P, st, it, dDef) {
 // quick tools: one line from the watcher becomes the usual pair of marks
 function expand(items) {
   const out = []; const A = a => Array.isArray(a) ? a : [.5, .5];
-  for (let it of items) { if (it && it.type === 'glow') it = { ...it, type: 'circle', r: num(it.r, .06) };   /* the soft pulsing light is retired (he disliked it): an old 'glow' is drawn as a plain ring */
+  for (let it of items) {
+    if (it && it.type === 'ring') it = { ...it, type: 'circle' };
+    if (it && it.type === 'glow') it = { ...it, type: 'circle', r: num(it.r, .06) };   /* the soft pulsing light is retired (he disliked it): an old 'glow' is drawn as a plain ring */
     if (!it || typeof it !== 'object') continue; const c = { color: it.color, t: it.t, behind: it.behind, front: it.front };
     if (it.type === 'card') it = { ...it, type: 'note', title: it.title || it.kicker, lines: [it.body, ...(Array.isArray(it.rows) ? it.rows.filter(Array.isArray).map(r => r.join(': ')) : [])].filter(Boolean) };
     if (it.type === 'callout') { const at = A(it.at), u = num(at[0], .5), v = num(at[1], .5), rx = clamp(num(it.r, .06), .008, .6), ry = num(it.ry, 0) || undefined, ryv = ry || rx * 1.6;
@@ -2725,7 +2741,12 @@ T.cloudNear = cloudNear;
 function tickDepth(now) {
   const D = S.depth; if (!D || D.off || S.mode !== 'xr' || !S.frame || !S.viewerPose) return; const ses = S.frame.session;
   if (D.canRest === undefined) D.canRest = Q.get('depthrest') !== '0' && typeof ses.pauseDepthSensing === 'function' && typeof ses.resumeDepthSensing === 'function';
-  if (D.canRest && D.ok) { const want = (!TUT.on || (HF && TUT.step === 'ask')) && (!!(S.press && !S.press.released) || now - (S.depthNeedAt || -99) < (!D.resting && D.gotSince && !(S.wantCloud && S.wantCloud.length) ? .6 : 4));   // sensing depth every frame costs frames (seven in ten ran slow with it on), and it is only needed round a real look, and it is only needed round a look
+  if (D.canRest && D.ok) {
+    // A completed request stays complete after we pause. Extending the same
+    // request back to four seconds while resting wakes depth every other frame.
+    const windowS = D.gotSince && !S.wantCloud?.length ? .6 : 4;
+    const want = (!TUT.on || (HF && TUT.step === 'ask')) &&
+      ((S.press && !S.press.released) || now - (S.depthNeedAt ?? -99) < windowS);
     if (want && D.resting) { try { ses.resumeDepthSensing(); } catch (e) {} D.resting = false; D.wokeAt = now; D.gotSince = false; D.gaveUp = false; D.firstS = null; D.wokeWhy = S.press && !S.press.released ? 'a pinch' : (S.depthWhy || '?'); }
     else if (!want && !D.resting) { try { ses.pauseDepthSensing(); D.resting = true; if (D.wokeAt) { D.wakes = (D.wakes || 0) + 1; if (D.wakes <= 40) crumb('depth woke and rested', { why: D.wokeWhy, on_s: +(now - D.wokeAt).toFixed(1), first_s: D.firstS, got: !!D.gotSince }); D.wokeAt = 0; } if (!D.saidRest) { D.saidRest = true; crumb('depth rests between looks'); } } catch (e) { D.canRest = false; crumb('depth cannot rest', { err: String(e).slice(0, 80) }); } }
     if (D.resting) return;
@@ -3449,7 +3470,13 @@ async function runFilm(cmd, P, shift) { // a lesson in steps: each step's drawin
   const mine = S.film || 0, steps = cmd.steps.slice(0, 10).filter(x => x && typeof x === 'object'), made = (cmd.keep === true && P.filmMade) || (P.filmMade = []);
   if (typeof cmd.grace === 'number' && cmd.grace > 0 && cmd.more === true && cmd.keep !== true && cmd.look) { while (performance.now() - (cmd.at || 0) < Math.min(3, cmd.grace) * 1000 && ((S.parts || {})[cmd.look] || 0) < 2 && mine === (S.film || 0)) await sleep(50); }   /* an opening starts at once. Until run 30 it waited a second and a half for the rest; he: "I don't really know how much the mandatory waiting period needed". A watcher may still ask for a wait ("grace": seconds, up to three) */
   for (let i = 0; i < steps.length; i++) { const stp = steps[i], words = str(stp.say, 400).split(/\s+/).length; let url = null;
-    if (stp.say && PREF.voice && !cmd.caption) url = await audioFor(cmd.seq + ':' + i, i === 0 ? 1800 : 5000);
+    if (stp.say && PREF.voice && !cmd.caption) {
+      // Keep a narrated step with its own words. Independent marks still
+      // draw immediately, even during an earlier line.
+      const voice = audioFor(cmd.seq + ':' + i, i === 0 ? 1800 : 5000);
+      await S.audioQ;
+      url = await voice;
+    }
     if (mine !== (S.film || 0) || S.paused || !S.started) return;
     if (stp.clear || stp.erase === 'all') { for (const G of made) retire(G); made.length = 0; P.placed = []; P.boards = {}; } if (i === 0 && cmd.erase) eraseDo(cmd.erase); if (stp.erase) eraseDo(stp.erase);
     const G = addAnswer({ ...cmd, items: stp.items, seq: (cmd.seq || 1) * 37 + i }, P, shift); G.born = S.now; G.hold = 900; S.lastAnswerAt = S.now; itemSounds(stp.items); if (stp.sfx) sfxAny(stp.sfx, clamp(num(stp.sfx_at, .4), 0, 20)); if (stp.motif) setTimeout(() => motif(stp.motif), clamp(num(stp.sfx_at, .4), 0, 20) * 1000); if (stp.tune) tune(stp.tune); if (stp.under !== undefined) under(stp.under); else if (i === 0 && cmd.under !== undefined) under(cmd.under); if (stp.zoom) zoomDo(stp.zoom); if (stp.act) actDo(stp.act, cmd.hold); if (stp.point) pointDo(stp.point);

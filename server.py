@@ -909,7 +909,7 @@ def speak_later(text, name, for_seq, test=False):
 
 # ---------- checking an answer before it goes out, and drawings the watcher has saved for reuse
 STAMP_KINDS = ('star', 'tick', 'cross', 'bang', 'question')
-BASIC = {'plot', 'readout', 'script', 'glow', 'radiate', 'callout', 'point', 'trace', 'corners', 'underline', 'circle', 'spot', 'x', 'arrow', 'stroke', 'label', 'text', 'card', 'measure', 'area', 'mover', 'model', 'hoop', 'bubble', 'beam', 'tip',
+BASIC = {'plot', 'readout', 'script', 'glow', 'radiate', 'callout', 'point', 'trace', 'corners', 'underline', 'circle', 'ring', 'spot', 'x', 'arrow', 'stroke', 'label', 'text', 'card', 'measure', 'area', 'mover', 'model', 'hoop', 'bubble', 'beam', 'tip',
          'sketch', 'svg', 'flow', 'air', 'stream', 'smoke', 'breeze', 'rays', 'currents', 'drops', 'wave', 'count', 'timeline', 'graph', 'figure', 'brace', 'sweep', 'orbit', 'arc', 'ruler', 'loupe',
          'particles', 'hearts', 'notes', 'pour', 'spray', 'fountain', 'rain', 'snow', 'leaves', 'petals', 'steam', 'puffs', 'mist', 'flames', 'sparks', 'embers', 'bubbles', 'fizz', 'sand', 'dust', 'fireflies', 'twinkles', 'confetti', 'jet', 'picture'}
 TOPKEYS = {'wait', 'sfx', 'say', 'style', 'depth', 'items', 'hold', 'keep', 'moving', 'look_style', 'steps', 'skip', 'more', 'subject', 'clear', 'look', 'now', 'erase', 'note', 'offer', 'grace', 'tune', 'motif', 'under', 'zoom', 'act', 'sfx_at', 'ceiling_m', 'guide', 'wish', 'point', 'finale', 'meanwhile', 'follow'}

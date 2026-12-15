@@ -1,8 +1,8 @@
 // PORT=8823 node tools/depth.cjs -> the depth-sensing path in the emulated headset, with a made-up depth map standing in for the glasses' sensor.
 // The room it pretends: a wall 4 m ahead, and a box 2 m ahead filling the left third of the view. Both ways of receiving depth are tried
 // (numbers, and a texture in each of the three formats, flat and layered).
-const { chromium } = require('/Users/hemanthasirvatham/Claude/middle-aged-earth/node_modules/playwright'); const fs = require('fs'), path = require('path'), http = require('http');
-const IW = '/Users/hemanthasirvatham/Claude/bloom/tools/node_modules/iwer/build/iwer.min.js', dir = (process.env.TELE_DIR || path.join(__dirname, '..')), PORT = +(process.env.PORT || 8822);
+const { chromium } = require('playwright'); const fs = require('fs'), path = require('path'), http = require('http');
+const IW = process.env.IWER || path.join(path.dirname(require.resolve('iwer')), '..', 'build', 'iwer.min.js'), dir = (process.env.TELE_DIR || path.join(__dirname, '..')), PORT = +(process.env.PORT || 8822);
 const req = (method, p, body) => new Promise((res, rej) => { const r = http.request({ host: '127.0.0.1', port: PORT, path: p, method, headers: body ? { 'Content-Length': Buffer.byteLength(body) } : {} }, x => { let s = ''; x.on('data', d => s += d); x.on('end', () => res(JSON.parse(s || '{}'))); }); r.on('error', rej); if (body) r.write(body); r.end(); });
 (async () => {
   const b = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--use-file-for-fake-video-capture=' + path.join(dir, 'test/cam.y4m'), '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
@@ -57,8 +57,41 @@ const req = (method, p, body) => new Promise((res, rej) => { const r = http.requ
   // the drawing pass must leave the renderer as it found it: the earlier answer is still on screen and frames still run
   const t0 = await J(() => T.S.now); await W(400); ok('frames still run and the drawing is still up after the texture reads', (await J(() => T.S.now)) - t0 > .3 && await J(() => T.S.groups.length >= 1));
   await p.screenshot({ path: path.join(dir, 'shots/depth-1.png') });
+  // Resting must consume the request. Otherwise the same timestamp wakes
+  // depth again on the very next frame, even with a complete measurement.
+  await J(() => new Promise(resolve => T.S.jobs.push(() => {
+    const S = T.S, session = S.frame.session;
+    window.depthCalls = [];
+    session.resumeDepthSensing = () => depthCalls.push('on');
+    session.pauseDepthSensing = () => depthCalls.push('off');
+    S.depth = {usage:'cpu-optimized', fmt:'float32', canRest:true, ok:true, resting:true};
+    S.depthNeedAt = S.now;
+    resolve();
+  })));
+  await W(1400);
+  const woke = await J(() => ({calls:depthCalls, got:T.S.depth.gotSince, resting:T.S.depth.resting}));
+  ok('one request gets one depth sample period and stays asleep', woke.calls.join() === 'on,off' && woke.got && woke.resting, woke);
+  const cache = await J(() => {
+    const S = T.S, cloud = S.cloud;
+    S.cloud = {...cloud, t:S.now - 8, pos:S.headPos.clone(), dir:S.headDir.clone()};
+    const near = T.cloudNear();
+    S.cloud.pos.x += 1;
+    const moved = T.cloudNear();
+    S.cloud.pos.copy(S.headPos); S.cloud.dir.negate();
+    const turned = T.cloudNear();
+    S.cloud = cloud;
+    return {near, moved, turned};
+  });
+  ok('only reuse a recent measurement from the same area and direction', cache.near && !cache.moved && !cache.turned, cache);
+  await J(() => new Promise(resolve => T.S.jobs.push(() => {
+    const session = T.S.frame.session;
+    delete session.resumeDepthSensing;
+    delete session.pauseDepthSensing;
+    resolve();
+  })));
   // 3. a read that throws is survived, and after six in a row depth is switched off for the session
   await J(() => { T.S.depth = { usage: 'cpu-optimized', fmt: 'float32' }; T.S.jobs.push(() => { Object.getPrototypeOf(T.S.frame).getDepthInformation = function () { throw new Error('made-up failure'); }; }); });
   await W(2600); ok('six failed reads switch depth off without breaking the session', await J(() => T.S.depth.off === true && T.S.cloud === null && T.S.started));
   console.log(errs.length ? 'PAGE ERRORS\n' + errs.join('\n') : 'no page errors'); console.log(fails ? fails + ' FAILED' : 'all passed'); await b.close();
+  if (fails || errs.length) process.exitCode = 1;
 })();

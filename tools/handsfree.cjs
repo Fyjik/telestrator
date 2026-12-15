@@ -38,7 +38,7 @@ const req = (method, p, body) => new Promise((res, rej) => { const r = http.requ
     posts.length = 0; await J(() => T.hfUtter('', false)); await p.waitForTimeout(600); const dr = posts.find(q => q.said); ok('a cough: the look that went ahead is dropped', !!dr && dr.said.drop === true, dr && dr.said);
     // Two streamed lines can finish synthesizing in either order. Neither
     // should block the drawing queue or be replaced by a newer voice URL.
-    const played = await J(async () => {
+    const timing = await J(async () => {
       const old = window.Audio, history = [];
       window.Audio = class extends EventTarget {
         constructor(url) {
@@ -55,10 +55,25 @@ const req = (method, p, body) => new Promise((res, rej) => { const r = http.requ
         for (const seq of [71,72]) await T.handle({seq, keep:true, say:'line '+seq, voice_coming:true});
         for (const id of [72,71]) await T.handle({type:'audio', for:id, audio:'voice'+id, est:.1});
         await T.S.audioQ;
-        return history;
+
+        let finish;
+        T.S.audioQ = new Promise(r => { finish = r; });
+        const svg = "<svg viewBox='0 0 100 50'><path d='M5 5 L20 20 M65 5 L80 20'/></svg>";
+        await T.handle({seq:73, keep:true, items:[{type:'sketch', svg}]});
+        const mark = T.S.groups.find(g => g.seq === 73)?.items[0];
+        await T.handle({seq:74, keep:true, steps:[{say:'Here.', pause:0, items:[{type:'ring', name:'narrated', at:[.5,.5]}]}]});
+        await T.handle({type:'audio', for:74, step:0, audio:'test'});
+        await new Promise(r => setTimeout(r, 40));
+        const narrated = () => T.S.groups.some(g => g.items.some(b => b.name === 'narrated'));
+        const waiting = !narrated();
+        finish();
+        await T.S.filmQ;
+        return {history, strokes:mark?.lines?.length, waiting, appeared:narrated()};
       } finally { window.Audio = old; }
     });
-    ok('both spoken lines play once in the intended order', played.join() === 'voice71,voice72', played);
+    ok('both spoken lines play once in the intended order', timing.history.join() === 'voice71,voice72,test', timing.history);
+    ok('separate pen strokes draw without a connecting line during speech', timing.strokes === 2, timing);
+    ok('a narrated step waits for its own line', timing.waiting && timing.appeared, timing);
     ok('hands-free: no page errors', !errs.length, errs.slice(0, 2)); await ctx.close(); }
   console.log(fails ? fails + ' FAILED' : 'ALL GOOD'); await b.close(); process.exit(fails ? 1 : 0);
 })();

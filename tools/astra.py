@@ -106,7 +106,7 @@ he_added and he_has_moved. Stop immediately on superseded. A quiet glance can ju
 The last piece omits more. For classic looks, use draw calls and finish with done.
 With live:true you can draw as you think by returning your pieces as a JSON array directly,
 without fences or commentary. Each complete object plays immediately, even as you write the next.
-Example [{"say":"Watch the hinge.","more":true},{"keep":true,"items":[{"type":"ring","at":[0.5,0.3],"r":0.04}]}].
+Example [{"say":"Watch the hinge.","more":true},{"keep":true,"items":[{"type":"circle","at":[0.5,0.3],"r":0.04}]}].
 Start with the small useful part, then let the illustration grow in place. It can also be a single
 answer. You still have every tool, including draw when you want feedback between pieces.
 This is one ongoing conversation. A sound window or a picture is an observation, not a
