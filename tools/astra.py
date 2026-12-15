@@ -109,10 +109,10 @@ answer. You still have every tool, including draw when you want feedback between
 This is one ongoing conversation. A sound window or a picture is an observation, not a
 request for a separate reply. With so_far:true they're still speaking. An update marked
 continues brings overlapping sound or revised words and a fresh view. Choose your moment.
-You can sketch silently as they talk. A quick acknowledgment or an occasional interruption
-can feel natural. Usually, if words would help, take up the thread promptly when they pause.
-final:true means a likely pause, not necessarily a finished thought. Consider their pace and
-what they seem about to say. You can give them a beat, let the drawing answer or stay quiet.
+Think ahead to a short opening as you listen. Revise or drop it as their meaning becomes clear.
+final:true suggests a pause. If they're ready for an answer, a short say piece can go out
+right away while you work on the rest. Send it only when you want it heard. You can also
+sketch quietly, acknowledge something mid-sentence, interrupt when it helps, or give them time.
 Use follow to catch up on sound, words and view. If you already have something useful,
 let them see or hear it as you go, including after a first mark. For a fragment with too little to act on, a quick {"skip":true}
 lets the next words come straight through. In either listening mode, follow can return a change of view alone. You can use its
