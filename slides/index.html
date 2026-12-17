@@ -2034,7 +2034,10 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     if (!SR) { L.on = false; L.trouble = 'nosr'; return hud(); }     /* the other way (record) spends credits, so it is never begun unasked: r asks for it */
     const rec = new SR(); L.rec = rec; L.how = 'browser'; L.trouble = ''; rec.continuous = true; rec.interimResults = true; rec.lang = Q.get('lang') || navigator.language || 'en-US'; let fails = 0, began = 0;
     rec.onstart = () => { began = performance.now(); }; rec.onaudiostart = () => { L.audioAt = L.audioAt || performance.now(); if (!browserMic) micName(); }; rec.onsoundstart = () => { L.soundAt = performance.now(); }; rec.onspeechstart = () => { L.speechAt = performance.now(); };
-    rec.onresult = e => { if (L.rec !== rec || !L.on) return; let interim = ''; for (let i = e.resultIndex; i < e.results.length; i++) { const r = e.results[i]; if (r.isFinal) say(r[0].transcript, true); else interim += r[0].transcript; } if (interim) say(interim, false); L.hearingAt = L.resAt = performance.now(); fails = 0; if (L.trouble === 'net') L.trouble = ''; $('mic').classList.add('loud'); setTimeout(() => $('mic').classList.remove('loud'), 260); };
+    /* A phone's recogniser often ends, or is begun again, with a phrase still unfinished: it never sends that phrase as final, and the next session starts from nothing. The unfinished words are kept here and settled when the session ends, so they reach the transcript instead of vanishing */
+    let pend = '';
+    const settle = () => { const t = pend.trim(); pend = ''; if (t && L.on) { L.kept = (L.kept || 0) + 1; say(t, true); } };
+    rec.onresult = e => { if (L.rec !== rec || !L.on) return; let interim = ''; for (let i = e.resultIndex; i < e.results.length; i++) { const r = e.results[i]; if (r.isFinal) say(r[0].transcript, true); else interim += r[0].transcript; } pend = interim; if (interim) say(interim, false); L.hearingAt = L.resAt = performance.now(); fails = 0; if (L.trouble === 'net') L.trouble = ''; $('mic').classList.add('loud'); setTimeout(() => $('mic').classList.remove('loud'), 260); };
     rec.onerror = e => { if (L.rec !== rec || !L.on) return; const k = e.error; if (k === 'not-allowed' || k === 'service-not-allowed') { L.on = false; L.trouble = 'blocked'; } else if (k === 'audio-capture') { L.on = false; L.trouble = 'nomic'; } else if (k === 'network') { fails += 2; if (fails > 5) L.trouble = 'net'; } else if (k === 'language-not-supported') L.trouble = 'lang'; hud(); };
     /* Chrome ends a recognition by itself every so often and after a silence: it is simply begun again, for ever. Only ends that come at once, over and over, count as trouble, and then it keeps trying more slowly */
     const active = () => L.on && L.rec === rec;
@@ -2045,7 +2048,7 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
         else rec.start();
       } catch (e) { stopMic(browserMic ? 'disconnected' : 'nosr'); }
     }
-    rec.onend = () => { if (!active()) return; if (performance.now() - began < 700) fails++; if (fails > 8) L.trouble = L.trouble || 'net'; setTimeout(begin, fails > 8 ? 3000 : 180); hud(); };
+    rec.onend = () => { if (!active()) return; settle(); if (performance.now() - began < 700) fails++; if (fails > 8) L.trouble = L.trouble || 'net'; setTimeout(begin, fails > 8 ? 3000 : 180); hud(); };
     if (browserMic) {
       openBrowserMic({L, active, stopMic, hud}).then(begin);
     } else begin();
