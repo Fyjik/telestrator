@@ -363,6 +363,21 @@ class Presenter(unittest.TestCase):
         self.assertFalse(self.p.locator("#firstInk").is_visible())
         self.assertIn("A calm board", self.p.locator("#slides").text_content())
 
+    def test_reply_that_wraps_fits_on_the_audience_screen(self):
+        self.p.goto("http://127.0.0.1:8351/?go=1&clean=1&mic=0")
+        self.wait("window.LIVE && LIVE.L.sid")
+        self.ev("""async () => {
+          BOARD.apply({op:'look',name:'night',over:0});
+          await document.fonts.ready;
+          BOARD.apply({op:'add',kind:'text',id:'answer',at:'bottom',aside:true,
+                       card:'veil',size:'large',fast:true,text:'Got it. Keeping the order as it is.'});
+        }""")
+        self.wait("document.querySelector('.thing.aside')?.offsetHeight > 0")
+        self.assertTrue(self.ev("""() => {
+          const a = document.querySelector('.thing.aside');
+          return a.offsetTop + a.offsetHeight <= a.parentElement.clientHeight;
+        }"""))
+
     def test_typing_and_bottom_reply_clear_the_controls(self):
         self.f.start()
         self.ev("""() => {

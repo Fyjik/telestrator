@@ -556,10 +556,11 @@
       if (BLOCKS.includes(th.kind)) want = [obs.length ? BW - w - 4 : (BW - w) / 2, (BH - h) / 2];
       else { for (let x = 3; x <= BW - w - 1; x += 5) for (let y = s.title ? 11 : 3; y <= BH - h - 1; y += 2.5) if (!over(x, y)) return [x, y]; want = [3, 3]; } }
     if (o.aside && !near && !Array.isArray(at)) {   /* an aside (Tom's written reply, the drop of ink that says he heard): a passing line that takes no part in the layout. It goes to whichever edge band is clearest, foot of the board first, over whatever is there, and nothing is moved for it; so there is always somewhere to answer, however full the board */
+      th.over = true; th.passing = true; th.aside = true; th.el.style.zIndex = 6; th.el.classList.add('aside');
+      [w, h] = sizeU(s, th);   // the padded background can wrap a reply onto another line
       const top = s.title ? 10 : 2, oth = Object.values(s.things).filter(q => q !== th && q.aside && q.x !== undefined && q.el && q.el.isConnected && !q.el.classList.contains('gone')).map(q => { const z = sizeU(s, q); return [q.x, q.y, z[0], z[1]]; }),
         cost = p => over(p[0], p[1]) + oth.reduce((n, q) => { const ix = Math.min(p[0] + w, q[0] + q[2]) - Math.max(p[0], q[0]), iy = Math.min(p[1] + h, q[1] + q[3]) - Math.max(p[1], q[1]); return n + (ix > 0 && iy > 0 ? ix * iy * 4 : 0); }, 0),
         c = [[(BW - w) / 2, BH - h - 2.5], [BW - w - 3, BH - h - 2.5], [3, BH - h - 2.5], [(BW - w) / 2, top], [BW - w - 3, top], [BW - w - 3, (BH - h) / 2], [3, (BH - h) / 2]].map(p => cl(p[0], p[1]));
-      th.over = true; th.passing = true; th.aside = true; th.el.style.zIndex = 6; th.el.classList.add('aside');
       return c.map((p, i) => [cost(p) + i * .12 * w * h, p]).sort((x, y) => x[0] - y[0])[0][1]; }   /* the foot unless another band is a good deal clearer: the room learns where to look */
     if (o.over) return cl(want[0], want[1]);
     let best = cl(want[0], want[1]), bo = over(best[0], best[1]); const tol = .001;
