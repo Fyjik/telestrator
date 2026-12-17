@@ -6,6 +6,15 @@
 #      SLIDES_PORT=8831   a second board      SLIDES_NOTE="..."   a thought for this talk, added to the prompt (a look to try, say)
 # The sandbox is given network access because tools/turn.sh talks to the server on 127.0.0.1. Nothing is edited.
 D="$(cd "$(dirname "$0")/.." && pwd)"; N="${1:-CX}"; ROLE="${2:-scribe}"; PORT="${SLIDES_PORT:-8830}"
+# The same streaming author as go.py, including on a board served to a phone.
+# SLIDES_LOOP=1 selects the older shell loop for a comparison or special setup.
+if [ "$ROLE" = author ] && [ "${SLIDES_LOOP:-0}" != 1 ]; then
+  export TOM_MODEL="${CODEX_MODEL:-${TOM_MODEL:-auto}}" TOM_EFFORT="${CODEX_EFFORT:-${TOM_EFFORT:-low}}"
+  export TOM_TIER="${CODEX_TIER:-${TOM_TIER:-}}"
+  PY="$(cat "$D/.python" 2>/dev/null)"
+  [ -x "$PY" ] || PY="$(command -v python3 || command -v python || echo python3)"
+  exec "$PY" -Bu "$D/tom/tom.py" --port "$PORT" --attach "$N"
+fi
 if [ "$ROLE" = author ]; then
   READ="$D/AUTHOR.md, $D/BOARD.md and $D/LOOKS.md"; BRIEF="AUTHOR.md"; ARG=" author"
   EXTRA="tools/see.sh cannot run in your sandbox, but to see the board, put {\"op\":\"see\"} in a turn (or give see as the third argument to turn.sh): the server takes the picture in a fraction of a second and the reply's a_picture_of_the_board gives its path, which you open with your image viewer (view_image); it is the same picture a Claude hand gets, with the last minute of talk under it. The replies' board, free_room and look_again describe it in words too. You cannot be told of lines from tools/words.sh while you work, so take the words from your turns, and choose for yourself when to come back (a third argument to turn.sh: wait N, words N, pause, until PHRASE; none at all to come back at once). Think as long as a drawing deserves, then send. Since the words reach you only with your turns, pointing on time comes from cues: when you draw or show something whose parts he will name, arm a cue for each part in the same turn (BOARD.md, Pointing as he says it), and when a turn brings words that name something already on the board, send the mark first, in a short turn of its own if your composition will take a while."

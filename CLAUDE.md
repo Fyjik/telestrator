@@ -134,7 +134,7 @@ In ONE message:
 
    Its prompt is what `python3 slides/go.py author-prompt` prints: the same words a newcomer's assistant gets, with this Mac's paths. It has the author read AUTHOR.md, BOARD.md and LOOKS.md whole (a file over about 50,000 characters in two reads, since one read stops near 60,000 and BOARD.md has passed that), load Monitor, stream the talk with `tools/words.sh K`, and loop on `tools/turn.sh K author`. A take made from that prompt on 11 Dec ran clean (41 turns).
 
-   A Codex author on the same base: `slides/tools/codex.sh K author` (`CODEX_MODEL=gpt-6.2-sol CODEX_EFFORT=medium` kept up live on 9 Dec).
+   To use Codex instead, run `slides/tools/codex.sh K author` after the server starts. This attaches streaming Tom even for a phone link. Wait for the model name and check `/state` for the author and engine. Restart the author if you restart the server.
 
 Give him the address once the author is at the board. `curl -s 127.0.0.1:8830/state` shows who is at the board, when the page was last seen, who is listening and how, and the reference decks read. `slides/stop.sh` ends everything (the hand, the server and the public link).
 
@@ -206,7 +206,7 @@ The local presenting page records the active microphone by default. The speaker 
 
 ### Seats: Claude or Codex
 
-The author is a Claude sub-agent on Opus (above) or a Codex agent through `tools/codex.sh NAME author`. The script uses `codex` from the PATH or the Codex app's own copy (`CODEX=` overrides), turns on network access, and takes `CODEX_MODEL`, `CODEX_EFFORT` (low unless said) and `CODEX_TIER` (`ultrafast` on gpt-6.2-sol cut a reply from about 17 s to 6.5 in a test); it says plainly when the tool or the board is missing. Codex cannot run a browser in its sandbox, so it asks the server for the picture (`{"op":"see"}`, or `see` as turn.sh's third argument) and opens it with its image viewer: the same picture a Claude hand gets, in about 0.2 s. `SLIDES_NOTE="..."` adds a thought for one talk to its prompt (a look to try, say). Nothing in the operations or replies assumes one family or the other. Claude fast mode is a per-session switch in the desktop app (billed at fast rates), his to set; it is not set.
+A Codex author uses the same streaming client as `go.py`, with web search, a view of the board and, on audio-capable models, the option to listen to recent sound from the presenting browser. The server owns the link, recording and materials. `CODEX` overrides the client path. `CODEX_MODEL`, `CODEX_EFFORT` and `CODEX_TIER` override automatic selection. `SLIDES_NOTE="..."` adds a starting suggestion. For a comparison, `SLIDES_LOOP=1 slides/tools/codex.sh K author` selects the older text loop. The other seats still use that loop.
 
 ### The board
 

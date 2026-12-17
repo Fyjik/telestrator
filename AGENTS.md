@@ -97,7 +97,7 @@ The project was built with Claude Code, whose sessions start the operatives as b
 8 Dec 2026, on a Mac, with the Codex CLI at low reasoning effort (the runs below were with the two-hand set-up; since 9 Dec a Codex author is `slides/tools/codex.sh NAME author`, kept up live with `CODEX_MODEL=gpt-6.2-sol CODEX_EFFORT=medium`, and `CODEX_TIER=ultrafast` cuts its turns to a few seconds). Two helper scripts put a Codex agent in an operative's seat with one command. They use `codex` from the PATH, or else the copy inside the Codex app (`/Applications/Codex.app/Contents/Resources/codex-cli/bin/codex`); `CODEX=/path/to/codex` overrides both, `CODEX_MODEL` and `CODEX_EFFORT` choose the model and effort, and each script stops with a plain message if the tool or the server is missing:
 
 ```
-slides/tools/codex.sh CK author     # the Slides author        (SLIDES_PORT=8831 for a second board)
+slides/tools/codex.sh CK author     # streaming Tom on an existing board, including a phone link (SLIDES_PORT=8831 for a second board)
 slides/tools/codex.sh CS            # or the two hands: the scribe,
 slides/tools/codex.sh CA artist     # and the artist, in another terminal
 tools/codex-watcher.sh CW           # a watcher for the glasses (TELE_PORT, TELE_DIR for the staging copy)

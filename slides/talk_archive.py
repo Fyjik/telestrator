@@ -57,7 +57,7 @@ def save(sessions, state, board, elapsed, final):
     info = dict(id=state['sid'], ended=time.time(), seconds=round(elapsed, 1), slides=pages,
                 title=name, finished=final, continued_from=state.get('continued_from'))
     heading = [name, time.strftime('%A, %B %d, %Y at %H:%M', time.localtime(state['started'])),
-               '%s · %s' % (stamp(elapsed), '1 page' if pages == 1 else '%d pages' % pages)]
+               '%s · %s' % (stamp(elapsed), '1 board' if pages == 1 else '%d boards' % pages)]
     if info['continued_from']:
         heading.append('Continued from [%s]. Earlier audio stays in that folder.' % info['continued_from'])
     transcript = ['[%s] %s' % (stamp(w['t'] - board['offset']), w['text']) for w in words]

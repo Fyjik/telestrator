@@ -192,8 +192,11 @@ function monitorRoom(L, browserMic) {
       L.inputMuted = false;
       old.getTracks().forEach(t => t.stop());
     }
-    const source = shared ? L.browserStream : null;
-    const want = shared ? !!source : listening && L.st.hear;
+    // Live transcription and recording already have the chosen mic. Wait
+    // for their track instead of racing them for a second capture on phones.
+    const source = shared ? L.browserStream : L.how === 'live' ? L.liveStream :
+      L.how === 'record' ? L.segmentStream : null;
+    const want = shared ? !!source : listening && L.st.hear && (source || L.how === 'browser');
     if (current && (!want || current.shared !== source || current.id !== L.micId)) close(current);
     if (want && !current) open(current = {shared:source, id:L.micId});
   };

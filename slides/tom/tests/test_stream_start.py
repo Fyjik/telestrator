@@ -10,6 +10,8 @@ import sys
 import tempfile
 import time
 import unittest
+import urllib.error
+import urllib.request
 
 
 def client(args):
@@ -89,6 +91,50 @@ class Launch(unittest.TestCase):
     def go(self, *args):
         cmd = [sys.executable, "-B", str(self.root / "go.py"), "--port", self.port, *args]
         return subprocess.run(cmd, env=self.env, timeout=35, text=True, capture_output=True)
+
+    def test_attach_to_linked_board(self):
+        def launch(*args):
+            child = subprocess.Popen([sys.executable, "-B", *args], env=self.env,
+                                     cwd=self.root, stdout=subprocess.DEVNULL)
+            self.addCleanup(child.wait, timeout=5)
+            self.addCleanup(child.terminate)
+            return child
+
+        def request(route, data=None, linked=False):
+            headers = {"Cf-Ray": "test", "Host": "presenter.example"} if linked else {}
+            req = urllib.request.Request(f"http://127.0.0.1:{self.port}/{route}", data, headers)
+            with urllib.request.urlopen(req, timeout=2) as result:
+                return result.read() if route == "heard" else json.load(result)
+
+        def wait_for(field, value):
+            for _ in range(100):
+                try:
+                    if request("state")[field] == value:
+                        return
+                except OSError:
+                    pass
+                time.sleep(.1)
+            self.fail(f"Timed out waiting for {field}")
+
+        board = launch("server.py", self.port)
+        wait_for("stopped", False)
+        author = launch("tom/tom.py", "--port", self.port, "--attach", "K")
+        wait_for("author", "K")
+        self.assertTrue((self.root / "replied").exists())
+        request("hearing", b'{"on":true}')
+        request("ear", b'{"pid":"phone","how":"browser"}', linked=True)
+        samples = b"\x01\x00" * 16000
+        self.assertFalse(request("sound?pid=audience", samples, True)["ok"])
+        self.assertFalse(request("sound", samples, True)["ok"])
+        self.assertTrue(request("sound?pid=phone", samples, True)["ok"])
+        self.assertTrue(request("heard").endswith(samples))
+        with self.assertRaises(urllib.error.HTTPError) as err:
+            request("heard", linked=True)
+        self.assertEqual(err.exception.code, 403)
+        request("stop")
+        self.assertEqual(author.wait(timeout=8), 0)
+        self.assertIsNone(board.poll())
+        self.assertIsNone(request("state")["author"])
 
     def test_no_search_reaches_the_real_client(self):
         (self.root / "no-search").touch()

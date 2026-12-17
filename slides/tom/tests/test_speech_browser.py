@@ -122,6 +122,45 @@ class NativeMicrophone(unittest.TestCase):
         for selector in ("#bar", "#panel", "#hud", "#type"):
             self.assertFalse(self.page.locator(selector).is_visible())
 
+    def test_hearing_shares_the_transcription_mic(self):
+        self.run_js("""() => {
+            window.feedStatus = {hear:true};
+            AudioContext.prototype.createGain = () => ({gain:{},connect(){}});
+            AudioContext.prototype.createScriptProcessor = () => {
+                window.roomTap = true;
+                return {connect(){},disconnect(){}};
+            };
+        }""")
+        self.start()
+        self.wait("window.roomTap")
+        self.assertEqual(self.run_js("tracks.length"), 1)
+        self.run_js("window.feedStatus.hear=false")
+        self.wait("!LIVE.L.st.hear")
+        self.assertFalse(self.run_js("tracks[0].stopped"))
+
+    def test_browser_end_keeps_interim_prefix_and_never_repeats_finals(self):
+        self.page.add_init_script("""
+            window.SpeechRecognition = class {
+                start(){ this.onstart() }
+                stop(){}
+            }
+        """)
+        self.page.goto("http://127.0.0.1:8351/?cap=1")
+        self.run_js("LIVE.start()")
+        self.wait("LIVE.L.sid==='old' && LIVE.L.rec")
+        self.run_js("""() => {
+            const rec=LIVE.L.rec;
+            const phrase=(transcript,isFinal=false)=>({0:{transcript},isFinal});
+            const settled=phrase("First.",true), start=phrase("Next ");
+            rec.onresult({resultIndex:0,results:[settled,start,phrase("one")]});
+            rec.onresult({resultIndex:2,results:[settled,start,phrase("two")]});
+            rec.onend();
+        }""")
+        self.wait("sent.filter(p=>p.final).length===2")
+        self.assertEqual(self.run_js("sent.filter(p=>p.final).map(p=>p.text)"), ["First.", "Next two"])
+        self.assertEqual(self.run_js("sent.at(-1).kept"), 1)
+        self.assertEqual(self.run_js("sent.at(-1).ends"), 1)
+
     def test_ordered_finals_and_trailing_partial(self):
         self.start()
         self.run_js("""() => {

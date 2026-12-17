@@ -45,6 +45,7 @@ class Flight:
         self.uncertain = False
         self.pending = []
         self.posted = []
+        self.started = time.monotonic()
         self.obsolete = False
         self.sending = threading.Event()
         self.sending.set()
@@ -66,7 +67,10 @@ class Tom:
         commons=True,
         opening_look=None,
         private=False,
+        attach=None,
     ):
+        self.attached = bool(attach)
+        self.author = dict(AUTHOR, name=attach or AUTHOR["name"])
         self.private = bool(private)
         self.port = int(port)
         self.base = f"http://127.0.0.1:{self.port}/"
@@ -86,6 +90,8 @@ class Tom:
         self._spare_lock = threading.Lock()
         self.opening_look = opening_look
         self.system = instructions(commons, opening_look)
+        if self.attached and os.environ.get("SLIDES_NOTE"):
+            self.system += "\nA starting suggestion from the presenter: " + os.environ["SLIDES_NOTE"]
         self.search = PictureSearch(self.request, ROOT) if commons else None
         self.server = self.worker = None
         self.hears = False
@@ -133,9 +139,9 @@ class Tom:
         return reply
 
     def _wake(self, sid):
-        if self.server and not self.stopped.is_set() and self.sid == sid:
+        if self.available and not self.stopped.is_set() and self.sid == sid:
             self.request(
-                "turn", dict(AUTHOR, research_ready=True, expected_talk=sid), timeout=2
+                "turn", dict(self.author, research_ready=True, expected_talk=sid), timeout=2
             )
 
     def _warm(self, room):
@@ -180,13 +186,7 @@ class Tom:
             "say", {"text": str(text), "final": bool(final), "how": "realtime"}
         )
 
-    def start(self):
-        if self.server:
-            raise RuntimeError("Already started.")
-        if not fast_agent.available():
-            raise RuntimeError("Open the configured author client first.")
-        if self.refs and not self.refs.is_dir():
-            raise ValueError("Provide a folder of slide images.")
+    def _launch_board(self):
         with socket.socket() as check:
             if check.connect_ex(("127.0.0.1", self.port)) == 0:
                 raise OSError(f"Port {self.port} is in use.")
@@ -218,32 +218,47 @@ class Tom:
             env=env,
             stdin=subprocess.DEVNULL,
         )
+        for _ in range(900):
+            if self.server.poll() is not None:
+                raise RuntimeError("Telestrator could not start.")
+            try:
+                return self.request("state", timeout=0.4)
+            except OSError:
+                time.sleep(0.1)
+        raise RuntimeError("Telestrator startup timed out.")
+
+    def start(self):
+        if self.worker or self.server:
+            raise RuntimeError("Already started.")
+        if not fast_agent.available():
+            raise RuntimeError("Open the configured author client first.")
+        if self.refs and not self.refs.is_dir():
+            raise ValueError("Provide a folder of slide images.")
         try:
-            for _ in range(900):
-                if self.server.poll() is not None:
-                    raise RuntimeError("Telestrator could not start.")
-                try:
-                    self.sid = self.request("state", timeout=0.4)["talk"]
-                    break
-                except OSError:
-                    time.sleep(0.1)
-            else:
-                raise RuntimeError("Telestrator startup timed out.")
+            state = self.request("state") if self.attached else self._launch_board()
+            if self.attached and (state.get("author") or state.get("stopped")):
+                raise RuntimeError("The board already has an author or has stopped.")
+            if self.attached:
+                self.refs = (ROOT / (os.environ.get("SLIDES_REFS") or "refs")).resolve()
+            self.sid = state["talk"]
+            self.private = bool(state.get("private", self.private))
             self.timing = fast_agent.warmup(self.room, self.system, self.model, web_search=self.search is not None)
             # A model that takes audio may ask to hear the room; the page then keeps
             # the last minute and a half of sound in the server's memory for it.
             self.hears = bool(self.timing.get("audio")) and os.environ.get("TOM_HEAR") != "0"
-            if self.hears:
-                self.request("hearing", {"on": True})
             # Register only after a real reply. Both the presenter and go.py
             # take the author's presence as permission to start talking.
             engine = {k: self.timing[k] for k in ("model", "tier")}
             if self.timing.get("speed_fallback"):
                 engine["speed_fallback"] = True
-            self.request("turn", dict(AUTHOR, post_only=True, ops=[], engine=engine))
+            registration = self.request("turn", dict(self.author, post_only=True, ops=[], engine=engine, join=self.attached))
+            if registration.get("busy"):
+                raise RuntimeError("The board already has an author.")
+            self.available = True
+            if self.hears:
+                self.request("hearing", {"on": True})
             self._record("ready", **self.timing)
             threading.Thread(target=self._spare, daemon=True).start()
-            self.available = True
             self.worker = threading.Thread(
                 target=self.run, daemon=True, name=f"tom-{self.port}"
             )
@@ -393,7 +408,8 @@ class Tom:
             "new": new[-5000:],
             "still_speaking": reply.get("unfinished", "")[:1200],
             "already_committed": list(active.posted)[-15:],
-            "delivery": "Fresh input during your turn. The last partial operation and uncommitted check are discarded. Resume with a fresh JSON array. Keep completed work unless the request changes it.",
+            "seconds_into_turn": round(time.monotonic() - active.started, 1),
+            "delivery": "Fresh input during your turn. Only completed operations reached the room. Anything unfinished was discarded. Resume with a fresh JSON array. Keep useful work. If a picture got cut off, try sending its outline and details as separate operations in this array.",
         }
         if direct:
             cue["addressed_to_you"] = direct
@@ -480,7 +496,7 @@ class Tom:
         if "recovery" in data and self.saved_refs:
             data.setdefault("references", self.saved_refs)
         due = {}
-        received = time.monotonic()
+        received = flight.started
         if self.last_elapsed is not None:
             data["secondsSpentOnLastTurn"] = round(self.last_elapsed, 1)
         if self.first_ink:
@@ -498,7 +514,7 @@ class Tom:
             out = self.request(
                 "turn",
                 dict(
-                    AUTHOR,
+                    self.author,
                     ops=batch,
                     post_only=True,
                     expected_talk=flight.sid,
@@ -519,7 +535,11 @@ class Tom:
                 if op["op"] not in ("check", "plan", "cue", "unhold") and not op.get(
                     "hold"
                 ):
-                    if not measured and not out.get("warnings"):
+                    # A change of surface or removal of the listening dots
+                    # can be many seconds ahead of the first actual ink.
+                    if not measured and not out.get("warnings") and op["op"] not in (
+                        "look", "wipe", "erase", "slide"
+                    ):
                         measured = True
                         self.first_ink = (
                             self.first_ink + [time.monotonic() - received]
@@ -699,13 +719,13 @@ class Tom:
                     due["immediate"] = True
                 data = self.request(
                     "turn",
-                    dict(AUTHOR, ops=[], expected_talk=self.sid, **due),
+                    dict(self.author, ops=[], expected_talk=self.sid, **due),
                     timeout=120,
                 )
                 due = {}
                 if data.get("ignored"):
                     data = self.request(
-                        "turn", dict(AUTHOR, ops=[], immediate=True), timeout=5
+                        "turn", dict(self.author, ops=[], immediate=True), timeout=5
                     )
                 if data.get("stop") or self.stopped.is_set():
                     return
@@ -813,6 +833,11 @@ class Tom:
             except Exception as ex:
                 if self.stopped.is_set():
                     return
+                if self.attached and isinstance(ex, OSError):
+                    try:
+                        self.request("state", timeout=1)
+                    except OSError:
+                        return  # the board that invited us has closed
                 self.issue = str(ex)
                 self._record("error", message=self.issue)
                 print("Telestrator author:", self.issue, file=sys.stderr, flush=True)
@@ -829,6 +854,13 @@ class Tom:
     def close(self):
         self.stopped.set()
         self._watching.set()
+        if self.attached and self.available:
+            try:
+                if self.hears:
+                    self.request("hearing", {"on": False}, timeout=1)
+                self.request("turn", dict(self.author, ops=[], bye=True), timeout=1)
+            except OSError:
+                pass
         self.available = False
         if self.sound_dir is not None:
             self.sound_dir.cleanup()
@@ -927,6 +959,7 @@ def open_board(url):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8830)
+    parser.add_argument("--attach", metavar="NAME", help="Join a running board as its streaming author. The board keeps its own settings and lifetime.")
     parser.add_argument(
         "--model",
         choices=fast_agent.MODELS,
@@ -952,11 +985,15 @@ def main():
     )
     parser.add_argument("--open", action="store_true")
     args = parser.parse_args()
+    if args.attach and (args.refs or args.private or args.log or args.open or args.opening_look):
+        parser.error("Configure recording, materials and opening preferences on the existing board.")
     # Interactive launch only. Headless authors and Lab runs do not hold the display.
     os.environ["SLIDES_PRESENTING"] = "1"
     log = args.log or ROOT / "sessions" / (
         time.strftime("%y%m%d-%H%M%S") + "-native.jsonl"
     )
+    if args.attach:
+        log = None  # The existing board owns the record and its privacy switch.
     if args.commons:
         print(
             "Tom can look up public topics on the web and Wikimedia Commons. Use --no-search for confidential subjects."
@@ -977,6 +1014,7 @@ def main():
         commons=args.commons,
         opening_look=args.opening_look,
         private=args.private,
+        attach=args.attach,
     ) as app:
         print(
             "Listening screen",
@@ -990,11 +1028,14 @@ def main():
         if args.open:
             open_board(app.live_url)
         try:
-            while app.server.poll() is None:
-                time.sleep(0.5)
+            if app.attached:
+                app.worker.join()
+            else:
+                while app.server.poll() is None:
+                    time.sleep(0.5)
         except KeyboardInterrupt:
             pass
-    if args.commons and log.is_file() and not app.private:
+    if args.commons and log and log.is_file() and not app.private:
         try:
             sources = source_notes(log)
             if sources:

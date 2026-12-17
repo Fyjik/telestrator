@@ -102,6 +102,18 @@ class Board(unittest.TestCase):
         kw.setdefault("immediate", True)
         return stage.turn(dict(tom.AUTHOR, ops=[], expected_talk=stage.S["sid"], **kw))
 
+    def test_default_reply_can_float_but_explicit_placement_wins(self):
+        stage.said("Tom, are you there?", True)
+        self.assertTrue(stage.S["feed"][-1]["op"]["aside"])
+        self.post({"op": "reply", "id": "answer", "text": "Yes."})
+        self.assertTrue(stage.S["feed"][-1]["op"]["aside"])
+        self.post({"op": "reply", "id": "here", "text": "Here.", "at": [12, 15]})
+        self.assertNotIn("aside", stage.S["feed"][-1]["op"])
+
+    def test_another_author_cannot_join_during_warmup(self):
+        self.assertTrue(stage.turn(dict(tom.AUTHOR, name="Other", join=True))["busy"])
+        self.assertEqual(list(stage.S["agents"]), ["Tom"])
+
     def test_next_mark_clock_ignores_acknowledgement_and_resets_between_talks(self):
         with patch.object(stage.time, "time", return_value=time.time()) as clock:
             stage.said("Tom, draw a circle.", True, typed=True)
@@ -118,6 +130,7 @@ class Board(unittest.TestCase):
             stage.said("Tom, draw a triangle.", True)
             clock.return_value += 2
             self.post(add("triangle"))
+            self.assertNotIn("tom-hears", stage.S["slides"][0]["things"])
             self.assertEqual(stage.status()["next_mark_s"], {"typed": 2, "spoken": 3})
             stage.fresh(keep_agents=True)
             self.assertEqual(stage.status()["next_mark_s"], {})
@@ -423,6 +436,19 @@ class Board(unittest.TestCase):
 
         with patch.object(tom.fast_agent, "generate", generate):
             self.app._turn(self.pull())
+
+    def test_surface_and_waiting_dots_do_not_count_as_first_ink(self):
+        def generate(*args, on_delta, **kw):
+            start = self.app.flight.started
+            with patch.object(tom.time, "monotonic", return_value=start + 1):
+                on_delta('[{"op":"look","name":"paper"},{"op":"erase","ids":["tom-hears"]},')
+            with patch.object(tom.time, "monotonic", return_value=start + 5):
+                on_delta('{"op":"add","kind":"text","id":"one","text":"One"}]')
+            return "[]"
+        stage.said("Tom, write one.", True)
+        with patch.object(tom.fast_agent, "generate", generate):
+            self.app._turn(self.pull())
+        self.assertEqual(self.app.first_ink, [5])
 
     def test_mid_command_interrupt_preserves_ink_and_later_words(self):
         def generate(*args, on_delta, on_reset, **kw):

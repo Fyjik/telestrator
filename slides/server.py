@@ -1430,6 +1430,12 @@ def push(op, by):
         address = S.get('addr') or {}
         if (address.get('source') and S['agents'].get(by, {}).get('role') == 'author'
                 and kind in ('add', 'draw', 'fill', 'edit', 'swap', 'title', 'link', 'show')):
+            # A response can be a drawing alone. Retire the waiting ink
+            # on the first visible answer, just as for a spoken reply.
+            if 'tom-hears' in S['slides'][S['cur']]['things']:
+                erase = {'op': 'erase', 'ids': ['tom-hears']}
+                tidy(erase, 'server')
+                push(erase, 'server')
             source = address.pop('source')
             S.setdefault('next_mark_s', {})[source] = round(max(0, time.time() - address['t']), 2)
         if (kind in ('add','fill','swap','link','draw','title','show') or op.get('title') or
@@ -2066,6 +2072,11 @@ def hand_state(now):
     return 'drawing' if since < 75 else 'quiet'
 
 
+def active_author():
+    return next((n for n, a in S['agents'].items()
+                 if a['role'] == 'author' and time.time() - a.get('last', 0) < 400), None)
+
+
 def status(pid=''):
     """What any open page may know about the set-up, for its status view: nothing here is private to the Mac."""
     now = time.time()
@@ -2130,6 +2141,7 @@ def said(text, final, pid='', claim=False, typed=False, how='', speaker=''):
                     ad['source'] = 'typed' if typed else 'spoken'
                     S.get('next_mark_s', {}).pop(ad['source'], None)
                     ack = {'op': 'add', 'kind': 'text', 'id': 'tom-hears', 'text': '...', 'pen': True, 'size': 'huge', 'at': 'bottom', 'life': 10, 'leave': 'sink', 'fast': True, 'over': True}
+                    ack['aside'] = True
                     tidy(ack, 'server'); push(ack, 'server')
             ad.update(text=text, final=final, sid=S['sid'])
             S['addr'] = ad
@@ -2547,6 +2559,8 @@ def turn(b):
     with lock:
         if b.get('expected_talk') and b['expected_talk'] != S['sid']:
             return {'ignored': 'previous talk'}
+        if b.get('join') and (active_author() or S['stop']):
+            return {'busy': True}
         expire_notes()
         a = S['agents'].setdefault(name, dict(role=role, seen=0, seen_ops=S['seq'], given='', turns=0, first=True, born=time.time()))
         if b.get('bridge') and b.get('research_ready') and b.get('expected_talk') == S['sid']:
@@ -2721,9 +2735,12 @@ def turn(b):
                 if 'tom-hears' in S['slides'][S['cur']]['things']:
                     exp.append({'op': 'erase', 'ids': ['tom-hears']})
                 near = op.get('near')
+                aside = not (near or op.get('at'))
                 op = {'op': 'add', 'kind': 'text', 'id': str(op.get('id') or 'tom%d' % int(time.time() * 1000 % 1e6)), 'text': tx, 'pen': op.get('pen', True), 'size': op.get('size', 'large'), 'fast': True,
                       'life': cnum(op.get('for', op.get('life')), max(6.0, min(24.0, 4 + len(tx) * .09)), 3, 60), 'leave': op.get('leave', 'sink'), 'card': op.get('card', 'veil'),
                       'at': op.get('at') or ('right of %s' % near if isinstance(near, str) and near else 'bottom'), **({'color': op['color']} if op.get('color') else {}), **({'w': op['w']} if op.get('w') else {})}
+                if aside:
+                    op['aside'] = True
                 log('tom_reply', by=name, text=tx[:120])
             if op.get('op') == 'mark' and isinstance(op.get('on'), str) and op['on'] not in S['slides'][S['cur']]['things'] and not resolve(S['slides'][S['cur']], op['on'], name)[0]:     # a mark aimed at words: the thing on the board that says them
                 want = op['on'].lower().strip()
@@ -3687,7 +3704,7 @@ class H(BaseHTTPRequestHandler):
                     return self.send(200, {'talk': S['sid'], 'private': PRIVATE['on'], 'words_heard': S['heard_words'], 'ops': S['seq'], 'slide': S['cur'] + 1, 'slides': len(S['slides']), 'scribe': S['scribe'],
                                            'next_mark_s': dict(S.get('next_mark_s', {})),
                                            'managed_tom': os.environ.get('SLIDES_MANAGED_TOM') == '1',
-                                           'author': next((n for n, a in S['agents'].items() if a['role'] == 'author' and time.time() - a.get('last', 0) < 400), None),
+                                           'author': active_author(),
                                            'agents': {n: {'role': a['role'], 'turns': a['turns'], 'idle_s': int(time.time() - a.get('last', 0)), 'engine': a.get('engine')} for n, a in S['agents'].items()},
                                            'page_seen_s_ago': round(time.time() - S['page']['seen'], 1) if S['page']['seen'] else None, 'screens': sum(1 for v in PAGES.values() if time.time() - v['seen'] < 30), 'listening': ('a page, by ' + (EAR.get('how') or '?')) if ear_live() else None, 'heard_s_ago': round(time.time() - EAR['said'], 1) if EAR['said'] else None, 'used': S['page'].get('used'), 'boxes': S['page'].get('boxes') or {}, 'refs': [d['deck'] for d in REF['decks']], 'stopped': S['stop']})
             if p == '/stop':
@@ -3712,11 +3729,16 @@ class H(BaseHTTPRequestHandler):
             if n > 12000000:
                 return self.send(413, {'error': 'too large'})
             raw = self.rfile.read(n) if n else b''
-            if p == '/sound':     # a second of the room from the listening page, kept in memory for an author that can hear; taken only on this computer and only when such an author asked
-                if not self.local() or not HEAR['want'] or n > 400000 or n % 2:
-                    return self.send(200, {'ok': False})
-                heard_add(raw)
-                return self.send(200, {'ok': True})
+            if p == '/sound':
+                # A linked presenter can supply its microphone just like its
+                # transcript. Only the local author can read /heard.
+                pid = parse_qs(u.query).get('pid', [''])[0]
+                with lock:
+                    sender = (pid == EAR['pid'] and ear_live()) if pid else self.local()
+                    ok = bool(sender and HEAR['want'] and 0 < n <= 400000 and n % 2 == 0)
+                    if ok:
+                        heard_add(raw)
+                return self.send(200, {'ok': ok})
             if p == '/hearing':     # an author that can take sound says so (and the page starts sending it); only on this computer
                 if not self.local():
                     return self.send(403, {'error': 'only on this computer'})
@@ -3798,6 +3820,14 @@ class H(BaseHTTPRequestHandler):
                     if b.get('expected_talk') and b['expected_talk'] != S['sid']:
                         return self.send(200, {'ok': False, 'stale': True})
                     ok = said(b.get('text', ''), bool(b.get('final')), clip(str(b.get('pid') or ''), 16), bool(b.get('claim')), bool(b.get('typed')), clip(str(b.get('how') or ''), 12), clip(str(b.get('speaker') or ''), 24))
+                    if ok and b.get('final') and not b.get('typed'):
+                        # Capture changes only. A browser can switch from live
+                        # transcription to local recognition mid-talk.
+                        counters = {k: b[k] for k in ('kept', 'restarts', 'ends') if type(b.get(k)) is int}
+                        mode = dict(how=EAR['how'], **counters)
+                        if mode != S.get('mic_status'):
+                            log('mic_status', **mode)
+                            S['mic_status'] = mode
                     if ok and b.get('final') and not b.get('typed') and isinstance(b.get('final_ms'), (int, float)) and 0 <= b['final_ms'] <= 60000:
                         S['final_ms'] = (S.get('final_ms', []) + [b['final_ms']])[-9:]
                 return self.send(200, {'ok': ok, **({} if ok else {'ear': 'other'})})
