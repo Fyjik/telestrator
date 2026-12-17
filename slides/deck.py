@@ -39,7 +39,7 @@ def pages(feed):
         board = boards[current]
         if kind in ('wipe', 'clear'):
             boards[current] = board = board.copy()   # keep the previous page, replay any carried ink
-        if kind in ('camera', 'focus') or kind == 'add' and op.get('life'):
+        if kind in ('camera', 'focus') or kind == 'add' and (op.get('life') or op.get('aside')):
             continue
         if kind == 'fade' and op.get('for'):
             continue
