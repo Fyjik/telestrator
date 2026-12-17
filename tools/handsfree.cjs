@@ -68,10 +68,24 @@ const req = (method, p, body) => new Promise((res, rej) => { const r = http.requ
         const waiting = !narrated();
         finish();
         await T.S.filmQ;
-        return {history, strokes:mark?.lines?.length, waiting, appeared:narrated()};
+        const appeared = narrated();
+        // Astra sends a spoken opening before the marks from that same piece.
+        // The visual replacement can arrive before the audio file does.
+        const line = {phrase:'question', keep:true, more:true, say:'Here.', voice_coming:true};
+        const ink = {items:[{type:'circle', at:[.5,.5]}]};
+        await T.handle({...line, seq:75});
+        await T.handle({...ink, phrase:'question', seq:76});
+        await T.handle({type:'audio', for:75, audio:'opening'});
+        await T.S.audioQ;
+        await T.handle({...line, seq:77});
+        await T.handle({...ink, phrase:'correction', seq:78});
+        await T.handle({type:'audio', for:77, audio:'superseded'});
+        await new Promise(r => setTimeout(r, 80));
+        return {history, strokes:mark?.lines?.length, waiting, appeared};
       } finally { window.Audio = old; }
     });
-    ok('both spoken lines play once in the intended order', timing.history.join() === 'voice71,voice72,test', timing.history);
+    ok('both spoken lines play once in the intended order', timing.history.slice(0,3).join() === 'voice71,voice72,test', timing.history);
+    ok('a drawing preserves its own opening, a replacement cancels the old line', timing.history.slice(3).join() === 'opening', timing.history);
     ok('separate pen strokes draw without a connecting line during speech', timing.strokes === 2, timing);
     ok('a narrated step waits for its own line', timing.waiting && timing.appeared, timing);
     ok('hands-free: no page errors', !errs.length, errs.slice(0, 2)); await ctx.close(); }
