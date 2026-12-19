@@ -32,6 +32,13 @@ const req = (method, p, body) => new Promise((res, rej) => { const r = http.requ
     await p.waitForTimeout(1300);
     ok('the agent can leave the wait completely quiet',await J(() => T.S.busy < .03));
     const before = await J(() => T.S.groups.length);
+    const written = await J(async () => {
+      await T.handle({look:'hf-1',note:'checking the mark',more:true});
+      const note = T.NOTE.cur;
+      await T.handle({look:'hf-1',more:true,wait:false,wait_only:true});
+      return note?.text === 'checking the mark' && !!note.puffAt;
+    });
+    ok('the agent can dismiss its handwriting before it finishes', written);
     await J(() => T.handle({look:'hf-1', more:true, wait:'company', guest:'butterfly', wait_only:true}));
     await p.waitForTimeout(650);
     ok('the requested butterfly arrives alone, without replacing the scene', await p.evaluate(n =>

@@ -3486,18 +3486,24 @@ async function handle(cmd) {
     else if (engagedNow()) { S.queued.get(cmd.look).push(cmd); return; }
     else { S.queued.delete(cmd.look); if (S.nextUp === cmd.look) S.nextUp = null; S.curLook = cmd.look; S.curAt = S.now; S.askLook = cmd.look; } }
   { const P0 = cmd.look ? S.pending.get(cmd.look) : null; if (P0 && P0.why === 'glance' && S.waitingFor) { S.stats.dropped++; return; } } if (cmd.look && ((cmd.phrase || cmd.look) === S.waitingFor || S.waitingFor === 'pending')) S.waitingFor = null; if (cmd.more === true && cmd.look) { S.waitingFor = cmd.phrase || cmd.look; S.waitingAt = S.now; S.thinkCalm = (cmd.say || (Array.isArray(cmd.steps) && cmd.steps.some(q => q && q.say))) ? S.now : 0; }
-  if (cmd.look && (cmd.wait !== undefined || cmd.note)) S.waitChoice = cmd.phrase || cmd.look;
+  const cueLook = cmd.phrase || cmd.look;
+  if (HF && NOTE.cur?.forLook && (NOTE.cur.forLook === cueLook || NOTE.cur.forLook !== S.waitingFor)) puff(NOTE.cur, true);
+  if (cmd.look && (cmd.wait !== undefined || cmd.note)) S.waitChoice = cueLook;
   if (cmd.wait !== undefined && cmd.look) {
     const kind = cmd.wait === true ? 'all' : ['all', 'company', 'music'].includes(cmd.wait) ? cmd.wait : 'note';
-    S.waitAsk = cmd.wait ? {look: cmd.phrase || cmd.look, kind, guest: typeof cmd.guest === 'string' ? cmd.guest : null} : null;
+    S.waitAsk = cmd.wait ? {look: cueLook, kind, guest: typeof cmd.guest === 'string' ? cmd.guest : null} : null;
     if (kind === 'note' && typeof cmd.wait === 'string' && cmd.wait !== 'note' && !cmd.note) cmd.note = cmd.wait;
     crumb('the watcher asked for a moment', { how: S.waitAsk ? kind : 'none' });
     // A wait alone never starts a new scene or erases the current drawing.
     if (cmd.wait_only && !cmd.note) return;
-  } else if (S.waitAsk && S.waitAsk.look === (cmd.phrase || cmd.look)) {
+  } else if (S.waitAsk && S.waitAsk.look === cueLook) {
     S.waitAsk = null;
   }
-  if (HF && typeof cmd.note === 'string' && cmd.note && !(S.waitAsk && S.waitAsk.look === (cmd.phrase || cmd.look) && S.waitAsk.kind === 'all')) { try { penSay(str(cmd.note, 60), null, 3.2); } catch (e) {} if (!cmd.say && !cmd.items && !cmd.steps && !cmd.skip) return; }
+  if (HF && typeof cmd.note === 'string' && cmd.note && !(S.waitAsk?.look === cueLook && S.waitAsk?.kind === 'all')) {
+    penSay(str(cmd.note, 60), null, 3.2);
+    if (NOTE.cur && cmd.more) NOTE.cur.forLook = cueLook;
+    if (!cmd.say && !cmd.items && !cmd.steps && !cmd.skip) return;
+  }
   else if (typeof cmd.note === 'string' && cmd.note) { S.thinkSay = cmd.note; if (NOTE.cur && !NOTE.cur.one && NOTE.mode === 'think') { puff(NOTE.cur); NOTE.cur = null; NOTE.gapAt = S.now - .5; } if (!cmd.say && !cmd.items && !cmd.steps && !cmd.skip) return; }   /* the watcher says what it is doing (looking closer, looking it up): written as the next waiting note */   // a first mark that says more is on its way keeps the waiting sign up
   let P = cmd.look ? S.pending.get(cmd.look) : null; const why = P ? P.why : 'free'; cmd.why = why;
   if (cmd.look && cmd.look === S.lastLookId) { for (const k of INK.live) k.life = Math.min(k.life || 9, (S.now - k.done) + 3.5); }
