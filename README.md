@@ -157,7 +157,7 @@ For Claude or another text watcher, **Use browser speech recognition** sends dev
 
 We tested microphone playback and simulated movement in a browser. The actual headset's microphone, recognition service and speaker echo still need a field test.
 
-**Other choices.** `?classic=1` restores the original pinch controls. With `python3 tools/astra.py`, use `--words` for transcription instead of direct question audio, `--senses` for direct hearing on pinches too, or `--effort medium` or `high` to change reasoning effort. Low is the default. A conventional Claude watcher gets complete questions and can use the same spatial tools. See the [watcher guide](WATCHER.md#in-conversation).
+**Other choices.** `?classic=1` restores the original pinch controls. With `python3 tools/astra.py`, use `--words` for transcription instead of direct question audio, `--senses` for direct hearing on classic pinches too, or `--effort medium` or `high` to change reasoning effort. Low is the default. A conventional Claude watcher gets complete questions and can use the same spatial tools. See the [watcher guide](WATCHER.md#in-conversation).
 
 **Transcription.** Claude and text-only sessions use the existing transcription service. On Apple silicon you can instead run the server in a Python environment with `mlx-whisper` and ffmpeg installed, setting `TELE_WHISPER` to the folder containing a downloaded MLX Whisper model. This keeps transcription local. Direct hearing does not need Whisper. Voice playback is a separate choice.
 

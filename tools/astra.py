@@ -58,7 +58,7 @@ def opening_line(prefix):
         s = s[1:].lstrip()
         for _ in range(9):
             key, end = _JSON.raw_decode(s)
-            if key not in ("more", "keep", "hold", "subject", "style", "say"):
+            if key not in ("more", "keep", "hold", "subject", "depth", "style", "say"):
                 return
             s = s[end:].lstrip()
             if not s.startswith(":"):
@@ -101,17 +101,21 @@ Let a story unfold around them, point out the hinge, or simply answer. Sometimes
 to look. There is no need to fill a silence.
 An ordinary question is enough, including a question unrelated to the camera. No wake word is needed.
 When a phrase grows, answer what you have now heard if it is for you. Skip side talk and your own echo.
-Use whatever helps first, a mark, a word, a whole answer or silence. Set more:true if continuing. Read each result before the next piece. Adapt to
-he_added and he_has_moved. Stop immediately on superseded. A quiet glance can just get a skip.
-The last piece omits more. For classic looks, use draw calls and finish with done.
-With live:true you can draw as you think by returning your pieces as a JSON array directly,
-without fences or commentary. Each complete object plays immediately, even as you write the next.
+On any look, including a pinch, stream a JSON array of pieces directly, without fences or commentary.
+Each object goes out as you write the next. Set more:true if continuing. The last piece omits more.
+You choose the moment. A quiet glance can just get a skip. For a spoken explanation,
+try sending the first useful sentence as its own small piece while you compose the art.
+Keep talking naturally through a larger build. You can start with a mark on the real
+thing, trace what moves, briefly name a part, grow a model or change the whole scene.
+A plain answer or a single mark can be enough. If several things are inside a loose
+loop, let them see what you took them to mean, or ask if it matters.
+Use draw when you need its result before continuing. Adapt to he_added and he_has_moved.
+Stop immediately on superseded. If an offer_showing is present, listen for an acceptance,
+a refusal or another question. A spoken yes can take up the offer just like a pinch.
 Example [{"say":"Watch the hinge.","more":true},{"keep":true,"items":[{"type":"circle","at":[0.5,0.3],"r":0.04}]}].
 Start with the small useful part, then let the illustration grow in place.
 A quick circle can follow a slant too: r and ry make an oval, tilt turns it clockwise in
-degrees. Use a stroke for a particular contour. On a live question a spoken line can be
-its own piece while you work on the picture. Put say first if they go together. It can also be a single
-answer. You still have every tool, including draw when you want feedback between pieces.
+degrees. Use a stroke for a particular contour. Put say first when words and art go together.
 This is one ongoing conversation. A sound window or a picture is an observation, not a
 request for a separate reply. With so_far:true they're still speaking. An update marked
 continues brings overlapping sound or revised words and a fresh view. Choose your moment.
@@ -270,7 +274,7 @@ class Watcher:
                 if data.get("stream") and isinstance(elapsed, (float, int)):
                     self.heard_through = (data.get("continues") or data.get("look"), elapsed)
                 raw["sound"] = str(audio)
-                data["view_at_audio_s" if data.get("live") else "pinch_at_audio_s"] = round(duration-end, 2)
+                data["pinch_at_audio_s" if data.get("why") == "ask" else "view_at_audio_s"] = round(duration-end, 2)
                 data["audio_duration_s"] = round(duration,2)
             elif media.get("direct"):
                 data["audio_missing"] = "Question audio failed. Ask to repeat if necessary."
@@ -354,8 +358,9 @@ class Watcher:
                 piece["steps"] = ([first] if first else []) + steps[1:]
         self.early = None
         if piece.keys() <= {"more", "keep"}:
-            self.finished = not piece.get("more")
-            return
+            if piece.get("more"):
+                return
+            piece = {"skip": True}  # finish the early line without replaying it
         self.handle("draw", {"piece": piece})
 
     def early_line(self, pending):
@@ -427,7 +432,9 @@ class Watcher:
         while True:
             self.accept(data)
             session.end = time.monotonic() + 150
-            stream = codex.Pieces(self.stream_piece) if data.get("live") else None
+            # Delivery is independent of the input. A pinch or a glance can
+            # use the same streaming pen and early voice as spoken questions.
+            stream = codex.Pieces(self.stream_piece)
             started = False
             def feed(delta):
                 nonlocal started
@@ -440,10 +447,9 @@ class Watcher:
             key = self.look
             print(f"{key} started" + (" (still speaking)" if self.partial else ""), flush=True)
             answer = writer.submit(session.turn, json.dumps(data), None,
-                                   feed if stream else None, images=photos,
-                                   on_reset=stream.clear if stream else None, turn_key=key)
+                                   feed, images=photos, on_reset=stream.clear, turn_key=key)
             following = None
-            while stream and not answer.done() and (not limit or self.count < limit):
+            while not answer.done() and (not limit or self.count < limit):
                 # Leave drafts for follow(). Bring a likely pause to the
                 # agent's attention once, between pieces of the drawing.
                 busy = dict(during=self.phrase, settled=int(not stream.pending), wait=.2) if self.partial else dict(wait=1)
@@ -454,7 +460,7 @@ class Watcher:
                 if incoming.get("none"):
                     continue
                 media = self.opening(incoming)
-                if incoming.get("live") and not self.finished and not answer.done():
+                if incoming.get("live") and not incoming.get("behind") and not self.finished and not answer.done():
                     # The current anchor remains valid until Codex accepts the
                     # interruption. An unaccepted question gets a normal turn.
                     same = incoming.get("continues") == self.phrase
@@ -470,8 +476,11 @@ class Watcher:
             self.movie = None
             if session.searches:
                 print(f"{self.look} web searches: {len(session.searches)}", flush=True)
-            if not self.finished:
-                print(f"{self.look} ended without a final piece.", file=sys.stderr)
+            if not self.finished and (following is None or following[0].get("behind")):
+                # A malformed tail or trailing more:true must not leave the
+                # glasses waiting. A skip closes this look without clearing it.
+                print(f"{self.look} closed an unfinished reply.", file=sys.stderr)
+                self.handle("draw", {"piece": {"skip": True}})
             if following is None:
                 return False
             data, photos = following
@@ -485,8 +494,8 @@ if __name__ == "__main__":
     parser.add_argument("--effort", choices=["low", "medium", "high"], help="override reasoning effort (default low)")
     parser.add_argument("--port", type=int, default=os.getenv("TELE_PORT", "8822"))
     sound = parser.add_mutually_exclusive_group()
-    sound.add_argument("--words", action="store_true", help="use transcription for hands-free questions too")
-    sound.add_argument("--senses", action="store_true", help="hear asks directly and see the lead-in on gestures")
+    sound.add_argument("--words", action="store_true", help="use transcription for live questions and pinches")
+    sound.add_argument("--senses", action="store_true", help="also hear classic pinches directly and see their lead-in")
     parser.add_argument("--limit", type=int, help="finish after this many looks (a growing phrase counts once, when settled)")
     options = parser.parse_args()
     if not re.fullmatch("[a-zA-Z0-9]{1,8}", options.name):

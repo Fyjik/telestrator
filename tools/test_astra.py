@@ -324,7 +324,7 @@ class WatcherTests(unittest.TestCase):
                         '{"items":[{"say":"nested","items":', '{"say":"wait","hold":4,"skip":'):
             self.w.early_line(invalid)
         self.assertFalse(self.w.request.called)
-        data = '{"keep":true,"subject":[0.5,0.7],"hold":120,"say":"Look here.","items":[{"type":"model"}]}'
+        data = '{"keep":true,"subject":[0.5,0.7],"hold":120,"say":"Look here.","depth":1.8,"items":[{"type":"model"}]}'
         for end in range(len(data)):
             self.w.early_line(data[:end])
         self.w.request.assert_called_once()
@@ -372,10 +372,39 @@ class WatcherTests(unittest.TestCase):
             req("look", dict(why="heard", live=True, test=True, jpeg="/9j/2Q==", audio=[clip]))
             self.assertEqual(req("next", who="Astra", wait=0, listen=1)["media"]["audio"], [clip])
 
+    def test_live_pinch_then_spoken_acceptance_use_the_same_listener(self):
+        req = self.server()
+        clip = dict(data="data:audio/webm;base64,QQ==", t0=-1, t1=0)
+        pinch = dict(why="ask", live=True, test=True, voice=False, jpeg="/9j/2Q==",
+                     audio=[clip], pointing=[.4, .3], depth_m=1.8)
+        with ThreadPoolExecutor(1) as pool:
+            future = pool.submit(req, "next", who="Astra", wait=4, listen=1, stream=1)
+            for _ in range(100):
+                if req("state")["watcher_waiting"]:
+                    break
+                time.sleep(.01)
+            self.assertEqual(req("look", pinch)["stt"], "native")
+            received = future.result()
+        self.assertTrue(received["live"])
+        self.assertEqual(received["why"], "ask")
+        self.assertNotIn("stream", received)
+        self.assertEqual(received["pointing"][0], .4)
+        self.assertEqual(received["depth_m"], 1.8)
+        self.assertEqual(received["media"]["audio"], [clip])
+        self.assertEqual(req("state")["mode"], "handsfree")
+        offer = "What makes the chimney draw?"
+        i = req("look", dict(why="hearing", utter="next", offer_showing=offer,
+                             test=True, jpeg="/9j/2Q=="))["look"]
+        req("look/said", dict(look=i, utter="next", audio=[clip]))
+        reply = req("next", who="Astra", wait=0, listen=1)
+        self.assertEqual(reply["offer_showing"], offer)
+        self.assertNotIn("accepted_offer", reply)
+        self.assertEqual(reply["media"]["audio"], [clip])
+
     def test_live_correction_in_flight_and_just_after_turn_end(self):
         # A rejected steer must get a normal turn, never vanish or draw twice.
-        for accepted in (True, False):
-            with self.subTest(accepted=accepted):
+        for accepted, first in ((True, "heard"), (False, "heard"), (True, "ask")):
+            with self.subTest(accepted=accepted, first=first):
                 started, resume = threading.Event(), threading.Event()
                 session = Mock(searches=[])
                 sent, turns = [], []
@@ -386,7 +415,7 @@ class WatcherTests(unittest.TestCase):
                     if turns or options["wait"] == 1:
                         self.assertTrue(started.wait(2))
                         return dict(look="new", live=True, said="other one")
-                    return dict(look="old", live=True, said="which one")
+                    return dict(look="old", why=first, live=first == "heard", said="which one")
                 def turn(text, schema, delta, **kw):
                     turns.append(json.loads(text)["look"])
                     if turns[-1] == "old":
@@ -409,6 +438,23 @@ class WatcherTests(unittest.TestCase):
                     self.assertEqual(self.w.converse(session, {}, 2), 2)
                 self.assertEqual(sent, [("old", "First"), ("new", "Second")])
                 self.assertEqual(turns, ["old"] if accepted else ["old", "new"])
+
+    def test_unfinished_drawing_closes_the_wait_without_repeating_the_voice(self):
+        session = Mock(searches=[])
+        def turn(text, schema, delta, **kw):
+            delta('[{"say":"Here.","subject":[0.5,0.6],"depth":1.8,"items":[')
+        session.turn.side_effect = turn
+        def request(name, body=None, **kw):
+            if name == "next":
+                return {"look":"pinch", "why":"ask"}
+            sent.append((kw["look"], body))
+            return {"ok":True}
+        sent = []
+        with patch.object(self.w, "request", request):
+            self.w.converse(session, {}, 1)
+        self.assertEqual(sent, [("pinch", {"say":"Here.", "more":True, "keep":True}),
+                                ("pinch", {"skip":True})])
+        self.assertTrue(self.w.finished)
 
     def test_stream_plays_complete_pieces_before_the_array_ends(self):
         self.w.begin("now")

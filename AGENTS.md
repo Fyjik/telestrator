@@ -58,7 +58,7 @@ With the wearer's permission, start the server and tunnel (`./start.sh`). Run `p
 
 Every watcher can request sight and sound as needed (see **Watch a moment** in `WATCHER.md`). The shell tool writes under `looks/moment-*` and prints local paths. Run from the checkout. On another server set `TELE_DIR` to its directory and `TELE_PORT` to its local port. In a mixed pair either watcher can take an ask. A faster one may take most of them. The `earlier` entries include `by` and `said`. A finite Astra rehearsal (`--limit 3`) prints RELAY at the limit.
 
-Astra hears hands-free speech directly by default with ffmpeg and an audio-capable model. It can act mid-sentence or listen. A likely pause arrives as a cue. The wearer can opt out in Settings. Shell watchers can follow developing words in browsers that support speech recognition. Keep the microphone open for corrections. The optional `--senses` flag also includes the lead-in to a gesture and allows direct audio for a clear pinch when only direct listeners are waiting.
+With ffmpeg and an audio-capable model, Astra hears live speech directly by default, including questions asked with a pinch. It can act mid-sentence or listen. A likely pause arrives as a cue. The wearer can opt out in Settings. Shell watchers can follow developing words in browsers that support speech recognition. Keep the microphone open for corrections. For classic mode, `--senses` adds the lead-in to a gesture and allows direct audio for a clear pinch when only direct listeners are waiting.
 
 For a shell watcher, open the printed link on the glasses. A watcher reads `WATCHER.md` and `KIT.md` (the kit is long: read it in two halves if your reader truncates files), then loops:
 

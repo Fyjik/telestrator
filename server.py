@@ -1713,6 +1713,10 @@ class H(SimpleHTTPRequestHandler):
                             hearing[i] = (d, jpg, t_in)
                             return self.js({'look': i, 'watching': awake()})
                     handsfree = d.get('why') == 'heard' and d.get('live') is True
+                    # A pinch is an observation within a live conversation.
+                    # It keeps its gesture coordinates and is never a speech revision.
+                    pinch = d.get('why', 'ask') == 'ask'
+                    live_input = handsfree or (pinch and d.get('live') is True)
                     streaming = handsfree and d.get('stream') is True
                     partial = streaming and d.get('so_far') is True
                     root = d.get('continues') if streaming else None
@@ -1724,7 +1728,7 @@ class H(SimpleHTTPRequestHandler):
                     if root and sequence and sequence <= state.get('stream_seq', 0):
                         return self.js({'ignored': True})
                     if d.get('why') not in ('peek', 'glance', 'view'):
-                        state['mode'] = 'handsfree' if handsfree or d.get('live') else 'classic'
+                        state['mode'] = 'handsfree' if live_input else 'classic'
                     epoch = state['stop_epoch']
             except (ValueError, KeyError, TypeError, AttributeError):
                 return self.send_error(400)
@@ -1735,9 +1739,9 @@ class H(SimpleHTTPRequestHandler):
                 # A correction can arrive while the listener is still drawing.
                 listening = direct_listener()
                 native = bool(state.get('native'))
-                direct = ((handsfree and listening or
-                           native and state['native'] == state['waiting'] and d.get('why','ask') == 'ask')
-                          and not d.get('maybe') and
+                send_media = (live_input and listening) or (pinch and native)
+                can_hear = (live_input and listening) or (pinch and native and state['native'] == state['waiting'])
+                direct = (can_hear and not d.get('maybe') and
                           not d.get('offer') and not d.get('behind') and
                           isinstance(clip, list) and clip and not d.get('said'))
             if direct:
@@ -1803,7 +1807,7 @@ class H(SimpleHTTPRequestHandler):
                         m[k] = d[k]
                 if d.get('style_wish') in ('tele', 'chalk', 'neon', 'blueprint', 'museum', 'field'):
                     m['style_wish'] = d['style_wish']
-                if handsfree:
+                if live_input:
                     m['live'] = True
                     if streaming:
                         m['stream'] = True
@@ -1829,7 +1833,7 @@ class H(SimpleHTTPRequestHandler):
                     return self.js({'look': i, 'watching': True})
                 open(p, 'wb').write(jpg)
                 meta[i] = m
-                if (native and m['why'] == 'ask') or (handsfree and listening):
+                if send_media:
                     # Keep bytes out of look metadata, journal and public feed.
                     clips = state.setdefault('clips', {})
                     clips[i] = dict(audio=clip[-3:] if isinstance(clip, list) else [],
