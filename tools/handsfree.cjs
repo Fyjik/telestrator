@@ -52,6 +52,31 @@ const req = (method, p, body) => new Promise((res, rej) => { const r = http.requ
     await J(() => { T.S.waitingFor = null; }); await p.waitForTimeout(1500);
     posts.length = 0; await J(() => T.hfUtter('yeah')); await p.waitForTimeout(600); ok('talk that is not for it: the look is let go and nothing waits', posts.some(q => q.said) && await J(() => !T.S.waitingFor));
     posts.length = 0; await J(() => T.hfUtter('', false)); await p.waitForTimeout(600); const dr = posts.find(q => q.said); ok('a cough: the look that went ahead is dropped', !!dr && dr.said.drop === true, dr && dr.said);
+    const lifetime = await J(async () => {
+      const cue = {look:'hf-1', phrase:'objects', keep:true};
+      const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const item = {type:'circle', at:[.5,.4], r:.04};
+      await T.handle({...cue, more:true, items:[{...item,name:'ring'}]});
+      const ring = T.S.groups.at(-1);
+      await T.handle({...cue, more:true, hold:60, items:[{...item,name:'long'}]});
+      const long = T.S.groups.at(-1);
+      ring.born -= 5;
+      await frame();
+      const building = ring.hold;
+      await T.handle({...cue, skip:true});
+      ring.born -= 2;
+      await frame();
+      const quiet = ring.hold;
+      ring.items[0].handy = {inHand:() => true};
+      await frame();
+      const held = ring.hold;
+      ring.items[0].handy = null;
+      return {building, quiet, held, explicit:long.hold};
+    });
+    ok('temporary work gets ordinary time once the answer ends', lifetime.building > 24 &&
+      lifetime.building < 32 && lifetime.quiet === lifetime.building, lifetime);
+    ok('holding it renews it and a chosen lifetime stays intact', lifetime.held > lifetime.quiet &&
+      lifetime.explicit === 60, lifetime);
     // Two streamed lines can finish synthesizing in either order. Neither
     // should block the drawing queue or be replaced by a newer voice URL.
     const timing = await J(async () => {

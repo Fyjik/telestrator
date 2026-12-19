@@ -1688,12 +1688,10 @@ function addAnswer(cmd, P, shift) {
   }
   S.building = null; if (shift) g.position.copy(shift);
   world.add(g);
-  // A named first piece can be edited while the rest is being written.
-  // Explicit lifetimes, replacement and erase always win.
-  const building = cmd.more && items.some(b => b.name);
-  const hold = clamp(num(cmd.hold, building ? 90 : 22), 3, 600);
+  const hold = clamp(num(cmd.hold, 22), 3, 600);
+  const activeFor = cmd.hold == null && !cmd.steps && items.some(b => b.name) && (cmd.phrase || cmd.look);
   try { const sj = P.subject || target(cmd); if (cmd.guide !== true) S.guideTo = null; else if (sj && cmd.why !== 'peek') { S.guideTo = W(P, num(sj[0], .5), num(sj[1], .5), dDef); S.guideAt = S.now; } } catch (e) {}   /* "guide": true on an answer: an arrow leads him back to it if he looks elsewhere. Off unless asked (run 24: "really annoying ... if you're supposed to look around") */
-  const G = { g, items, born: -1, hold, seq: cmd.seq, look: cmd.look, end: cursor, boardKeys: (P.curBoards || []).slice(), P, shift: shift ? shift.clone() : null }; S.groups.push(G); S.stats.drawn++; if (P.bodyNow && P.bodyNow !== P && items.some(b => b.it && b.it._bodyP) && items.every(b => !b.board || (b.it && b.it._bodyP))) G.base = { pos0: new V3().setFromMatrixPosition(P.bodyNow.M), yaw0: yawOf(P.bodyNow.M) };   /* carried (tickCarry) from where it was placed */
+  const G = { g, items, born: -1, hold, activeFor, seq: cmd.seq, look: cmd.look, end: cursor, boardKeys: (P.curBoards || []).slice(), P, shift: shift ? shift.clone() : null }; S.groups.push(G); S.stats.drawn++; if (P.bodyNow && P.bodyNow !== P && items.some(b => b.it && b.it._bodyP) && items.every(b => !b.board || (b.it && b.it._bodyP))) G.base = { pos0: new V3().setFromMatrixPosition(P.bodyNow.M), yaw0: yawOf(P.bodyNow.M) };   /* carried (tickCarry) from where it was placed */
   if (!P.anchor) { const sj = P.subject || target(cmd) || [.5, .5]; P.d0 = dDef; P.anchor = W(P, num(sj[0], .5), num(sj[1], .5), clamp(num(sj[2], dDef), .25, 400)); P.capPos = new V3().setFromMatrixPosition(P.M); P.lostFor = P.lostFor || 0; }
   for (const b of items) if (typeof b.it.follow === 'boolean') setFrame(G, b, b.it);
   return G;
@@ -1838,7 +1836,16 @@ function tickCarry(now, dt) { // a drawing belongs to its place: walk round it, 
 }
 function tickGroups(now) {
   for (let i = S.groups.length - 1; i >= 0; i--) {
-    const G = S.groups[i]; if (G.born < 0) continue; const age = now - G.born, life = G.end + G.hold;
+    const G = S.groups[i]; if (G.born < 0) continue;
+    const age = now - G.born;
+    // Give named work its ordinary time after the last use. The speaker
+    // can still set a precise hold or erase it at any point.
+    if (G.activeFor && G.hold > 0 && age < G.end + G.hold &&
+        (S.waitingFor === G.activeFor || (S.voiceEl?.phrase === G.activeFor && !S.voiceEl.paused) ||
+         G.items.some(b => b.handy?.inHand()))) {
+      G.hold = Math.max(G.hold, age - G.end + 22);
+    }
+    const life = G.end + G.hold;
     if (age > life + .9) { world.remove(G.g); dispose(G.g); S.groups.splice(i, 1); continue; }
     if (G.dimTo !== undefined && !G.retired) { G.dimNow = (G.dimNow === undefined ? 1 : G.dimNow) + (G.dimTo - (G.dimNow === undefined ? 1 : G.dimNow)) * .06; G.g.traverse(n => { if (n.material) { if (n.userData.dimBase === undefined) n.userData.dimBase = n.material.opacity; n.material.opacity = n.userData.dimBase * G.dimNow; } }); }
     for (const b of G.items) { const t = age - b.t0; if (t < 0) continue; if (b.gone) { b.obj.visible = false; continue; } b.obj.visible = true; if ((t <= b.dur + .2 || b.live) && (G.dimTo === undefined || b.cast)) b.update(t);   /* a solid thing or creature keeps moving when the talk has moved on: the cast of a story does not freeze */

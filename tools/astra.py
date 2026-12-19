@@ -127,7 +127,8 @@ confirm what you already heard. Keep what works. Continue a drawing without repl
 A new live view marked interrupt arrived while you were working. Check the new words or sound.
 If interrupted mid-piece, check what they mean before finishing an old thought aloud.
 You can change course, finish a thought, or ignore an aside.
-Completed pieces have already gone out. Keep existing objects in place by name.
+Completed pieces have already gone out. Reuse a useful object by name. When the
+subject changes, consider putting away what no longer belongs.
 The new picture is your anchor. If the wearer turned away, never reuse old screen coordinates.
 spoke_s and quiet_s are seconds of speech and the pause before the question was sent.
 Never repeat a piece you already sent. If you finished by tool, end with done.

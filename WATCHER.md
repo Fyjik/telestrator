@@ -248,7 +248,7 @@ Top level, or inside a step: `say`, `items`, `erase`, `pause`, `sfx`, `motif`, `
 
 - `subject`: `[u, v]` of the thing you are talking about. Give it every time: drawings that need room find it beside the subject by themselves.
 - `depth`: metres from him to the main thing. Every point without its own distance uses it.
-- `hold`: seconds the drawing stays after it finishes (default 22; a lesson deserves 30 or more).
+- `hold` gives the drawing a lifetime in seconds. The usual 22 seconds for a named object renew while you work on that answer, speak about it or the wearer handles it. Set a longer hold for an experiment. Clear or retire old work when it gets in the way.
 - `keep`: `true` adds to what is already drawn; without it a new answer replaces the old.
 - `say`: the spoken line. The voice performs a tag in square brackets placed before the words it colours (`[amused]`, `[thoughtful]`, `[softly]`, `[chuckles]`, `[short pause]`); most lines want none.
 - `style`: the pen, one of six lights: `tele` warm gold (the commentator's pen), `chalk` soft, matt and loose for a worked idea, `neon` glass tubing with a white-hot middle for light and electronics, `museum` candle amber and a fine line for paintings and old things, `blueprint` cool and exact for how a thing is built, `field` leaf and straw for living things. `look_style` tailors it: any of `{"ink":"#hex","accent":"#hex","second":"#hex","weight":1.3,"text":1.2,"hand":0.8,"font":"hand|caps|script","glow":0.2}`. Soft colours only; neon hex colours glare.
