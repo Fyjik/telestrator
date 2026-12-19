@@ -48,11 +48,11 @@ const req = (method, p, body) => new Promise((res, rej) => { const r = http.requ
     // Two streamed lines can finish synthesizing in either order. Neither
     // should block the drawing queue or be replaced by a newer voice URL.
     const timing = await J(async () => {
-      const old = window.Audio, history = [];
+      const old = window.Audio, history = [], prepared = [];
       window.Audio = class extends EventTarget {
         constructor(url) {
-          super(); this.url = url; this.duration = .1;
-          setTimeout(() => this.dispatchEvent(new Event('loadedmetadata')), 5);
+          super(); prepared.push(url); this.url = url; this.duration = .1;
+          setTimeout(() => { this.readyState = 1; this.dispatchEvent(new Event('loadedmetadata')); }, 5);
         }
         async play() {
           history.push(this.url);
@@ -90,9 +90,10 @@ const req = (method, p, body) => new Promise((res, rej) => { const r = http.requ
         await T.handle({...ink, phrase:'correction', seq:78});
         await T.handle({type:'audio', for:77, audio:'superseded'});
         await new Promise(r => setTimeout(r, 80));
-        return {history, strokes:mark?.lines?.length, waiting, appeared};
+        return {history, prepared, strokes:mark?.lines?.length, waiting, appeared};
       } finally { window.Audio = old; }
     });
+    ok('the next line can load before the opening is ready', timing.prepared.slice(0,2).join() === 'voice72,voice71', timing.prepared);
     ok('both spoken lines play once in the intended order', timing.history.slice(0,3).join() === 'voice71,voice72,test', timing.history);
     ok('a drawing preserves its own opening, a replacement cancels the old line', timing.history.slice(3).join() === 'opening', timing.history);
     ok('separate pen strokes draw without a connecting line during speech', timing.strokes === 2, timing);

@@ -1445,10 +1445,11 @@ class H(SimpleHTTPRequestHandler):
                         fl8 = forms_lately() if m.get('why') != 'glance' else None
                         if fl8:
                             m['forms_lately'] = fl8
-                        if m.get('why') == 'glance':
-                            ol = [q['text'] for q in offers if time.time() - q['t'] < 1800]
-                            if ol:
-                                m['offered_lately'] = ol
+                    # Recent offers belong to this conversation, including rehearsals.
+                    if m.get('why') == 'glance':
+                        ol = [q['text'] for q in offers if time.time() - q['t'] < 1800]
+                        if ol:
+                            m['offered_lately'] = ol
                     if prev:
                         m['earlier'] = [{'seconds_ago': int(time.time() - h['t']), 'he_said': h.get('said'), 'by': takers.get(h['look']), 'said': ' '.join(h['lines'])[:520], 'opened_with': h.get('opened'), 'drew': h.get('drew'), 'style': h.get('style') or 'tele'} for h in prev]
                     return self.js(m)

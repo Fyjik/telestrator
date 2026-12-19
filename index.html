@@ -2492,23 +2492,39 @@ T.SND = SND; T.tune = tune; T.motif = motif;
 function duck(on) { S.ducked = !!on; try { if (S.voiceEl) S.voiceEl.volume = on ? .1 : 1; } catch (e) {} }
 function stopVoice() { S.audioQ = S.audioPhrase = null; S.audioGen = (S.audioGen || 0) + 1; if (S.heldEl) { S.heldEl.held = 0; S.heldEl = null; S.heldFor = null; } try { voiceSrc && voiceSrc.stop(); } catch (e) {} voiceSrc = null; S.voiceUntil = 0; try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) {} }
 S.aud = {}; S.audEst = {};   /* audEst: about how long each line lasts, for a line that starts playing while it is still arriving */
-function audioFor(key, ms) { const e = S.aud[key] || (S.aud[key] = {}); if (e.url) return Promise.resolve(e.url); return new Promise(r => { e.res = r; setTimeout(() => r(null), ms); }); }
+function audioFor(key, ms) { const e = S.aud[key] || (S.aud[key] = {}); if (e.url) return Promise.resolve(e.url); return new Promise(r => { e.res = r; if (ms) setTimeout(() => r(null), ms); }); }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-function playAudio(url, phrase, fallback) { // queued: a new line starts when the one before it has finished; played a little slower than recorded, at the same pitch
+function prepareVoice(src) {
+  if (!src) return null;
+  try { const el = new Audio(src); el.preload = 'auto'; return el; } catch (_) { return null; }
+}
+function playAudio(url, phrase, fallback, loaded) { // queued: a new line starts when the one before it has finished; played a little slower than recorded, at the same pitch
   // A drawing can arrive before its opening line has finished synthesizing.
   // Remember the owner at enqueue time, even before there is an audio element.
   S.audioPhrase = phrase;
-  const gen = S.audioGen || 0; return S.audioQ = (S.audioQ || Promise.resolve()).then(async () => {
-    // Reserve a place for each spoken line when its text arrives. Audio can
-    // finish out of order. It never needs to hold up the next drawing.
+  const gen = S.audioGen || 0;
+  // Fetch each line as soon as its URL arrives, even out of order. Only
+  // playback waits for the previous line. Drawing uses neither queue.
+  const current = () => gen === (S.audioGen || 0) && !(phrase && S.cancelled.has(phrase)) && PREF.voice && !S.paused;
+  const prepared = loaded || Promise.resolve(url).then(src => current() ? prepareVoice(src) : null);
+  return S.audioQ = (S.audioQ || Promise.resolve()).then(async () => {
+    const el = await prepared;
     url = await url;
-    if (gen !== (S.audioGen || 0) || (phrase && S.cancelled.has(phrase)) || !PREF.voice || S.paused) return; const rate = clamp(+Q.get('pace') || .92, .7, 1.2);
+    if (!current()) return;
+    const rate = clamp(+Q.get('pace') || .92, .7, 1.2);
     if (!url) { if (fallback) speakHere(fallback); return; }
-    try { const el = new Audio(url);
+    if (el) try {
       // The person continuing the very sentence we are answering is not
       // interrupting us. Tag just this line, not the next time they speak.
       el.phrase = phrase;
-      S.voiceEl = el; if (S.ducked) { if ((S.press && !S.press.released) || S.overNow) el.volume = .1; else { duck(false); crumb('voice was left turned down: restored', { at: 'a new line' }); } }   /* quiet under him only while his pinch is held (run 29: a drawn mark made while an answer played left every later line at a tenth) */ el.preservesPitch = true; el.playbackRate = rate; await new Promise((res, rej) => { el.addEventListener('loadedmetadata', res, { once: true }); el.addEventListener('error', () => rej(new Error('audio element')), { once: true }); setTimeout(() => rej(new Error('audio slow')), 2500); });
+      S.voiceEl = el; if (S.ducked) { if ((S.press && !S.press.released) || S.overNow) el.volume = .1; else { duck(false); crumb('voice was left turned down: restored', { at: 'a new line' }); } }   /* quiet under him only while his pinch is held (run 29: a drawn mark made while an answer played left every later line at a tenth) */ el.preservesPitch = true; el.playbackRate = rate;
+      // A preloaded line may already have fired loadedmetadata while queued.
+      if (el.error) throw el.error;
+      if (!el.readyState) await new Promise((res, rej) => {
+        const timer = setTimeout(() => rej(new Error('audio slow')), 2500);
+        el.addEventListener('loadedmetadata', () => { clearTimeout(timer); res(); }, {once:true});
+        el.addEventListener('error', () => { clearTimeout(timer); rej(new Error('audio element')); }, {once:true});
+      });
       if (gen !== (S.audioGen || 0)) return;
       await el.play();
       if (gen !== (S.audioGen || 0)) { el.pause(); return; }
@@ -3103,7 +3119,7 @@ T.sameSpeech = sameSpeech;
 function earUtter(pn, lv) { /* he need not pinch to say something: when he has spoken and then paused, what he said goes to Claude with what he was looking at, and Claude judges whether it was meant for it. Classic: only in an open conversation, and the picture is taken after the pause. Hands-free: always, and the picture is taken as he begins to speak, which is when he is looking at the thing. */
   const U = EAR.utt || (EAR.utt = { on: false, t0: 0, last: 0, loud: 0 }), voiced = pn < (S.voiceUntil || 0) + 400, busy = HF ? (voiced && !BARGE && !U.over) || (TUT.on && TUT.step === 'intro1') : engagedNow() /* hands-free: the ear stays open through a wait, while pieces are drawn, and under our own voice, where the bar is higher and the voice steps down the moment he is heard (?barge=0: our voice shuts the ear, as it did) */, tut = practising();
   if (HF) { const hd = S.headDir; if (hd) { if (!S.hfDir || S.hfDir.angleTo(hd) > .14) { S.hfDir = hd.clone(); S.hfMovedAt = S.now; } } }
-  if (!((HF || convOpen(pn)) && S.started && !S.paused && !tut && !(S.press && !S.press.released) && !S.listening && !busy && !EAR.busy && !S.busyHeard && !S.busyGlance && Q.get('talk') !== '0' && S.an && S.micWorks)) { U.on = false; U.pre = null; if (U.over) overEnd(U, 'the ear closed'); return; }
+  if (!((HF || convOpen(pn)) && S.started && !S.paused && !tut && !(S.press && !S.press.released) && !S.listening && !busy && !EAR.busy && !S.busyHeard && (HF || !S.busyGlance) && Q.get('talk') !== '0' && S.an && S.micWorks)) { U.on = false; U.pre = null; if (U.over) overEnd(U, 'the ear closed'); return; }
   if (lv > earBar() * (HF && voiced && !S.ducked ? 3 : 1)) { if (!U.on) { U.chain = null; U.offer = currentOffer(); U.on = true; U.t0 = pn; U.loud = 0; U.pre = null; U.over = false; U.settled = HF ? hfSettled() : undefined; } U.last = pn; U.loud += .09;
     if (HF && voiced && !sameSpeech(U) && !U.over && U.loud >= .18) { /* he is speaking over our voice: it steps down at once so he can be heard, and comes back up when he stops. What his words mean for the answer is the agent's to decide. */ U.over = true; S.overNow = true; duck(true); crumb('hands-free: he spoke over the voice'); }
     if (U.over && U.loud >= .45 && !S.heldEl && Q.get('hold') !== '0') voiceHold();
@@ -3114,7 +3130,9 @@ function earUtter(pn, lv) { /* he need not pinch to say something: when he has s
         (U.chain ? pn - U.chain.sentAt >= 3800 : pn - U.t0 >= 2500)) soundWindow(U,pn,false);
   }
   else if (U.on && pn - U.last > (HF ? 500 : 900)) { U.on = false; const pre = U.pre, look = U.look, utter = U.utter, ok = HF ? !!look : U.loud >= .45 && pn - U.t0 < 25000, over = U.over;
-    if (U.chain) {
+    // A short question is one live window. Its upload needn't close the
+    // microphone on the next question, even over a slow connection.
+    if (U.chain || (look && liveAudio())) {
       soundWindow(U,pn,true);
       U.chain = U.pre = U.look = null;
       if (over) overEnd(U);
@@ -3457,7 +3475,7 @@ async function handle(cmd) {
     const key = cmd.for + ':' + (cmd.step ?? 'say');
     const e = S.aud[key] || (S.aud[key] = {});
     e.url = cmd.audio; S.audEst[cmd.audio] = cmd.est;
-    e.res?.(cmd.audio);
+    e.res?.(cmd.audio); delete e.res;
     return;
   }
   if (S.paused) return; if (cmd.look && S.cancelled.has(cmd.phrase || cmd.look)) { S.stats.dropped++; return; } if (STREAM) echoNote(cmd);
@@ -3511,21 +3529,23 @@ async function handle(cmd) {
 async function runFilm(cmd, P, shift) { // a lesson in steps: each step's drawing begins as its line is spoken, and the next waits for both to finish
   const mine = S.film || 0, steps = cmd.steps.slice(0, 10).filter(x => x && typeof x === 'object'), made = (cmd.keep === true && P.filmMade) || (P.filmMade = []);
   if (typeof cmd.grace === 'number' && cmd.grace > 0 && cmd.more === true && cmd.keep !== true && cmd.look) { while (performance.now() - (cmd.at || 0) < Math.min(3, cmd.grace) * 1000 && ((S.parts || {})[cmd.look] || 0) < 2 && mine === (S.film || 0)) await sleep(50); }   /* an opening starts at once. Until run 30 it waited a second and a half for the rest; he: "I don't really know how much the mandatory waiting period needed". A watcher may still ask for a wait ("grace": seconds, up to three) */
-  for (let i = 0; i < steps.length; i++) { const stp = steps[i], words = str(stp.say, 400).split(/\s+/).length; let url = null;
-    if (stp.say && PREF.voice && !cmd.caption) {
-      // Keep a narrated step with its own words. Independent marks still
-      // draw immediately, even during an earlier line.
-      const voice = audioFor(cmd.seq + ':' + i, i === 0 ? 1800 : 5000);
+  // Narration can load together. Start each timeout only when that step
+  // is due, so a long first scene doesn't exhaust the next one's time.
+  const voices = steps.map((step,i) => step.say && PREF.voice && !cmd.caption &&
+    audioFor(cmd.seq + ':' + i).then(url => mine === (S.film || 0) && {url, el:prepareVoice(url)}));
+  for (let i = 0; i < steps.length; i++) { const stp = steps[i], words = str(stp.say, 400).split(/\s+/).length;
+    let voice;
+    if (voices[i]) {
       await S.audioQ;
-      url = await voice;
+      voice = await Promise.race([voices[i], sleep(i === 0 ? 1800 : 5000)]);
     }
     if (mine !== (S.film || 0) || S.paused || !S.started) return;
     if (stp.clear || stp.erase === 'all') { for (const G of made) retire(G); made.length = 0; P.placed = []; P.boards = {}; } if (i === 0 && cmd.erase) eraseDo(cmd.erase); if (stp.erase) eraseDo(stp.erase);
     const G = addAnswer({ ...cmd, items: stp.items, seq: (cmd.seq || 1) * 37 + i }, P, shift); G.born = S.now; G.hold = 900; S.lastAnswerAt = S.now; itemSounds(stp.items); if (stp.sfx) sfxAny(stp.sfx, clamp(num(stp.sfx_at, .4), 0, 20)); if (stp.motif) setTimeout(() => motif(stp.motif), clamp(num(stp.sfx_at, .4), 0, 20) * 1000); if (stp.tune) tune(stp.tune); if (stp.under !== undefined) under(stp.under); else if (i === 0 && cmd.under !== undefined) under(cmd.under); if (stp.zoom) zoomDo(stp.zoom); if (stp.act) actDo(stp.act, cmd.hold); if (stp.point) pointDo(stp.point);
     for (const O of made) { if (O.retired) continue; if (O.boardKeys.length && O.boardKeys.some(k2 => G.boardKeys.includes(k2))) { O.stepsAgo = 0; continue; } O.stepsAgo = (O.stepsAgo || 0) + 1; if (O.stepsAgo >= 4) { retire(O); O.boardKeys.filter(k2 => !made.some(M => M !== O && !M.retired && M.boardKeys.includes(k2)) && !G.boardKeys.includes(k2)).forEach(k2 => releaseBoard(P, k2)); } else if (O.stepsAgo >= 2 && O.end < S.now - O.born) O.dimTo = O.items.some(b => b.cast) ? .88 : .42; }
     made.push(G); const t0 = performance.now(), need = G.end + .3;
-    if (stp.say) { if (url) await playAudio(url, cmd.phrase || cmd.look); else if (!PREF.voice || cmd.caption) { showCaption(stp.say); await sleep(Math.max(2500, words * 400)); } else { speakHere(stp.say); await sleep(words * 380); } }
-    const left = Math.max(need * 1000 - (performance.now() - t0), 0) + clamp(num(stp.pause, .85), 0, 6) * 1000; if (left > 0) await sleep(left);
+    if (stp.say) { if (voice?.url) await playAudio(voice.url, cmd.phrase || cmd.look, null, voice.el); else if (!PREF.voice || cmd.caption) { showCaption(stp.say); await sleep(Math.max(2500, words * 400)); } else { speakHere(stp.say); await sleep(words * 380); } }
+    const left = Math.max(need * 1000 - (performance.now() - t0), 0) + clamp(num(stp.pause, HF && stp.say ? 0 : .85), 0, 6) * 1000; if (left > 0) await sleep(left);
     if (mine !== (S.film || 0)) return; }
   if (SND.underName && cmd.more !== true) under(false);   /* the underscore goes out with the last step, unless more of the answer is still to come */
   { const fin = steps.map(q => q.finale).filter(Boolean).pop() || cmd.finale; if (fin && cmd.more !== true) { const film2 = S.film || 0; setTimeout(() => { if (film2 === (S.film || 0)) finaleDo(fin, P); }, clamp(num(fin && fin.after, 1.6), 0, 60) * 1000); } }
