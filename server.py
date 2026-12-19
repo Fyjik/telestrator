@@ -2,7 +2,7 @@
 # Telestrator server. The glasses page posts a picture ("look"); a watcher takes it with /next and answers with /draw;
 # the page collects the drawing from /feed. /next, /draw and /state answer only on this Mac, never through the tunnel.
 # python3 server.py [port]   (default 8822)
-import difflib, colorsys, select, socket
+import difflib, colorsys, select, socket, socketserver
 import base64, hashlib, json, os, random, re, shutil, subprocess, sys, threading, time, urllib.request
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
@@ -1248,6 +1248,14 @@ def prepare(d, vmax=1.0):
     return warn
 
 
+class LocalServer(ThreadingHTTPServer):
+    def server_bind(self):
+        # As in Slides, the numeric loopback address is all this server needs.
+        # A reverse hostname lookup can otherwise delay startup by half a minute.
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
 class H(SimpleHTTPRequestHandler):
     protocol_version = 'HTTP/1.1'
 
@@ -2379,6 +2387,6 @@ if __name__ == '__main__':
                 pass
     if port == 8822:                                        # the live server only: is the voice there, and are the tutorial's lines made?
         threading.Thread(target=lambda: (voice_probe(), voice_state.get('fault') or prewarm()), daemon=True).start()
-    srv = ThreadingHTTPServer(('127.0.0.1', port), H)
+    srv = LocalServer(('127.0.0.1', port), H)
     srv.daemon_threads = True
     srv.serve_forever()

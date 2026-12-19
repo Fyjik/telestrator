@@ -774,10 +774,14 @@ class LiveVoiceTests(unittest.TestCase):
             spec = importlib.util.spec_from_file_location("local_xr", shutil.copy(ROOT / "server.py", root))
             room = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(room)
-            room.voice_bridge = self.bridge
-            with room.ThreadingHTTPServer(("127.0.0.1", 0), room.H) as server:
+            with patch.object(socket, "getfqdn", side_effect=AssertionError("XR must bind without DNS")):
+                bound = room.LocalServer(("127.0.0.1", 0), room.H)
+            with bound as server:
                 runner = threading.Thread(target=server.serve_forever, daemon=True)
                 runner.start()
+                # The simulated call joins an already running server, as on the glasses.
+                self.voice.until = time.monotonic() + 25
+                room.voice_bridge = self.bridge
                 req = Watcher(server.server_port, "Astra", root).request
                 def ask(n, prior=None):
                     image = dict(why="hearing", utter=str(n), live=True, test=True, live_call=self.voice.call,
