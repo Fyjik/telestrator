@@ -2589,6 +2589,9 @@ function playAudio(url, phrase, fallback, loaded) { // queued: a new line starts
       // interrupting us. Tag just this line, not the next time they speak.
       el.phrase = phrase;
       el.scriptLine = fallback;
+      // They interrupted an older answer. Don't hush or pause the reply
+      // to the very thing they are saying now.
+      if (phrase && EAR.utt?.over && sameSpeech(EAR.utt, phrase)) overEnd(EAR.utt);
       S.voiceEl = el; if (S.ducked) { if ((S.press && !S.press.released) || S.overNow) el.volume = .1; else { duck(false); crumb('voice was left turned down: restored', { at: 'a new line' }); } }   /* quiet under him only while his pinch is held (run 29: a drawn mark made while an answer played left every later line at a tenth) */ el.preservesPitch = true; el.playbackRate = rate;
       // A preloaded line may already have fired loadedmetadata while queued.
       if (el.error) throw el.error;
@@ -2607,6 +2610,7 @@ function playAudio(url, phrase, fallback, loaded) { // queued: a new line starts
       }
       if (question?.why === 'hearing' && question.firstVoice == null) {
         question.firstVoice = performance.now();
+        question.openingLine = el.scriptLine?.slice(0,300);
         measureVoiceGap(question);
       }
       voiceSrc = { stop() { try { el.pause(); } catch (e) {} } }; const known = isFinite(el.duration) && el.duration > 0, t0 = performance.now(); let dur = (known ? el.duration : (S.audEst[url] || 4)) / rate; S.voiceUntil = t0 + dur * 1000;   /* a line still arriving has no length yet: go by the estimate, and by the true length as soon as the player learns it */
@@ -3187,6 +3191,7 @@ function voiceLetGo(why) {
   // The agent answered the interruption. Don't release the next buffered
   // sentence of the old reply into the gap before the new voice arrives.
   if (el.phrase && el.phrase !== S.heldFor && S.audioPhrase === el.phrase) {
+    interruptLesson(S.heldFor);
     stopVoice();
   } else {
     S.heldEl = S.heldFor = null;
@@ -3229,6 +3234,9 @@ function soundWindow(U, pn, final) {
     const ok = await hfSaid(look, utter, Math.max(chain.start,pn-12000), pn, true, pre, {
       handsfree:true, stream:true, so_far:!final, final, continues:chain.root, stream_seq:seq, offer_showing:offer,
       previous_voice_gap_s:first ? S.voiceGap : undefined,
+      // A pause can arrive after the wearer has already heard the opening.
+      // This belongs to the growing phrase, never the next question.
+      opening_started: !first ? question?.openingLine : undefined,
       settled_s:at.settled, pointing_at:point, asked_while_you_spoke:over || undefined,
       spoke_s:+((pn-chain.start-quiet)/1000).toFixed(2), quiet_s:+(quiet/1000).toFixed(2)
     }, undefined, current);
@@ -3239,8 +3247,7 @@ function soundWindow(U, pn, final) {
     if (seq===chain.seq) chain.sending=null;
   });
 }
-function sameSpeech(U) {
-  const id = S.voiceEl?.phrase;
+function sameSpeech(U, id = S.voiceEl?.phrase) {
   return !!(id && U.on && (U.chain?.root===id || WS.first===id));
 }
 T.sameSpeech = sameSpeech;
@@ -3255,7 +3262,7 @@ function earUtter(pn, lv) { /* he need not pinch to say something: when he has s
     // A brief "yes" or "what's this?" can be the whole question.
     if (HF && !U.pre && U.loud >= .18) { if (!cloudNear()) depthWant('he began to speak'); S.convAt = pn; hfOnset(U); }
     if (liveAudio() && U.look &&
-        (U.chain ? pn - U.chain.sentAt >= 3800 : pn - U.t0 >= 2500)) soundWindow(U,pn,false);
+        (U.chain ? pn - U.chain.sentAt >= 2600 : pn - U.t0 >= 2050)) soundWindow(U,pn,false);
   }
   else if (U.on && pn - U.last > (HF ? 500 : 900)) { U.on = false; const pre = U.pre, look = U.look, utter = U.utter, ok = HF ? !!look : U.loud >= .45 && pn - U.t0 < 25000, over = U.over;
     // A short question is one live window. Its upload needn't close the
@@ -3551,6 +3558,17 @@ async function sendGlance(revisit) {
 
 // ---------- answers from the Mac
 const filmOn = () => (S.filmBusy || 0) > 0 && S.filmGen === (S.film || 0);   // a lesson is playing (one that has been cut short does not count, even while its last line winds down)
+function interruptLesson(phrase) {
+  // An answer can take over the voice while keeping the drawing. Retire the
+  // old script too, or its next line can come back after the new answer.
+  if (!filmOn() || (phrase && phrase === S.filmPhrase)) return;
+  S.film = (S.film || 0) + 1;
+  for (const G of S.groups) if (G.filmHold != null && !G.retired) releaseStep(G, G.filmHold);
+}
+function releaseStep(G, hold) {
+  G.hold = Math.max(0, S.now - G.born - G.end) + hold;
+  delete G.filmHold;
+}
 function eraseDo(what) { // Claude rubs out what it drew: everything ("all"), or the things it named
   if (what === 'all' || what === true) { for (const G of S.groups) if (G.born >= 0) retire(G); return; } const names = (Array.isArray(what) ? what : [what]).map(String);
   for (const G of S.groups) if (G.born >= 0) for (const b of G.items) if ((b.name || b.labelFor) && names.includes(b.name || b.labelFor) && !b.gone) { if (typeof b.home === 'function' && b.home()) continue; b.life = Math.max(.01, Math.min(b.life || 1e9, (S.now - G.born) - b.t0)); } }
@@ -3724,7 +3742,10 @@ async function handle(cmd) {
   }
   if (cmd.skip) { if (why === 'glance') S.skips++; return; }
   // Taking the floor and keeping an existing drawing are independent.
-  if (cmd.now === true && S.audioPhrase && S.audioPhrase !== cueLook) stopVoice();
+  if (cmd.now === true) {
+    interruptLesson(cueLook);
+    if (S.audioPhrase && S.audioPhrase !== cueLook) stopVoice();
+  }
   if (cmd.clear === true || cmd.clear === 'all') wipe(); if (cmd.erase && !(Array.isArray(cmd.steps) && cmd.steps.length)) eraseDo(cmd.erase);
   if (!P) P = await grabNext(); if (!P) return; if (cmd.showcase) { P.cloud = null; P.planes = null; }   /* drawn in the air in front of him, not fitted to the room */
   if (why === 'glance') { // he did not ask: stay quiet if he has moved on, or has since asked something himself
@@ -3747,7 +3768,7 @@ async function handle(cmd) {
     // Replacing the scene in the same answer should not cut off its voice.
     if (!S.audioPhrase || S.audioPhrase !== (cmd.phrase || cmd.look)) stopVoice();
   }
-  if (Array.isArray(cmd.steps) && cmd.steps.length) { const gen = S.film || 0; if (S.filmGen !== gen) { S.filmGen = gen; S.filmBusy = 0; } S.filmBusy++; S.filmQ = (cmd.keep === true && S.filmQ ? S.filmQ : Promise.resolve()).then(() => gen === (S.film || 0) ? runFilm(cmd, P, shift) : null).catch(e => console.warn('film', e)).then(() => { if (S.filmGen === gen) S.filmBusy = Math.max(0, S.filmBusy - 1); }); return; }
+  if (Array.isArray(cmd.steps) && cmd.steps.length) { const gen = S.film || 0; if (S.filmGen !== gen) { S.filmGen = gen; S.filmBusy = 0; S.filmQ = null; } S.filmBusy++; S.filmQ = (cmd.keep === true && S.filmQ ? S.filmQ : Promise.resolve()).then(() => gen === (S.film || 0) ? runFilm(cmd, P, shift) : null).catch(e => console.warn('film', e)).then(() => { if (S.filmGen === gen) S.filmBusy = Math.max(0, S.filmBusy - 1); }); return; }
   const G = addAnswer(cmd, P, shift); G.born = S.now; duet?.presented(cmd, G); S.lastAnswerAt = S.now; itemSounds(cmd.items); if (cmd.sfx) sfxAny(cmd.sfx, .3); if (cmd.motif) setTimeout(() => motif(cmd.motif), 300); if (cmd.tune) tune(cmd.tune); if (cmd.zoom) zoomDo(cmd.zoom); if (cmd.act) actDo(cmd.act, cmd.hold); if (cmd.point) pointDo(cmd.point); if (cmd.under !== undefined) { under(cmd.under); if (SND.underName && cmd.more !== true) { clearTimeout(SND.underT); SND.underT = setTimeout(() => under(false), Math.max(8, num(G.end, 0) + 4) * 1000); } }
   const line = cmd.say || duet?.fallback(cmd);
   if (line) {
@@ -3757,6 +3778,8 @@ async function handle(cmd) {
   } else if (!HF) blip(660, .09, .05);
 }
 async function runFilm(cmd, P, shift) { // a lesson in steps: each step's drawing begins as its line is spoken, and the next waits for both to finish
+  S.filmPhrase = cmd.phrase || cmd.look;
+  const hold = clamp(num(cmd.hold, 20), 3, 600);
   const mine = S.film || 0, steps = cmd.steps.slice(0, 10).filter(x => x && typeof x === 'object'), made = (cmd.keep === true && P.filmMade) || (P.filmMade = []);
   if (typeof cmd.grace === 'number' && cmd.grace > 0 && cmd.more === true && cmd.keep !== true && cmd.look) { while (performance.now() - (cmd.at || 0) < Math.min(3, cmd.grace) * 1000 && ((S.parts || {})[cmd.look] || 0) < 2 && mine === (S.film || 0)) await sleep(50); }   /* an opening starts at once. Until run 30 it waited a second and a half for the rest; he: "I don't really know how much the mandatory waiting period needed". A watcher may still ask for a wait ("grace": seconds, up to three) */
   // Narration can load together. Start each timeout only when that step
@@ -3773,7 +3796,7 @@ async function runFilm(cmd, P, shift) { // a lesson in steps: each step's drawin
     const line = stp.say || duet?.fallback(cmd, stp);
     const words = str(line, 400).split(/\s+/).length;
     if (stp.clear || stp.erase === 'all') { for (const G of made) retire(G); made.length = 0; P.placed = []; P.boards = {}; } if (i === 0 && cmd.erase) eraseDo(cmd.erase); if (stp.erase) eraseDo(stp.erase);
-    const G = addAnswer({ ...cmd, items: stp.items, seq: (cmd.seq || 1) * 37 + i }, P, shift); G.born = S.now; G.hold = 900; duet?.presented(cmd, G, i); S.lastAnswerAt = S.now; itemSounds(stp.items); if (stp.sfx) sfxAny(stp.sfx, clamp(num(stp.sfx_at, .4), 0, 20)); if (stp.motif) setTimeout(() => motif(stp.motif), clamp(num(stp.sfx_at, .4), 0, 20) * 1000); if (stp.tune) tune(stp.tune); if (stp.under !== undefined) under(stp.under); else if (i === 0 && cmd.under !== undefined) under(cmd.under); if (stp.zoom) zoomDo(stp.zoom); if (stp.act) actDo(stp.act, cmd.hold); if (stp.point) pointDo(stp.point);
+    const G = addAnswer({ ...cmd, items: stp.items, seq: (cmd.seq || 1) * 37 + i }, P, shift); G.born = S.now; G.filmHold = hold; G.hold = 900; duet?.presented(cmd, G, i); S.lastAnswerAt = S.now; itemSounds(stp.items); if (stp.sfx) sfxAny(stp.sfx, clamp(num(stp.sfx_at, .4), 0, 20)); if (stp.motif) setTimeout(() => motif(stp.motif), clamp(num(stp.sfx_at, .4), 0, 20) * 1000); if (stp.tune) tune(stp.tune); if (stp.under !== undefined) under(stp.under); else if (i === 0 && cmd.under !== undefined) under(cmd.under); if (stp.zoom) zoomDo(stp.zoom); if (stp.act) actDo(stp.act, cmd.hold); if (stp.point) pointDo(stp.point);
     for (const O of made) { if (O.retired) continue; if (O.boardKeys.length && O.boardKeys.some(k2 => G.boardKeys.includes(k2))) { O.stepsAgo = 0; continue; } O.stepsAgo = (O.stepsAgo || 0) + 1; if (O.stepsAgo >= 4) { retire(O); O.boardKeys.filter(k2 => !made.some(M => M !== O && !M.retired && M.boardKeys.includes(k2)) && !G.boardKeys.includes(k2)).forEach(k2 => releaseBoard(P, k2)); } else if (O.stepsAgo >= 2 && O.end < S.now - O.born) O.dimTo = O.items.some(b => b.cast) ? .88 : .42; }
     made.push(G); const t0 = performance.now(), need = G.end + .3;
     if (line) { if (voice?.url) await playAudio(voice.url, cmd.phrase || cmd.look, line, voice.el); else if (!PREF.voice || cmd.caption) { showCaption(line); await sleep(Math.max(2500, words * 400)); } else { speakHere(line); await sleep(words * 380); } }
@@ -3781,7 +3804,7 @@ async function runFilm(cmd, P, shift) { // a lesson in steps: each step's drawin
     if (mine !== (S.film || 0)) return; }
   if (SND.underName && cmd.more !== true) under(false);   /* the underscore goes out with the last step, unless more of the answer is still to come */
   { const fin = steps.map(q => q.finale).filter(Boolean).pop() || cmd.finale; if (fin && cmd.more !== true) { const film2 = S.film || 0; setTimeout(() => { if (film2 === (S.film || 0)) finaleDo(fin, P); }, clamp(num(fin && fin.after, 1.6), 0, 60) * 1000); } }
-  const hold = clamp(num(cmd.hold, 20), 3, 600); for (const G of made) if (!G.retired) G.hold = Math.max(0, (S.now - G.born) - G.end) + hold; S.lastAnswerAt = S.now;
+  for (const G of made) if (!G.retired) releaseStep(G, hold); S.lastAnswerAt = S.now;
 }
 async function poll() {
   for (;;) { try { const r = await (await fetch('feed?since=' + S.since + '&w=' + (S.watching ? 1 : 0), { signal: AbortSignal.timeout ? AbortSignal.timeout(28000) : undefined })).json(); S.netBadAt = 0; S.watching = r.watching; S.senses = !!r.senses; if (HF && r.direct != null) S.hearsDirect = r.direct; wordCapability(r.live_words); for (const c of r.cmds) { S.since = Math.max(S.since, c.ord || c.seq);   /* by the order things joined the feed, not by their names: see Feed in server.py */ c.at = performance.now(); if (c.look && !c.type) { S.parts = S.parts || {}; S.parts[c.look] = (S.parts[c.look] || 0) + 1; } if (S.started) S.chain = (S.chain || Promise.resolve()).then(() => handle(c)).catch(e => console.warn(e)); } if (!S.started) S.since = r.seq; }

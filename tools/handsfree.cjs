@@ -114,10 +114,15 @@ const req = (method, p, body) => new Promise((res, rej) => { const r = http.requ
         // The visual replacement can arrive before the audio file does.
         const line = {phrase:'question', keep:true, more:true, say:'Here.', voice_coming:true};
         const ink = {items:[{type:'circle', at:[.5,.5]}]};
+        const question = {why:'hearing'};
+        T.S.pending.set('question', question);
         await T.handle({...line, seq:75});
+        const notYet = !question.openingLine;
         await T.handle({...ink, phrase:'question', seq:76});
         await T.handle({type:'audio', for:75, audio:'opening'});
         await T.S.audioQ;
+        const opening = notYet && question.openingLine === 'Here.';
+        T.S.pending.delete('question');
         await T.handle({...line, seq:77});
         await T.handle({...ink, phrase:'correction', seq:78});
         await T.handle({type:'audio', for:77, audio:'superseded'});
@@ -138,9 +143,15 @@ const req = (method, p, body) => new Promise((res, rej) => { const r = http.requ
         T.S.heldFor = 'followup';
         await T.handle({look:'followup', phrase:'followup', so_far:true, skip:true, seq:82.5});
         const stillHeld = !!T.S.heldEl;
+        const priorUtterance = T.EAR.utt;
+        T.EAR.utt = {on:true, over:true, chain:{root:'followup'}};
+        T.S.overNow = true;
+        T.duck(true);
         await T.handle({...line, seq:83, look:'followup', phrase:'followup', more:false});
         await T.handle({type:'audio', for:83, audio:'reply'});
         await T.S.audioQ;
+        const audible = !T.S.ducked && !T.S.overNow && !T.EAR.utt.over;
+        T.EAR.utt = priorUtterance;
         await T.handle({seq:84, items:[
           {type:'model',name:'rack',at:'near',parts:[{kind:'sphere',size:.025,solid:true}]},
           {type:'label',at:'rack',off:[-.1,.04,0],text:'left'},
@@ -154,14 +165,33 @@ const req = (method, p, body) => new Promise((res, rej) => { const r = http.requ
         const edge = frameEdges(rack.P, box)?.includes('bottom');
         await T.handle({seq:85,keep:true,erase:'rack'});
         const cleared = rack.items.every(b=>b.life>0);
-        return {history, prepared, stillHeld, strokes:mark?.lines?.length, waiting, appeared, apart, inside, edge, cleared};
+        const prior = history.length;
+        await T.handle({seq:86,phrase:'sky',keep:true,hold:30,steps:[
+          {say:'First',items:[{type:'circle',name:'sky',at:[.3,.3],dur:.1}],pause:.1},
+          {say:'Stale',pause:0}]});
+        for (const [step,audio] of ['sky','stale'].entries())
+          await T.handle({type:'audio',for:86,step,audio});
+        const oldFilm = T.S.filmQ;
+        for (let n=0; n<100 && history.length===prior; n++) await new Promise(r=>setTimeout(r,10));
+        const scene = T.S.groups.at(-1);
+        await T.handle({...line,seq:87,phrase:'bottle',now:true});
+        await T.handle({type:'audio',for:87,audio:'bottle'});
+        await oldFilm;
+        await T.S.audioQ;
+        const interruption = history.splice(prior);
+        const stayed = !scene.retired && scene.hold>=30 && scene.hold<40 && scene.items[0]?.name==='sky';
+        return {history, prepared, opening, interruption, stayed, audible, stillHeld, strokes:mark?.lines?.length, waiting, appeared, apart, inside, edge, cleared};
       } finally { window.Audio = old; }
     });
     ok('the next line can load before the opening is ready', timing.prepared.slice(0,2).join() === 'voice72,voice71', timing.prepared);
     ok('both spoken lines play once in the intended order', timing.history.slice(0,3).join() === 'voice71,voice72,test', timing.history);
     ok('a drawing preserves its own opening, a replacement cancels the old line', timing.history.slice(3,4).join() === 'opening', timing.history);
     ok('the agent can take the floor while keeping the drawing', timing.history.slice(4,5).join() === 'new', timing.history);
+    ok('a new answer cancels future narration while leaving the drawing in place',
+      timing.interruption.join()==='sky,bottle' && timing.stayed, timing.interruption);
+    ok('the opening is recorded only when playback starts', timing.opening);
     ok('a partial skip keeps the earlier line held until a decision', timing.stillHeld);
+    ok('replying mid-sentence to the interruption restores normal volume', timing.audible);
     ok('answering a spoken interruption retires buffered speech', timing.history.slice(5).join() === 'held,reply', timing.history);
     ok('separate pen strokes draw without a connecting line during speech', timing.strokes === 2, timing);
     ok('two labels offset from a new model land twenty centimetres apart', timing.apart);

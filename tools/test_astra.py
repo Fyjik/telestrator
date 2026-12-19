@@ -118,12 +118,12 @@ class WatcherTests(unittest.TestCase):
             self.assertFalse((self.root / "looks" / (i + ".jpg")).exists())
         self.assertEqual(req("state")["queued"], [])
 
-    def words(self, req, text, n, root=None, final=False):
+    def words(self, req, text, n, root=None, final=False, **facts):
         view = dict(why="hearing", utter=str(n), live=True, test=True, voice=False,
                     jpeg="/9j/2Q==", size=[800, 400])
         look = req("look", view)["look"]
         return req("look/said", dict(look=look, utter=str(n), stream=True,
-                   stream_seq=n, said=text, continues=root, so_far=not final, final=final))
+                   stream_seq=n, said=text, continues=root, so_far=not final, final=final, **facts))
 
     def test_follow_gets_latest_words_and_view_without_interrupting_a_drawing(self):
         req = self.server()
@@ -145,8 +145,10 @@ class WatcherTests(unittest.TestCase):
         self.assertEqual([(x["phrase"], x["look"]) for x in both], [(root, root), (root, changed)])
         self.assertTrue(req("draw", {"say":"late"}, look=root)["superseded"])
         self.assertEqual(self.w.count, 0)
-        self.words(req, "draw a bow", 4, root, final=True)
-        self.assertTrue(self.w.handle("follow", {})["final"])
+        self.words(req, "draw a bow", 4, root, final=True, opening_started="Here")
+        pause = self.w.handle("follow", {})
+        self.assertTrue(pause["final"])
+        self.assertEqual(pause["opening_started"], "Here")
         self.assertEqual(self.w.count, 1)
         self.assertTrue(self.words(req, "late", 5, root)["ignored"])
         self.assertFalse(req("state")["queued"])
@@ -286,6 +288,23 @@ class WatcherTests(unittest.TestCase):
         self.assertEqual(req("next", settled=1, **poll)["look"], last)
         self.assertTrue(req("next", who="Astra", follow=root, growing=1, wait=1)["none"])
         self.assertFalse(req("state")["queued"])
+
+    def test_hands_free_question_omits_old_audio_but_pinch_keeps_its_lead_in(self):
+        self.w.temp = str(self.root)
+        self.w.can_hear = True
+        # A half second before speech is already included from time zero.
+        first = dict(t0=-9, t1=1)
+        second = dict(t0=1, t1=3)
+        third = dict(t0=3, t1=5)
+        with patch.object(moment, "listen", return_value="audio.wav") as listen, \
+             patch.object(self.w, "evidence", return_value=({"frame_seconds":[]}, [])):
+            self.w.lead_in(dict(stream=True, look="a", spoke_s=2.5), dict(audio=[first, second]))
+            self.assertEqual(listen.call_args.args[:3], ([first, second], 0, 3))
+            self.w.lead_in(dict(stream=True, continues="a", spoke_s=4, quiet_s=.5),
+                           dict(audio=[first, second, third]))
+            self.assertEqual(listen.call_args.args[:3], ([second, third], 1.5, 3.5))
+            self.w.lead_in(dict(why="ask"), dict(audio=[first, second]))
+            self.assertEqual(listen.call_args.args[:3], ([first, second], -9, 12))
 
     def test_sound_overlap_uses_the_last_heard_window_even_after_a_gap(self):
         self.w.temp = str(self.root)

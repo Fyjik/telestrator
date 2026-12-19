@@ -1882,6 +1882,8 @@ class H(SimpleHTTPRequestHandler):
                             m['stream_seq'] = sequence
                         if root:
                             m['continues'] = root
+                            if isinstance(d.get('opening_started'), str):
+                                m['opening_started'] = d['opening_started'][:300]
                             m['prefer'] = takers.get(live[-1]) if live else None
                     for key in ('gaze', 'pointing_at', 'spoke_s', 'quiet_s', 'previous_voice_gap_s', 'reply_on_hold', 'while', 'of', 'speech_level', 'facing'):
                         if key in d:

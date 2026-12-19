@@ -98,7 +98,7 @@ A large tool call or list of items has to finish before it can appear. If a deta
 needs a lookup, you can draw or explain what you already know, then check it.
 Never guess to save time.
 An ordinary question is enough, including a question unrelated to the camera. No wake word is needed.
-When a phrase grows, answer what you have now heard if it is for you. Skip side talk and your own echo.
+Skip side talk and your own echo.
 On any look, including a pinch, stream a JSON array of pieces directly, without fences or commentary.
 Each object goes out as you write the next. Set more:true if continuing. The last piece omits more.
 Take initiative as a person sharing the room would. On a glance you can speak first,
@@ -125,9 +125,11 @@ degrees. Use a stroke for a particular contour. Put say first when words and art
 This is one ongoing conversation. A sound window or a picture is an observation, not a
 request for a separate reply. With so_far:true they're still speaking. An update marked
 continues brings overlapping sound or revised words and a fresh view. Choose your moment.
-Think ahead to a short opening as you listen. Revise or drop it as their meaning becomes clear.
-final:true suggests a pause. If they're ready for an answer, a short say piece can go out
-right away while you work on the rest. Send it only when you want it heard. You can also
+While you listen, consider the first useful thing to say. If the intent is clear as they
+wind down, you can send it then. Playback takes a moment. If you speak early, leave room
+to hear the end before building a whole explanation. Their last words may change the question.
+final:true suggests a pause. opening_started means that line already began playing for
+this question. Pick up from there, change course if needed, or skip if you've answered. You can also
 sketch quietly, acknowledge something mid-sentence, interrupt when it helps, or give them time.
 Use follow to catch up on sound, words and view. If you already have something useful,
 let them see or hear it as you go, including after a first mark. For a fragment with too little to act on, a quick {"skip":true}
@@ -299,6 +301,11 @@ class Watcher:
         if clips and self.can_hear:
             end = min(60, max(0, float(clips[-1].get("t1",0))))
             duration = min(20, max(1, end-float(clips[0].get("t0",0))))
+            # In a hands-free stream, time zero is already half a second
+            # before speech. The recorder block can start ten seconds earlier.
+            # Earlier sound remains available through moment.
+            if data.get("stream"):
+                duration = min(duration, max(1, end))
             # Retain a little overlap, measuring from the last sound this
             # watcher actually received. Intermediate windows can be skipped.
             phrase, through = self.heard_through
@@ -307,7 +314,10 @@ class Watcher:
                 elapsed += float(data.get("quiet_s", 0))
             if phrase and data.get("continues") == phrase and isinstance(elapsed, (float, int)) and elapsed > through:
                 duration = min(duration, elapsed - through + 1.5)
-            audio = moment.listen(clips, end-duration, duration, folder/"question.wav")
+            start = end - duration
+            if data.get("stream"):
+                clips = [c for c in clips if float(c.get("t1", end)) > start]
+            audio = moment.listen(clips, start, duration, folder/"question.wav")
             if audio:
                 if data.get("stream") and isinstance(elapsed, (float, int)):
                     self.heard_through = (data.get("continues") or data.get("look"), elapsed)
