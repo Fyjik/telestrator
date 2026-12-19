@@ -2312,7 +2312,8 @@ function tutStep(name) { if (TUT_VO.includes(name)) tutSay(name); if (name.start
   if (!P) tutClear(); else tutPanel(P[0], P[1], P[2], name.startsWith('right') || name === 'done' ? PALS[3] : (fix && name !== 'hearing' ? PALS[2] : PALS[0]), tutBase() === was);
   if (TUT.art) TUT.art.live = name === 'hearing'; if (fix && name !== 'hearing') blip(300, .09, .05); tutTarget(tutBase() === 'loop'); crumb('tutorial: ' + name); }
 function tutStart() { Object.assign(TUT, { on: true, seat: null, asked: false, demoOn: false, booted: false, vo: 0, said: {}, idle: 0, tapAt: 0, fresh: true, wokeAt: 0 }); TUT.step = ''; tutStep('intro1'); /* Claude still waking: the waking notes play first, and the opening begins when it is there */ if (HAND3.state !== 'ready') loadHand().then(ok => { if (ok && TUT.on && TUTP[TUT.step] && ['pinch', 'speak', 'loop', 'wait'].includes(TUTP[TUT.step][2])) { TUT.artKind = null; tutStep(TUT.step); } }); }
-function beginnerNow() { if (!S.tutDoneAt || S.now - S.tutDoneAt > 300) return undefined; S.tutLooks = (S.tutLooks || 0) + 1; return S.tutLooks <= 2 ? true : undefined; }   // only the first two looks after the tutorial are a beginner's: in one session all seven were marked so, and answers were kept simple throughout
+function practising() { /* the tutorial is judging his moves and nothing he does is sent. Hands-free has no practice: once it says "your turn" everything is real (run 34: his first pinch there was thrown away) */ return TUT.on && TUT.step !== 'done' && !(HF && TUT.step === 'ask'); }
+  function beginnerNow() { if (!S.tutDoneAt || S.now - S.tutDoneAt > 300) return undefined; S.tutLooks = (S.tutLooks || 0) + 1; return S.tutLooks <= 2 ? true : undefined; }   // only the first two looks after the tutorial are a beginner's: in one session all seven were marked so, and answers were kept simple throughout
 function tutEnd(msg) { sndStop('music', 1.5); if (TUT.on) { S.tutDoneAt = S.now; S.tutLooks = 0; if (TUT.step === 'demo') { S.film = (S.film || 0) + 1; stopVoice(); } } TUT.on = false; TUT.step = ''; tutClear(); tutTarget(false); if (msg) penSay(msg, null, 1.6); }
 const tutHandUp = () => { if (S.mode !== 'xr' || !S.rays) return false; for (const r of S.rays.values()) if (r.tip && S.now - r.t < .4 && r.tip.clone().sub(S.headPos).angleTo(S.headDir) < .5) return true; return false; };
 function tutCheer(pr, quiet) { // he did it: sparkles round his own hand, and a bright note (the second note comes with "that's right")
@@ -2836,6 +2837,7 @@ function zoomOf(mk, asp) { // the middle of what he marked, as a box [u0, v0, u1
 }
 async function sendLook(P, why, said, pointing, extra, marks, zoom) {
   if (!P) { flash('No camera picture'); return; }
+  if (HF && why === 'ask') extra = { ...(extra || {}), live: true };   /* run 34: one pinch told the server this was the old pinch mode, and nothing he said afterwards was treated as talk to it */
   const started = performance.now();
   const src = P.canvas || shot, w = src.width, hm = src.height, F = document.createElement('canvas'), full = P.full || P.big;
   // Keep speech and motion updates light on the headset's uplink. A deliberate
@@ -2965,7 +2967,7 @@ function hfPoint(P) { /* an index finger held out and still, in his view: where 
       const v = h.p.clone().applyMatrix4(P.Minv).applyMatrix4(P.Pm), x = (v.x + 1) / 2, y = (1 - v.y) / 2; if (x > .02 && x < .98 && y > .02 && y < .98) return [+x.toFixed(3), +y.toFixed(3)]; } } catch (e) {} return undefined; }
 function hfSettled() { /* how long his head has rested on what he is looking at, in seconds */ try { return +Math.min(30, S.now - (S.hfMovedAt || 0)).toFixed(1); } catch (e) { return undefined; } }
 function hfOnset(U) { /* the picture and his pose go ahead as a look that is only being heard so far; the words complete it when he pauses */
-  try { const utter = Math.random().toString(36).slice(2, 10), settled = U.settled; U.utter = utter; U.pre = grabNext(); U.look = U.pre.then(P => { if (!P) return null; U.point = hfPoint(P); const mid = U.over ? 'speaking' : S.waitingFor ? 'waiting' : filmOn() ? 'drawing' : undefined; return sendLook(P, 'hearing', '', U.point, { live: true, utter, handsfree: true, hands_did: handsDid(), gaze: [.5, .5], settled_s: settled, pointing_at: U.point, while: mid, of: mid ? (S.waitingFor && S.waitingFor !== 'pending' ? S.waitingFor : S.curLook) || undefined : undefined }); }).then(id => typeof id === 'string' && id !== 'ignored' ? id : null, () => null); } catch (e) { U.pre = null; U.look = null; } crumb('hands-free: he began to speak, picture sent ahead'); }
+  try { const utter = Math.random().toString(36).slice(2, 10), settled = U.settled; U.utter = utter; U.pre = grabNext(); U.look = U.pre.then(P => { if (!P) return null; U.point = hfPoint(P); const mid = U.over ? 'speaking' : S.waitingFor ? 'waiting' : filmOn() ? 'drawing' : undefined; return sendLook(P, 'hearing', '', U.point, { live: true, utter, handsfree: true, hands_did: handsDid(), gaze: [.5, .5], settled_s: settled, pointing_at: U.point, offer_showing: S.offer && S.now < S.offer.until ? S.offer.text : undefined, while: mid, of: mid ? (S.waitingFor && S.waitingFor !== 'pending' ? S.waitingFor : S.curLook) || undefined : undefined }); }).then(id => typeof id === 'string' && id !== 'ignored' ? id : null, () => null); } catch (e) { U.pre = null; U.look = null; } crumb('hands-free: he began to speak, picture sent ahead'); }
 T.hfUtter = (words, ok) => { /* a test's stand-in for someone speaking and pausing */ const U = { settled: 1.5 }, pn = performance.now(); hfOnset(U); return hfSaid(U.look, U.utter, pn - 1800, pn, ok !== false, U.pre, { handsfree: true, settled_s: U.settled }, words); };
 const BARGE = HF && Q.get('barge') !== '0';
 const STREAM_ASKED = Q.get('stream') === '1', STREAM = HF && Q.get('stream') !== '0';
@@ -3080,7 +3082,7 @@ function sameSpeech(U) {
 }
 T.sameSpeech = sameSpeech;
 function earUtter(pn, lv) { /* he need not pinch to say something: when he has spoken and then paused, what he said goes to Claude with what he was looking at, and Claude judges whether it was meant for it. Classic: only in an open conversation, and the picture is taken after the pause. Hands-free: always, and the picture is taken as he begins to speak, which is when he is looking at the thing. */
-  const U = EAR.utt || (EAR.utt = { on: false, t0: 0, last: 0, loud: 0 }), voiced = pn < (S.voiceUntil || 0) + 400, busy = HF ? (voiced && !BARGE && !U.over) || (TUT.on && TUT.step === 'intro1') : engagedNow() /* hands-free: the ear stays open through a wait, while pieces are drawn, and under our own voice, where the bar is higher and the voice steps down the moment he is heard (?barge=0: our voice shuts the ear, as it did) */, tut = TUT.on && TUT.step !== 'done' && !(HF && TUT.step === 'ask');
+  const U = EAR.utt || (EAR.utt = { on: false, t0: 0, last: 0, loud: 0 }), voiced = pn < (S.voiceUntil || 0) + 400, busy = HF ? (voiced && !BARGE && !U.over) || (TUT.on && TUT.step === 'intro1') : engagedNow() /* hands-free: the ear stays open through a wait, while pieces are drawn, and under our own voice, where the bar is higher and the voice steps down the moment he is heard (?barge=0: our voice shuts the ear, as it did) */, tut = practising();
   if (HF) { const hd = S.headDir; if (hd) { if (!S.hfDir || S.hfDir.angleTo(hd) > .14) { S.hfDir = hd.clone(); S.hfMovedAt = S.now; } } }
   if (!((HF || convOpen(pn)) && S.started && !S.paused && !tut && !(S.press && !S.press.released) && !S.listening && !busy && !EAR.busy && !S.busyHeard && !S.busyGlance && Q.get('talk') !== '0' && S.an && S.micWorks)) { U.on = false; U.pre = null; if (U.over) overEnd(U, 'the ear closed'); return; }
   if (lv > earBar() * (HF && voiced && !S.ducked ? 3 : 1)) { if (!U.on) { U.chain = null; U.on = true; U.t0 = pn; U.loud = 0; U.pre = null; U.over = false; U.settled = HF ? hfSettled() : undefined; } U.last = pn; U.loud += .09;
@@ -3090,7 +3092,7 @@ function earUtter(pn, lv) { /* he need not pinch to say something: when he has s
     if (liveAudio() && U.look &&
         (U.chain ? pn - U.chain.sentAt >= 3800 : pn - U.t0 >= 2500)) soundWindow(U,pn,false);
   }
-  else if (U.on && pn - U.last > (U.chain ? 500 : HF ? 700 : 900)) { U.on = false; const pre = U.pre, look = U.look, utter = U.utter, ok = U.loud >= .45 && pn - U.t0 < 25000, over = U.over;
+  else if (U.on && pn - U.last > (U.chain ? 500 : HF ? 700 : 900)) { U.on = false; const pre = U.pre, look = U.look, utter = U.utter, ok = (HF ? U.loud >= .27 && U.last - U.t0 >= 300 : U.loud >= .45) && pn - U.t0 < 25000, over = U.over;   /* run 34: "what is this?", three quarters of a second, was let go as too short. The level is only sampled about half the time, so hands-free goes by how long he spoke: anything past a cough is sent, and whether it was meant for it is the agent's to judge */
     if (U.chain) {
       soundWindow(U,pn,true);
       U.chain = U.pre = U.look = null;
@@ -3141,7 +3143,7 @@ async function heardNow(t0, t1, said, meanwhile, pre, facts) { /* (said: a test'
   } catch (e) { crumb('a spoken follow-up could not be sent', { err: String(e).slice(0, 100) }); } finally { S.busyHeard = false; } }
 T.heardNow = heardNow; T.convOpen = () => convOpen(performance.now());
 function earStream(c) { // while the glasses are in use (a pinch in the last minute and a half, or an answer on its way or playing) each piece of sound that holds talk goes to the Mac to be written down as it happens. When he is simply out and about, nothing leaves the glasses.
-  try { const pn = performance.now(), inUse = S.started && !S.paused && !(TUT.on && TUT.step !== 'done') && (convOpen(pn) || engagedNow()); if (!inUse || (HF && S.hearsDirect) || c.sent || !c.blob || c.blob.size < 800 || Q.get('talk') === '0' || !(S.an && S.micWorks) || earLoud(c.t0, c.t1) < .5) return;
+  try { const pn = performance.now(), inUse = S.started && !S.paused && !practising() && (convOpen(pn) || engagedNow()); if (!inUse || (HF && S.hearsDirect) || c.sent || !c.blob || c.blob.size < 800 || Q.get('talk') === '0' || !(S.an && S.micWorks) || earLoud(c.t0, c.t1) < .5) return;
     c.sent = true; c.talked = true; const fr = new FileReader(); fr.onload = () => fetch('talk', { method: 'POST', body: JSON.stringify({ audio: fr.result, ago0: +((performance.now() - c.t0) / 1000).toFixed(1), ago1: +((performance.now() - c.t1) / 1000).toFixed(1), test: Q.get('test') ? true : undefined }) }).catch(() => {}); fr.readAsDataURL(c.blob); if (!EAR.streamSaid) { EAR.streamSaid = true; crumb('talk is being written down while the glasses are in use'); } } catch (e) {} }
 function earCut() { // close the piece being recorded and begin the next; resolves when its sound is ready
   const c = EAR.cur; if (!c) return Promise.resolve(); c.t1 = performance.now(); EAR.cur = null; const p = new Promise(r => { c.done = r; setTimeout(r, 700); }); try { c.mr.stop(); } catch (e) {} earStart(); return p; }
@@ -3186,7 +3188,7 @@ function pressStart(pointing, ray, src) {
   if (S.mode === 'xr' && src && HANDLES.length) { const pp = pinchPoint(src), h = pp && handleNear(pp, src); if (h) { h.grab(src, pp); S.grab = h.self ? h.self() : h; S.press = null; S.lastTap = -1e9; crumb('handle: taken', { k: +(h.k || 0).toFixed(2), what: h.what || 'handle', name: h.name || undefined, off_cm: pp ? Math.round(h.pos().distanceTo(pp) * 100) : undefined }); return; } if (pp) { let nd = 1e9, nh = null; for (const q of HANDLES) if (q.alive()) { const d = q.pos().distanceTo(pp); if (d < nd) { nd = d; nh = q; } } if (nh && nd < .6) crumb('pinch: near a thing but not on it', { cm: Math.round(nd * 100), reach_cm: Math.round(nh.reach * 100), what: nh.what || 'handle' }); } }   /* a pinch on a model's handle takes hold of it: it is not a look */
   if (CAL.on) { CAL.grab = { src }; S.press = null; return; }   // lining up: this pinch drags the outlines
   if (S.paused) { flash('Paused'); return; }
-  const tut = TUT.on && TUT.step !== 'done';   // practice: every pinch is just a pinch
+  const tut = practising();   // practice: every pinch is just a pinch
   if (!more && !tut && now - (S.wipedAt || -1e9) < 650) { S.stats.ignored = (S.stats.ignored || 0) + 1; return; }   // a third pinch in a flurry, straight after a wipe
   const second = !more && !tut && now - S.lastTap < 420;   // perhaps the second of two quick pinches. That is only known when it is let go: if it turns into a hold, it is an ordinary pinch
   if (!second) S.pairBusy = !tut && !more && (engagedNow() || !!S.unasked || S.groups.some(G => !G.retired) || INK.live.length > 0);   // was anything going on before the pair began?
@@ -3223,7 +3225,7 @@ function pressEnd(e) {
   if (S.stretch) { const st = S.stretch; S.stretch = null; try { crumb('thing: stretched', { to: +st.h.zoomNow().toFixed(2) }); did('stretched ' + (st.h.name || 'a thing') + ' to ' + st.h.zoomNow().toFixed(1) + ' times its size'); } catch (e2) {} if (e && e.inputSource && e.inputSource === st.b) return; }
   if (S.grab) { const h = S.grab; S.grab = null; try { const src = h.held && h.held.src, r = src && S.rays && S.rays.get(src), lost = S.mode === 'xr' && !!src && (!r || !r.tip || (typeof r.t === 'number' && S.now - r.t > .12)); S.lastHeld = { h, t: performance.now(), lost, src }; /* remembered for a moment: a hand the glasses lose as it comes to his mouth lets go, and comes back still pinched (run 27: that was read as a drawn mark and a new look) */ h.release(); crumb('handle: let go', { k: +(h.k || 0).toFixed(2) }); if (!h.what) did('moved the handle' + (h.name ? ' of ' + h.name : '') + ' to ' + (h.k || 0).toFixed(2)); } catch (e) {} return; }
   if (CAL.grab) { CAL.grab = null; return; }
-  { const q = S.press; if (q && !q.released && !(TUT.on && TUT.step !== 'done')) { pluck(930, .05); try { if (PINCH.k > .2) { const c = PINCH.col ? PINCH.col[1] : [255, 226, 150]; burst(world, PINCH.at, .024, { face: true, three: true, sparks: 11, life: .75, color: new THREE.Color(c[0] / 255, c[1] / 255, c[2] / 255) }); } } catch (e) {} PINCH.relAt = S.now; PINCH.relSrc = q.src; PINCH.col = null; } }   // a little burst from his fingers as they open: the pinch was taken
+  { const q = S.press; if (q && !q.released && !practising()) { pluck(930, .05); try { if (PINCH.k > .2) { const c = PINCH.col ? PINCH.col[1] : [255, 226, 150]; burst(world, PINCH.at, .024, { face: true, three: true, sparks: 11, life: .75, color: new THREE.Color(c[0] / 255, c[1] / 255, c[2] / 255) }); } } catch (e) {} PINCH.relAt = S.now; PINCH.relSrc = q.src; PINCH.col = null; } }   // a little burst from his fingers as they open: the pinch was taken
   const pr = S.press; if (!pr || pr.released) return; pr.released = true; S.relAt = performance.now(); clearTimeout(pr.timer); pr.held = performance.now() - pr.t0; S.lastTap = pr.held < 450 && !pr.listened && !pr.gesture ? performance.now() : -1e9; S.listening = false;   /* only a quick tap can be half of 'two quick pinches': letting go of a long hold and then tapping is not a stop */
   if (pr.P !== null) finish(pr);
 }
@@ -3234,7 +3236,7 @@ async function tail(pr, cap0) { // people let go a moment before the last word i
 }
 async function finish(pr) {
   if (pr.done) return; pr.done = true; let said = '', audio; const held = +(pr.held / 1000).toFixed(1), inked = !!(pr.gesture && pr.ink && pr.ink.pts.length > 2); let set = null;
-  if (TUT.on && TUT.step !== 'done') { // practice: the tutorial judges the move, and nothing is recorded or sent
+  if (practising()) { // practice: the tutorial judges the move, and nothing is recorded or sent
     if (S.press === pr) S.press = null; S.listening = false;
     if (pr.ink) { if (inked) { pr.ink.done = S.now; pr.ink.life = .9; INK.live.push(pr.ink); } else for (const m of (pr.ink.meshes || [])) { world.remove(m); dispose(m); } }
     tutJudge(pr, { inked, held: pr.held }); return; }
