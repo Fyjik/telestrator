@@ -765,6 +765,49 @@ class LiveVoiceTests(unittest.TestCase):
         self.assertIn("hairline", v.pending.get_nowait()[1])
         self.assertTrue(v.pending.empty())
 
+    def test_final_phrase_can_speak_even_after_its_first_frame_retires(self):
+        # Real browser/server routes with just the external call replaced.
+        import importlib.util
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "looks").mkdir()
+            spec = importlib.util.spec_from_file_location("local_xr", shutil.copy(ROOT / "server.py", root))
+            room = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(room)
+            room.voice_bridge = self.bridge
+            with room.ThreadingHTTPServer(("127.0.0.1", 0), room.H) as server:
+                runner = threading.Thread(target=server.serve_forever, daemon=True)
+                runner.start()
+                req = Watcher(server.server_port, "Astra", root).request
+                def ask(n, prior=None):
+                    image = dict(why="hearing", utter=str(n), live=True, test=True, live_call=self.voice.call,
+                                 jpeg="/9j/2Q==", size=[800,400])
+                    look = req("look", image)["look"]
+                    req("look/said", dict(look=look, utter=str(n), stream=True, stream_seq=n,
+                                          said="a bowl", continues=prior, so_far=not prior, final=bool(prior)))
+                    obs = req("next", who="Astra", wait=0, stream=1)
+                    self.assertIn("live_voice", obs)
+                    return obs["look"]
+                try:
+                    first = ask(1)
+                    final = ask(2, first)
+                    req("draw", {"say":"It is blue.", "more":True}, look=final)
+                    d = req("feed", since=0)["cmds"][0]
+                    self.assertEqual(d["phrase"], first)
+                    self.assertNotIn("say", d)
+                    self.assertNotIn("voice_coming", d)
+                    receipt = dict(self.key, op="presented", step=-1, visible=[], seq=d["seq"])
+                    req("live-voice", receipt)
+                    self.assertEqual(self.voice.pending.get_nowait(), ("appendSpeech","It is blue."))
+                    req("draw", {"say":"Old answer."}, look=final)
+                    newer = req("feed", since=d["ord"])["cmds"][0]
+                    ask(3)
+                    req("live-voice", dict(receipt, seq=newer["seq"]))
+                    self.assertTrue(self.voice.pending.empty())
+                finally:
+                    server.shutdown()
+                    runner.join(2)
+
     def test_step_order_and_quiet_observations(self):
         v = self.voice
         cmd = dict(seq=4, live_call=v.call, voice_context="The cup is blue.",

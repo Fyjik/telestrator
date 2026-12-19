@@ -1880,7 +1880,8 @@ class H(SimpleHTTPRequestHandler):
                     state['fresh_view'] = (meta[source].get('continues', source), source, m, jpg)
                     cv.notify_all()
                     return self.js({'look': i, 'watching': True})
-                open(p, 'wb').write(jpg)
+                with open(p, 'wb') as photo:
+                    photo.write(jpg)
                 meta[i] = m
                 if send_media:
                     # Keep bytes out of look metadata, journal and public feed.
@@ -1890,7 +1891,8 @@ class H(SimpleHTTPRequestHandler):
                                     direct=bool(direct))
                     for old in list(clips)[:-4]:
                         clips.pop(old, None)
-                json.dump(dict(m, pose=d.get('pose'), hand=d.get('hand'), cam=d.get('cam')), open(os.path.join(ROOT, 'looks', i + '.json'), 'w'))
+                with open(os.path.join(ROOT, 'looks', i + '.json'), 'w') as details:
+                    json.dump(dict(m, pose=d.get('pose'), hand=d.get('hand'), cam=d.get('cam')), details)
                 behind = d.get('behind') if isinstance(d.get('behind'), str) and d.get('behind') in live else None
                 if m['why'] == 'peek':               # a picture a watcher asked for: it goes to that watcher, not into the queue
                     state.setdefault('peeks', {})[d.get('peek')] = i
@@ -2109,9 +2111,12 @@ class H(SimpleHTTPRequestHandler):
             for th in later:
                 th.start()
             log('draw', look=look, seq=seq, took_s=took, items=len(d.get('items') or []) + sum(len(x.get('items') or []) for x in steps if isinstance(x, dict)), steps=len(steps), say=say or ' / '.join(t for _, t in lines)[:400], skip=bool(d.get('skip')), who=takers.get(look), more=bool(d.get('more')) or None, keep=bool(d.get('keep')) or None, now=bool(d.get('now')) or None, note=d.get('note') if isinstance(d.get('note'), str) else None)
-            json.dump(d, open(os.path.join(ROOT, 'looks', (look or 'free-%d' % seq) + '.draw.json'), 'w'))
+            base = os.path.join(ROOT, 'looks', look or 'free-%d' % seq)
+            with open(base + '.draw.json', 'w') as latest:
+                json.dump(d, latest)
             try:
-                open(os.path.join(ROOT, 'looks', (look or 'free-%d' % seq) + '.draws.jsonl'), 'a').write(json.dumps(d) + '\n')   # every reply for a look, in order, for reviewing a run afterwards
+                with open(base + '.draws.jsonl', 'a') as replay:
+                    replay.write(json.dumps(d) + '\n')
             except Exception:
                 pass
             if warnings:
