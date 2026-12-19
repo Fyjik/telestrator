@@ -911,7 +911,7 @@ STAMP_KINDS = ('star', 'tick', 'cross', 'bang', 'question')
 BASIC = {'plot', 'readout', 'script', 'glow', 'radiate', 'callout', 'point', 'trace', 'corners', 'underline', 'circle', 'ring', 'spot', 'x', 'arrow', 'stroke', 'label', 'text', 'card', 'measure', 'area', 'mover', 'model', 'hoop', 'bubble', 'beam', 'tip',
          'sketch', 'svg', 'flow', 'air', 'stream', 'smoke', 'breeze', 'rays', 'currents', 'drops', 'wave', 'count', 'timeline', 'graph', 'figure', 'brace', 'sweep', 'orbit', 'arc', 'ruler', 'loupe',
          'particles', 'hearts', 'notes', 'pour', 'spray', 'fountain', 'rain', 'snow', 'leaves', 'petals', 'steam', 'puffs', 'mist', 'flames', 'sparks', 'embers', 'bubbles', 'fizz', 'sand', 'dust', 'fireflies', 'twinkles', 'confetti', 'jet', 'picture'}
-TOPKEYS = {'wait', 'sfx', 'say', 'style', 'depth', 'items', 'hold', 'keep', 'moving', 'look_style', 'steps', 'skip', 'more', 'subject', 'clear', 'look', 'now', 'erase', 'note', 'offer', 'grace', 'tune', 'motif', 'under', 'zoom', 'act', 'sfx_at', 'ceiling_m', 'guide', 'wish', 'point', 'finale', 'meanwhile', 'follow'}
+TOPKEYS = {'revisit', 'wait', 'sfx', 'say', 'style', 'depth', 'items', 'hold', 'keep', 'moving', 'look_style', 'steps', 'skip', 'more', 'subject', 'clear', 'look', 'now', 'erase', 'note', 'offer', 'grace', 'tune', 'motif', 'under', 'zoom', 'act', 'sfx_at', 'ceiling_m', 'guide', 'wish', 'point', 'finale', 'meanwhile', 'follow'}
 HABITS = ['lean in', 'look closely', 'take a look', 'have a look', "here's the thing", 'check this out', 'watch this', 'see that', 'right there', 'the trick is', 'the clever bit', 'the neat part']   # turns of phrase that are fine once and a script the fourth time (run 25: "it doesn't need to tell you lean in every time")
 CUR_LOOK = [None]
 SAID = {}   # habit -> the looks whose answers have used it since the server started
@@ -1799,7 +1799,7 @@ class H(SimpleHTTPRequestHandler):
                 m = {'look': i, 'picture': p, 'why': d.get('why', 'ask'), 't': time.time()}
                 if isinstance(d.get('hand'), dict) and d['hand'].get('tip_m'):
                     m['hand_m'] = d['hand']['tip_m']
-                for k in ('said', 'pointing', 'size', 'zoom', 'mode', 'depth_m', 'depths', 'since_last_s', 'voice', 'held_s', 'heard_from', 'speech', 'drawn', 'your_drawing_is_showing', 'hand_in_the_way', 'hands_did', 'beginner', 'prefer', 'accepted_offer', 'offer_showing', 'said_before', 'said_before_gap_s', 'motion', 'travel_mps', 'in_room', 'view_change', 'test', 'during_answer', 'seconds_ago', 'asked_while_you_spoke', 'speed_mps', 'scene_streaming'):
+                for k in ('said', 'pointing', 'size', 'zoom', 'mode', 'depth_m', 'depths', 'since_last_s', 'voice', 'held_s', 'heard_from', 'speech', 'drawn', 'your_drawing_is_showing', 'hand_in_the_way', 'hands_did', 'revisit', 'settled_s', 'since_speech_s', 'beginner', 'prefer', 'accepted_offer', 'offer_showing', 'said_before', 'said_before_gap_s', 'motion', 'travel_mps', 'in_room', 'view_change', 'test', 'during_answer', 'seconds_ago', 'asked_while_you_spoke', 'speed_mps', 'scene_streaming'):
                     if d.get(k) is not None:
                         m[k] = d[k]
                 if d.get('style_wish') in ('tele', 'chalk', 'neon', 'blueprint', 'museum', 'field'):
@@ -1816,7 +1816,7 @@ class H(SimpleHTTPRequestHandler):
                         if root:
                             m['continues'] = root
                             m['prefer'] = takers.get(live[-1]) if live else None
-                    for key in ('gaze', 'pointing_at', 'settled_s', 'spoke_s', 'quiet_s', 'while', 'of', 'speech_level', 'facing'):
+                    for key in ('gaze', 'pointing_at', 'spoke_s', 'quiet_s', 'while', 'of', 'speech_level', 'facing'):
                         if key in d:
                             m[key] = d[key]
                 if m['why'] == 'view':
@@ -1939,7 +1939,7 @@ class H(SimpleHTTPRequestHandler):
             # keep:false or a whole-scene clear still replaces the scene.
             if d.get('act') or d.get('zoom') or (d.get('erase') and d['erase'] not in ('all', True)):
                 d.setdefault('keep', True)
-            if owner in meta and meta[owner].get('why') == 'heard' and 'keep' not in d and not d.get('erase') and not d.get('items') and not any(isinstance(x, dict) and (x.get('items') or x.get('erase')) for x in (d.get('steps') or [])):
+            if owner in meta and meta[owner].get('why') in ('heard', 'glance') and 'keep' not in d and not d.get('erase') and not d.get('items') and not any(isinstance(x, dict) and (x.get('items') or x.get('erase')) for x in (d.get('steps') or [])):
                 d['keep'] = True                              # a spoken reply in conversation leaves up whatever is being talked about
             if 'wish' in d:                                   # a watcher's note to whoever builds the kit: a tool or a ready-made thing it wanted and did not have. Kept in wishes.jsonl and read after the session; nothing reaches the glasses
                 try:

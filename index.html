@@ -76,7 +76,7 @@
   <div class="row"><button id="goSkip" class="alt" disabled>Skip the tutorial</button><span>·</span><button id="more" class="alt" aria-expanded="false">Settings</button><span>·</span><a id="goWin" class="alt" href="#">Try it without glasses</a></div>
   <div class="opts" id="opts" hidden>
     <label class="opt"><input type="checkbox" id="optVoice" checked><canvas></canvas>Speaks aloud</label>
-    <label class="opt"><input type="checkbox" id="optGlance" checked><canvas></canvas>Offers things to ask</label>
+    <label class="opt"><input type="checkbox" id="optGlance" checked><canvas></canvas>Can speak up on its own</label>
     <label class="opt"><input type="checkbox" id="optBed" checked><canvas></canvas>Soft sound while it thinks</label>
     <label class="opt"><input type="checkbox" id="optCal"><canvas></canvas>Line up the drawings first</label>
     <label class="opt" id="liveChoice" hidden><input type="checkbox" id="optLive"><canvas></canvas><span id="liveLabel">Use browser speech recognition</span></label>
@@ -1335,7 +1335,7 @@ function handy(P, it, b) { /* three small ways a drawn thing can answer his hand
   const undo = () => { if (lastZ !== 1) { o.scale.multiplyScalar(1 / lastZ); lastZ = 1; } o.position.sub(last); last.set(0, 0, 0); if (lastQ.w < .999999) { o.quaternion.premultiply(lastQ.invert()); lastQ.identity(); } }, apply = () => { if (zm !== 1) { o.scale.multiplyScalar(zm); lastZ = zm; } last.copy(off); if (Q.w < .999999) { measure(); last.add(cOff).sub(vT.copy(cOff).applyQuaternion(Q)); o.quaternion.premultiply(Q); lastQ.copy(Q); } o.position.add(last); };
   const pushDo = sp => { /* set a body sliding: [x, z] in metres a second (x to his right, z toward him), or {"toward":"NAME","speed":1.2} */ try { if (!bodyRec) return; let v = null, k = 1; if (Array.isArray(sp)) { const f = new V3(0, 0, -1).transformDirection(P.M); f.y = 0; if (f.lengthSq() < 1e-4) f.set(0, 0, -1); f.normalize(); v = new V3(-f.z, 0, f.x).multiplyScalar(num(sp[0], 0)).addScaledVector(f, -num(sp[1], 0)); } else if (sp && typeof sp === 'object') { k = clamp(num(sp.speed, 1), 0, 4); if (Array.isArray(sp.dir)) { pushDo([num(sp.dir[0], 0), num(sp.dir[1], 0)]); if (bv.lengthSq() > 1e-8) bv.setLength(k); return; } const t2 = sp.toward && namedPoint(sp.toward); if (t2) { v = t2.clone().sub(centre().clone().add(off)); v.y = 0; if (v.lengthSq() > 1e-8) v.setLength(k); } } if (v) { bv.copy(v).clampLength(0, 4); backing = false; } } catch (e) {} };
   if (body) { bodyRec = { b, v: bv, m: clamp(num(body.mass, 1), .05, 50), name: b.name || it.name || null, get r() { measure(); return clamp(num(body.r, NaN) || rh, .008, .5); }, pos: () => { measure(); return new V3().copy(o.position).sub(last).add(cOff).add(off); }, /* where it is, whether asked from inside its own turn (its place not yet laid on) or from another body's */ nudge: d => { off.add(d); }, alive: () => on && !b.gone && !!o.parent, held: () => !!(H && H.held) }; for (let i = BODIES.length - 1; i >= 0; i--) if (!BODIES[i].alive()) BODIES.splice(i, 1); BODIES.push(bodyRec); }
-  b.handy = { inHand: () => !!(H && (H.held || H.flying())), busy: false, push(sp) { pushDo(sp); }, home() { bv.set(0, 0, 0); backing = true; if (bodyRec && bodyRec.sunk) { bodyRec.sunk = false; zm = 1; } }, off() { on = false; if (H) { const i = HANDLES.indexOf(H); if (i >= 0) HANDLES.splice(i, 1); } b.update = inner || (() => {}); undo(); b.handy = null; }, under(fn) { undo(); layer(fn); apply(); }, flying() { return !!fly && !fly.rest; } };
+  b.handy = { get held() { return !!H?.held; }, inHand: () => !!(H && (H.held || H.flying())), busy: false, push(sp) { pushDo(sp); }, home() { bv.set(0, 0, 0); backing = true; if (bodyRec && bodyRec.sunk) { bodyRec.sunk = false; zm = 1; } }, off() { on = false; if (H) { const i = HANDLES.indexOf(H); if (i >= 0) HANDLES.splice(i, 1); } b.update = inner || (() => {}); undo(); b.handy = null; }, under(fn) { undo(); layer(fn); apply(); }, flying() { return !!fly && !fly.rest; } };
   outer = b.update = function (t) { undo(); if (inner) inner(t); baseQ.copy(o.quaternion); const dt = clamp(t - tPrev, 0, .1); tPrev = t; const tips = tipsNow();
     if (H && H.held) { const hd = H.held, r = S.rays && S.rays.get(hd.src); let pp = hd.two ? null : pinchPoint(hd.src), hq = tips.find(q => q.src === hd.src); hd.t = (hd.t || 0) + dt;
       if (hd.two) { const B = tips.find(q => q.src === hd.two.b); if (hq && B && hq.palm && B.palm) { pp = vT2.copy(hq.palm).add(B.palm).multiplyScalar(.5); const L = vT3.copy(B.palm).sub(hq.palm).length(); if (L > hd.two.d0 * 1.4 + .06 && hd.t > .3) hd.apart = true; else if (it.turns !== false && L > .02) Q.slerp(qT.setFromUnitVectors(hd.two.dir0, vT3.normalize()).multiply(hd.q0), Math.min(1, dt * 14)); } else hq = null; }
@@ -1736,7 +1736,7 @@ function roomFacts(P) {
       if (!b.name || b.gone || !b.obj || !b.obj.visible || drawings.length === 12) continue;
       const q = { name: b.name.slice(0, 64), kind: b.it.type, up_s: Math.round(S.now - G.born) };   /* how long it has stood, and whether it is in his hand: facts for the agent to judge what has had its time (run 34: a model stood on long after the talk about it) */
       if (b.frame) q.follow = b.frame.follow;
-      try { const h = S.grab; if (h && h.held && h.pos().distanceTo(new THREE.Box3().setFromObject(b.obj).getCenter(new V3())) < .06) q.in_his_hand = true; } catch (e) {}
+      if (b.handy?.held) q.in_his_hand = true;
       if (m) {
         const c = new THREE.Box3().setFromObject(b.obj).getCenter(new V3()).sub(S.headPos);
         q.distance_m = +c.length().toFixed(1);
@@ -2418,7 +2418,7 @@ function control(id) {
   blip(id === 'exit' ? 330 : 720, .08, .06);
   if (id === 'pause') { S.paused = !S.paused; if (S.paused) { S.waitingFor = null; stopVoice(); wordsStop('paused'); } else wordsEar(); penSay(S.paused ? 'paused' : 'watching again', null, 1.6); }
   else if (id === 'voice') { PREF.voice = !PREF.voice; if (!PREF.voice) stopVoice(); savePref(); penSay(PREF.voice ? 'voice on' : 'voice off', null, 1.6); }
-  else if (id === 'auto') { PREF.glance = !PREF.glance; S.skips = 0; savePref(); penSay(PREF.glance ? 'speaking up unasked' : 'only when you pinch', null, 1.8); }
+  else if (id === 'auto') { PREF.glance = !PREF.glance; S.revisitAt = null; S.skips = 0; savePref(); penSay(PREF.glance ? 'speaking up unasked' : 'only when asked', null, 1.8); }
   else if (id === 'help') { if (TUT.on) tutEnd('tutorial off'); else tutStart(); }
   else if (id === 'cal') { if (CAL.on) calDone(); else if (CAL.armed) { CAL.armed = false; flash('Line-up left as it was'); calAfter(); } else calArm(); }
   else if (id === 'exit') { S.leaving = 'user'; if (S.mode === 'xr') { try { renderer.xr.getSession().end(); } catch (e) {} } else leaveWin(); }
@@ -2874,14 +2874,14 @@ async function sendLook(P, why, said, pointing, extra, marks, zoom) {
   const src = P.canvas || shot, w = src.width, hm = src.height, F = document.createElement('canvas'), full = P.full || P.big;
   // Keep speech and motion updates light on the headset's uplink. A deliberate
   // peek or pinch can still inspect the full picture, in the same coordinates.
-  const automatic = why === 'hearing' || why === 'view';
+  const automatic = why === 'hearing' || why === 'view' || (HF && why === 'glance');
   const detail = Q.get('pic') === 'full' || (!automatic && why !== 'glance' && Q.get('pic') !== 'small' && !(S.picSmall > 0));
   const hi = detail && P.big, K = hi ? hi.width / w : 1; let z = null;
   if (zoom && full) { const sx = zoom[0] * full.width, sy = zoom[1] * full.height, sw = (zoom[2] - zoom[0]) * full.width, sh = (zoom[3] - zoom[1]) * full.height, k = Math.min(1.5, (w - 60) / sw, 500 / sh), dw = Math.round(sw * k), dh = Math.round(sh * k); z = { sx, sy, sw, sh, dw, dh, x: Math.round((w - dw) / 2), y: hm + 34 }; }
   const Hc = hm + (z ? z.dh + 46 : 0); F.width = Math.round(w * K); F.height = Math.round(Hc * K); const x = F.getContext('2d'); x.scale(K, K); const c = { width: w, height: Hc, getContext: () => x }; x.drawImage(hi || src, 0, 0, w, hm);
   if (z) { x.fillStyle = '#15171b'; x.fillRect(0, hm, w, c.height - hm); x.drawImage(full, z.sx, z.sy, z.sw, z.sh, z.x, z.y, z.dw, z.dh); x.strokeStyle = '#00e5ff'; x.lineWidth = 2; x.strokeRect(z.x - 1, z.y - 1, z.dw + 2, z.dh + 2);
     x.fillStyle = '#fff'; x.font = '600 17px sans-serif'; x.textBaseline = 'middle'; x.textAlign = 'center'; x.fillText('CLOSER VIEW of the middle of what he marked (the same scene, enlarged)', w / 2, hm + 17); }
-  P.full = null; P.big = null; let shown = false; if (why !== 'glance') shown = await inFrame(() => overlayOnto(c, P, hm)); const mine = why !== 'glance' && why !== 'peek' && why !== 'hearing' && why !== 'view'   /* a picture sent ahead of words is not yet a question, and takes nobody's place */; if (marks) burnMarks(c, marks, hm); rulers(c, hm); P.canvas = null; P.sent = extra && extra.second && !z ? { w, hm, pic: F, d: 2.5 } : null;
+  P.full = null; P.big = null; let shown = false; if (HF || why !== 'glance') shown = await inFrame(() => overlayOnto(c, P, hm)); const mine = why !== 'glance' && why !== 'peek' && why !== 'hearing' && why !== 'view'   /* a picture sent ahead of words is not yet a question, and takes nobody's place */; if (marks) burnMarks(c, marks, hm); rulers(c, hm); P.canvas = null; P.sent = extra && extra.second && !z ? { w, hm, pic: F, d: 2.5 } : null;
   if (!P.cloud && why !== 'glance' && S.depth && S.depth.ok && !S.depth.off && S.mode === 'xr') await new Promise(r => { const t0 = performance.now(); (function chk() { if (P.cloud || performance.now() - t0 > 350) r(); else setTimeout(chk, 30); })(); });   // depth was resting: give it a moment to wake
   let dm = null; try { dm = P.cloud ? sensedAt(P, pointing ? pointing[0] : .5, pointing ? pointing[1] : .5) : null; } catch (e) {} if (P.sent && dm) P.sent.d = clamp(dm, .3, 30); if (extra) delete extra.second;
   let dg; try { if (cloudGrid(P)) dg = [.18, .5, .82].map(v => [.1, .3, .5, .7, .9].map(u => { const q = gridAt(P, u, v); return q ? +q.toFixed(1) : null; })); } catch (e) {}   // measured metres on a coarse grid over the scene, for the watcher
@@ -2897,6 +2897,15 @@ async function sendLook(P, why, said, pointing, extra, marks, zoom) {
     try { extra.lead_in = recentFrames(S.now-2.5, S.now-.1, 3); } catch (_) {}
   }
   const body = { live: (HF && why === 'ask') || undefined, test: Q.get('test') ? true : undefined, depth_m: dm ? +dm.toFixed(2) : undefined, depths: dg, ...(extra && extra.seconds_ago ? {} : roomFacts(P)), ...(extra || {}), your_drawing_is_showing: shown || undefined, style_wish: (STYLES[Q.get('look')] && Q.get('look')) || (STYLES[PREF.look] && PREF.look) || undefined, voice: PREF.voice, cam: { hfov: CFG.camHfov, yaw: CFG.yaw, pitch: CFG.pitch, px: CFG.px || undefined, py: CFG.py || undefined, lag_ms: Math.round((LAG.lag != null ? LAG.lag : CFG.camLag) * 1000), lag_measured: LAG.lag != null, turn_dps: P.turn }, why, said: said || undefined, size: [w, hm], zoom: z ? { rect: [z.x, z.y, z.dw, z.dh], box: zoom.map(q => +q.toFixed(4)) } : undefined, mode: P.src, pointing: pointing ? pointing.map(q => +q.toFixed(3)) : undefined, since_last_s: S.now - S.lastLookAt < 1e6 ? Math.round(S.now - S.lastLookAt) : undefined, pose: P.M.elements.map(q => +q.toFixed(4)), jpeg };
+  if (HF && ['ask','heard','glance'].includes(why)) {
+    S.revisitAt = null;
+    S.lastHandSeen = S.did?.at(-1)?.t;
+    if (why === 'glance') {
+      body.hands_did = handsDid();
+      body.settled_s = +S.steadyFor.toFixed(1);
+      if (S.lastSpokeAt) body.since_speech_s = +((performance.now()-S.lastSpokeAt)/1000).toFixed(1);
+    }
+  }
   if (why !== 'peek' && why !== 'heard' && why !== 'hearing' && why !== 'view') { S.lastLookAt = S.now; S.stats.looks++; }   /* something said aloud counts as a look only once it is taken up */
   try { const tSend = performance.now(), r = await (await fetch('look', { method: 'POST', body: JSON.stringify(body) })).json(), net = performance.now() - tSend - num(r.spent_ms, 0); if (hi && net > 2500) { S.picSmall = 4; crumb('slow link: smaller pictures for the next few looks', { net_ms: Math.round(net), kb: Math.round(jpeg.length / 1370) }); } else if (S.picSmall > 0 && why !== 'glance' && why !== 'peek') S.picSmall--;   /* the full-size picture is worth about a third of a megabyte: on a link that takes seconds to carry it, the wait matters more */
     if (automatic || why === 'ask') crumb('camera update', {why, look:r.look, kb:Math.round(jpeg.length / 1370),
@@ -3128,7 +3137,7 @@ function earUtter(pn, lv) { /* he need not pinch to say something: when he has s
   const U = EAR.utt || (EAR.utt = { on: false, t0: 0, last: 0, loud: 0 }), voiced = pn < (S.voiceUntil || 0) + 400, busy = HF ? (voiced && !BARGE && !U.over) || (TUT.on && TUT.step === 'intro1') : engagedNow() /* hands-free: the ear stays open through a wait, while pieces are drawn, and under our own voice, where the bar is higher and the voice steps down the moment he is heard (?barge=0: our voice shuts the ear, as it did) */, tut = practising();
   if (HF) { const hd = S.headDir; if (hd) { if (!S.hfDir || S.hfDir.angleTo(hd) > .14) { S.hfDir = hd.clone(); S.hfMovedAt = S.now; } } }
   if (!((HF || convOpen(pn)) && S.started && !S.paused && !tut && !(S.press && !S.press.released) && !S.listening && !busy && !EAR.busy && !S.busyHeard && (HF || !S.busyGlance) && Q.get('talk') !== '0' && S.an && S.micWorks)) { U.on = false; U.pre = null; if (U.over) overEnd(U, 'the ear closed'); return; }
-  if (lv > earBar() * (HF && voiced && !S.ducked ? 3 : 1)) { if (!U.on) { U.chain = null; U.offer = currentOffer(); U.on = true; U.t0 = pn; U.loud = 0; U.pre = null; U.over = false; U.settled = HF ? hfSettled() : undefined; } U.last = pn; U.loud += .09;
+  if (lv > earBar() * (HF && voiced && !S.ducked ? 3 : 1)) { S.lastSpokeAt = pn; if (!U.on) { U.chain = null; U.offer = currentOffer(); U.on = true; U.t0 = pn; U.loud = 0; U.pre = null; U.over = false; U.settled = HF ? hfSettled() : undefined; } U.last = pn; U.loud += .09;
     if (HF && voiced && !sameSpeech(U) && !U.over && U.loud >= .18) { /* he is speaking over our voice: it steps down at once so he can be heard, and comes back up when he stops. What his words mean for the answer is the agent's to decide. */ U.over = true; S.overNow = true; duck(true); crumb('hands-free: he spoke over the voice'); }
     if (U.over && U.loud >= .45 && !S.heldEl && Q.get('hold') !== '0') voiceHold();
     // Once there's enough voice to take a picture, send that sound.
@@ -3172,6 +3181,8 @@ async function hfSaid(lookP, utter, t0, t1, ok, pre, facts, said, current) { /* 
     if (r && r.stt && !(facts && facts.stream)) { const d = r.stt === 'native'; if (d !== S.hearsDirect) { S.hearsDirect = d; crumb(d ? 'the agent hears him directly: nothing is sent to be written down' : 'the agent reads his words: talk is written down as before'); } }
     if (!r || r.ignored) { S.pending.delete(id); crumb('hands-free: not for claude', { look: id }); voiceResume('not for it'); return; } if (S.heldEl) S.heldFor = (facts && facts.continues) || id;   /* the held line waits for the agent's word on what he said: a skip and it carries on, an answer and it is let go */ if (facts && facts.offer_showing && S.offer?.text === facts.offer_showing) offerEnd();   /* what he said while an offered question was up has gone to the agent with that question: a yes, or a question of his own */
     watchFrom(id);
+    if (!facts?.continues) S.revisitAt = null;
+    S.lastHandSeen = S.did?.at(-1)?.t;
     S.lastLookAt = S.now; S.stats.looks++; const was = S.waitingFor; if (facts && facts.continues && was === facts.continues) { /* the same sentence, longer: the answer is still awaited under its first look */ } else if (S.watching && (was || !engagedNow())) { /* a newer spoken question takes the place of the one being waited on: the server refuses the old one's late pieces, so the page waits for the new one */ if (was && was !== id && was !== 'pending' && !(facts && facts.continues === was)) { S.cancelled.add(was); S.queued.delete(was); } S.skips = 0; S.waitingFor = (facts && facts.continues) || id; S.waitingAt = S.now; S.waitHeard = S.waitingFor; S.curLook = S.waitingFor; S.curAt = S.now; } crumb('hands-free: asked without a pinch', { look: id, replaces: was && was !== id ? was : undefined });
     return true;
   } catch (e) { voiceResume('not sent'); crumb('hands-free: the words could not be sent', { err: String(e).slice(0, 100) }); } finally { if (!current) S.busyHeard = false; } }
@@ -3351,22 +3362,54 @@ function earAfter(id, tRel) { // people often let go and then ask. Speech that s
     if (began) { if (earLoud(pn - 350, pn) > .1) quietAt = 0; else if (!quietAt) quietAt = pn; if ((quietAt && pn - quietAt > 900) || pn - tRel > 9000) send(); } }, 120);
 }
 
-// ---------- unasked looks: only when he has settled on something new, and never often
+// ---------- a fresh view between questions
 function thumbDiff(a, b) { if (!a || !b || a.length !== b.length) return 255; let s = 0; for (let i = 0; i < a.length; i += 7) s += Math.abs(a[i] - b[i]); return s / (a.length / 7); }
 let lastThumb = null, lastThumbAt = 0;
-function tickGlance(now, dt) { tickOffer(now); // unasked looks: when he has rested his eyes on something new and nothing else is going on, Claude is shown it and may say something, or (mostly) nothing
+function tickGlance(now, dt) { tickOffer(now);
   if (S.unasked && !engagedNow() && now - (S.unaskedAt || 0) > 3) S.unasked = false;
   if (!PREF.glance || S.paused || !S.watching || S.press) return;
   if (S.mode === 'xr') { if (S.prevDir) { const ang = S.prevDir.angleTo(S.headDir) * 180 / Math.PI; S.steadyFor = (ang / Math.max(dt, .001) < 9) ? S.steadyFor + dt : 0; } S.prevDir = S.headDir.clone(); }
   else if (now - lastThumbAt > .5) { lastThumbAt = now; grabNext(true).then(P => { if (!P) return; S.steadyFor = (lastThumb && thumbDiff(P.gray, lastThumb) < 7) ? S.steadyFor + .5 : 0; lastThumb = P.gray; }); }
-  if (TUT.on || CAL.on || CAL.armed || S.inkSet || engagedNow() || tutHandUp() || (S.speed || 0) > 2.5 || S.offer || (S.groups.some(G => !G.retired) && !(S.curDir && S.curDir.angleTo(S.headDir) * 57.3 > 28))) return;   /* never over an answer, a drawing or an offer still up, a raised hand, or at the speed of a vehicle (on foot is fine now that an unasked look brings a written offer, not a voice) */
+  if (practising() || CAL.on || CAL.armed || S.inkSet || engagedNow() || S.offer || S.busyGlance) return;
+  // Live play gives the watcher a new observation even in a stationary
+  // room. A requested return is one fresh look, never a scheduled line.
+  const revisit = HF && S.revisitAt != null && now >= S.revisitAt;
+  const played = HF && S.did?.at(-1)?.t > (S.lastHandSeen || 0);
+  if (HF && (EAR.utt?.on || WS.text)) return;
+  if (!HF && (tutHandUp() || (S.speed || 0) > 2.5 ||
+      (S.groups.some(G => !G.retired) && !(S.curDir && S.curDir.angleTo(S.headDir) * 57.3 > 28)))) return;
   const gap = CFG.glanceEvery * Math.min(4, Math.pow(1.5, Math.max(0, S.skips - 2)));
-  if (S.steadyFor < 1.5 || now - S.lastLookAt < gap || now - (S.lastAnswerAt || -99) < 9 || S.busyGlance) return;
-  const fresh = S.mode === 'xr' ? (!S.lastGlanceDir || S.lastGlanceDir.angleTo(S.headDir) * 180 / Math.PI > 15 || S.lastGlancePos.distanceTo(S.headPos) > 1.5 || now - S.lastGlanceAt > 150)
-                                : (!S.lastGlanceThumb || thumbDiff(lastThumb, S.lastGlanceThumb) > 16 || now - S.lastGlanceAt > 150);
-  if (!fresh) return; if (!cloudNear()) depthWant('an unasked look'); if (S.steadyFor < 2.5) return; /* depth is woken a second before the look, and rests otherwise */ S.busyGlance = true; S.lastGlanceAt = now; S.lastGlanceDir = S.headDir.clone(); S.lastGlancePos = S.headPos.clone(); S.lastGlanceThumb = lastThumb;
-  (async () => { const P = await grabNext(); let audio = null; try { const pn = performance.now(); if (EAR.cur && S.an && S.micWorks && earLoud(pn - 15000, pn) > .8) audio = await earGather({ t0: pn, held: 0 }, false); } catch (e) {}   // what was being said just now goes with it, so a remark can fit the conversation
-    await sendLook(P, 'glance', '', undefined, audio ? { audio: audio.slice(-2) } : undefined); })().catch(() => {}).finally(() => { S.busyGlance = false; });
+  if (!revisit && !played && (S.steadyFor < 1.5 || now - S.lastLookAt < gap || now - S.lastAnswerAt < 9)) return;
+  if (played && !revisit && now - S.lastGlanceAt < 2.5) return;
+  if (!revisit && !played) {
+    const moved = S.mode === 'xr'
+      ? !S.lastGlanceDir || S.lastGlanceDir.angleTo(S.headDir) * 180 / Math.PI > 15 || S.lastGlancePos.distanceTo(S.headPos) > 1.5
+      : !S.lastGlanceThumb || thumbDiff(lastThumb, S.lastGlanceThumb) > 16;
+    if (!moved && now - S.lastGlanceAt <= 150) return;
+    if (!cloudNear()) depthWant('an unasked look');
+    if (S.steadyFor < 2.5) return;
+  }
+  S.busyGlance = true;
+  S.lastGlanceAt = now;
+  S.lastGlanceDir = S.headDir.clone();
+  S.lastGlancePos = S.headPos.clone();
+  S.lastGlanceThumb = lastThumb;
+  sendGlance(revisit).catch(() => {}).finally(() => { S.busyGlance = false; });
+}
+
+async function sendGlance(revisit) {
+  const P = await grabNext();
+  let audio;
+  // A direct listener already heard this. Other watchers can still get
+  // the surrounding words, just as they do for a pinch.
+  if (!(HF && S.hearsDirect) && EAR.cur && S.an && S.micWorks) {
+    const pn = performance.now();
+    if (earLoud(pn - 15000, pn) > .8) {
+      try { audio = await earGather({ t0: pn, held: 0 }, false); } catch (e) {}
+    }
+  }
+  if (!P || S.paused || !PREF.glance || S.press || engagedNow() || (HF && EAR.utt?.on)) return;
+  await sendLook(P, 'glance', '', undefined, {audio:audio?.slice(-2), revisit:revisit || undefined});
 }
 
 // ---------- answers from the Mac
@@ -3378,6 +3421,7 @@ function zoomDo(z) { /* a later step pulls back from (or closes in on) models al
   setTimeout(() => { if (film !== (S.film || 0)) return; for (const G of S.groups) if (G.born >= 0 && !G.retired) for (const b of G.items) if (b.name && names.includes(b.name) && !b.gone && typeof b.zoom === 'function') b.zoom(z.to, z.dur); }, clamp(num(z.at, 0), 0, 20) * 1000); }
 function stopAll(why) { // stop: whatever is being thought about, said or drawn ends here, and anything waiting its turn is dropped. It is made plain that this happened, and why, because two quick pinches can be made by accident.
   for (const id of new Set([S.curLook, S.nextUp, S.lastLookId, S.askLook, ...S.queued.keys()].filter(q => typeof q === 'string'))) { S.cancelled.add(id); fetch('cancel?look=' + id, { method: 'POST', body: '{}' }).catch(() => {}); }
+  S.revisitAt = null;
   const was = !!S.unasked; offerEnd(); S.queued.clear(); S.nextUp = null; S.waitingFor = null; S.lastAsk = null; S.unasked = false; S.guideTo = null; S.stopAt = performance.now(); S.stopNow = S.now; duck(false); stopVoice(); sndHush(); S.film = (S.film || 0) + 1; inkClear();
   for (const G of S.groups) { if (G.born >= 0 && !G.retired) { try { const c = new THREE.Box3().setFromObject(G.g).getCenter(new V3()); if (isFinite(c.x)) burst(world, c, .05, { face: true, three: true, sparks: 12, life: 1.0, color: 0xfff0cc }); } catch (e) {} } retire(G); }   // the drawings let go: a breath of sparks where each was, and they fade
   pluck(784, .05, .2); setTimeout(() => pluck(523, .05, .32), 130); if (was) S.skips = Math.max(S.skips || 0, 4);   // two falling notes. An unasked remark he stopped: offer fewer for a while
@@ -3493,8 +3537,25 @@ async function handle(cmd) {
     if (cmd.now === true) { const held = S.queued.get(cmd.look); if (S.curLook) S.cancelled.add(S.curLook); S.queued.delete(cmd.look); S.nextUp = null; S.waitingFor = null; S.curLook = cmd.look; S.curAt = S.now; S.askLook = cmd.look; crumb('second pinch takes over at once', { look: cmd.look }); for (const h of held) await handle(h); }
     else if (engagedNow()) { S.queued.get(cmd.look).push(cmd); return; }
     else { S.queued.delete(cmd.look); if (S.nextUp === cmd.look) S.nextUp = null; S.curLook = cmd.look; S.curAt = S.now; S.askLook = cmd.look; } }
-  { const P0 = cmd.look ? S.pending.get(cmd.look) : null; if (P0 && P0.why === 'glance' && S.waitingFor) { S.stats.dropped++; return; } } if (cmd.look && ((cmd.phrase || cmd.look) === S.waitingFor || S.waitingFor === 'pending')) S.waitingFor = null; if (cmd.more === true && cmd.look) { S.waitingFor = cmd.phrase || cmd.look; S.waitingAt = S.now; S.thinkCalm = (cmd.say || (Array.isArray(cmd.steps) && cmd.steps.some(q => q && q.say))) ? S.now : 0; }
-  const cueLook = cmd.phrase || cmd.look;
+  let P = cmd.look ? S.pending.get(cmd.look) : null;
+  const why = P ? P.why : 'free', cueLook = cmd.phrase || cmd.look;
+  cmd.why = why;
+  // A spontaneous remark can arrive in pieces, too. It must never create
+  // a wait for itself or displace a question that has just come in.
+  if (why === 'glance') {
+    if (!PREF.glance || S.waitingFor || P.t <= S.stopNow || (S.press && !S.press.released) ||
+        (S.unasked !== cueLook && (filmOn() || performance.now() < (S.voiceUntil || 0)))) {
+      S.stats.dropped++; return;
+    }
+  } else if (cmd.look) {
+    if (cueLook === S.waitingFor || S.waitingFor === 'pending') S.waitingFor = null;
+    if (cmd.more === true) {
+      S.waitingFor = cueLook; S.waitingAt = S.now;
+      S.thinkCalm = (cmd.say || (Array.isArray(cmd.steps) && cmd.steps.some(q => q?.say))) ? S.now : 0;
+    }
+  }
+  if (HF && PREF.glance && Number.isFinite(cmd.revisit))
+    S.revisitAt = cmd.revisit > 0 ? S.now + cmd.revisit : null;
   if (HF && NOTE.cur?.forLook && (NOTE.cur.forLook === cueLook || NOTE.cur.forLook !== S.waitingFor)) puff(NOTE.cur, true);
   if (cmd.look && (cmd.wait !== undefined || cmd.note)) S.waitChoice = cueLook;
   if (cmd.wait !== undefined && cmd.look) {
@@ -3513,7 +3574,6 @@ async function handle(cmd) {
     if (!cmd.say && !cmd.items && !cmd.steps && !cmd.skip) return;
   }
   else if (typeof cmd.note === 'string' && cmd.note) { S.thinkSay = cmd.note; if (NOTE.cur && !NOTE.cur.one && NOTE.mode === 'think') { puff(NOTE.cur); NOTE.cur = null; NOTE.gapAt = S.now - .5; } if (!cmd.say && !cmd.items && !cmd.steps && !cmd.skip) return; }   /* the watcher says what it is doing (looking closer, looking it up): written as the next waiting note */   // a first mark that says more is on its way keeps the waiting sign up
-  let P = cmd.look ? S.pending.get(cmd.look) : null; const why = P ? P.why : 'free'; cmd.why = why;
   if (cmd.look && cmd.look === S.lastLookId) { for (const k of INK.live) k.life = Math.min(k.life || 9, (S.now - k.done) + 3.5); }
   if (cmd.skip) { if (why === 'glance') S.skips++; return; }
   // Taking the floor and keeping an existing drawing are independent.
@@ -3521,10 +3581,16 @@ async function handle(cmd) {
   if (cmd.clear === true || cmd.clear === 'all') wipe(); if (cmd.erase && !(Array.isArray(cmd.steps) && cmd.steps.length)) eraseDo(cmd.erase);
   if (!P) P = await grabNext(); if (!P) return; if (cmd.showcase) { P.cloud = null; P.planes = null; }   /* drawn in the air in front of him, not fitted to the room */
   if (why === 'glance') { // he did not ask: stay quiet if he has moved on, or has since asked something himself
-    if (S.waitingFor || filmOn() || performance.now() < (S.voiceUntil || 0) || (S.press && !S.press.released)) { S.stats.dropped++; return; }
     const tg = target(cmd), w0 = tg ? W(P, num(tg[0], .5), num(tg[1], .5), clamp(num(tg[2], num(cmd.depth, 2.5)), .25, 400)) : null;
     const off = w0 && S.mode === 'xr' ? w0.clone().sub(S.headPos).angleTo(S.headDir) * 180 / Math.PI : 0;
-    if (off > 32 || S.now - P.t > 40) { S.stats.dropped++; return; } S.skips = 0; if (typeof cmd.offer === 'string' && cmd.offer) { offerShow(cmd, P); return; } S.unasked = true; S.unaskedAt = S.now; blip(660, .1, .035); setTimeout(() => blip(880, .16, .03), 140); crumb('an unasked remark', { look: cmd.look });   // two soft notes: it is about to mention something
+    if (off > 32 || S.now - P.t > 40) { S.stats.dropped++; return; }
+    S.skips = 0;
+    if (typeof cmd.offer === 'string' && cmd.offer) { offerShow(cmd, P); return; }
+    if (S.unasked !== cueLook) {
+      if (!HF) { blip(660, .1, .035); setTimeout(() => blip(880, .16, .03), 140); }
+      crumb('an unasked remark', { look: cmd.look });
+    }
+    S.unasked = cueLook; S.unaskedAt = S.now;
   }
   // Voice playback is serialized by playAudio. Leave the drawing queue free.
   let shift = null; if (cmd.keep === true && P.settled) shift = P.shift || null; else try { const r = await settle(cmd, P); if (r && r.gone && why === 'glance') { S.stats.dropped++; return; } if (r && r.shift) { const tg = target(cmd), d = clamp(num(tg && tg[2], num(cmd.depth, 2.5)), .25, 400); if (r.shift.length() < d * .35) shift = r.shift; } P.settled = true; P.shift = shift; } catch (e) { console.warn('settle', e); }
