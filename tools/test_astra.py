@@ -259,6 +259,21 @@ class WatcherTests(unittest.TestCase):
         req("cancel", {}, look=new)
         self.assertTrue(self.words(req, "actually stop", 2, new, True)["ignored"])
 
+    def test_room_changes_leave_the_interrupt_listener_free_for_speech(self):
+        req = self.server()
+        poll = dict(who="Astra", stream=1, wait=0)
+        def glance():
+            return req("look", dict(why="glance", test=True, jpeg="/9j/2Q=="))["look"]
+        glance()
+        latest = glance()
+        self.assertTrue(req("next", during="painting", **poll)["none"])
+        self.assertEqual(req("next", **poll)["look"], latest)
+        glance()
+        self.assertTrue(req("next", during=latest, **poll)["none"])
+        correction = self.words(req, "actually the other one", 1, final=True)["look"]
+        self.assertEqual(req("next", during=latest, **poll)["look"], correction)
+        self.assertTrue(req("next", **poll)["none"])
+
     def test_pause_can_reach_the_active_agent_once_between_pieces(self):
         req = self.server()
         root = self.words(req, "draw a", 1)["look"]

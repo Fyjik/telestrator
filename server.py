@@ -1308,6 +1308,10 @@ class H(SimpleHTTPRequestHandler):
                         c = next((i for i in looks if meta[i].get('why') != 'glance'), looks[-1])
                         # One watcher may be listening for a new question at
                         # the same time it asks for more of the current one.
+                        if q.get('during') and meta[c].get('why') == 'glance':
+                            # Keep the interrupt channel open for speech. The
+                            # next idle poll gets the newest room observation.
+                            return False
                         if q.get('during') and meta[c].get('continues') == q['during']:
                             if q.get('settled') != '1' or not meta[c].get('final'):
                                 return False
@@ -1799,7 +1803,7 @@ class H(SimpleHTTPRequestHandler):
                 m = {'look': i, 'picture': p, 'why': d.get('why', 'ask'), 't': time.time()}
                 if isinstance(d.get('hand'), dict) and d['hand'].get('tip_m'):
                     m['hand_m'] = d['hand']['tip_m']
-                for k in ('said', 'pointing', 'size', 'zoom', 'mode', 'depth_m', 'depths', 'since_last_s', 'voice', 'held_s', 'heard_from', 'speech', 'drawn', 'your_drawing_is_showing', 'hand_in_the_way', 'hands_did', 'revisit', 'settled_s', 'since_speech_s', 'beginner', 'prefer', 'accepted_offer', 'offer_showing', 'said_before', 'said_before_gap_s', 'motion', 'travel_mps', 'in_room', 'view_change', 'test', 'during_answer', 'seconds_ago', 'asked_while_you_spoke', 'speed_mps', 'scene_streaming'):
+                for k in ('said', 'pointing', 'size', 'zoom', 'mode', 'depth_m', 'depths', 'since_last_s', 'voice', 'held_s', 'heard_from', 'speech', 'drawn', 'your_drawing_is_showing', 'hand_in_the_way', 'hands_did', 'revisit', 'settled_s', 'since_speech_s', 'since_aside_s', 'beginner', 'prefer', 'accepted_offer', 'offer_showing', 'said_before', 'said_before_gap_s', 'motion', 'travel_mps', 'in_room', 'view_change', 'test', 'during_answer', 'seconds_ago', 'asked_while_you_spoke', 'speed_mps', 'scene_streaming'):
                     if d.get(k) is not None:
                         m[k] = d[k]
                 if d.get('style_wish') in ('tele', 'chalk', 'neon', 'blueprint', 'museum', 'field'):
@@ -1816,7 +1820,7 @@ class H(SimpleHTTPRequestHandler):
                         if root:
                             m['continues'] = root
                             m['prefer'] = takers.get(live[-1]) if live else None
-                    for key in ('gaze', 'pointing_at', 'spoke_s', 'quiet_s', 'while', 'of', 'speech_level', 'facing'):
+                    for key in ('gaze', 'pointing_at', 'spoke_s', 'quiet_s', 'previous_voice_gap_s', 'while', 'of', 'speech_level', 'facing'):
                         if key in d:
                             m[key] = d[key]
                 if m['why'] == 'view':

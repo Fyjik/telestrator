@@ -43,7 +43,7 @@ if '--at' in args:
     i = args.index('--at'); at = args[i + 1]; del args[i:i + 2]
 starts = [i for i, (_, j) in enumerate(C) if j.get('step') in ('page script running',)]
 segs = [C[a:b] for a, b in zip(starts, starts[1:] + [len(C)])] if starts else [C]
-used = lambda sg: any(str(j.get('step', '')).startswith(('xr start', 'tutorial: ', 'picture for his mark', 'sound sent with the look', 'said without a pinch')) for _, j in sg)
+used = lambda sg: any(str(j.get('step', '')).startswith(('xr start', 'tutorial: ', 'picture for his mark', 'sound sent with the look', 'said without a pinch', 'hands-free: asked without a pinch', 'hands-free: first audible reply')) for _, j in sg)
 if at:
     hh, mm = map(int, at.split(':'))
     pick = [sg for sg in segs if sg and sg[0][0] <= hh * 3600 + mm * 60 + 59] or segs[:1]
@@ -74,6 +74,10 @@ flags = []
 print('SESSION  %s to %s  (%.0f min)  %s' % (hm(t0 + 5), hm(t1 - 90), (t1 - t0 - 95) / 60, 'on the glasses' if steps('xr start') else 'in a window'))
 
 # ---- how the glasses ran
+gaps = [j['gap_s'] for _, j in steps('hands-free: first audible reply') if isinstance(j.get('gap_s'), (float, int))]
+if gaps:
+    print('voice    %d spoken replies, median gap %.2f s from end of speech to playback, %d began during speech' %
+          (len(gaps), statistics.median(gaps), sum(g < 0 for g in gaps)))
 fr = [j for _, j in steps('frames')]
 if fr:
     fps = [j['fps'] for j in fr if j.get('fps')]

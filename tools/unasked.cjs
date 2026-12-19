@@ -13,7 +13,7 @@ const req = (method, p, body) => new Promise((res, rej) => { const r = http.requ
   let w = req('GET', '/next?who=Z&wait=30'); await W(300); await p.click('#goWin'); await W(1500);
   const G = await w; ok('with nothing going on, a settled view is shown to Claude unasked', G.why === 'glance' && !!G.look, { why: G.why, look: G.look });
   await req('POST', '/draw?raw=1&look=' + G.look, JSON.stringify({ depth: 2, say: 'That bar is for sighting stars, a long remark that takes a little while to say aloud.', items: [{ type: 'circle', at: [.4, .45], r: .1 }] })); await W(900);
-  ok('its remark is drawn, and marked as unasked', await J(() => T.S.unasked === true && T.S.groups.length === 1), await J(() => [T.S.unasked, T.S.groups.length]));
+  ok('its remark is drawn, and marked as unasked', await J(id => T.S.unasked === id && T.S.groups.length === 1, G.look), await J(() => [T.S.unasked, T.S.groups.length]));
   // his own pinch takes over from it at once
   w = req('GET', '/next?who=Z&wait=20'); await W(200); await tap(900, 300); const A = await w; ok('a pinch during an unasked remark is his own question, not one that waits behind', A.why === 'ask' && !A.behind, { why: A.why, behind: A.behind }); await W(300);
   ok('and the remark gives way', await J(() => T.S.unasked === false && T.S.groups.every(g => g.retired))); await req('POST', '/draw?raw=1&look=' + A.look, JSON.stringify({ depth: 2, more: true, steps: [{ say: 'An answer long enough to be stopped while it is still being given to him.', items: [{ type: 'corners', at: [.7, .42], r: .08 }] }] })); await W(1900); /* past the opening's grace */

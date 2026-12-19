@@ -127,13 +127,26 @@ const req = (method, p, body) => new Promise((res, rej) => { const r = http.requ
         await T.handle({type:'audio', for:80, audio:'new'});
         await T.handle({type:'audio', for:79, audio:'stale'});
         await T.S.audioQ;
+        // Barge in with a second sentence already buffered. Answering
+        // that interruption should retire both parts of the old speech.
+        await T.handle({...line, seq:81});
+        await T.handle({...line, seq:82});
+        await T.handle({type:'audio', for:81, audio:'held'});
+        await T.handle({type:'audio', for:82, audio:'queued'});
+        await new Promise(r => setTimeout(r, 20));
+        T.S.heldEl = T.S.voiceEl;
+        T.S.heldFor = 'followup';
+        await T.handle({...line, seq:83, look:'followup', phrase:'followup', more:false});
+        await T.handle({type:'audio', for:83, audio:'reply'});
+        await T.S.audioQ;
         return {history, prepared, strokes:mark?.lines?.length, waiting, appeared};
       } finally { window.Audio = old; }
     });
     ok('the next line can load before the opening is ready', timing.prepared.slice(0,2).join() === 'voice72,voice71', timing.prepared);
     ok('both spoken lines play once in the intended order', timing.history.slice(0,3).join() === 'voice71,voice72,test', timing.history);
     ok('a drawing preserves its own opening, a replacement cancels the old line', timing.history.slice(3,4).join() === 'opening', timing.history);
-    ok('the agent can take the floor while keeping the drawing', timing.history.slice(4).join() === 'new', timing.history);
+    ok('the agent can take the floor while keeping the drawing', timing.history.slice(4,5).join() === 'new', timing.history);
+    ok('answering a spoken interruption retires buffered speech', timing.history.slice(5).join() === 'held,reply', timing.history);
     ok('separate pen strokes draw without a connecting line during speech', timing.strokes === 2, timing);
     ok('a narrated step waits for its own line', timing.waiting && timing.appeared, timing);
     ok('hands-free: no page errors', !errs.length, errs.slice(0, 2)); await ctx.close(); }

@@ -1,5 +1,6 @@
 // node tools/walk.cjs with Playwright, IWER, and a local server on PORT.
 // Use --whole to try one complete utterance without browser recognition.
+// Use --notice to check spontaneous observations while changing direction.
 // The camera and spoken words are stand-ins. Real XR transforms, live queue,
 // follow/peek, drawing commands, edits, and animation run on the real page.
 const { chromium } = require('playwright');
@@ -28,16 +29,54 @@ function ok(label, condition, value) {
     const next = (extra='') => ask('next?who=Walk&stream=1&wait=6'+extra);
     assert.equal((await ask('state')).queued.length,0,'Use an idle rehearsal server with no prior questions queued.');
     const first = next();
-    await page.goto(origin + '/?test=1&hf=1&nomic=1&beds=0&company=0');
+    const notice = process.argv.includes('--notice');
+    await page.goto(origin + '/?test=1&hf=1&nomic=1&beds=0&company=0' + (notice ? '&glance=1' : ''));
     await page.waitForFunction(() => window.T && T.S.liveWords);
     const whole = process.argv.includes("--whole");
-    await page.evaluate(whole => {
-      document.getElementById('optGlance').checked=false;
+    await page.evaluate(([whole, notice]) => {
+      document.getElementById('optGlance').checked=notice;
       document.getElementById('optLive').checked=!whole;
-    },whole);
+    },[whole, notice]);
     await page.click('#goSkip');
     await page.waitForFunction(() => T.S.started && T.S.mode==='xr');
     const wait = ms => page.waitForTimeout(ms);
+    if (notice) {
+      const firstView = await first;
+      ok('the first settled view is available', firstView.why === 'glance', firstView.settled_s);
+      const skip = view => ask('draw?look='+view.look, {skip:true});
+      await skip(firstView);
+      await page.waitForFunction(()=>!T.S.openGlance);
+      await page.evaluate(()=>{T.S.skips=10; XD.quaternion.set(0,Math.SQRT1_2,0,Math.SQRT1_2);});
+      const turned = await next();
+      ok('a new view gets through even after many skips', turned.why==='glance' && turned.look!==firstView.look);
+      await page.evaluate(()=>{T.S.did=[{t:Date.now(),what:'lifted the cup'}];});
+      await wait(300);
+      ok('hand play waits for the observer to be free', !(await ask('state')).queued.length);
+      await skip(turned);
+      const play = await next();
+      ok('the latest hand action survives the wait', play.hands_did?.includes('lifted the cup'));
+      await skip(play);
+      await page.waitForFunction(()=>!T.S.openGlance);
+      await page.evaluate(()=>{T.S.lastGlanceAt=T.S.lastLookAt=-999;});
+      await wait(1000);
+      ok('time alone does not keep sending an unchanged room', !(await ask('state')).queued.length);
+      // A queued aside may still be synthesizing when the wearer starts
+      // asking something. It no longer reflects what the agent has heard.
+      const stale = await page.evaluate(async id=>{
+        let ready;
+        const old = T.S.voiceEl;
+        const pending = T.playAudio(new Promise(r=>{ready=r;}), id);
+        await T.hfUtter('Which one is it?');
+        ready('sounds/a-bells.mp3');
+        await pending;
+        return T.S.voiceEl !== old;
+      },play.look);
+      ok('an aside overtaken by speech never starts playing', !stale);
+      const question = await next();
+      ok('the question still reaches the agent', question.said==='Which one is it?');
+      ok('no page errors', !errors.length, errors);
+      return;
+    }
     const words = (s, final) => page.evaluate(([s,final]) => { T.hfWords(s,final); return T.WS.q; }, [s,final]);
     await wait(800);
     const sentence = 'Draw a flower and a butterfly, only the butterfly comes along';
