@@ -74,6 +74,7 @@
   <button id="goAR" disabled aria-label="Start, with a quick tutorial"><canvas id="ring"></canvas><canvas id="startWord"></canvas></button>
   <div id="ready">Checking the connection...</div>
   <div class="row"><button id="goSkip" class="alt" disabled>Skip the tutorial</button><span>·</span><button id="more" class="alt" aria-expanded="false">Settings</button><span>·</span><a id="goWin" class="alt" href="#">Try it without glasses</a></div>
+  <label class="opt" id="voiceTrial" hidden><input type="checkbox" id="optDuet" checked><canvas></canvas>Try Live with Astra · a different voice</label>
   <div class="opts" id="opts" hidden>
     <label class="opt"><input type="checkbox" id="optVoice" checked><canvas></canvas>Speaks aloud</label>
     <label class="opt"><input type="checkbox" id="optGlance" checked><canvas></canvas>Can speak up on its own</label>
@@ -95,6 +96,7 @@
 <script src="kit.js"></script>
 <script src="props.js"></script>
 <script src="scribe.js"></script>
+<script src="live-voice.js"></script>
 <script>
 'use strict';
 const Q = new URLSearchParams(location.search);
@@ -131,6 +133,21 @@ const S = { mode: null, since: 0, now: 0, pending: new Map(), cancelled: new Set
   lastLookAt: -1e9, lastAnswerAt: -1e9, lastGlanceDir: null, lastGlancePos: null, lastGlanceAt: -1e9, lastGlanceThumb: null, skips: 0, steadyFor: 0, prevDir: null,
   head: new M4(), headPos: new V3(), headDir: new V3(0, 0, -1), frame: null, viewerPose: null, grabWaiters: [], press: null, lastTap: -1e9, lastLookId: null, stats: { looks: 0, drawn: 0, dropped: 0, refined: 0 } };
 window.T = { S, CFG };
+const voiceKey = HF && new URLSearchParams(location.hash.slice(1)).get('voice');
+const duet = voiceKey && typeof LiveVoice !== 'undefined' ? new LiveVoice(voiceKey, text => {
+  crumb(text); if (S.started) penSay(text, null, 1.8);
+}, () => { S.voiceUntil = performance.now() + 420; }) : null;
+if (duet) {
+  $('voiceTrial').hidden = false;
+  $('optDuet').onchange = () => { $('voices').style.display = $('optDuet').checked ? 'none' : ''; };
+  $('optDuet').onchange();
+}
+function syncDuet() {
+  if (!duet) return;
+  const on = S.started && !S.paused && PREF.voice && $('optDuet').checked &&
+    (!TUT.on || TUT.step === 'ask') && S.watching;
+  duet.sync(on ? S.mic?.getAudioTracks().find(t => t.readyState === 'live') : null, PREF.glance);
+}
 
 // ---------- three
 crumb('making renderer'); const renderer = new THREE.WebGLRenderer({ canvas: $('gl'), alpha: true, antialias: true, premultipliedAlpha: true }); crumb('renderer made');
@@ -1623,7 +1640,8 @@ function buildItem0(P, st, it, dDef) {
 // quick tools: one line from the watcher becomes the usual pair of marks
 function expand(items) {
   const out = []; const A = a => Array.isArray(a) ? a : [.5, .5];
-  for (let it of items) {
+  for (let [index, it] of items.entries()) {
+    const first = out.length;
     if (it && it.type === 'ring') it = { ...it, type: 'circle' };
     if (it && it.type === 'glow') it = { ...it, type: 'circle', r: num(it.r, .06) };   /* the soft pulsing light is retired (he disliked it): an old 'glow' is drawn as a plain ring */
     if (!it || typeof it !== 'object') continue; const c = { color: it.color, t: it.t, behind: it.behind, front: it.front };
@@ -1639,6 +1657,8 @@ function expand(items) {
       out.push({ type: 'arrow', from, to, bend: num(it.bend, .14) * s, ...c }); out.push({ type: 'label', at: from, text: it.text, sub: it.sub, size: it.size, color: it.color, _away: to }); }
     else if (it.type === 'trace') { const pts = Array.isArray(it.pts) ? it.pts : []; out.push({ type: 'stroke', pts, width: it.width, dur: it.dur, ...c }); if (it.text && pts.length > 1) out.push({ type: 'label', at: A(pts[pts.length - 1]), text: it.text, sub: it.sub, size: it.size, color: it.color, _away: A(pts[pts.length - 2]) }); }
     else out.push(it);
+    // A trace or callout may expand into several independent marks.
+    if (duet) for (let j = first; j < out.length; j++) duet.sources.set(out[j], index);
   }
   return out;
 }
@@ -1854,6 +1874,7 @@ function tickGroups(now) {
       if (b.faces) for (const m of b.faces) { if (S.mode === 'win') m.quaternion.identity(); else m.lookAt(S.headPos); if (m.userData.tilt) m.rotateY(m.userData.tilt); }   // turned a little off square, so it stands in the room
       if (b.pulse && t > b.dur) setOpacity(b.obj, .72 + .28 * Math.sin(t * 4));
       if (b.life && t > b.life) { const k = 1 - (t - b.life) / .8; if (k <= 0) { b.gone = true; b.obj.visible = false; } else b.obj.traverse(n => { if (n.material) { if (n.userData.lifeBase === undefined) n.userData.lifeBase = n.material.opacity; n.material.opacity = n.userData.lifeBase * k; } }); } }   /* its own time is up, or it was rubbed out: it fades by itself, whatever the rest of the drawing does */
+    if (G.voiceCue && !G.retired) duet.visible(G);
     if (age > life) { const k = 1 - (age - life) / .9; G.g.traverse(n => { if (n.material) { if (n.userData.fadeBase === undefined) n.userData.fadeBase = n.material.opacity; n.material.opacity = n.userData.fadeBase * k; } }); }
   }
 }
@@ -2416,9 +2437,9 @@ function tickDock(now, dt) {
 function dockName(id) { return id === 'pause' ? (S.paused ? 'carry on' : 'pause') : id === 'voice' ? (PREF.voice ? 'voice off' : 'voice on') : id === 'auto' ? (PREF.glance ? 'only when asked' : 'speak up unasked') : id === 'help' ? (TUT.on ? 'end the tutorial' : 'show me how') : id === 'cal' ? (CAL.on ? 'save the line-up' : CAL.armed ? 'cancel' : 'line up the drawings') : 'leave'; }
 function control(id) {
   blip(id === 'exit' ? 330 : 720, .08, .06);
-  if (id === 'pause') { S.paused = !S.paused; if (S.paused) { S.waitingFor = S.openGlance = null; stopVoice(); wordsStop('paused'); } else wordsEar(); penSay(S.paused ? 'paused' : 'watching again', null, 1.6); }
-  else if (id === 'voice') { PREF.voice = !PREF.voice; if (!PREF.voice) stopVoice(); savePref(); penSay(PREF.voice ? 'voice on' : 'voice off', null, 1.6); }
-  else if (id === 'auto') { PREF.glance = !PREF.glance; S.revisitAt = S.openGlance = null; S.skips = 0; savePref(); penSay(PREF.glance ? 'speaking up unasked' : 'only when asked', null, 1.8); }
+  if (id === 'pause') { S.paused = !S.paused; syncDuet(); if (S.paused) { S.waitingFor = S.openGlance = null; stopVoice(); wordsStop('paused'); } else wordsEar(); penSay(S.paused ? 'paused' : 'watching again', null, 1.6); }
+  else if (id === 'voice') { PREF.voice = !PREF.voice; syncDuet(); if (!PREF.voice) stopVoice(); savePref(); penSay(PREF.voice ? 'voice on' : 'voice off', null, 1.6); }
+  else if (id === 'auto') { PREF.glance = !PREF.glance; duet?.update('initiative', {enabled:PREF.glance}); S.revisitAt = S.openGlance = null; S.skips = 0; savePref(); penSay(PREF.glance ? 'speaking up unasked' : 'only when asked', null, 1.8); }
   else if (id === 'help') { if (TUT.on) tutEnd('tutorial off'); else tutStart(); }
   else if (id === 'cal') { if (CAL.on) calDone(); else if (CAL.armed) { CAL.armed = false; flash('Line-up left as it was'); calAfter(); } else calArm(); }
   else if (id === 'exit') { S.leaving = 'user'; if (S.mode === 'xr') { try { renderer.xr.getSession().end(); } catch (e) {} } else leaveWin(); }
@@ -2530,6 +2551,7 @@ function playAudio(url, phrase, fallback, loaded) { // queued: a new line starts
       // The person continuing the very sentence we are answering is not
       // interrupting us. Tag just this line, not the next time they speak.
       el.phrase = phrase;
+      el.scriptLine = fallback;
       S.voiceEl = el; if (S.ducked) { if ((S.press && !S.press.released) || S.overNow) el.volume = .1; else { duck(false); crumb('voice was left turned down: restored', { at: 'a new line' }); } }   /* quiet under him only while his pinch is held (run 29: a drawn mark made while an answer played left every later line at a tenth) */ el.preservesPitch = true; el.playbackRate = rate;
       // A preloaded line may already have fired loadedmetadata while queued.
       if (el.error) throw el.error;
@@ -2910,7 +2932,7 @@ async function sendLook(P, why, said, pointing, extra, marks, zoom) {
       (extra.drawn || extra.hand_in_the_way || extra.held_s > .6 || headRate() > .25)) {
     try { extra.lead_in = recentFrames(S.now-2.5, S.now-.1, 3); } catch (_) {}
   }
-  const body = { live: (HF && why === 'ask') || undefined, test: Q.get('test') ? true : undefined, depth_m: dm ? +dm.toFixed(2) : undefined, depths: dg, ...(extra && extra.seconds_ago ? {} : roomFacts(P)), ...(extra || {}), your_drawing_is_showing: shown || undefined, style_wish: (STYLES[Q.get('look')] && Q.get('look')) || (STYLES[PREF.look] && PREF.look) || undefined, voice: PREF.voice, cam: { hfov: CFG.camHfov, yaw: CFG.yaw, pitch: CFG.pitch, px: CFG.px || undefined, py: CFG.py || undefined, lag_ms: Math.round((LAG.lag != null ? LAG.lag : CFG.camLag) * 1000), lag_measured: LAG.lag != null, turn_dps: P.turn }, why, said: said || undefined, size: [w, hm], zoom: z ? { rect: [z.x, z.y, z.dw, z.dh], box: zoom.map(q => +q.toFixed(4)) } : undefined, mode: P.src, pointing: pointing ? pointing.map(q => +q.toFixed(3)) : undefined, since_last_s: S.now - S.lastLookAt < 1e6 ? Math.round(S.now - S.lastLookAt) : undefined, pose: P.M.elements.map(q => +q.toFixed(4)), jpeg };
+  const body = { live_call: duet?.id, live: (HF && why === 'ask') || undefined, test: Q.get('test') ? true : undefined, depth_m: dm ? +dm.toFixed(2) : undefined, depths: dg, ...(extra && extra.seconds_ago ? {} : roomFacts(P)), ...(extra || {}), your_drawing_is_showing: shown || undefined, style_wish: (STYLES[Q.get('look')] && Q.get('look')) || (STYLES[PREF.look] && PREF.look) || undefined, voice: PREF.voice, cam: { hfov: CFG.camHfov, yaw: CFG.yaw, pitch: CFG.pitch, px: CFG.px || undefined, py: CFG.py || undefined, lag_ms: Math.round((LAG.lag != null ? LAG.lag : CFG.camLag) * 1000), lag_measured: LAG.lag != null, turn_dps: P.turn }, why, said: said || undefined, size: [w, hm], zoom: z ? { rect: [z.x, z.y, z.dw, z.dh], box: zoom.map(q => +q.toFixed(4)) } : undefined, mode: P.src, pointing: pointing ? pointing.map(q => +q.toFixed(3)) : undefined, since_last_s: S.now - S.lastLookAt < 1e6 ? Math.round(S.now - S.lastLookAt) : undefined, pose: P.M.elements.map(q => +q.toFixed(4)), jpeg };
   // A question has already shown the agent this view. Remember it even
   // when it interrupts a spontaneous look that is still on the way.
   if (HF && ['ask','heard','hearing','glance'].includes(why)) rememberView();
@@ -3014,7 +3036,9 @@ function earAn() {
     AC.createMediaStreamSource(S.mic).connect(S.an);
   } catch (e) { S.an = null; }
 }
-function earReset(reopening=false) { MOT.from = null; MOT.travel = undefined; // A device retry within a conversation keeps the preceding observation.
+function earReset(reopening=false) {
+  if (duet) { duet.close(); if (!reopening) duet.failed = false; }
+  MOT.from = null; MOT.travel = undefined; // A device retry within a conversation keeps the preceding observation.
   if (!reopening) { moments.clear(); RING.a.length = MEM.a.length = EAR.seg.length = 0; } wordsStop(reopening ? 'the microphone is being reopened' : 'the ear is reset');
   const c = EAR.cur; EAR.cur = null; if (c) { c.chunks = null; try { c.mr.onstop = null; c.mr.stop(); } catch (e) {} } EAR.lv.length = 0; EAR.floor = 0; EAR.tried = -Infinity; S.an = null;
   if (S.mic) { try { S.mic.getTracks().forEach(t => t.stop()); } catch (e) {} S.mic = null; } }
@@ -3224,6 +3248,10 @@ async function hfSaid(lookP, utter, t0, t1, ok, pre, facts, said, current) { /* 
       audio = audio.slice(-3); if (!audio.length) return drop('no sound kept'); }
     if (current && !current()) return drop('no longer listening');
     if (S.press && !S.press.released) return drop('a pinch got in first');
+    if (facts && S.heldEl) {
+      const el = S.heldEl;
+      facts.reply_on_hold = { line: el.scriptLine?.slice(0,300), seconds_played: +el.currentTime.toFixed(2) };
+    }
     const r = await (await fetch('look/said', { method: 'POST', body: JSON.stringify({ look: id, utter, audio: audio || undefined, said: said || undefined, held_s: +((t1 - ref) / 1000).toFixed(1), ...facts, test: Q.get('test') ? true : undefined }) })).json();
     if (current && !current()) return;
     if (r && r.stt && !(facts && facts.stream)) { const d = r.stt === 'native'; if (d !== S.hearsDirect) { S.hearsDirect = d; crumb(d ? 'the agent hears him directly: nothing is sent to be written down' : 'the agent reads his words: talk is written down as before'); } }
@@ -3260,6 +3288,7 @@ const earBar = () => HF ? Math.max(.02, EAR.floor * 2.2 + .01) : Math.max(.07, E
 function earLoud(a, b) { // seconds of speech-like sound between two moments (performance.now() times)
   if (EAR.fake) return EAR.fake(a, b); const bar = earBar(); let n = 0; for (const q of EAR.lv) if (q[0] >= a && q[0] <= b && q[1] > bar) n++; return n * .09; }
 function tickEar() {
+  if (duet) syncDuet();
   const pn = performance.now(); heldTick(pn); if (S.ducked && !S.overNow && !(S.press && !S.press.released) && !S.listening && pn - (S.relAt || 0) > 2500) { duck(false); crumb('voice was left turned down: restored', { at: 'no pinch held' }); } if (S.started && convOpen(pn) && engagedNow()) S.convAt = pn;   /* an answer on its way or playing keeps the conversation open: the two minutes run from its end */
   if (S.asked) { const a = S.asked; if (pn - a.at > 30000 || (S.lastPinchAt || 0) > a.at || !S.started || S.paused) S.asked = null; else if (!engagedNow() && !S.busyHeard && !(S.press && !S.press.released) && !S.listening && pn - (S.voiceUntil || 0) > 600) { S.asked = null; heardNow(pn - 1500, pn, a.text, true); } }
   if (!S.started || !S.mic) return; earAn();
@@ -3432,6 +3461,7 @@ function viewChanged() {
 function tickGlance(now, dt) { tickOffer(now);
   if (S.unasked && !engagedNow() && now - (S.unaskedAt || 0) > 3) S.unasked = false;
   if (!PREF.glance || S.paused || !S.watching || S.press) return;
+  if (duet?.current && !duet.id) return;
   if (S.mode === 'xr') { if (S.prevDir) { const ang = S.prevDir.angleTo(S.headDir) * 180 / Math.PI; S.steadyFor = (ang / Math.max(dt, .001) < 9) ? S.steadyFor + dt : 0; } S.prevDir = S.headDir.clone(); }
   else if (now - lastThumbAt > .5) { lastThumbAt = now; grabNext(true).then(P => { if (!P) return; S.steadyFor = (lastThumb && thumbDiff(P.gray, lastThumb) < 7) ? S.steadyFor + .5 : 0; lastThumb = P.gray; }); }
   if (practising() || CAL.on || CAL.armed || S.inkSet || engagedNow() || S.offer || S.busyGlance) return;
@@ -3487,7 +3517,9 @@ function eraseDo(what) { // Claude rubs out what it drew: everything ("all"), or
   for (const G of S.groups) if (G.born >= 0) for (const b of G.items) if (b.name && names.includes(b.name) && !b.gone) { if (typeof b.home === 'function' && b.home()) continue; b.life = Math.max(.01, Math.min(b.life || 1e9, (S.now - G.born) - b.t0)); } }
 function zoomDo(z) { /* a later step pulls back from (or closes in on) models already standing: {"name":"earth","to":0.05,"dur":1.5,"at":0.5}; "name" may be a list */ if (!z || typeof z !== 'object') return; const names = (Array.isArray(z.name) ? z.name : [z.name]).map(String), film = S.film || 0;
   setTimeout(() => { if (film !== (S.film || 0)) return; for (const G of S.groups) if (G.born >= 0 && !G.retired) for (const b of G.items) if (b.name && names.includes(b.name) && !b.gone && typeof b.zoom === 'function') b.zoom(z.to, z.dur); }, clamp(num(z.at, 0), 0, 20) * 1000); }
-function stopAll(why) { // stop: whatever is being thought about, said or drawn ends here, and anything waiting its turn is dropped. It is made plain that this happened, and why, because two quick pinches can be made by accident.
+function stopAll(why) {
+  duet?.close();
+  // stop: whatever is being thought about, said or drawn ends here, and anything waiting its turn is dropped. It is made plain that this happened, and why, because two quick pinches can be made by accident.
   for (const id of new Set([S.curLook, S.nextUp, S.lastLookId, S.askLook, ...S.queued.keys()].filter(q => typeof q === 'string'))) { S.cancelled.add(id); fetch('cancel?look=' + id, { method: 'POST', body: '{}' }).catch(() => {}); }
   S.revisitAt = S.openGlance = null;
   const was = !!S.unasked; offerEnd(); S.queued.clear(); S.nextUp = null; S.waitingFor = null; S.lastAsk = null; S.unasked = false; S.guideTo = null; S.stopAt = performance.now(); S.stopNow = S.now; duck(false); stopVoice(); sndHush(); S.film = (S.film || 0) + 1; inkClear();
@@ -3580,7 +3612,7 @@ async function handle(cmd) {
   // The model may let the first few words pass while the final wording
   // is already waiting. That skip cannot resume a held voice or end the wait.
   if (cmd.so_far && cmd.skip) return;
-  if (S.heldEl && cmd && cmd.look && (cmd.phrase || cmd.look) === S.heldFor && !cmd.type && !cmd.wait_only) { if (cmd.skip) { if (!(STREAM && WS.text)) voiceResume('the agent let it pass');   /* a skip of half a sentence is not yet its word on the whole one */ } else voiceLetGo('a newer answer'); }
+  if (S.heldEl && cmd && cmd.look && (cmd.phrase || cmd.look) === S.heldFor && !cmd.type && !cmd.wait_only) { if (cmd.skip) { if (!cmd.so_far && !(STREAM && WS.text)) voiceResume('the agent let it pass');   /* a skip of half a sentence is not yet its word on the whole one */ } else voiceLetGo('a newer answer'); }
   if (cmd && cmd.showcase) { if (!TUT.on || TUT.step !== 'demo') return; TUT.demoOn = true; }   /* the tutorial's pre-made examples: only while it is asking for them */
   if (!cmd || typeof cmd !== 'object') return; if (cmd.type === 'notice') { flash(str(cmd.text, 80), 4); return; }
   if (cmd.type === 'moment') { if (cmd.look && !moments.has(cmd.look)) return; moment(cmd).catch(() => {}); return; }
@@ -3598,6 +3630,7 @@ async function handle(cmd) {
     e.res?.(cmd.audio); delete e.res;
     return;
   }
+  if (cmd.live_call && cmd.live_call !== duet?.id) return;
   if (S.paused) return; if (cmd.look && S.cancelled.has(cmd.phrase || cmd.look)) { S.stats.dropped++; return; } if (STREAM) echoNote(cmd);
   if (cmd.look && S.mw && S.mw.said && !S.mw.done && S.mw.look === cmd.look) { const m = S.mw, t0 = performance.now(), gen = S.audioGen || 0; m.done = true; while (gen === (S.audioGen || 0) && performance.now() - t0 < 7000 && (performance.now() - m.saidAt < 700 || performance.now() < (S.voiceUntil || 0))) await sleep(50); const held = performance.now() - t0; if (gen === (S.audioGen || 0) && held > 60) await sleep(280); crumb('meanwhile: the next piece waited for it to finish', { waited_s: +(held / 1000).toFixed(1) }); if (S.paused || S.cancelled.has(cmd.look)) return; }   /* he asked that the line always be said whole: "don't let it go halfway and then like, oh yeah, the thing is in, let's just run it" */
   if (cmd.look && S.queued.has(cmd.phrase || cmd.look)) { if (S.duckFor === cmd.look) { S.duckFor = null; duck(false); }
@@ -3644,6 +3677,8 @@ async function handle(cmd) {
   }
   else if (typeof cmd.note === 'string' && cmd.note) { S.thinkSay = cmd.note; if (NOTE.cur && !NOTE.cur.one && NOTE.mode === 'think') { puff(NOTE.cur); NOTE.cur = null; NOTE.gapAt = S.now - .5; } if (!cmd.say && !cmd.items && !cmd.steps && !cmd.skip) return; }   /* the watcher says what it is doing (looking closer, looking it up): written as the next waiting note */   // a first mark that says more is on its way keeps the waiting sign up
   if (cmd.look && cmd.look === S.lastLookId) { for (const k of INK.live) k.life = Math.min(k.life || 9, (S.now - k.done) + 3.5); }
+  if (cmd.live_call && !cmd.items && !cmd.steps && !cmd.act && !cmd.clear && !cmd.erase && !cmd.zoom &&
+      (cmd.live_line || cmd.voice_context)) { duet.presented(cmd); return; }
   if (cmd.skip) { if (why === 'glance') S.skips++; return; }
   // Taking the floor and keeping an existing drawing are independent.
   if (cmd.now === true && S.audioPhrase && S.audioPhrase !== cueLook) stopVoice();
@@ -3670,7 +3705,7 @@ async function handle(cmd) {
     if (!S.audioPhrase || S.audioPhrase !== (cmd.phrase || cmd.look)) stopVoice();
   }
   if (Array.isArray(cmd.steps) && cmd.steps.length) { const gen = S.film || 0; if (S.filmGen !== gen) { S.filmGen = gen; S.filmBusy = 0; } S.filmBusy++; S.filmQ = (cmd.keep === true && S.filmQ ? S.filmQ : Promise.resolve()).then(() => gen === (S.film || 0) ? runFilm(cmd, P, shift) : null).catch(e => console.warn('film', e)).then(() => { if (S.filmGen === gen) S.filmBusy = Math.max(0, S.filmBusy - 1); }); return; }
-  const G = addAnswer(cmd, P, shift); G.born = S.now; S.lastAnswerAt = S.now; itemSounds(cmd.items); if (cmd.sfx) sfxAny(cmd.sfx, .3); if (cmd.motif) setTimeout(() => motif(cmd.motif), 300); if (cmd.tune) tune(cmd.tune); if (cmd.zoom) zoomDo(cmd.zoom); if (cmd.act) actDo(cmd.act, cmd.hold); if (cmd.point) pointDo(cmd.point); if (cmd.under !== undefined) { under(cmd.under); if (SND.underName && cmd.more !== true) { clearTimeout(SND.underT); SND.underT = setTimeout(() => under(false), Math.max(8, num(G.end, 0) + 4) * 1000); } }
+  const G = addAnswer(cmd, P, shift); G.born = S.now; duet?.presented(cmd, G); S.lastAnswerAt = S.now; itemSounds(cmd.items); if (cmd.sfx) sfxAny(cmd.sfx, .3); if (cmd.motif) setTimeout(() => motif(cmd.motif), 300); if (cmd.tune) tune(cmd.tune); if (cmd.zoom) zoomDo(cmd.zoom); if (cmd.act) actDo(cmd.act, cmd.hold); if (cmd.point) pointDo(cmd.point); if (cmd.under !== undefined) { under(cmd.under); if (SND.underName && cmd.more !== true) { clearTimeout(SND.underT); SND.underT = setTimeout(() => under(false), Math.max(8, num(G.end, 0) + 4) * 1000); } }
   if (cmd.say) {
     if (!PREF.voice || cmd.caption) showCaption(cmd.say);
     else if (!cmd.voice_coming) speakHere(cmd.say);
@@ -3690,12 +3725,12 @@ async function runFilm(cmd, P, shift) { // a lesson in steps: each step's drawin
       await S.audioQ;
       voice = await Promise.race([voices[i], sleep(i === 0 ? 1800 : 5000)]);
     }
-    if (mine !== (S.film || 0) || S.paused || !S.started) return;
+    if (mine !== (S.film || 0) || S.paused || !S.started || (cmd.live_call && cmd.live_call !== duet?.id)) return;
     if (stp.clear || stp.erase === 'all') { for (const G of made) retire(G); made.length = 0; P.placed = []; P.boards = {}; } if (i === 0 && cmd.erase) eraseDo(cmd.erase); if (stp.erase) eraseDo(stp.erase);
-    const G = addAnswer({ ...cmd, items: stp.items, seq: (cmd.seq || 1) * 37 + i }, P, shift); G.born = S.now; G.hold = 900; S.lastAnswerAt = S.now; itemSounds(stp.items); if (stp.sfx) sfxAny(stp.sfx, clamp(num(stp.sfx_at, .4), 0, 20)); if (stp.motif) setTimeout(() => motif(stp.motif), clamp(num(stp.sfx_at, .4), 0, 20) * 1000); if (stp.tune) tune(stp.tune); if (stp.under !== undefined) under(stp.under); else if (i === 0 && cmd.under !== undefined) under(cmd.under); if (stp.zoom) zoomDo(stp.zoom); if (stp.act) actDo(stp.act, cmd.hold); if (stp.point) pointDo(stp.point);
+    const G = addAnswer({ ...cmd, items: stp.items, seq: (cmd.seq || 1) * 37 + i }, P, shift); G.born = S.now; G.hold = 900; duet?.presented(cmd, G, i); S.lastAnswerAt = S.now; itemSounds(stp.items); if (stp.sfx) sfxAny(stp.sfx, clamp(num(stp.sfx_at, .4), 0, 20)); if (stp.motif) setTimeout(() => motif(stp.motif), clamp(num(stp.sfx_at, .4), 0, 20) * 1000); if (stp.tune) tune(stp.tune); if (stp.under !== undefined) under(stp.under); else if (i === 0 && cmd.under !== undefined) under(cmd.under); if (stp.zoom) zoomDo(stp.zoom); if (stp.act) actDo(stp.act, cmd.hold); if (stp.point) pointDo(stp.point);
     for (const O of made) { if (O.retired) continue; if (O.boardKeys.length && O.boardKeys.some(k2 => G.boardKeys.includes(k2))) { O.stepsAgo = 0; continue; } O.stepsAgo = (O.stepsAgo || 0) + 1; if (O.stepsAgo >= 4) { retire(O); O.boardKeys.filter(k2 => !made.some(M => M !== O && !M.retired && M.boardKeys.includes(k2)) && !G.boardKeys.includes(k2)).forEach(k2 => releaseBoard(P, k2)); } else if (O.stepsAgo >= 2 && O.end < S.now - O.born) O.dimTo = O.items.some(b => b.cast) ? .88 : .42; }
     made.push(G); const t0 = performance.now(), need = G.end + .3;
-    if (stp.say) { if (voice?.url) await playAudio(voice.url, cmd.phrase || cmd.look, null, voice.el); else if (!PREF.voice || cmd.caption) { showCaption(stp.say); await sleep(Math.max(2500, words * 400)); } else { speakHere(stp.say); await sleep(words * 380); } }
+    if (stp.say) { if (voice?.url) await playAudio(voice.url, cmd.phrase || cmd.look, stp.say, voice.el); else if (!PREF.voice || cmd.caption) { showCaption(stp.say); await sleep(Math.max(2500, words * 400)); } else { speakHere(stp.say); await sleep(words * 380); } }
     const left = Math.max(need * 1000 - (performance.now() - t0), 0) + clamp(num(stp.pause, HF && stp.say ? 0 : .85), 0, 6) * 1000; if (left > 0) await sleep(left);
     if (mine !== (S.film || 0)) return; }
   if (SND.underName && cmd.more !== true) under(false);   /* the underscore goes out with the last step, unless more of the answer is still to come */

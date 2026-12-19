@@ -9,7 +9,7 @@ from urllib.parse import urlparse, parse_qs
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 MAXB = 8 * 1024 * 1024
-STATIC = re.compile(r'^/(index\.html|three\.min\.js|kit\.js|props\.js|scribe\.js|fonts/[A-Za-z0-9.-]+\.(woff2|ttf)|audio/[a-z0-9-]+\.(m4a|mp3)|sounds/[a-z0-9-]+\.mp3|pictures/p-[a-f0-9]{10}\.(jpg|png))?$')
+STATIC = re.compile(r'^/(index\.html|three\.min\.js|kit\.js|live-voice\.js|props\.js|scribe\.js|fonts/[A-Za-z0-9.-]+\.(woff2|ttf)|audio/[a-z0-9-]+\.(m4a|mp3)|sounds/[a-z0-9-]+\.mp3|pictures/p-[a-f0-9]{10}\.(jpg|png))?$')
 VOICE = os.environ.get('TELE_VOICE', 'Daniel')
 cv = threading.Condition()
 looks = []          # queue of look ids not yet handed to a watcher
@@ -38,6 +38,13 @@ class Feed(list):
 
 feed = Feed()       # commands for the glasses, each with a seq
 history = []        # the last few looks: what he asked and what was said back, so any watcher can pick up the thread
+voice_bridge = None  # only armed by a local watcher launched with --live-voice
+
+
+def live_call(look):
+    return voice_bridge and voice_bridge.for_call(meta.get(look, {}).get('live_call'))
+
+
 state = {'seq': 0, 'n': 0, 'watcher': 0.0, 'waiting': 0, 'stop_epoch': 0, 'page': 0.0}
 live = []           # questions still wanted: the one being answered, and any he pinched for while it was (those wait their turn)
 dead = set()        # questions he has moved on from: a watcher still on one is told so
@@ -1373,6 +1380,10 @@ class H(SimpleHTTPRequestHandler):
                     for i in stale + [take]:
                         looks.remove(i)
                     m = dict(meta[take])
+                    call = live_call(take)
+                    m.pop('live_call', None)
+                    if call:
+                        m['live_voice'] = call.context()
                     movement = moved_since(take) if m.get('live') else None
                     if movement:
                         m['he_has_moved'] = movement
@@ -1637,6 +1648,8 @@ class H(SimpleHTTPRequestHandler):
         if u.path == '/stop':
             if not self.local():
                 return self.send_error(403)
+            if voice_bridge:
+                voice_bridge.close()
             with cv:
                 hearing.clear()
                 state.pop('phrase', None)
@@ -1677,12 +1690,45 @@ class H(SimpleHTTPRequestHandler):
         super().do_GET()
 
     def do_POST(self):
+        global voice_bridge
         n = int(self.headers.get('Content-Length') or 0)
         if n <= 0 or n > MAXB:
             return self.send_error(413)
         body = self.rfile.read(n)
         u = urlparse(self.path)
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
+        if u.path == '/live-voice':
+            try:
+                data = json.loads(body)
+                if not isinstance(data, dict):
+                    raise ValueError()
+                if data.get('op') in ('arm', 'disarm'):
+                    # Neither a tunnel client nor a cross-site form can enable a voice session.
+                    if not self.local() or self.headers.get('Origin') or self.headers.get('X-XR-Watcher') != '1':
+                        return self.send_error(403)
+                    from tools.live_voice import Bridge
+                    with cv:
+                        if data['op'] == 'arm':
+                            if voice_bridge:
+                                voice_bridge.close()
+                            voice_bridge = Bridge()
+                            return self.js(dict(key=voice_bridge.key))
+                        if voice_bridge and data.get('key') == voice_bridge.key:
+                            voice_bridge.close()
+                            voice_bridge = None
+                        return self.js({})
+                bridge = voice_bridge
+                piece = None
+                if data.get('op') == 'presented':
+                    with cv:
+                        piece = next((c for c in reversed(feed) if c.get('seq') == data.get('seq')), None)
+                        # A revised phrase keeps the original ID even after its first
+                        # camera frame has retired. Check the actual answer owner.
+                        if piece and piece.get('live_owner') in dead:
+                            piece = None
+                return self.js(bridge.handle(data, piece) if bridge else {})
+            except (TypeError, ValueError):
+                return self.send_error(400)
         if u.path in ('/look', '/look/said'):
             # Upload the sharp view while the wearer speaks. Pair it with
             # the audio in one model input. A false start leaves no drawing.
@@ -1806,6 +1852,8 @@ class H(SimpleHTTPRequestHandler):
                 for k in ('said', 'pointing', 'size', 'zoom', 'mode', 'depth_m', 'depths', 'since_last_s', 'voice', 'held_s', 'heard_from', 'speech', 'drawn', 'your_drawing_is_showing', 'hand_in_the_way', 'hands_did', 'revisit', 'settled_s', 'since_speech_s', 'since_aside_s', 'beginner', 'prefer', 'accepted_offer', 'offer_showing', 'said_before', 'said_before_gap_s', 'motion', 'travel_mps', 'in_room', 'view_change', 'test', 'during_answer', 'seconds_ago', 'asked_while_you_spoke', 'speed_mps', 'scene_streaming'):
                     if d.get(k) is not None:
                         m[k] = d[k]
+                if voice_bridge and voice_bridge.for_call(d.get('live_call')):
+                    m['live_call'] = d['live_call']
                 if d.get('style_wish') in ('tele', 'chalk', 'neon', 'blueprint', 'museum', 'field'):
                     m['style_wish'] = d['style_wish']
                 if live_input:
@@ -1820,7 +1868,7 @@ class H(SimpleHTTPRequestHandler):
                         if root:
                             m['continues'] = root
                             m['prefer'] = takers.get(live[-1]) if live else None
-                    for key in ('gaze', 'pointing_at', 'spoke_s', 'quiet_s', 'previous_voice_gap_s', 'while', 'of', 'speech_level', 'facing'):
+                    for key in ('gaze', 'pointing_at', 'spoke_s', 'quiet_s', 'previous_voice_gap_s', 'reply_on_hold', 'while', 'of', 'speech_level', 'facing'):
                         if key in d:
                             m[key] = d[key]
                 if m['why'] == 'view':
@@ -1902,6 +1950,10 @@ class H(SimpleHTTPRequestHandler):
                 return self.js({'error': 'Expected a measured peek for a live question'}, 400)
             if owner in dead and meta.get(owner, {}).get('live'):
                 return self.js({'superseded': True})
+            # A second voice must never queue behind the first. Let the browser
+            # acknowledge the piece after placement, including individual film steps.
+            call = live_call(owner)
+            context = d.pop('voice_context', None)
             # The agent may start with a complete, editable scene. Only the
             # person at this machine can add to this small library of JSON art.
             if 'scene' in d:
@@ -1985,6 +2037,14 @@ class H(SimpleHTTPRequestHandler):
                 except Exception as e:
                     d = asked
                     log('convert-failed', why=str(e)[:200])
+            if call:
+                d['live_call'] = call.call
+                d['live_owner'] = owner
+                if isinstance(context, str):
+                    d['voice_context'] = context[:500]
+                for part in [d] + (d.get('steps') if isinstance(d.get('steps'), list) else []):
+                    if isinstance(part, dict) and 'say' in part:
+                        part['live_line'] = part.pop('say')
             say = d.get('say')
             with cv:
                 state['seq'] += 1
@@ -2079,7 +2139,7 @@ class H(SimpleHTTPRequestHandler):
                 mv = moved_since(owner) if d.get('more') is True else None
             if mv:
                 log('moved', look=look, **mv)
-            return self.js(dict({'ok': True, 'answered_after_s': took, 'new_looks_waiting': len(looks)}, **({'warnings': warnings} if warnings else {}), **({'superseded': True} if over else {}), **({'he_added': added} if added else {}), **({'clearer_picture': clearer} if clearer else {}), **({'he_has_moved': mv} if mv else {})))
+            return self.js(dict({'ok': True, 'answered_after_s': took, 'new_looks_waiting': len(looks)}, **({'live_voice': call.context()} if call else {}), **({'warnings': warnings} if warnings else {}), **({'superseded': True} if over else {}), **({'he_added': added} if added else {}), **({'clearer_picture': clearer} if clearer else {}), **({'he_has_moved': mv} if mv else {})))
         if u.path == '/tutvoice':        # glasses: one of the tutorial's own spoken lines (showcase.json, "lines"), made once for each voice and kept
             try:
                 b = json.loads(body or b'{}')

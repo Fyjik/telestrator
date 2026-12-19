@@ -716,5 +716,66 @@ class WatcherTests(unittest.TestCase):
             images({"picture": str(ROOT / "elsewhere.jpg")}, self.root)
 
 
+
+class LiveVoiceTests(unittest.TestCase):
+    def setUp(self):
+        from live_voice import Bridge, Voice
+        self.bridge = Bridge()
+        self.voice = self.bridge.current = Voice("call-0001")
+        self.voice.answer = "answer"
+        self.key = dict(call=self.voice.call, key=self.bridge.key)
+        self.addCleanup(self.bridge.close)
+
+    def test_transcripts_are_bounded_and_distinct_from_delegation(self):
+        v = self.voice
+        for role, text in [('user', 'Why?'), ('assistant', 'The'), ('assistant', ' rim'), ('user', 'Wait')]:
+            v.observe("thread/realtime/transcript/delta", {"role":role, "delta":text})
+        v.observe("thread/realtime/itemAdded", {"item":{"type":"delegation"}})
+        ctx = v.context()
+        self.assertEqual(ctx["recent"], [{"wearer":"Why?"}, {"voice":"The rim"}, {"wearer":"Wait"}])
+        self.assertLess(ctx["requested_help_s_ago"], 1)
+        v.observe("thread/realtime/transcript/delta", {"role":"user", "delta":"x"*1000})
+        self.assertEqual(len(v.context()["recent"][-1]["wearer"]), 400)
+        self.assertEqual(ctx["recent"][-1]["wearer"], "Wait")
+
+    def test_stale_stop_and_expired_lease(self):
+        self.assertFalse(self.bridge.handle(dict(self.key, op='stop', call='previous')))
+        self.assertFalse(self.bridge.handle(dict(self.key, op='stop', key='other')))
+        self.assertTrue(self.bridge.for_call(self.voice.call))
+        self.voice.until = time.monotonic() - 1
+        self.assertFalse(self.bridge.handle(dict(self.key, op='alive')))
+        self.assertFalse(self.bridge.for_call(self.voice.call))
+
+    def test_first_ink_then_label_never_repeat_voice_or_invent_a_mark(self):
+        v = self.voice
+        cmd = dict(seq=3, live_call=v.call, live_line="The rim is cracked.",
+                   items=[dict(type="circle"), dict(type="label", text="hairline")])
+        self.assertFalse(self.bridge.handle(dict(self.key, op="presented", key="wrong", step=-1, visible=[0]), cmd))
+        v.presented(dict(cmd, live_call="previous"), -1, [0])
+        self.assertTrue(v.pending.empty())
+        v.presented(cmd, -1, [0])
+        v.presented(cmd, -1, [0])
+        v.presented(cmd, -1, [0, 1, 999], True)
+        v.presented(cmd, -1, [0, 1], True)
+        first = v.pending.get_nowait()
+        self.assertEqual(first[0], "appendText")
+        self.assertIn("circle", first[1])
+        self.assertNotIn("hairline", first[1])
+        self.assertEqual(v.pending.get_nowait(), ("appendSpeech", "The rim is cracked."))
+        self.assertIn("hairline", v.pending.get_nowait()[1])
+        self.assertTrue(v.pending.empty())
+
+    def test_step_order_and_quiet_observations(self):
+        v = self.voice
+        cmd = dict(seq=4, live_call=v.call, voice_context="The cup is blue.",
+                   steps=[dict(live_line="Try tapping it."), dict(live_line="Hear that?")])
+        for i in (0, 0, 1, 1):
+            v.presented(cmd, i, [])
+        self.assertEqual(v.pending.get_nowait()[0], "appendText")
+        self.assertEqual(v.pending.get_nowait(), ("appendSpeech", "Try tapping it."))
+        self.assertEqual(v.pending.get_nowait(), ("appendSpeech", "Hear that?"))
+        self.assertTrue(v.pending.empty())
+
+
 if __name__ == "__main__":
     unittest.main()

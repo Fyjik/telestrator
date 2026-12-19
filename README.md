@@ -145,6 +145,18 @@ You need Python 3, [cloudflared](https://github.com/cloudflare/cloudflared) (for
 
 **Both watchers can look back or watch what happens next.** They can revisit part of the last minute, listen for a correction, or ask the camera for a short movie of the next few seconds. The history is a sequence of pictures with sound. The full movie is recorded only on request. With ffmpeg installed, both can get timed pictures and a WAV from that movie. The shell gets the movie itself and defaults to pictures and available words. Use `--sound` for audio. Astra can slow down a detail by requesting more frames from the same movie. A watcher that can't listen directly can read the available words. A fresh measured view lets it draw where you're looking now.
 
+### Try the experimental Live voice
+
+For a more conversational voice, use **one Astra watcher**. In step 3 above run `python3 tools/astra.py --live-voice`. Open the **new link printed by Astra** and leave **Try Live with Astra** checked. Keep **Speaks aloud** on. Try asking about something in front of you, changing your mind mid-answer, or saying “Just show me.” You can try it without glasses in a browser with a mic.
+
+This uses your signed-in Codex account. Keep the link with the wearer. It allows one browser at a time to start a voice call on that account. Voice usage may count separately. Live has its own voice. Untick the trial option before starting to use your regular voice. The usual link, the Claude watcher and classic mode still work as before.
+
+The experimental connection requests GPT-Live-1.2. Support varies by account and Codex build. If the call fails, the page uses the regular voice for new questions. You may need to repeat a question that was in flight. Pause, mute and exit close the call. Resuming starts a new voice connection, so the voice can lose the thread even though Astra keeps its context.
+
+**How the pieces work together.** The browser streams the microphone directly to Live over WebRTC. The existing Astra Fast session independently gets overlapping sound, measured pictures and the usual drawing, hand, depth, search and replay tools. Astra handles visual perception. On each look it can read recent speech fragments, share a quiet observation, draw, pose a question or do nothing. The page reports marks as they appear. Transcripts are approximate and a drawn mark can be outside the wearer's view.
+
+The [Live prompting guide](https://developers.openai.com/api/docs/guides/live-prompting) and [server controls](https://developers.openai.com/api/docs/guides/voice-server-controls?api=live) describe the split. This experiment uses the Codex app's v3 control connection and client-managed handoffs. It keeps the existing watcher as the artist, avoids another paid API integration and never asks you to paste credentials. The app may start its own delegation turns and does not confirm the served model ID. Test on the intended headset before relying on it.
+
 ### Talking and moving
 
 Just talk. Try “Show me a butterfly that comes with me, and leave a flower here.” Turn to the side, then ask “Leave the butterfly here too.” A pinch is optional. The glasses animate and position the drawings locally, so a turn or a step doesn't need another model response.

@@ -1,4 +1,5 @@
 // node tools/walk.cjs with Playwright, IWER, and a local server on PORT.
+// Install iwer next to Playwright, or set IWER to the path of build/iwer.min.js.
 // Use --whole to try one complete utterance without browser recognition.
 // Use --notice to check spontaneous observations while changing direction.
 // The camera and spoken words are stand-ins. Real XR transforms, live queue,

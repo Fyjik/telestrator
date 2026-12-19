@@ -12,7 +12,7 @@ import re
 import sys
 import time
 from urllib.parse import urlencode
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "slides" / "tom"))
@@ -134,6 +134,9 @@ lets the next words come straight through. In either listening mode, follow can 
 view as the look for draw. No need to answer a head turn. A settled phrase may simply
 confirm what you already heard. Keep what works. Continue a drawing without replaying the opening.
 A new live view marked interrupt arrived while you were working. Check the new words or sound.
+reply_on_hold means playback paused while they spoke. They may have heard only the start
+of the line. A final skip resumes it. Listen for a new question, even a short one in the
+middle of a demonstration. Answer it directly when that makes more sense than resuming.
 If interrupted mid-piece, check what they mean before finishing an old thought aloud.
 You can change course, finish a thought, or ignore an aside.
 Completed pieces have already gone out. Reuse a useful object by name. When the
@@ -153,6 +156,25 @@ Draw from a measured view. in_room lists named things already there. If the wear
 whether a mark still belongs on the original thing, a companion could travel with them, or a fresh
 peek would change your mind. With a new view, pass its look to draw for coordinates from that image.
 A named item with follow:true travels. Change it later with act, or erase just its name."""
+
+
+PARTNER = """
+When a look contains live_voice, you and the live voice are ONE companion. Each hears the wearer
+directly. recent is a rough transcript of wearer and voice so far. The voice handles ordinary
+conversation, so skip freely or start drawing while either person speaks. Use the voice's actual
+words to build a complementary picture. A first tiny mark can buy time for a beautiful one.
+The voice relies on you for sight, measurements and tools. On a fresh view it can help to quietly
+orient it with a few precise facts, including what is near or supporting a thing. Use voice_context
+for that, even with no ink. Keep those observations current as the wearer moves. If a reply depends
+on your eyes, share
+the useful fact quickly, e.g. {"say":"The left one is cracked at the rim.","more":true}.
+Here say is a handoff to the live voice, who can paraphrase. Avoid a second answer to something
+it can already answer. For quiet context use {"voice_context":"The left mug is red."}.
+Describe what you actually see. The page reports marks as they appear. Don't announce unfinished
+drawing. For an enlarged illustration check the edges of the view as well as its center.
+You can speak up first, change your mind or leave a silence. Keep a silent demonstration silent.
+Without live_voice use your usual voice and drawing tools.
+"""
 
 
 def brief():
@@ -193,7 +215,10 @@ class Watcher:
 
     def request(self, route, data=None, **query):
         body = json.dumps(data).encode() if data is not None else None
-        with urlopen(self.url + route + "?" + urlencode(query), data=body,
+        url = self.url + route + "?" + urlencode(query)
+        if route == "live-voice":
+            url = Request(url, headers={"X-XR-Watcher": "1"})
+        with urlopen(url, data=body,
                      timeout=180 if route == "next" else 30) as response:
             return json.load(response)
 
@@ -386,8 +411,9 @@ class Watcher:
             if result.get("ok"):
                 self.early = voice
 
-    def run(self, check, limit, tier, senses=False, words=False, effort=None):
-        session = codex._Session(policy=POLICY, tools=TOOLS, on_tool=self.call, tier=tier, effort=effort or "low")
+    def run(self, check, limit, tier, senses=False, words=False, effort=None, live_voice=False):
+        key = None
+        session = codex._Session(policy=POLICY + (PARTNER if live_voice else ""), tools=TOOLS, on_tool=self.call, tier=tier, effort=effort or "low")
         try:
             session.end = time.monotonic() + 90
             session.prepare(brief(), "gpt-6.3-astra")
@@ -412,10 +438,20 @@ class Watcher:
                     print("Room check passed. No personal app tools advertised.", flush=True)
                 return
             options = dict(who=self.name, senses=int(senses), listen=int(listen), stream=1)
+            if live_voice:
+                key = self.request("live-voice", {"op": "arm"})["key"]
+                link = self.root / "link.txt"
+                base = link.read_text().strip() if link.is_file() and self.url.endswith(":8822/") else self.url
+                print("Live voice trial · open privately: " + base.rstrip("/") + "/?mic=1#voice=" + key, flush=True)
             count = self.converse(session, options, limit)
             if limit and count == limit:
                 print("RELAY", flush=True)
         finally:
+            if key:
+                try:
+                    self.request("live-voice", {"op": "disarm", "key": key})
+                except (ValueError, OSError):
+                    pass
             session.stop()
 
     def converse(self, session, options, limit):
@@ -499,6 +535,7 @@ class Watcher:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--live-voice", action="store_true", help="offer an experimental signed-in two-way voice alongside this watcher")
     parser.add_argument("--check", action="store_true", help="test Astra and its tools without taking a look")
     parser.add_argument("--name", default="Astra")
     parser.add_argument("--tier", choices=["fast", "default"], default="fast", help="default means Standard")
@@ -513,7 +550,7 @@ if __name__ == "__main__":
         parser.error("Use one to eight letters or numbers for the watcher name.")
     try:
         Watcher(options.port, options.name, Path(os.getenv("TELE_DIR") or ROOT).resolve()).run(
-            options.check, options.limit, options.tier, options.senses, options.words, options.effort)
+            options.check, options.limit, options.tier, options.senses, options.words, options.effort, options.live_voice)
     except KeyboardInterrupt:
         pass
     except queue.Empty:
