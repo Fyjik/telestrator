@@ -141,7 +141,13 @@ const req = (method, p, body) => new Promise((res, rej) => { const r = http.requ
         await T.handle({...line, seq:83, look:'followup', phrase:'followup', more:false});
         await T.handle({type:'audio', for:83, audio:'reply'});
         await T.S.audioQ;
-        return {history, prepared, stillHeld, strokes:mark?.lines?.length, waiting, appeared};
+        await T.handle({seq:84, items:[
+          {type:'model',name:'rack',at:'near',parts:[{kind:'sphere',size:.025,solid:true}]},
+          {type:'label',at:'rack',off:[-.1,.04,0],text:'left'},
+          {type:'label',at:'rack',off:[.1,.04,0],text:'right'}]});
+        const [left,right] = T.S.groups.at(-1).items.slice(-2).map(b=>b.it.at);
+        const apart = left?.w && right?.w && left[0] < right[0] && Math.abs(left.w.distanceTo(right.w)-.2) < .005;
+        return {history, prepared, stillHeld, strokes:mark?.lines?.length, waiting, appeared, apart};
       } finally { window.Audio = old; }
     });
     ok('the next line can load before the opening is ready', timing.prepared.slice(0,2).join() === 'voice72,voice71', timing.prepared);
@@ -151,7 +157,31 @@ const req = (method, p, body) => new Promise((res, rej) => { const r = http.requ
     ok('a partial skip keeps the earlier line held until a decision', timing.stillHeld);
     ok('answering a spoken interruption retires buffered speech', timing.history.slice(5).join() === 'held,reply', timing.history);
     ok('separate pen strokes draw without a connecting line during speech', timing.strokes === 2, timing);
+    ok('two labels offset from a new model land twenty centimetres apart', timing.apart);
     ok('a narrated step waits for its own line', timing.waiting && timing.appeared, timing);
     ok('hands-free: no page errors', !errs.length, errs.slice(0, 2)); await ctx.close(); }
+  // No network calls or account required. Exercise the handoff through the real renderer.
+  { const {p, errs, ctx} = await open('&hf=1#voice=test-only', false);
+    const trial = await p.evaluate(async () => {
+      const spoken = [], receipts = [];
+      speechSynthesis.speak = u => spoken.push(u.text);
+      duet.sync = () => {};
+      duet.post = async () => ({});
+      duet.update = (_, data) => receipts.push(data);
+      duet.current = {id:'test-call',ready:true,audio:new Audio()};
+      const cmd = {live_call:'test-call',keep:true};
+      await T.handle({...cmd,seq:90,items:[{type:'label',at:'near',text:'start',dur:.1}]});
+      await new Promise(r=>setTimeout(r,600));
+      duet.close(true);
+      await T.handle({...cmd,seq:91,live_call:'stale-call',live_line:'Stale'});
+      await T.handle({...cmd,seq:92,live_line:'[warmly] Here',items:[{type:'label',at:[.3,.4],text:'end'}]});
+      const mark = T.S.groups.at(-1).items[0]?.it.text;
+      await T.handle({seq:93,keep:true,say:'[softly] A caption',caption:true});
+      return {spoken,mark,receipts,caption:T.S.note?.text};
+    });
+    ok('room placement preserves the voice receipt', trial.receipts.some(r=>r.seq===90 && r.visible[0]===0),trial);
+    ok('only the dropped call can finish its drawing and speak locally', trial.mark==='end' && trial.spoken.join()==='Here',trial);
+    ok('captions omit spoken delivery directions', trial.caption==='A caption',trial);
+    ok('voice fallback: no page errors', !errs.length, errs.slice(0,2)); await ctx.close(); }
   console.log(fails ? fails + ' FAILED' : 'ALL GOOD'); await b.close(); process.exit(fails ? 1 : 0);
 })();

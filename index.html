@@ -146,6 +146,8 @@ function syncDuet() {
   if (!duet) return;
   const on = S.started && !S.paused && PREF.voice && $('optDuet').checked &&
     (!TUT.on || TUT.step === 'ask') && S.watching;
+  // An intentional pause or mute is also a way to retry a dropped call.
+  if (S.paused || !PREF.voice) duet.failedCall = null;
   duet.sync(on ? S.mic?.getAudioTracks().find(t => t.readyState === 'live') : null, PREF.glance);
 }
 
@@ -1658,7 +1660,7 @@ function expand(items) {
     else if (it.type === 'trace') { const pts = Array.isArray(it.pts) ? it.pts : []; out.push({ type: 'stroke', pts, width: it.width, dur: it.dur, ...c }); if (it.text && pts.length > 1) out.push({ type: 'label', at: A(pts[pts.length - 1]), text: it.text, sub: it.sub, size: it.size, color: it.color, _away: A(pts[pts.length - 2]) }); }
     else out.push(it);
     // A trace or callout may expand into several independent marks.
-    if (duet) for (let j = first; j < out.length; j++) duet.sources.set(out[j], index);
+    if (duet) for (let j = first; j < out.length; j++) out[j][duet.source] = index;
   }
   return out;
 }
@@ -1696,12 +1698,24 @@ function addAnswer(cmd, P, shift) {
   if (P.cloud) { try { const sj = P.subject || target(cmd) || [.5, .5], sn = typeof sj[2] === 'number' ? null : sensedAt(P, num(sj[0], .5), num(sj[1], .5)), gave = cmd.depth != null, fits = sn && sn > dDef * .4 && sn < dDef * (gave ? 1.2 : 6); P.thin = !!(sn && gave && sn >= dDef * 1.2);   /* measured well beyond the watcher's own estimate: glass, clear plastic or a thin thing; the estimate stands */
       if (sn && !P.sensedSaid) { P.sensedSaid = true; crumb(fits ? 'distance measured' : P.thin ? 'distance: measured much farther than the estimate (glass or a thin thing?), keeping the estimate' : 'distance: the measurement is far from the estimate, keeping the estimate', { estimate_m: +dDef.toFixed(2), measured_m: +sn.toFixed(2) }); } if (fits) dDef = sn; } catch (e) {} }
   { const nk = dDef < 1.15 ? clamp(.46 + .47 * dDef, .58, 1) : 1; st.width *= .88 * (.5 + .5 * nk); st.textK = (st.textK || 1) * (.35 + .65 * nk); st.nearK = nk; }   // up close to a small thing, everything is drawn smaller to fit it
-  if (list.some(x => x && x.body && typeof x.at === 'string' && /^(near|close|table|tabletop)$/i.test(x.at))) P.tableTop = true;   /* things that slide lie on a table-top, and what is drawn with them goes there too */ for (let i = 0; i < list.length; i++) { try { list[i] = roomAt(P, list[i], dDef); } catch (e) { console.warn('roomAt', e); } }
+  if (list.some(x => x && x.body && typeof x.at === 'string' && /^(near|close|table|tabletop)$/i.test(x.at))) P.tableTop = true;   /* things that slide lie on a table-top, and what is drawn with them goes there too */
+  // A label may refer to a model (or a part of it) earlier in this same piece.
+  // Wait for its geometry, even if a previous drawing reused the same name.
+  const localNames = new Set();
+  for (let i = 0; i < list.length; i++) {
+    const it = list[i];
+    if (!(typeof it?.at === 'string' && localNames.has(it.at.split('.')[0]))) {
+      try { list[i] = roomAt(P, it, dDef); } catch (e) { console.warn('roomAt', e); }
+    }
+    if (it?.name) localNames.add(it.name);
+  }
   try { layout(P, st, list, dDef); } catch (e) { console.warn('layout', e); }
   seed = (cmd.seq || 1) * 7919;
   S.building = items;
-  for (const it of list) {
-    try { if (!it || typeof it !== 'object') continue; const b = buildItem(it._bodyP || P, st, it, dDef); if (!b) { console.warn('nothing drawn for', it.type); continue; }
+  for (let it of list) {
+    try { if (!it || typeof it !== 'object') continue;
+      if (typeof it.at === 'string' && items.length) it = roomAt(P, it, dDef);
+      const b = buildItem(it._bodyP || P, st, it, dDef); if (!b) { console.warn('nothing drawn for', it.type); continue; }
       b.board = ['sketch', 'svg', 'graph', 'timeline', 'model'].includes(it.type) || !!(window.KIT && KIT.tools[it.type]);   // a drawing that stands on its own, as against a mark on the real thing
       b.t0 = typeof it.t === 'number' ? clamp(it.t, 0, 120) : cursor; cursor = Math.max(cursor, b.t0 + b.dur * .85 + .08); b.pulse = !!it.pulse; b.name = typeof it.name === 'string' ? it.name : undefined; b.it = it; b.st = st; b.dDef = dDef; if (it.trail) { try { b.trail = mkTrail(it.trail, colour(st, it.trailColor || it.color || 'accent')); } catch (e) {} } if (it.life > 0 && !['flow', 'rays', 'currents', 'radiate', 'drops'].includes(it.type)) b.life = clamp(num(it.life, 0), .3, 600); g.add(b.obj); b.obj.visible = false; items.push(b);
     } catch (e) { console.warn('item skipped', it && it.type, String(e && e.stack || e).slice(0, 300)); }
@@ -2579,6 +2593,8 @@ function playAudio(url, phrase, fallback, loaded) { // queued: a new line starts
     try { const ab = await AC.decodeAudioData(await (await fetch(url)).arrayBuffer()); if (gen !== (S.audioGen || 0)) return; const src = AC.createBufferSource(); src.buffer = ab; src.playbackRate.value = .96; src.connect(AC.destination); src.start(); voiceSrc = src; S.voiceUntil = performance.now() + ab.duration / .96 * 1000;
       await new Promise(r => { src.onended = r; setTimeout(r, ab.duration / .96 * 1000 + 400); }); } catch (e) { console.warn('audio failed', e); } });
 }
+// Same delivery tags as server.py. Browser speech and captions need plain words.
+function untag(text) { return str(text, 1500).replace(/\[[^\]]{1,40}\]/g, '').replace(/\s{2,}/g, ' ').trim(); }
 function speakHere(text) { text = untag(text); try { if (window.speechSynthesis && PREF.voice) { const u = new SpeechSynthesisUtterance(str(text, 1200)); u.rate = 1.05; speechSynthesis.speak(u); } } catch (e) {} }
 let caption = null;
 function showCaption(text, secs) { // a line of words low in view: what Claude would have said aloud, shown when the voice is off
@@ -3037,7 +3053,7 @@ function earAn() {
   } catch (e) { S.an = null; }
 }
 function earReset(reopening=false) {
-  if (duet) { duet.close(); if (!reopening) duet.failed = false; }
+  if (duet) { duet.close(); if (!reopening) duet.failedCall = null; }
   MOT.from = null; MOT.travel = undefined; // A device retry within a conversation keeps the preceding observation.
   if (!reopening) { moments.clear(); RING.a.length = MEM.a.length = EAR.seg.length = 0; } wordsStop(reopening ? 'the microphone is being reopened' : 'the ear is reset');
   const c = EAR.cur; EAR.cur = null; if (c) { c.chunks = null; try { c.mr.onstop = null; c.mr.stop(); } catch (e) {} } EAR.lv.length = 0; EAR.floor = 0; EAR.tried = -Infinity; S.an = null;
@@ -3630,7 +3646,7 @@ async function handle(cmd) {
     e.res?.(cmd.audio); delete e.res;
     return;
   }
-  if (cmd.live_call && cmd.live_call !== duet?.id) return;
+  if (cmd.live_call && !duet?.accepts(cmd.live_call)) return;
   if (S.paused) return; if (cmd.look && S.cancelled.has(cmd.phrase || cmd.look)) { S.stats.dropped++; return; } if (STREAM) echoNote(cmd);
   if (cmd.look && S.mw && S.mw.said && !S.mw.done && S.mw.look === cmd.look) { const m = S.mw, t0 = performance.now(), gen = S.audioGen || 0; m.done = true; while (gen === (S.audioGen || 0) && performance.now() - t0 < 7000 && (performance.now() - m.saidAt < 700 || performance.now() < (S.voiceUntil || 0))) await sleep(50); const held = performance.now() - t0; if (gen === (S.audioGen || 0) && held > 60) await sleep(280); crumb('meanwhile: the next piece waited for it to finish', { waited_s: +(held / 1000).toFixed(1) }); if (S.paused || S.cancelled.has(cmd.look)) return; }   /* he asked that the line always be said whole: "don't let it go halfway and then like, oh yeah, the thing is in, let's just run it" */
   if (cmd.look && S.queued.has(cmd.phrase || cmd.look)) { if (S.duckFor === cmd.look) { S.duckFor = null; duck(false); }
@@ -3678,7 +3694,11 @@ async function handle(cmd) {
   else if (typeof cmd.note === 'string' && cmd.note) { S.thinkSay = cmd.note; if (NOTE.cur && !NOTE.cur.one && NOTE.mode === 'think') { puff(NOTE.cur); NOTE.cur = null; NOTE.gapAt = S.now - .5; } if (!cmd.say && !cmd.items && !cmd.steps && !cmd.skip) return; }   /* the watcher says what it is doing (looking closer, looking it up): written as the next waiting note */   // a first mark that says more is on its way keeps the waiting sign up
   if (cmd.look && cmd.look === S.lastLookId) { for (const k of INK.live) k.life = Math.min(k.life || 9, (S.now - k.done) + 3.5); }
   if (cmd.live_call && !cmd.items && !cmd.steps && !cmd.act && !cmd.clear && !cmd.erase && !cmd.zoom &&
-      (cmd.live_line || cmd.voice_context)) { duet.presented(cmd); return; }
+      (cmd.live_line || cmd.voice_context)) {
+    if (duet.fallback(cmd)) speakHere(cmd.live_line);
+    else duet.presented(cmd);
+    return;
+  }
   if (cmd.skip) { if (why === 'glance') S.skips++; return; }
   // Taking the floor and keeping an existing drawing are independent.
   if (cmd.now === true && S.audioPhrase && S.audioPhrase !== cueLook) stopVoice();
@@ -3706,10 +3726,11 @@ async function handle(cmd) {
   }
   if (Array.isArray(cmd.steps) && cmd.steps.length) { const gen = S.film || 0; if (S.filmGen !== gen) { S.filmGen = gen; S.filmBusy = 0; } S.filmBusy++; S.filmQ = (cmd.keep === true && S.filmQ ? S.filmQ : Promise.resolve()).then(() => gen === (S.film || 0) ? runFilm(cmd, P, shift) : null).catch(e => console.warn('film', e)).then(() => { if (S.filmGen === gen) S.filmBusy = Math.max(0, S.filmBusy - 1); }); return; }
   const G = addAnswer(cmd, P, shift); G.born = S.now; duet?.presented(cmd, G); S.lastAnswerAt = S.now; itemSounds(cmd.items); if (cmd.sfx) sfxAny(cmd.sfx, .3); if (cmd.motif) setTimeout(() => motif(cmd.motif), 300); if (cmd.tune) tune(cmd.tune); if (cmd.zoom) zoomDo(cmd.zoom); if (cmd.act) actDo(cmd.act, cmd.hold); if (cmd.point) pointDo(cmd.point); if (cmd.under !== undefined) { under(cmd.under); if (SND.underName && cmd.more !== true) { clearTimeout(SND.underT); SND.underT = setTimeout(() => under(false), Math.max(8, num(G.end, 0) + 4) * 1000); } }
-  if (cmd.say) {
-    if (!PREF.voice || cmd.caption) showCaption(cmd.say);
-    else if (!cmd.voice_coming) speakHere(cmd.say);
-    else playAudio(audioFor(cmd.seq + ':say', 6000), cmd.phrase || cmd.look, cmd.say);
+  const line = cmd.say || duet?.fallback(cmd);
+  if (line) {
+    if (!PREF.voice || cmd.caption) showCaption(line);
+    else if (!cmd.voice_coming) speakHere(line);
+    else playAudio(audioFor(cmd.seq + ':say', 6000), cmd.phrase || cmd.look, line);
   } else if (!HF) blip(660, .09, .05);
 }
 async function runFilm(cmd, P, shift) { // a lesson in steps: each step's drawing begins as its line is spoken, and the next waits for both to finish
@@ -3719,19 +3740,21 @@ async function runFilm(cmd, P, shift) { // a lesson in steps: each step's drawin
   // is due, so a long first scene doesn't exhaust the next one's time.
   const voices = steps.map((step,i) => step.say && PREF.voice && !cmd.caption &&
     audioFor(cmd.seq + ':' + i).then(url => mine === (S.film || 0) && {url, el:prepareVoice(url)}));
-  for (let i = 0; i < steps.length; i++) { const stp = steps[i], words = str(stp.say, 400).split(/\s+/).length;
+  for (let i = 0; i < steps.length; i++) { const stp = steps[i];
     let voice;
     if (voices[i]) {
       await S.audioQ;
       voice = await Promise.race([voices[i], sleep(i === 0 ? 1800 : 5000)]);
     }
-    if (mine !== (S.film || 0) || S.paused || !S.started || (cmd.live_call && cmd.live_call !== duet?.id)) return;
+    if (mine !== (S.film || 0) || S.paused || !S.started || (cmd.live_call && !duet?.accepts(cmd.live_call))) return;
+    const line = stp.say || duet?.fallback(cmd, stp);
+    const words = str(line, 400).split(/\s+/).length;
     if (stp.clear || stp.erase === 'all') { for (const G of made) retire(G); made.length = 0; P.placed = []; P.boards = {}; } if (i === 0 && cmd.erase) eraseDo(cmd.erase); if (stp.erase) eraseDo(stp.erase);
     const G = addAnswer({ ...cmd, items: stp.items, seq: (cmd.seq || 1) * 37 + i }, P, shift); G.born = S.now; G.hold = 900; duet?.presented(cmd, G, i); S.lastAnswerAt = S.now; itemSounds(stp.items); if (stp.sfx) sfxAny(stp.sfx, clamp(num(stp.sfx_at, .4), 0, 20)); if (stp.motif) setTimeout(() => motif(stp.motif), clamp(num(stp.sfx_at, .4), 0, 20) * 1000); if (stp.tune) tune(stp.tune); if (stp.under !== undefined) under(stp.under); else if (i === 0 && cmd.under !== undefined) under(cmd.under); if (stp.zoom) zoomDo(stp.zoom); if (stp.act) actDo(stp.act, cmd.hold); if (stp.point) pointDo(stp.point);
     for (const O of made) { if (O.retired) continue; if (O.boardKeys.length && O.boardKeys.some(k2 => G.boardKeys.includes(k2))) { O.stepsAgo = 0; continue; } O.stepsAgo = (O.stepsAgo || 0) + 1; if (O.stepsAgo >= 4) { retire(O); O.boardKeys.filter(k2 => !made.some(M => M !== O && !M.retired && M.boardKeys.includes(k2)) && !G.boardKeys.includes(k2)).forEach(k2 => releaseBoard(P, k2)); } else if (O.stepsAgo >= 2 && O.end < S.now - O.born) O.dimTo = O.items.some(b => b.cast) ? .88 : .42; }
     made.push(G); const t0 = performance.now(), need = G.end + .3;
-    if (stp.say) { if (voice?.url) await playAudio(voice.url, cmd.phrase || cmd.look, stp.say, voice.el); else if (!PREF.voice || cmd.caption) { showCaption(stp.say); await sleep(Math.max(2500, words * 400)); } else { speakHere(stp.say); await sleep(words * 380); } }
-    const left = Math.max(need * 1000 - (performance.now() - t0), 0) + clamp(num(stp.pause, HF && stp.say ? 0 : .85), 0, 6) * 1000; if (left > 0) await sleep(left);
+    if (line) { if (voice?.url) await playAudio(voice.url, cmd.phrase || cmd.look, line, voice.el); else if (!PREF.voice || cmd.caption) { showCaption(line); await sleep(Math.max(2500, words * 400)); } else { speakHere(line); await sleep(words * 380); } }
+    const left = Math.max(need * 1000 - (performance.now() - t0), 0) + clamp(num(stp.pause, HF && line ? 0 : .85), 0, 6) * 1000; if (left > 0) await sleep(left);
     if (mine !== (S.film || 0)) return; }
   if (SND.underName && cmd.more !== true) under(false);   /* the underscore goes out with the last step, unless more of the answer is still to come */
   { const fin = steps.map(q => q.finale).filter(Boolean).pop() || cmd.finale; if (fin && cmd.more !== true) { const film2 = S.film || 0; setTimeout(() => { if (film2 === (S.film || 0)) finaleDo(fin, P); }, clamp(num(fin && fin.after, 1.6), 0, 60) * 1000); } }

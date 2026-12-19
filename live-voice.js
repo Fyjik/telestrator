@@ -2,7 +2,7 @@
 class LiveVoice {
   constructor(key, status, onSpeech) {
     this.key = key;
-    this.sources = new WeakMap();
+    this.source = Symbol('source item'); // follows copies through room placement, never serialized
     this.status = status;
     this.onSpeech = onSpeech;
     this.current = null;
@@ -28,13 +28,13 @@ class LiveVoice {
     c.audio.srcObject = null;
     c.pc?.close(); // the camera and mic belong to the page
     this.post(c, 'stop').catch(() => {});
-    this.failed = failed;
+    this.failedCall = failed ? c.id : null;
     if (failed) this.status('using the regular voice');
   }
 
   sync(track, proactive) {
     if (this.current && this.current.track !== track) this.close();
-    if (!track || this.failed || this.current) return;
+    if (!track || this.failedCall || this.current) return;
     const c = this.current = {id:crypto.randomUUID(), track, audio:new Audio(), sent:Promise.resolve()};
     const fail = () => { if (this.current === c) this.close(true); };
     c.timeout = setTimeout(fail, 20000);
@@ -81,6 +81,14 @@ class LiveVoice {
 
   get id() { return this.current?.ready ? this.current.id : undefined; }
 
+  // Only a dropped connection may finish its pending scene locally. Never
+  // replay old work after an intentional stop or into a different call.
+  accepts(id) { return !!id && (id === this.id || id === this.failedCall); }
+
+  fallback(cmd, part = cmd) {
+    return cmd.live_call && cmd.live_call === this.failedCall && part.live_line;
+  }
+
   update(op, fields) {
     const c = this.current;
     if (!c?.ready) return;
@@ -105,7 +113,7 @@ class LiveVoice {
     const shown = group.items.filter(b => b.obj?.visible && !b.gone);
     const complete = shown.length === group.items.length;
     if (!shown.length || (cue.started && !complete)) return;
-    const visible = [...new Set(shown.map(b => this.sources.get(b.it)).filter(Number.isInteger))];
+    const visible = [...new Set(shown.map(b => b.it?.[this.source]).filter(Number.isInteger))];
     this.update('presented', {seq:cmd.seq, step, visible, complete});
     cue.started = true;
     if (complete) group.voiceCue = null;

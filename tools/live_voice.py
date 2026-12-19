@@ -21,7 +21,8 @@ can search, and can draw without waiting for you. Delegate things requiring thos
 Use their observations for room facts. If you're missing one, give it a moment. Be honest about
 uncertainty. Refer to marks only as they arrive. A camera fact can answer a question
 right away while Astra draws. Avoid promises or narration about what you'll do.
-A request for a silent demonstration, background chatter, and a pause to think can all deserve silence."""
+Only suggest a hand interaction if your partner confirmed what it does. Let someone who wants
+to watch enjoy the demonstration quietly. Background chatter and a pause to think can deserve silence."""
 
 # Codex can open a bookkeeping turn on delegation, even with client-managed
 # handoffs. Only the existing XR watcher does the work or submits results.
@@ -38,7 +39,7 @@ class Voice:
         self.history = deque(maxlen=8)
         self.lock = threading.Lock()
         self.delegated = None
-        self.receipts = deque(maxlen=100)
+        self.receipts = deque(maxlen=100)  # accessed only under Bridge.lock
 
     def active(self):
         return bool(self.answer and not self.done.is_set() and time.monotonic() < self.until)
@@ -52,7 +53,8 @@ class Voice:
 
     def observe(self, method, data):
         if method == "thread/realtime/itemAdded" and (data.get("item") or {}).get("type") == "delegation":
-            self.delegated = time.monotonic()
+            with self.lock:
+                self.delegated = time.monotonic()
         if method != "thread/realtime/transcript/delta":
             return
         role, delta = data.get("role"), data.get("delta")

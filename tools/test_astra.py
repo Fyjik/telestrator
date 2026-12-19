@@ -791,6 +791,10 @@ class LiveVoiceTests(unittest.TestCase):
                 try:
                     first = ask(1)
                     final = ask(2, first)
+                    self.voice.observe("thread/realtime/transcript/delta", {"role":"assistant", "delta":"Look here."})
+                    fresh = req("next", who="Astra", wait=0, stream=1, follow=first)
+                    self.assertTrue(fresh["none"])
+                    self.assertEqual(fresh["live_voice"]["recent"], [{"voice":"Look here."}])
                     req("draw", {"say":"It is blue.", "more":True}, look=final)
                     d = req("feed", since=0)["cmds"][0]
                     self.assertEqual(d["phrase"], first)

@@ -45,6 +45,15 @@ def live_call(look):
     return voice_bridge and voice_bridge.for_call(meta.get(look, {}).get('live_call'))
 
 
+def with_dialogue(data, look):
+    # Look IDs can outlive a call. Never splice a new voice into an older look.
+    data.pop('live_call', None)
+    call = live_call(look)
+    if call:
+        data['live_voice'] = call.context()
+    return data
+
+
 state = {'seq': 0, 'n': 0, 'watcher': 0.0, 'waiting': 0, 'stop_epoch': 0, 'page': 0.0}
 live = []           # questions still wanted: the one being answered, and any he pinched for while it was (those wait their turn)
 dead = set()        # questions he has moved on from: a watcher still on one is told so
@@ -1358,14 +1367,15 @@ class H(SimpleHTTPRequestHandler):
                         with open(m['picture'], 'wb') as photo:
                             photo.write(jpg)
                         meta[view] = m
-                        return self.js(dict({k: v for k, v in m.items() if k not in ('look', 't')},
-                                            view=view, seconds_ago=round(time.time()-m['t'], 2)))
-                    if not mine() and looks and epoch == state['stop_epoch']:
-                        return self.js({'none': True, 'next_picture': handed(ks.get(who, 0) + 1, who)})
+                        data = dict({k: v for k, v in m.items() if k not in ('look', 't')},
+                                    view=view, seconds_ago=round(time.time()-m['t'], 2))
+                        return self.js(with_dialogue(data, q.get('follow')))
                     if epoch != state['stop_epoch']:
                         return self.js({'stop': True})
-                    if not looks:
-                        return self.js({'none': True, 'next_picture': handed(ks.get(who, 0) + 1, who)})
+                    if not mine():
+                        # The wearer may be still while the speaking partner carries on.
+                        data = {'none': True, 'next_picture': handed(ks.get(who, 0) + 1, who)}
+                        return self.js(with_dialogue(data, q.get('follow')))
                     # An agent can restart during a long poll. Leave the question queued
                     # if the old connection has closed, before changing any ownership.
                     try:
@@ -1380,10 +1390,7 @@ class H(SimpleHTTPRequestHandler):
                     for i in stale + [take]:
                         looks.remove(i)
                     m = dict(meta[take])
-                    call = live_call(take)
-                    m.pop('live_call', None)
-                    if call:
-                        m['live_voice'] = call.context()
+                    with_dialogue(m, take)
                     movement = moved_since(take) if m.get('live') else None
                     if movement:
                         m['he_has_moved'] = movement
@@ -1628,7 +1635,7 @@ class H(SimpleHTTPRequestHandler):
             m['picture'] = dest
             m.pop('t', None)
             log('peek', look=look, who=who)
-            return self.js(for_watcher(m))
+            return self.js(for_watcher(with_dialogue(m, look)))
         if u.path == '/cal':             # glasses: the camera line-up he last made, kept between sessions
             try:
                 return self.js(json.load(open(os.path.join(ROOT, 'cal.test.json' if q.get('test') else 'cal.json'))))
