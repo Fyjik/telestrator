@@ -14,11 +14,11 @@
   "cal1": "Let's line things up. Look at something with clear edges a few steps away, drop your hand, and hold still for a second.",
   "cal2": "Now pinch and drag the blue outlines until they sit on the real edges. When they fit, pinch the tick, down below.",
   "keepholding": "Keep it pinched while you say hi.",
-  "intro_hf": "Hey, this is Telestrator. I can see what you're looking at... so just look at something, and ask me."
+  "try_hf": "Okay, your turn. Look at something, and just ask me."
  },
  "steps": [
   {
-   "say": "Say you're looking at your heater, wondering how it actually warms the room. You just pinch... and I'll draw it out.",
+   "say": "Say you're looking at your heater, wondering how it actually warms the room. You just ask... and I'll draw it out.",
    "pause": 0.3,
    "motif": "warm",
    "sfx_at": 0.3,
