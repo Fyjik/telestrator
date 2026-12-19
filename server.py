@@ -487,7 +487,6 @@ def for_claude(text, recent):
     return len(w) >= 2 and (bool(CUE.match(text)) or 'claude' in text.lower() or (recent and len(w) >= 3))
 
 
-taken_at = {}        # look -> when a watcher was shown it
 tut_lock = threading.Lock()
 offers = []          # the questions lately offered unasked: {t, text, look}
 takers = {}          # look -> the watcher that took it, so that a spoken follow-up can go back to the one who knows the thread
@@ -1390,9 +1389,6 @@ class H(SimpleHTTPRequestHandler):
                     ks[who] = ks.get(who, 0) + 1
                     state['last_taken'] = take
                     takers[take] = who
-                    taken_at[take] = time.time()
-                    for k in list(taken_at)[:-40]:
-                        taken_at.pop(k, None)
                     for k in list(takers)[:-40]:
                         takers.pop(k, None)
                     shutil.copyfile(m['picture'], handed(ks[who], who))
@@ -2020,11 +2016,6 @@ class H(SimpleHTTPRequestHandler):
             lines = [(i, x['say']) for i, x in enumerate(steps[:10]) if isinstance(x, dict) and isinstance(x.get('say'), str) and x['say'].strip()]
             if look in meta and spoke:
                 meta[look]['parts_spoken'] = meta[look].get('parts_spoken', 0) + 1
-                late = time.time() - taken_at.get(look, time.time())
-                if meta[look]['parts_spoken'] == 1 and not raw and meta[look].get('why') == 'ask' and late > (30 if meta[look].get('sent_before') else 19):
-                    warnings = list(warnings or []) + [('his first words came %d s after you were shown this. Your note went first, which is right when you need a closer look; the words themselves still want to come by about twenty: say what you can see and are going with, then go on' if meta[look].get('sent_before') else 'his first words came %d s after you were shown this (the aim is about thirteen): next time send the opening, or a note saying what you are doing, before composing the rest') % late]
-            elif look in meta:
-                meta[look]['sent_before'] = True
             mw = d.pop('meanwhile', None)
             later = []       # whatever follows this piece to the glasses (its voice, a line for a pause) is begun only once the piece itself is in the feed: the page reads the feed by number, and a stock pause line, ready at once, used to get in ahead of the opening it belonged to, which the page then never saw
             if d.get('more') is True and look in meta and spoke and vok and meta[look].get('parts_spoken') == 1 and isinstance(mw, str) and mw.strip() and meta[look].get('why') != 'glance':      # run 30: only the watcher's own line now; he: "rather than making it programmatic, the agent should just have guidance to ... have a bit of filler stuff, or ... talk a sentence"

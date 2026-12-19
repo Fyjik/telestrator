@@ -150,7 +150,7 @@ for L in looks:
     if said and why == 'ask':
         fw = said[0]['took_s'] or 0
         if fw > 16:
-            flags.append('%s  %s first words at %.0f s (the aim is about thirteen, twenty-four the ceiling)' % (hm(L['t']), lk, fw))
+            flags.append('%s  %s first words sent at %.0f s' % (hm(L['t']), lk, fw))
         # a pause: the next piece went out long after the words of the one before would have ended (about 0.4 s a word)
         for a, b in zip(dr, dr[1:]):
             if a.get('say') and not a.get('skip') and b.get('took_s') and a.get('took_s'):
