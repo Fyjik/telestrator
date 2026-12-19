@@ -1,6 +1,6 @@
 const { chromium } = require('playwright');
 (async () => { const b = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--mute-audio'] }); const p = await b.newPage({ viewport: { width: 1280, height: 720 } }); const posts = [], errs = [];
-  p.on('pageerror', e => errs.push(String(e))); p.on('request', r => { const u = new URL(r.url()); if (u.pathname === '/look/said') { try { const d = JSON.parse(r.postData()); posts.push({ look: d.look, said: d.said, so_far: d.so_far, final: d.final, cont: !!d.continues, seq: d.stream_seq, drop: d.drop, audio: !!d.audio }); } catch (e) {} } });
+  p.on('pageerror', e => errs.push(String(e))); p.on('request', r => { const u = new URL(r.url()); if (u.pathname === '/look/said') { try { const d = JSON.parse(r.postData()); posts.push({ look: d.look, said: d.said, so_far: d.so_far, final: d.final, cont: !!d.continues, seq: d.stream_seq, offer: d.offer_showing, drop: d.drop, audio: !!d.audio }); } catch (e) {} } });
   await p.addInitScript(() => { window.__made = 0; window.__SR = class { start() { window.__made++; window.__sr = this; if (window.__deny) setTimeout(() => { this.onerror({ error: 'not-allowed' }); this.onend(); }, 20); } stop() {} }; window.__res = (list, from) => window.__sr.onresult({ resultIndex: from || 0, results: list.map(([t, f]) => Object.assign([{ transcript: t }], { isFinal: !!f })) }); });
   const origin = 'http://127.0.0.1:' + (process.env.PORT || 8828);
   const state = await (await fetch(origin + '/state')).json();
@@ -18,7 +18,12 @@ const { chromium } = require('playwright');
   const said = () => posts.filter(x => x.said); const last = () => said()[said().length - 1];
   ok('a shell watcher gets live words by default', await p.evaluate(() => T.S.liveWords && !document.getElementById('liveChoice').hidden && document.getElementById('optLive').checked));
   ok('the recogniser was started with the ear', await p.evaluate(() => window.__made) === 1);
-  await p.evaluate(() => __res([['why is', 0]])); await flushed(); ok('two words go while unfinished, marked so_far', said().length === 1 && last().said === 'why is' && last().so_far && !last().cont && last().seq === 1);
+  await p.evaluate(() => {
+    T.S.offer = {text:'why is the sky blue?', until:T.S.now+1};
+    __res([['why is', 0]]);
+    T.S.offer = null; // the hint fades before the first words go out
+  }); await flushed(); ok('two words go while unfinished, marked so_far', said().length === 1 && last().said === 'why is' && last().so_far && !last().cont && last().seq === 1);
+  ok('the offered question survives the hint fading', last().offer === 'why is the sky blue?');
   await p.evaluate(() => {
     window.__line = {on:true};
     T.playAudio('sounds/a-bells.mp3',T.WS.first);
@@ -31,6 +36,7 @@ const { chromium } = require('playwright');
   await p.evaluate(() => __res([['why is the sky', 0]])); await w(1100); ok('a same-length correction is sent', said().length === 3 && last().said === 'why is the sky');
   await p.evaluate(() => __res([['why is the sky blue', 1]])); await w(1100); ok('the settled sentence goes as final', said().length === 4 && last().final && !last().so_far && last().cont);
   await p.evaluate(() => __res([['why is the sky blue', 1], ['and the sea', 1], ['what about', 0]], 1)); await w(2500); let l = said().slice(4); ok('several results in one event: a final, then a new sentence that does not continue the old', l.length === 2 && l[0].said === 'and the sea' && l[0].final && !l[0].cont && l[1].said === 'what about' && !l[1].cont);
+  ok('the next question starts without the old suggestion', !l[0].offer);
   await p.evaluate(() => { __sr.onerror({ error: 'network' }); __sr.onend(); }); await w(1800); ok('after an error it sends what it held as final and starts again', last().said === 'what about' && last().final && await p.evaluate(() => window.__made) === 2);
   let n0 = said().length; await p.evaluate(() => { window.__old = __sr; T.control('pause'); try { window.__old.onresult && window.__old.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: 'words after leaving' }], { isFinal: false })] }); } catch (e) {} T.hfWords('more words after leaving', false); }); await w(1500); ok('after it is let go, no words become looks and it is not restarted', said().length === n0 && await p.evaluate(() => window.__made) === 2 && await p.evaluate(() => !window.__old.onresult));
   await p.evaluate(() => T.control('pause')); await w(300); await p.evaluate(() => __res([['back again now', 0]])); await flushed(); ok('it resumes', await p.evaluate(() => window.__made) === 3 && last().said === 'back again now');
