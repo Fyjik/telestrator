@@ -147,7 +147,14 @@ const req = (method, p, body) => new Promise((res, rej) => { const r = http.requ
           {type:'label',at:'rack',off:[.1,.04,0],text:'right'}]});
         const [left,right] = T.S.groups.at(-1).items.slice(-2).map(b=>b.it.at);
         const apart = left?.w && right?.w && left[0] < right[0] && Math.abs(left.w.distanceTo(right.w)-.2) < .005;
-        return {history, prepared, stillHeld, strokes:mark?.lines?.length, waiting, appeared, apart};
+        const rack = T.S.groups.at(-1);
+        const box = new THREE.Box3().setFromObject(rack.items[0].obj);
+        const inside = !frameEdges(rack.P, box);
+        box.translate(new THREE.Vector3(0,-3,0));
+        const edge = frameEdges(rack.P, box)?.includes('bottom');
+        await T.handle({seq:85,keep:true,erase:'rack'});
+        const cleared = rack.items.every(b=>b.life>0);
+        return {history, prepared, stillHeld, strokes:mark?.lines?.length, waiting, appeared, apart, inside, edge, cleared};
       } finally { window.Audio = old; }
     });
     ok('the next line can load before the opening is ready', timing.prepared.slice(0,2).join() === 'voice72,voice71', timing.prepared);
@@ -158,6 +165,8 @@ const req = (method, p, body) => new Promise((res, rej) => { const r = http.requ
     ok('answering a spoken interruption retires buffered speech', timing.history.slice(5).join() === 'held,reply', timing.history);
     ok('separate pen strokes draw without a connecting line during speech', timing.strokes === 2, timing);
     ok('two labels offset from a new model land twenty centimetres apart', timing.apart);
+    ok('the camera can report a model extending below the view', timing.inside && timing.edge,timing);
+    ok('erasing a model also retires its unnamed labels', timing.cleared);
     ok('a narrated step waits for its own line', timing.waiting && timing.appeared, timing);
     ok('hands-free: no page errors', !errs.length, errs.slice(0, 2)); await ctx.close(); }
   // No network calls or account required. Exercise the handoff through the real renderer.

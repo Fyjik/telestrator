@@ -1714,8 +1714,13 @@ function addAnswer(cmd, P, shift) {
   S.building = items;
   for (let it of list) {
     try { if (!it || typeof it !== 'object') continue;
+      // Unnamed labels attached to this very piece leave with their model.
+      // Explicitly named annotations stay independently editable.
+      const anchor = !it.name && typeof it.at === 'string' && ['label','text','script'].includes(it.type)
+        ? it.at.split('.')[0] : null;
       if (typeof it.at === 'string' && items.length) it = roomAt(P, it, dDef);
       const b = buildItem(it._bodyP || P, st, it, dDef); if (!b) { console.warn('nothing drawn for', it.type); continue; }
+      if (anchor && items.some(x => x.name === anchor)) b.labelFor = anchor;
       b.board = ['sketch', 'svg', 'graph', 'timeline', 'model'].includes(it.type) || !!(window.KIT && KIT.tools[it.type]);   // a drawing that stands on its own, as against a mark on the real thing
       b.t0 = typeof it.t === 'number' ? clamp(it.t, 0, 120) : cursor; cursor = Math.max(cursor, b.t0 + b.dur * .85 + .08); b.pulse = !!it.pulse; b.name = typeof it.name === 'string' ? it.name : undefined; b.it = it; b.st = st; b.dDef = dDef; if (it.trail) { try { b.trail = mkTrail(it.trail, colour(st, it.trailColor || it.color || 'accent')); } catch (e) {} } if (it.life > 0 && !['flow', 'rays', 'currents', 'radiate', 'drops'].includes(it.type)) b.life = clamp(num(it.life, 0), .3, 600); g.add(b.obj); b.obj.visible = false; items.push(b);
     } catch (e) { console.warn('item skipped', it && it.type, String(e && e.stack || e).slice(0, 300)); }
@@ -1750,6 +1755,22 @@ function travelSample(now) {
   MOT.travel = speed >= .2 && speed < 40 ? { forward: +forward.toFixed(1), right: +right.toFixed(1) } : undefined;
   MOT.from.pos.copy(S.headPos); MOT.from.t = now;
 }
+// A rough fit check in the captured view. The wearer may be looking past
+// something on purpose. The artist decides whether to adjust it.
+function frameEdges(P, box) {
+  if (box.isEmpty() || !P.Minv || !P.Pm) return;
+  const edges = new Set();
+  for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y])
+    for (const z of [box.min.z, box.max.z]) {
+      const uv = toUV(P, new V3(x, y, z));
+      if (!uv) { edges.add('behind'); continue; }
+      if (uv[0] < 0) edges.add('left');
+      if (uv[0] > 1) edges.add('right');
+      if (uv[1] < 0) edges.add('top');
+      if (uv[1] > 1) edges.add('bottom');
+    }
+  if (edges.size) return [...edges];
+}
 function roomFacts(P) {
   const facts = {}, m = motionNow();
   if (m && (m.how !== 'still' || m.travel_mps || m.scene_streaming))
@@ -1771,8 +1792,10 @@ function roomFacts(P) {
       const q = { name: b.name.slice(0, 64), kind: b.it.type, up_s: Math.round(S.now - G.born) };   /* how long it has stood, and whether it is in his hand: facts for the agent to judge what has had its time (run 34: a model stood on long after the talk about it) */
       if (b.frame) q.follow = b.frame.follow;
       if (b.handy?.held) q.in_his_hand = true;
+      const box = new THREE.Box3().setFromObject(b.obj);
+      q.may_extend_past = frameEdges(P, box);
       if (m) {
-        const c = new THREE.Box3().setFromObject(b.obj).getCenter(new V3()).sub(S.headPos);
+        const c = box.getCenter(new V3()).sub(S.headPos);
         q.distance_m = +c.length().toFixed(1);
         q.off_axis_deg = Math.round(c.angleTo(S.headDir) * 180 / Math.PI);
       }
@@ -3530,7 +3553,7 @@ async function sendGlance(revisit) {
 const filmOn = () => (S.filmBusy || 0) > 0 && S.filmGen === (S.film || 0);   // a lesson is playing (one that has been cut short does not count, even while its last line winds down)
 function eraseDo(what) { // Claude rubs out what it drew: everything ("all"), or the things it named
   if (what === 'all' || what === true) { for (const G of S.groups) if (G.born >= 0) retire(G); return; } const names = (Array.isArray(what) ? what : [what]).map(String);
-  for (const G of S.groups) if (G.born >= 0) for (const b of G.items) if (b.name && names.includes(b.name) && !b.gone) { if (typeof b.home === 'function' && b.home()) continue; b.life = Math.max(.01, Math.min(b.life || 1e9, (S.now - G.born) - b.t0)); } }
+  for (const G of S.groups) if (G.born >= 0) for (const b of G.items) if ((b.name || b.labelFor) && names.includes(b.name || b.labelFor) && !b.gone) { if (typeof b.home === 'function' && b.home()) continue; b.life = Math.max(.01, Math.min(b.life || 1e9, (S.now - G.born) - b.t0)); } }
 function zoomDo(z) { /* a later step pulls back from (or closes in on) models already standing: {"name":"earth","to":0.05,"dur":1.5,"at":0.5}; "name" may be a list */ if (!z || typeof z !== 'object') return; const names = (Array.isArray(z.name) ? z.name : [z.name]).map(String), film = S.film || 0;
   setTimeout(() => { if (film !== (S.film || 0)) return; for (const G of S.groups) if (G.born >= 0 && !G.retired) for (const b of G.items) if (b.name && names.includes(b.name) && !b.gone && typeof b.zoom === 'function') b.zoom(z.to, z.dur); }, clamp(num(z.at, 0), 0, 20) * 1000); }
 function stopAll(why) {
