@@ -3508,6 +3508,8 @@ async function handle(cmd) {
   let P = cmd.look ? S.pending.get(cmd.look) : null; const why = P ? P.why : 'free'; cmd.why = why;
   if (cmd.look && cmd.look === S.lastLookId) { for (const k of INK.live) k.life = Math.min(k.life || 9, (S.now - k.done) + 3.5); }
   if (cmd.skip) { if (why === 'glance') S.skips++; return; }
+  // Taking the floor and keeping an existing drawing are independent.
+  if (cmd.now === true && S.audioPhrase && S.audioPhrase !== cueLook) stopVoice();
   if (cmd.clear === true || cmd.clear === 'all') wipe(); if (cmd.erase && !(Array.isArray(cmd.steps) && cmd.steps.length)) eraseDo(cmd.erase);
   if (!P) P = await grabNext(); if (!P) return; if (cmd.showcase) { P.cloud = null; P.planes = null; }   /* drawn in the air in front of him, not fitted to the room */
   if (why === 'glance') { // he did not ask: stay quiet if he has moved on, or has since asked something himself

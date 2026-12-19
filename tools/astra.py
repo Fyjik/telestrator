@@ -53,28 +53,30 @@ def opening_line(prefix):
     s = prefix.lstrip(" \n\t\r[,")
     if not s.startswith("{") or '"say"' not in s:
         return
-    line = None
+    voice = {}
     try:
         s = s[1:].lstrip()
-        for _ in range(9):
+        while s:
             key, end = _JSON.raw_decode(s)
-            if key not in ("more", "keep", "hold", "subject", "depth", "style", "say"):
+            if key not in ("more", "keep", "hold", "subject", "depth", "style", "now", "erase", "clear", "say"):
                 return
             s = s[end:].lstrip()
             if not s.startswith(":"):
                 return
             value, end = _JSON.raw_decode(s[1:].lstrip())
             if key == "say":
-                if not isinstance(value, str) or line is not None:
+                if not isinstance(value, str) or not value.strip() or "say" in voice:
                     return
-                line = value
+                voice["say"] = value
+            elif key == "now" and value is True:
+                voice["now"] = True
             elif isinstance(value, dict):
                 return
             s = s[1:].lstrip()[end:].lstrip()
             if not s.startswith(","):
                 return
-            if line and _DRAWING.match(s):
-                return line
+            if "say" in voice and _DRAWING.match(s):
+                return voice
             s = s[1:].lstrip()
     except (ValueError, RecursionError):
         return
@@ -346,12 +348,14 @@ class Watcher:
     def stream_piece(self, piece):
         if self.finished or not piece:
             return
-        if self.early and piece.get("say") == self.early:
-            piece = {k: v for k, v in piece.items() if k != "say"}   # its line went out while the rest was being written
+        if self.early and piece.get("say") == self.early["say"]:
+            # The early voice already took the floor. Keep scene changes
+            # with the drawing and never interrupt a second time.
+            piece = {k: v for k, v in piece.items() if k not in self.early}
             # A narrated sequence sometimes repeats its opening in step one.
             # Keep the stage directions and any intentional later repetition.
             steps = piece.get("steps")
-            if isinstance(steps, list) and steps and isinstance(steps[0], dict) and steps[0].get("say") == self.early:
+            if isinstance(steps, list) and steps and isinstance(steps[0], dict) and steps[0].get("say") == self.early["say"]:
                 first = {k: v for k, v in steps[0].items() if k != "say"}
                 piece["steps"] = ([first] if first else []) + steps[1:]
         self.early = None
@@ -365,13 +369,12 @@ class Watcher:
         # A piece's spoken line is passed on once it is written and a drawing is following it in the same piece.
         if self.finished:
             return
-        line = opening_line(pending)
-        if line:
-            if line.strip() and line != self.early:
-                print(f'{self.look} +{time.monotonic()-self.start:.2f}s line ahead', flush=True)
-                result = self.handle("draw", {"piece": {"say": line, "more": True, "keep": True}})
-                if result.get("ok"):
-                    self.early = line
+        voice = opening_line(pending)
+        if voice and (not self.early or voice["say"] != self.early["say"]):
+            print(f'{self.look} +{time.monotonic()-self.start:.2f}s line ahead', flush=True)
+            result = self.handle("draw", {"piece": {**voice, "more": True, "keep": True}})
+            if result.get("ok"):
+                self.early = voice
 
     def run(self, check, limit, tier, senses=False, words=False, effort=None):
         session = codex._Session(policy=POLICY, tools=TOOLS, on_tool=self.call, tier=tier, effort=effort or "low")

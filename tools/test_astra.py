@@ -301,6 +301,23 @@ class WatcherTests(unittest.TestCase):
         pieces = [(c.kwargs["look"], c.args[1].get("say")) for c in w.request.call_args_list]
         self.assertEqual(pieces, [("one",'A "bow".'), ("two",None), ("three",'A "bow".')])
 
+    def test_change_of_topic_can_speak_before_the_replacement_is_built(self):
+        self.w.begin("new")
+        self.w.request = Mock(return_value={"ok": True})
+        scene = {"now": True, "erase": "all", "say": "Watch the swing.",
+                 "subject": [.5, .4], "style": "blueprint", "items": [{"type": "model"}]}
+        stream = codex.Pieces(self.w.stream_piece)
+        pending = json.dumps(scene)
+        head, rest = pending.split("[{", 1)
+        stream.feed(head)
+        self.w.early_line(stream.pending)
+        self.w.request.assert_called_once_with("draw", {"say": scene["say"], "now": True,
+                                                       "keep": True, "more": True}, look="new")
+        stream.feed("[{" + rest)
+        self.assertEqual(self.w.request.call_count, 2)
+        ink = self.w.request.call_args.args[1]
+        self.assertEqual(ink, {k: v for k, v in scene.items() if k not in ("say", "now")})
+
     def test_narrated_steps_do_not_replay_the_line_already_sent(self):
         self.w.begin("wrapped")
         self.w.request = Mock(return_value={"ok": True})
