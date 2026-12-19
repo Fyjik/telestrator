@@ -15,7 +15,7 @@ const req = (method, p, body) => new Promise((res, rej) => { const r = http.requ
   // 2. the opening, with no gesture
   { const { p, errs, ctx } = await open('&hf=1', true); const step = () => p.evaluate(() => T.TUT.step); ok('hands-free is on', await p.evaluate(() => T.HF === true));
     ok('the opening begins by itself', await step() === 'intro1', await step()); let s = '', t0 = Date.now(); while (Date.now() - t0 < 14000 && (s = await step()) === 'intro1') await p.waitForTimeout(300);
-    ok('then one line: just ask (no examples, no pinch practice)', s === 'ask', s); await p.screenshot({ path: path.join(dir, 'shots', 'hf-ask.png') }).catch(() => {});
+    ok('then the quick examples', s === 'demo', s); t0 = Date.now(); while (Date.now() - t0 < 45000 && (s = await step()) === 'demo') await p.waitForTimeout(300); ok('then his turn: just ask (no pinch practice)', s === 'ask', { s, after_s: Math.round((Date.now() - t0) / 1000) }); await p.screenshot({ path: path.join(dir, 'shots', 'hf-ask.png') }).catch(() => {});
     await p.evaluate(() => T.hfUtter('what is that on the wall?')); await p.waitForTimeout(900); ok('his first question ends the opening', await p.evaluate(() => !T.TUT.on)); ok('opening: no page errors', !errs.length, errs.slice(0, 2)); await ctx.close(); }
   // 3. a question with no pinch at all
   { const { p, errs, posts, ctx } = await open('&hf=1', false); const J = f => p.evaluate(f);
