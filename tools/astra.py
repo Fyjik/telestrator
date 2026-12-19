@@ -136,7 +136,10 @@ Completed pieces have already gone out. Keep existing objects in place by name.
 The new picture is your anchor. If the wearer turned away, never reuse old screen coordinates.
 spoke_s and quiet_s are seconds of speech and the pause before the question was sent.
 Never repeat a piece you already sent. If you finished by tool, end with done.
-The host handles waiting, images and handoff. References to shell scripts in the manual mean
+If a gap would feel awkward, a tiny sketch, a few words or a ready-made animation can
+keep them company. For example {"wait":"company","guest":"butterfly","more":true}.
+A useful answer can go straight through. Silence is fine too.
+The host handles images and handoff. References to shell scripts in the manual mean
 the corresponding tools here. Use the other available tools at your discretion.
 You can revisit what a gesture meant, check an interrupted phrase, or watch an experiment unfold with
 moment. Ask for just the time and senses that would change your answer. Hearing a correction is a
@@ -332,7 +335,8 @@ class Watcher:
             # answer. Cancellation must still stop pieces aimed at that view.
             owner = {"answer_to": self.look} if self.live and args["look"] != self.look else {}
             reply = self.request("draw", piece, look=args["look"], **owner)
-            more = piece.get("more") or ((piece.get("note") or piece.get("wait")) and len(piece) == 1)
+            cue = "wait" in piece and piece.keys() <= {"wait", "guest", "keep"}
+            more = piece.get("more", cue or (piece.get("note") and len(piece) == 1))
             self.finished = bool(reply.get("superseded") or not more)
             tag = "superseded" if reply.get("superseded") else "sent"
             print(f'{self.look} +{time.monotonic()-self.start:.2f}s {tag}', flush=True)

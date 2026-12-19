@@ -97,10 +97,10 @@ class WatcherTests(unittest.TestCase):
         ask = req("next", who="Claude", wait=0)
         self.assertEqual((ask["why"], ask["said"], ask["style_wish"]), ("heard", "Again", "field"))
         self.assertEqual((ask["pointing_at"], ask["gaze"]), ([.7, .2], [.5, .25]))
-        self.assertTrue(req("draw", {"wait": "company"}, look=look)["ok"])
+        self.assertTrue(req("draw", {"wait": "company", "guest": "butterfly"}, look=look)["ok"])
         wait, = req("feed", since=0)["cmds"]
         self.assertTrue(wait["more"])
-        self.assertEqual(wait["wait"], "company")
+        self.assertEqual((wait["wait"], wait["guest"], wait["wait_only"]), ("company", "butterfly", True))
         req("look", dict(view, why="heard", said="The other thing"))
         self.assertTrue(req("draw", {"say":"too late"}, look=look)["superseded"])
         self.assertEqual(req("state")["seq"], 1)

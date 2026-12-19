@@ -28,10 +28,19 @@ const req = (method, p, body) => new Promise((res, rej) => { const r = http.requ
     await p.waitForTimeout(3500); ok('no waiting show by itself: no notes, no company, no music', await J(() => !T.COMPANY?.grp && !(T.NOTE?.live || []).some(n => n.waiting && !n.puffAt)), await J(() => ({ company: !!T.COMPANY?.grp, notes: (T.NOTE?.live || []).length })));
     ok('a quiet glint after a pause', await J(() => T.S.hudKind === 1 && T.S.busy > .8));
     await p.screenshot({ path: path.join(dir, 'shots', 'hf-glint.png') });
-    await J(() => T.handle({look:'hf-1',more:true,wait:false}));
+    await J(() => T.handle({look:'hf-1',more:true,wait:false,wait_only:true}));
     await p.waitForTimeout(1300);
     ok('the agent can leave the wait completely quiet',await J(() => T.S.busy < .03));
-    await J(() => T.handle({ look: 'hf-1', more: true, wait: 'company' })); await p.waitForTimeout(3200); ok('the watcher may ask for company while it works', await J(() => !!T.COMPANY?.grp)); await p.screenshot({ path: path.join(dir, 'shots', 'hf-company.png') }).catch(() => {});
+    const before = await J(() => T.S.groups.length);
+    await J(() => T.handle({look:'hf-1', more:true, wait:'company', guest:'butterfly', wait_only:true}));
+    await p.waitForTimeout(650);
+    ok('the requested butterfly arrives alone, without replacing the scene', await p.evaluate(n =>
+      T.COMPANY.guests.length === 1 && T.COMPANY.guests[0].name === 'butterfly' && T.S.groups.length === n, before));
+    await J(() => T.handle({look:'hf-1', more:true, keep:true, items:[{type:'circle', at:[.5,.4], r:.04}]}));
+    ok('a real mark immediately takes over from the wait',await J(() => !T.S.waitAsk && T.S.groups.length > 0));
+    await p.waitForTimeout(1400);
+    ok('the butterfly leaves without a dismissal command',await J(() => !T.COMPANY.grp));
+    await J(() => T.handle({ look: 'hf-1', more: true, wait: 'company', wait_only:true })); await p.waitForTimeout(3200); ok('the watcher may ask for company while it works', await J(() => !!T.COMPANY?.grp)); await p.screenshot({ path: path.join(dir, 'shots', 'hf-company.png') }).catch(() => {});
     posts.length = 0; await J(() => T.hfUtter('no, I meant the lamp')); await p.waitForTimeout(700); const h2 = posts.find(q => q.hearing); ok('a correction while it waits goes ahead marked as such', !!h2, h2 && h2.hearing); ok('and the page now waits for the newer question', await J(() => /^hf-/.test(T.S.waitingFor) && T.S.waitingFor !== 'hf-1'), await J(() => T.S.waitingFor));
     await J(() => { T.S.waitingFor = null; }); await p.waitForTimeout(1500);
     posts.length = 0; await J(() => T.hfUtter('yeah')); await p.waitForTimeout(600); ok('talk that is not for it: the look is let go and nothing waits', posts.some(q => q.said) && await J(() => !T.S.waitingFor));

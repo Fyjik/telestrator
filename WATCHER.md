@@ -55,7 +55,7 @@ Pick the visual language for this particular thought. A `style_wish` is the wear
 - **museum**. Give one object the space to tell its story. Reconstruct a missing piece in fine amber lines or lift the silhouette of a vanished building from its footprint.
 - **neon**. Make something invisible travel. A pulse moving through a path can reveal where motion, information or a sound goes.
 
-In live mode, a small, silent glint appears during a quiet wait. Use `"wait":false` to leave the view still. If a longer task calls for company, use `{"wait":"company","more":true}` for a little moving scene, `"music"` for sound, `"all"` for both with notes, or `{"note":"checking the inscription…","more":true}` in your own words. There is no need to narrate every lookup.
+In live mode a quiet pause gets a small glint. You can leave the view still with `{"wait":false,"more":true}`. If the next part takes time, you could sketch the first useful part, speak a natural lead-in, or borrow a little animation. For instance `{"wait":"company","guest":"butterfly","more":true}` brings one butterfly close enough to perch on a finger. Try `lanterns`, `jellyfish`, `bubbles`, `gears`, `sunrise` or `moonshot`, or omit `guest` for a mix. Your next piece can arrive immediately. You also have `"wait":"music"`, `"wait":"all"` and a handwritten `{"note":"checking the inscription…","more":true}`. Choose what fits the moment.
 
 ## How an answer goes out
 

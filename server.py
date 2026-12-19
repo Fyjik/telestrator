@@ -1915,8 +1915,10 @@ class H(SimpleHTTPRequestHandler):
                 except (OSError, ValueError, AttributeError, TypeError):
                     return self.js({'error': 'Cannot load that scene'}, 400)
             d['look'] = look
-            if d.get('wait') and len(d) == 2:
-                d['more'] = True
+            if 'wait' in d and d.keys() <= {'look', 'wait', 'guest', 'more', 'keep'}:
+                # A cue on its own leaves all current drawings and audio alone.
+                d['wait_only'] = True
+                d.setdefault('more', True)
             if 'offer' in d:                                  # nobody asked: a question Claude could answer, written by the thing for him to take up with a pinch
                 of = re.sub(r'\s+', ' ', re.sub(r"[^a-z ….,'?!-]", '', str(d.get('offer') or '').lower().replace('...', '…'))).strip()[:44]
                 if of and (meta.get(look) or {}).get('why') == 'glance':
