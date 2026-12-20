@@ -994,7 +994,11 @@ function buildMore(P, st, it, dDef, col, type) {
       pts.forEach((q, i) => { const x = -Wm / 2 + Wm * (pts.length === 1 ? .5 : i / (pts.length - 1)) * .94 + Wm * .03, t0 = .25 + i * .55, hi = it.now === i; add(ln([[x, hT * .45], [x, -hT * .45]], hi ? colour(st, 'accent') : col, 1, .12, true), t0); add(word(str(q[0], 18), x, hT * 1.25, hT, hi ? colour(st, 'accent') : col), t0 + .08); if (q[1]) add(word(str(q[1], 26), x, -hT * 1.2, hT * .72, bright('#ffffff')), t0 + .16); }); }
     else if (type === 'graph') { const Hm = Wm * clamp(num(it.h, .62), .3, 1.2), series = Array.isArray(it.series) ? it.series.slice(0, 3) : [{ pts: it.pts, label: it.label }], all = series.flatMap(sr => (Array.isArray(sr.pts) ? sr.pts : []).filter(Array.isArray)); if (!all.length) return null;
       const xs = all.map(q => num(q[0], 0)), ys = all.map(q => num(q[1], 0)), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(0, ...ys), y1 = Math.max(...ys), X = x => -Wm / 2 + (x1 > x0 ? (x - x0) / (x1 - x0) : .5) * Wm * .92, Y = y => -Hm / 2 + (y1 > y0 ? (y - y0) / (y1 - y0) : .5) * Hm * .9;
-      add(ln([[-Wm / 2, Hm / 2], [-Wm / 2, -Hm / 2], [Wm / 2, -Hm / 2]], bright('#ffffff'), .7, .6)); if (it.y) add(word(str(it.y, 20), -Wm / 2, Hm / 2 + hT * .8, hT * .75, bright('#ffffff'), 'start'), .3); if (it.x) add(word(str(it.x, 20), Wm / 2, -Hm / 2 - hT * .8, hT * .75, bright('#ffffff'), 'end'), .4);
+      // A single smoothed stroke rounds the origin into what looks like a data curve.
+      const origin = [-Wm / 2, -Hm / 2], axis = bright('#ffffff');
+      add(ln([[-Wm / 2, Hm / 2], origin], axis, .7, .25, true));
+      add(ln([origin, [Wm / 2, -Hm / 2]], axis, .7, .32, true));
+      if (it.y) add(word(str(it.y, 20), -Wm / 2, Hm / 2 + hT * .8, hT * .75, bright('#ffffff'), 'start'), .3); if (it.x) add(word(str(it.x, 20), Wm / 2, -Hm / 2 - hT * .8, hT * .75, bright('#ffffff'), 'end'), .4);
       series.forEach((sr, i) => { const pp = (Array.isArray(sr.pts) ? sr.pts : []).filter(Array.isArray).slice(0, 60); if (!pp.length) return; const c = i === 0 ? col : colour(st, sr.color || (i === 1 ? 'second' : 'accent'));
         const points = pp.map(q => [X(num(q[0], 0)), Y(num(q[1], 0))]);
         if (points.length === 1) {
