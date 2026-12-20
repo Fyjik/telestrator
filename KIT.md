@@ -170,6 +170,8 @@ If someone wants to conduct, `{"scene":"conduct"}` puts a working baton in eithe
 
 Use the room as freely as the subject calls for. A mark can follow a real edge. To step inside an idea, stand models or drawings all around the wearer with `"at":"around","yaw":-45,"pitch":12,"distance":2`. Angles in degrees from the original heading, positive right and up. Distance in metres. They stay there when the wearer turns. Start where the eye already is and give a reason to look elsewhere.
 
+A small, reachable model gives a glint and a soft note when tapped. A tap higher up plays a higher note. Use `"touch":false` to leave it still and quiet, or give it its own response.
+
 A named object can gain new abilities in a later piece. Keep the scene and use `"act":{"name":"bell","touch":{"tune":"bells E5","gesture":"wobble"},"grab":true}`. You can add parts, change a pose, let them pull a lever, or attach sound to an action. Tell them just enough to discover what works. Notice what they actually try in `hands_did`.
 
 For a wand, paintbrush, bow or other tool, give a model `"wield":"either"` (or `"left"`, `"right"`). Put the grip at its origin, the tip up local Y. It follows the wrist, or set a direction such as `"aim":[-1,0.2,0]` for a bow across the strings (right, up, toward the wearer). It follows the hand without a pinch. It can also be handed over later, even in silence:

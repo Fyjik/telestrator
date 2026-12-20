@@ -11,7 +11,7 @@ const FLOWER = { subject: [0.5, 0.5], depth: 2.5, steps: [{ say: 'Here.', items:
 const PLANT = { subject: [0.5, 0.5], depth: 2.5, steps: [{ say: 'Here.', items: [{ type: 'model', at: 'near', name: 'plant', parts: [{ kind: 'cylinder', size: [0.05, 0.08], color: '#c96' }, { kind: 'spindle', size: [0.16, 0.05], pos: [0, 0.14, 0], color: '#7c7' }, { kind: 'spindle', size: [0.13, 0.04], pos: [0.04, 0.12, 0], rot: [0, 0, -35], color: '#7c7' }] }] }] };   /* a plain model: nothing in it says it is for his hands */
 const CARROM = { subject: [0.5, 0.5], depth: 2.5, steps: [{ say: 'Here.', items: [{ type: 'model', at: 'near', name: 'board', grab: false, parts: [{ kind: 'box', size: [0.8, 0.01, 0.8], color: '#dca' }] }, { type: 'model', at: 'near', off: [-0.15, 0.02, 0], name: 'striker', body: { mass: 3, within: 'board', push: { toward: 'piece', speed: 0.8 }, at: 6 }, parts: [{ kind: 'cylinder', size: [0.03, 0.01], color: '#fff' }] }, { type: 'model', at: 'near', off: [0.05, 0.02, 0], name: 'piece', body: { mass: 1, within: 'board' }, parts: [{ kind: 'cylinder', size: [0.02, 0.01], color: '#f66' }] }] }] };   /* a heavy striker sent at a light piece on a board */
 const POCKET = { subject: [0.5, 0.5], depth: 2.5, steps: [{ say: 'Here.', items: [{ type: 'model', at: 'table', name: 'board', grab: false, turn: [0, 35, 0], parts: [{ kind: 'box', size: [0.6, 0.01, 0.6], color: '#dca' }, { kind: 'ring', name: 'p1', size: 0.03, rot: [90, 0, 0], pos: [0.22, 0.012, 0.22], color: '#fff' }], pieces: { each: { r: 0.02, holes: ['board.p1'] }, list: [{ name: 'coin', pos: [0, 0], color: '#f66' }, { name: 'puck', pos: [-0.15, -0.15], slide: 0.2, color: '#6cf' }] } }, ] }] };   /* a board turned 35 degrees on a table-top, its two pieces listed on it in a line each: one sent at its pocket, one sent hard at its edge */
-const SCENES = { pocket: POCKET, strike: CARROM, any: PLANT, touch: PLANT, two: PLANT, stretch: PLANT, sip: PLANT, throw: FOOT, short: FOOT, lost: FOOT, fist: FOOT, cup: { scene: "football" }, miss: FOOT, blow: FEATHER, pull: TORCH, read: FLOWER };
+const SCENES = { pocket: POCKET, strike: CARROM, any: PLANT, feel: PLANT, touch: PLANT, two: PLANT, stretch: PLANT, sip: PLANT, throw: FOOT, short: FOOT, lost: FOOT, fist: FOOT, cup: { scene: "football" }, miss: FOOT, blow: FEATHER, pull: TORCH, read: FLOWER };
 (async () => {
   const b = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--use-file-for-fake-video-capture=' + path.join(dir, 'test/cam.y4m'), '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
   const ctx = await b.newContext({ permissions: ['camera', 'microphone'], viewport: { width: 1280, height: 720 } }); const errs = [];
@@ -62,6 +62,24 @@ const SCENES = { pocket: POCKET, strike: CARROM, any: PLANT, touch: PLANT, two: 
         let peak2 = 0, when = -1; const tA = performance.now(); await H.run(2.5, () => { const d = h.pos().distanceTo(c2); if (d > .6 && when < 0) when = (performance.now() - tA) / 1000; peak2 = Math.max(peak2, d); }); o.swung = { flew: +peak2.toFixed(2), after_s: +when.toFixed(2), thrown: thrown() - o.thrown, held: !!h.held, grab: !!T.S.grab }; return o; });
       ok('lost: a still hand that goes out of view sets the thing down, and nothing is thrown', r.held0 && !r.heldAfter && !r.grab && r.thrown === 0 && r.peak < .3, r); ok('lost: a hand that goes out of view in mid-swing has thrown it, without a wait', r.swung.thrown === 1 && r.swung.flew > 1 && r.swung.after_s > 0 && r.swung.after_s < .7 && !r.swung.held && !r.swung.grab, r.swung); }
 
+    if (nm === 'feel') {
+      const quiet = await p.evaluate(() => {
+        const saved = AC, voice = T.PREF.voice;
+        let started = false;
+        try {
+          AC = {createGain(){ started = true; }};
+          T.PREF.voice = false;
+          touchFx({}, T.S.headPos.clone(), .5, .1);
+          return !started;
+        } finally { AC = saved; T.PREF.voice = voice; }
+      });
+      ok('feel: a muted room has no touch sound', quiet);
+      const r = await p.evaluate(async () => { const plant = T.S.groups.flatMap(g => g.items).find(b => b.name === 'plant'), h = H.thing(), box = new T.THREE.Box3().setFromObject(plant.obj), pos = box.getCenter(new H.V()), lazy0 = !!h.lazy;
+          await H.run(.8, (t, u) => H.put('r', { at: H.wristFor(pos.clone().add(new H.V(0, 0, .45 * (1 - u)))), open: 1 })); const n1 = plant.touched || 0, rings = T.TFX.length, did1 = (T.S.did || []).map(d => d.what);
+          await H.run(.4, () => H.put('r', { at: H.wristFor(pos), open: 1 })); const n2 = plant.touched || 0;   /* resting on it is one touch, not a stream of them */
+          await H.run(.5, (t, u) => H.put('r', { at: H.wristFor(pos.clone().add(new H.V(0, 0, .4 * u))), open: 1 })); await H.run(.6, (t, u) => H.put('r', { at: H.wristFor(pos.clone().add(new H.V(0, .03, .4 * (1 - u)))), open: 1 })); const n3 = plant.touched || 0;
+          return { lazy0, n1, n2, n3, rings, did1, stillLazy: !!H.thing().lazy, held: !!H.thing().held }; });
+      ok('feel: a plain model answers a fingertip with a ring of light, unasked', r.lazy0 && r.n1 === 1 && r.rings >= 1, r); ok('feel: resting on it is one touch', r.n2 === 1, r); ok('feel: leaving and coming back is another', r.n3 === 2, r); ok('feel: what he touched is kept for the watcher', r.did1.some(d => /^touched plant/.test(d)), r.did1); ok('feel: touching it does not take it', r.stillLazy && !r.held, r); }
     if (nm === 'touch') {
       const r = await p.evaluate(async () => {
         const plant = T.S.groups.flatMap(g => g.items).find(b => b.name === 'plant');
@@ -114,8 +132,12 @@ const SCENES = { pocket: POCKET, strike: CARROM, any: PLANT, touch: PLANT, two: 
 
     if (nm === 'any') { const r = await p.evaluate(async () => { const h0 = H.thing(); if (!h0) return { none: true }; const c0 = h0.pos().clone(), lazy = !!h0.lazy, off = T.handleNear(c0.clone().add(new H.V(.2, 0, 0)), 'r'), at0 = H.wristFor(c0); H.put('r', { at: at0, pinch: true }); await H.wait(120); const took = !!T.pinchOn('r');
         await H.run(.6, (t, u) => H.put('r', { at: at0.clone().add(new H.V(.2 * u, .05 * u, 0)), pinch: true })); await H.run(.3, () => H.put('r', { at: at0.clone().add(new H.V(.2, .05, 0)), pinch: true })); const h = H.thing(), moved = h.pos().distanceTo(c0); const last = H.recs.get('r'); H.put('r', { at: last.wrist, pinch: false }); T.pinchOff('r'); await H.run(1.2, () => H.put('r', { at: last.wrist, pinch: false })); const stays = h.pos().distanceTo(c0);
-        return { lazy, off: !!off, took, moved: +moved.toFixed(2), stays: +stays.toFixed(2), did: (T.S.did || []).map(d => d.what).slice(-1) }; });
-      ok('any: a plain model is something he can take, with nothing said about hands', !r.none && r.lazy && r.took, r); ok('any: a pinch twenty centimetres off it is not for it', !r.off, r); ok('any: it comes along with his hand and stays where he leaves it', r.moved > .15 && r.stays > .15, r); }
+        const plant = T.S.groups.flatMap(g => g.items).find(b => b.name === 'plant'), centre = h.pos().clone();
+        await H.run(.5, () => H.put('r', { at: H.wristFor(centre.clone().add(new H.V(0, 0, .45))), open: 1 }));
+        const count = plant.touched || 0;
+        await H.run(.6, (t, u) => H.put('r', { at: H.wristFor(centre.clone().add(new H.V(0, 0, .45 * (1 - u)))), open: 1 }));
+        return { onRelease: count, retouched: (plant.touched || 0) - count, lazy, off: !!off, took, moved: +moved.toFixed(2), stays: +stays.toFixed(2), did: (T.S.did || []).map(d => d.what).slice(-1) }; });
+      ok('any: a plain model is something he can take, with nothing said about hands', !r.none && r.lazy && r.took, r); ok('any: a pinch twenty centimetres off it is not for it', !r.off, r); ok('any: it comes along with his hand and stays where he leaves it', r.moved > .15 && r.stays > .15, r); ok('any: putting it down is not a tap', r.onRelease === 0, r); ok('any: after being put down, it still answers a tap', r.retouched === 1, r); }
 
     if (nm === 'two') { const r = await p.evaluate(async () => { const h0 = H.thing(); if (!h0) return { none: true }; const c0 = h0.pos().clone(), R = h0.r, V = H.V, side = (x, dy) => c0.clone().add(new V(x, dy || 0, .05)), put = (dx, dy) => { H.put('r', { at: side(dx, dy), open: .8 }); const l = H.skel({ at: side(-dx, dy), open: .8 }); l.hand = 'left'; H.recs.set('l', l); }, gap = Math.max(.07, R * .8);
         await H.run(.25, () => put(.4)); const before = !!(H.thing().held); await H.run(.9, () => put(gap)); const h = H.thing(), held = !!h.held, two = !!(h.held && h.held.two); await H.run(.7, (t, u) => put(gap, .2 * u)); await H.run(.3, () => put(gap, .2)); const up = h.pos().y - c0.y; await H.run(.5, (t, u) => put(gap + .25 * u, .2)); await H.run(.5, () => put(gap + .25, .2)); const after = !!h.held, stays = h.pos().y - c0.y;
