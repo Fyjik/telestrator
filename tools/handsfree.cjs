@@ -197,9 +197,10 @@ const req = (method, p, body) => new Promise((res, rej) => { const r = http.requ
         const stayed = !scene.retired && scene.hold>=30 && scene.hold<40 && scene.items[0]?.name==='sky';
         // A very fast answer can arrive before the upload has returned the phrase ID.
         const chain = {first:'moon', gen:T.WS.gen};
+        T.S.pending.set('moon', {why:'hearing'});
         T.EAR.utt = {on:true, chain};
         for (const seq of [88,89]) {
-          await T.handle({...line,seq,phrase:'moon',at_pause:true});
+          await T.handle({...line,seq,phrase:'moon',at_pause:true,so_far:true});
           await T.handle({type:'audio',for:seq,audio:'prepared'+seq});
           if (seq===88) await T.handle({seq:88.5,phrase:'moon',at_pause:false,more:true});
           if (seq===89) await T.handle({...ink,seq:89.5,phrase:'moon'});
@@ -208,6 +209,10 @@ const req = (method, p, body) => new Promise((res, rej) => { const r = http.requ
           await T.S.audioQ;
         }
         T.EAR.utt = priorUtterance;
+        await T.handle({...line,seq:89.6,phrase:'moon',at_pause:true,so_far:true,say:'Late rewrite.'});
+        await T.handle({type:'audio',for:89.6,audio:'late'});
+        await T.S.audioQ;
+        T.S.pending.delete('moon');
         const deferred = history.splice(prior);
         return {history, prepared, opening, deferred, interruption, stayed, audible, stillHeld, strokes:mark?.lines?.length, waiting, appeared, apart, inside, edge, cleared};
       } finally { window.Audio = old; }

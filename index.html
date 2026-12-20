@@ -3337,18 +3337,30 @@ function sameView(at) {
 }
 // A prepared line belongs to the sound we're hearing. Replacing that sound
 // discards the line too. Only the usual playback callback reports it heard.
-function prepareOpening(chain, cmd, line) {
+function prepareOpening(cmd, line) {
   const url = audioFor(cmd.seq + ':say', 6000);
   const loaded = url.then(src => src ? prepareVoice(src) : null);
-  chain.opening = { url, loaded, line, at: performance.now() };
-  crumb('hands-free: a line is ready for this pause', { phrase: cmd.phrase });
+  const opening = { url, loaded, line, at: performance.now() };
+  const phrase = cmd.phrase || cmd.look;
+  if (EAR.utt?.chain && sameSpeech(EAR.utt, phrase)) {
+    EAR.utt.chain.opening = opening;
+    crumb('hands-free: a line is ready for this pause', { phrase });
+  } else playOpening(phrase, opening);
+}
+function playOpening(phrase, opening) {
+  // A shorter revision can cross the pause on the wire. It was meant
+  // to replace the opening, never to play as a second sentence.
+  const question = S.pending.get(phrase);
+  if (question?.openingReleased) return;
+  if (question) question.openingReleased = true;
+  if (S.audioPhrase && S.audioPhrase !== phrase) stopVoice();
+  playAudio(opening.url, phrase, opening.line, opening.loaded);
 }
 function releaseOpening(chain, pn) {
   const phrase = chain.root || chain.first, opening = chain.opening;
   chain.opening = null;
   if (!phrase || !opening || chain.gen !== WS.gen || !S.started || S.paused || !PREF.voice || S.cancelled.has(phrase)) return;
-  if (S.audioPhrase && S.audioPhrase !== phrase) stopVoice();
-  playAudio(opening.url, phrase, opening.line, opening.loaded);
+  playOpening(phrase, opening);
   crumb('hands-free: releasing the prepared line', { phrase, ready_for_s: +((pn - opening.at)/1000).toFixed(2) });
 }
 function soundWindow(U, pn, final) {
@@ -3938,8 +3950,7 @@ async function handle(cmd) {
   if (line) {
     if (!PREF.voice || cmd.caption) showCaption(line);
     else if (!cmd.voice_coming) speakHere(line);
-    else if (cmd.at_pause === true && EAR.utt?.chain && sameSpeech(EAR.utt, cueLook))
-      prepareOpening(EAR.utt.chain, cmd, line);
+    else if (cmd.at_pause === true && cmd.so_far) prepareOpening(cmd, line);
     else playAudio(audioFor(cmd.seq + ':say', 6000), cmd.phrase || cmd.look, line);
   } else if (!HF) blip(660, .09, .05);
 }
