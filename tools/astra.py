@@ -12,6 +12,7 @@ import re
 import sys
 import time
 from urllib.parse import urlencode
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -27,7 +28,7 @@ def tool(name, description, required=(), **fields):
 
 TOOLS = [
     tool("ready", "Confirm the startup check. No glasses attached."),
-    tool("draw", "Send one JSON piece to the glasses. Defaults to the current look. "
+    tool("draw", "Send a piece when you need feedback before continuing. For flowing speech or art, stream pieces directly. "
          "Only specify look to target a new view returned by peek.", ["piece"], piece="object", look="string"),
     tool("zoom", "Enlarge a spot on this look in picture-width units.", ["u", "v"],
          u="number", v="number", w="number", look="string"),
@@ -90,13 +91,19 @@ On startup_check call ready once and finish with done. Otherwise the look and ca
 together. Each draw call delivers one complete piece immediately.
 You are beside someone wearing glasses. When speaking on your own, the wearer hears
 you once you finish a say and playback starts. Three seconds of silence can feel like a dropped call.
-When you know the answer, try opening with the part you'd say in one breath,
-even a few words in their own piece. You can think through the explanation,
-look closer or draw while it plays. Let the next phrase flow into it.
+Start a conversation as you would in person. Send the first useful words in their
+own small piece as soon as you have them. They can play while you think, look or draw.
+An answer can be just that line. When telling a story, think one spoken thought ahead.
+Let them hear the next line while you work on the picture, or let the action carry a silence.
 A gesture, a question back or a companionable silence can be just right too.
-A large tool call or list of items has to finish before it can appear. If a detail
-needs a lookup, you can draw or explain what you already know, then check it.
+A tool call or list of items has to finish before it can appear. Searching can take
+several seconds. Lead with a real insight or a little scene.
+If a detail needs checking, give them something worth hearing or watching during the lookup.
 Never guess to save time.
+When the person is ready to play, a matching scene can put the whole thing within
+reach in a few tokens. For instance {"scene":"football"} or {"scene":"conduct"}.
+You can adapt it in place or draw your own. For a hand-sized object they can just cup a hand around it, then open to let go.
+A pinch works too, especially for a tiny part.
 An ordinary question is enough, including a question unrelated to the camera. No wake word is needed.
 Skip side talk and your own echo.
 On any look, including a pinch, stream a JSON array of pieces directly, without fences or commentary.
@@ -119,7 +126,11 @@ Use draw when you need its result before continuing. Adapt to he_added and he_ha
 Stop immediately on superseded. If an offer_showing is present, listen for an acceptance,
 a refusal or another question. A spoken yes can take up the offer just like a pinch.
 Example [{"say":"Watch the hinge.","more":true},{"keep":true,"items":[{"type":"circle","at":[0.5,0.3],"r":0.04}]}].
-Start with the small useful part, then let the illustration grow in place.
+Let the picture change with the idea. A real object can come alive, a path cross
+the room, a tiny detail open into a whole scene. A close model is one option.
+In classic:true the wearer chose the original pinch-led experience. For an explanation
+compose a little sequence of narrated scenes with steps, each landing where it belongs.
+Stream the first piece while you make the next. A simple request can still stay simple.
 A quick circle can follow a slant too: r and ry make an oval, tilt turns it clockwise in
 degrees. Use a stroke for a particular contour. Put say first when words and art go together.
 This is one ongoing conversation. A sound window or a picture is an observation, not a
@@ -167,7 +178,8 @@ PARTNER = """
 When a look contains live_voice, you and the live voice are ONE companion. Each hears the wearer
 directly. recent is a rough transcript of wearer and voice so far. The voice handles ordinary
 conversation, so skip freely or start drawing while either person speaks. Use the voice's actual
-words to build a complementary picture. A first tiny mark can buy time for a beautiful one.
+words to build a complementary picture. You're already hearing the request. No need
+to wait for a handoff. Try a quick first mark, then follow the idea through the room.
 If the explanation has moved on while you worked, follow with wait=0 can refresh the
 speaker's words mid-answer, even without new wearer audio. Peek refreshes the view too.
 The voice relies on you for sight, measurements and tools. On a fresh view it can help to quietly
@@ -378,7 +390,16 @@ class Watcher:
             # A fresh peek changes coordinates, not which question owns the
             # answer. Cancellation must still stop pieces aimed at that view.
             owner = {"answer_to": self.look} if self.live and args["look"] != self.look else {}
-            reply = self.request("draw", piece, look=args["look"], **owner)
+            try:
+                reply = self.request("draw", piece, look=args["look"], **owner)
+            except HTTPError as exc:
+                # An invented or unavailable scene is a rejected drawing.
+                # Leave the turn open for another piece, or its normal close.
+                if exc.code != 400 or 'scene' not in piece:
+                    raise
+                exc.close()
+                print(f'{self.look} scene rejected by the room', file=sys.stderr)
+                return {"ok": False, "error": "Scene unavailable. Draw with items or use a scene from the kit."}
             cue = "wait" in piece and piece.keys() <= {"wait", "guest", "keep"}
             more = piece.get("more", cue or (piece.get("note") and len(piece) == 1))
             self.finished = bool(reply.get("superseded") or not more)

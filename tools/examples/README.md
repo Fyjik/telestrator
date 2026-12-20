@@ -5,6 +5,7 @@
 | Ask | Try this |
 |---|---|
 | “Let a butterfly come with me and leave a flower here.” | Turn around, then ask “Leave the butterfly here, too.” Try bringing the flower back or erasing just one of them. |
+| “Give me a football to throw.” | Cup a hand around it and open your hand as you throw. Try twisting your wrist on the next throw. |
 | “Can I conduct an orchestra?” | Raise a hand where the camera can see it. Bring it down and stop. Make a second beat, slower or stronger. Listen for the different sections as you turn. |
 | “Draw a wooden violin and a bow.” Then “Can I play that?” | Move the right hand sideways to sound the next note in the phrase. Touch the body to pluck a chord. |
 | “Paint me a meadow. Let my hand be the wind.” | Move a hand, then pause. Look between the layers of flowers and hills. |

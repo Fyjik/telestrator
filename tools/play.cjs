@@ -1,4 +1,4 @@
-// node tools/play.cjs [throw short lost fist cup blow pull read miss] -> the things a watcher can hand him: a stand-in hand (a whole one, with wrist, knuckles and
+// node tools/play.cjs [throw short lost fist cup touch blow pull read miss] -> the things a watcher can hand him: a stand-in hand (a whole one, with wrist, knuckles and
 // fingertips, moved a frame at a time as the glasses would report it) throws a football with and without spin, lets go too soon, vanishes mid-hold, closes round
 // a thing, wafts a feather, takes a torch apart, and is read for how open it is. Photographs in shots/play-*.png. Uses no credits.
 const { chromium } = require('/Users/hemanthasirvatham/Claude/middle-aged-earth/node_modules/playwright'); const path = require('path'), http = require('http');
@@ -11,7 +11,7 @@ const FLOWER = { subject: [0.5, 0.5], depth: 2.5, steps: [{ say: 'Here.', items:
 const PLANT = { subject: [0.5, 0.5], depth: 2.5, steps: [{ say: 'Here.', items: [{ type: 'model', at: 'near', name: 'plant', parts: [{ kind: 'cylinder', size: [0.05, 0.08], color: '#c96' }, { kind: 'spindle', size: [0.16, 0.05], pos: [0, 0.14, 0], color: '#7c7' }, { kind: 'spindle', size: [0.13, 0.04], pos: [0.04, 0.12, 0], rot: [0, 0, -35], color: '#7c7' }] }] }] };   /* a plain model: nothing in it says it is for his hands */
 const CARROM = { subject: [0.5, 0.5], depth: 2.5, steps: [{ say: 'Here.', items: [{ type: 'model', at: 'near', name: 'board', grab: false, parts: [{ kind: 'box', size: [0.8, 0.01, 0.8], color: '#dca' }] }, { type: 'model', at: 'near', off: [-0.15, 0.02, 0], name: 'striker', body: { mass: 3, within: 'board', push: { toward: 'piece', speed: 0.8 }, at: 6 }, parts: [{ kind: 'cylinder', size: [0.03, 0.01], color: '#fff' }] }, { type: 'model', at: 'near', off: [0.05, 0.02, 0], name: 'piece', body: { mass: 1, within: 'board' }, parts: [{ kind: 'cylinder', size: [0.02, 0.01], color: '#f66' }] }] }] };   /* a heavy striker sent at a light piece on a board */
 const POCKET = { subject: [0.5, 0.5], depth: 2.5, steps: [{ say: 'Here.', items: [{ type: 'model', at: 'table', name: 'board', grab: false, turn: [0, 35, 0], parts: [{ kind: 'box', size: [0.6, 0.01, 0.6], color: '#dca' }, { kind: 'ring', name: 'p1', size: 0.03, rot: [90, 0, 0], pos: [0.22, 0.012, 0.22], color: '#fff' }], pieces: { each: { r: 0.02, holes: ['board.p1'] }, list: [{ name: 'coin', pos: [0, 0], color: '#f66' }, { name: 'puck', pos: [-0.15, -0.15], slide: 0.2, color: '#6cf' }] } }, ] }] };   /* a board turned 35 degrees on a table-top, its two pieces listed on it in a line each: one sent at its pocket, one sent hard at its edge */
-const SCENES = { pocket: POCKET, strike: CARROM, any: PLANT, two: PLANT, stretch: PLANT, sip: PLANT, throw: FOOT, short: FOOT, lost: FOOT, fist: FOOT, cup: FOOT, miss: FOOT, blow: FEATHER, pull: TORCH, read: FLOWER };
+const SCENES = { pocket: POCKET, strike: CARROM, any: PLANT, touch: PLANT, two: PLANT, stretch: PLANT, sip: PLANT, throw: FOOT, short: FOOT, lost: FOOT, fist: FOOT, cup: { scene: "football" }, miss: FOOT, blow: FEATHER, pull: TORCH, read: FLOWER };
 (async () => {
   const b = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--use-file-for-fake-video-capture=' + path.join(dir, 'test/cam.y4m'), '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
   const ctx = await b.newContext({ permissions: ['camera', 'microphone'], viewport: { width: 1280, height: 720 } }); const errs = [];
@@ -34,15 +34,17 @@ const SCENES = { pocket: POCKET, strike: CARROM, any: PLANT, two: PLANT, stretch
     await p.screenshot({ path: path.join(out, 'play-' + nm + '.png') });
 
     if (nm === 'throw') { const res = {}; for (const spin of [true, false]) { if (spin) setTimeout(() => p.screenshot({ path: path.join(out, 'play-throw-fly.png') }).catch(() => {}), 1500), setTimeout(() => p.screenshot({ path: path.join(out, 'play-throw-landed.png') }).catch(() => {}), 4300); res[spin ? 'spin' : 'none'] = await p.evaluate(async spin => { const h = H.thing(); if (!h) return { none: true }; const c0 = h.pos().clone(), miss = new H.V(.04, .03, 0), at0 = H.wristFor(c0.clone().add(miss)); H.put('r', { at: at0, pinch: true }); await H.wait(150);
-          const took = T.pinchOn('r'); if (!took) return { notTaken: true }; let peak = 0;
+          const before = T.S.depthNeedAt, took = T.pinchOn('r'); if (!took) return { notTaken: true };
+          const ranged = T.S.depthNeedAt !== before; let peak = 0;
           await H.run(.25, () => H.put('r', { at: at0, pinch: true }));   /* he holds it a moment */
           await H.run(.42, (t, u) => { H.put('r', { at: at0.clone().add(new H.V(0, .24 * u * u, -.55 * u * u)), pinch: true, wq: new H.Qn().setFromAxisAngle(new H.V(0, 0, -1), spin ? t * 10 : 0) }); });   /* the swing, with or without a twist of the wrist */
           const last = H.recs.get('r'); H.put('r', { at: last.wrist, pinch: false, wq: last.wq }); T.pinchOff(); const t1 = performance.now(), path = []; let flew = 0, nose = 0, n = 0;
           await H.run(4.3, t => { H.put('r', { at: last.wrist, pinch: false, wq: last.wq }); const pos = h.pos(); peak = Math.max(peak, pos.distanceTo(c0)); });
           const far = T.handleK('football.far'), rd = (T.S.did || []).map(d => d.what).slice(-3); await H.run(3.4, () => {}); const home = h.pos().distanceTo(c0);
           const txt = (() => { let s = ''; T.scene.traverse(o => { if (o.userData && typeof o.userData.text === 'string' && /went/.test(o.userData.text)) s = o.userData.text; }); return s; })();
-          return { far10: far, peak: +peak.toFixed(2), home: +home.toFixed(2), did: rd, txt }; }, spin); await W(300); }
+          return { ranged, far10: far, peak: +peak.toFixed(2), home: +home.toFixed(2), did: rd, txt }; }, spin); await W(300); }
       ok('throw: a pinch a few centimetres off the ball still takes it', !res.spin.notTaken && !res.spin.none, res.spin.notTaken ? res.spin : undefined);
+      ok('throw: handling an existing ball leaves depth alone', res.spin.ranged === false && res.none.ranged === false);
       ok('throw: with a twist of the wrist it flies', res.spin.peak > 1.6, res.spin); ok('throw: with none it tumbles and falls short', res.none.peak > .5 && res.none.peak < res.spin.peak - .4, res.none);
       ok('throw: what he did is kept for the watcher (speed, spin, where it landed)', (res.spin.did || []).some(d => /threw football.*spinning/.test(d)) && (res.spin.did || []).some(d => /landed/.test(d)) && (res.none.did || []).some(d => /no spin/.test(d)));
       ok('throw: it comes back to where it was', res.spin.home < .12 && res.none.home < .12, [res.spin.home, res.none.home]); ok('throw: how far it went can be read by name', res.spin.far10 > .12, res.spin.far10); }
@@ -60,6 +62,18 @@ const SCENES = { pocket: POCKET, strike: CARROM, any: PLANT, two: PLANT, stretch
         let peak2 = 0, when = -1; const tA = performance.now(); await H.run(2.5, () => { const d = h.pos().distanceTo(c2); if (d > .6 && when < 0) when = (performance.now() - tA) / 1000; peak2 = Math.max(peak2, d); }); o.swung = { flew: +peak2.toFixed(2), after_s: +when.toFixed(2), thrown: thrown() - o.thrown, held: !!h.held, grab: !!T.S.grab }; return o; });
       ok('lost: a still hand that goes out of view sets the thing down, and nothing is thrown', r.held0 && !r.heldAfter && !r.grab && r.thrown === 0 && r.peak < .3, r); ok('lost: a hand that goes out of view in mid-swing has thrown it, without a wait', r.swung.thrown === 1 && r.swung.flew > 1 && r.swung.after_s > 0 && r.swung.after_s < .7 && !r.swung.held && !r.swung.grab, r.swung); }
 
+    if (nm === 'touch') {
+      const r = await p.evaluate(async () => {
+        const plant = T.S.groups.flatMap(g => g.items).find(b => b.name === 'plant');
+        const pos = new T.THREE.Box3().setFromObject(plant.obj).getCenter(new H.V());
+        actDo({name:'plant',touch:{gesture:'shiver',sfx:false}});
+        await H.run(.8, (t,u) => H.put('r',{at:H.wristFor(pos.clone().add(new H.V(0,0,.45*(1-u)))),open:1}));
+        const scene = roomFacts(await grabNext());
+        return {contacts:scene.in_room?.find(i => i.name === 'plant')?.touches,
+          first:handsDid()?.filter(s => s === 'touched plant').length};
+      });
+      ok('touch: a drawing made interactive later reports the contact to the watcher', r.contacts > 0 && r.first === 1, r);
+    }
     if (nm === 'cup') { const r = await p.evaluate(async () => { const h = H.thing(), c0 = h.pos().clone(), at0 = c0.clone().add(new H.V(0, -.02, .09)); await H.run(.5, () => H.put('r', { at: at0, open: 1 })); const before = !!h.held;
         await H.run(.5, (t, u) => H.put('r', { at: at0, open: Math.max(.5, 1 - u * 2) })); const held = !!h.held, fist = !!(h.held && h.held.fist); await H.run(.6, (t, u) => H.put('r', { at: at0.clone().add(new H.V(.15 * u, .1 * u, 0)), open: .5 })); const moved = h.pos().distanceTo(c0), still = !!h.held;
         const at1 = H.recs.get('r').wrist.clone(); let flew = 0; const n0 = (T.S.did || []).length; await H.run(.35, (t, u) => H.put('r', { at: at1.clone().add(new H.V(0, .25 * u, -1.1 * u)), open: u < .7 ? .5 : 1 })); const after = !!h.held; const c1 = h.pos().clone(); const at2 = H.recs.get('r').wrist.clone(); await H.run(.6, () => { H.put('r', { at: at2, open: 1 }); flew = Math.max(flew, h.pos().distanceTo(c1)); });
@@ -129,5 +143,5 @@ const SCENES = { pocket: POCKET, strike: CARROM, any: PLANT, two: PLANT, stretch
         return { striker_went: +sA.toFixed(2), piece_went: +pA.toFixed(2), rest: +rest.toFixed(2), flicked: +flicked.toFixed(2), r: +pc.r.toFixed(3), did: (T.S.did || []).map(d => d.what).slice(-3) }; });
       ok('strike: the striker is sent at the piece and strikes it', !r.none && (r.did || []).some(d => /striker struck piece/.test(d)), r); ok('strike: the light piece leaps ahead and the heavy striker carries on behind it', r.piece_went > .08 && r.striker_went > .08 && r.striker_went < .15 + r.piece_went, r); ok('strike: both slide to a stop, and stay on the board', r.rest < .01 && r.piece_went < .34, r); ok('strike: a fingertip run into a piece flicks it', r.flicked > .03 && (r.did || []).some(d => /flicked piece/.test(d)), r); }
     await p.close(); }
-  console.log(errs.length ? 'ERRORS\n' + errs.join('\n') : 'no page errors'); if (errs.length) fails++; console.log(fails ? fails + ' FAILED' : 'all passed'); await b.close();
+  console.log(errs.length ? 'ERRORS\n' + errs.join('\n') : 'no page errors'); if (errs.length) fails++; console.log(fails ? fails + ' FAILED' : 'all passed'); await b.close(); process.exitCode = fails ? 1 : 0;
 })();

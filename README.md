@@ -12,7 +12,9 @@ You can keep talking, ask about something else, or point to a detail. A pinch st
 
 With **Can speak up on its own** on, your companion can notice something, ask you a question or come back to what you were doing together. Turn it off if you prefer to start the conversation yourself.
 
-The introduction shows two quick examples. If you prefer the original pinch-first experience and guided practice, add `?classic=1` to the glasses link.
+**Try “Give me a football to throw.”** Cup your hand around it and open your fingers as you swing. Try a wrist twist and watch the laces. Pinching works too.
+
+Hands-free starts with two quick examples. For guided practice and gesture-led questions, choose **Original pinch mode** beside Settings before you start. Choose **Hands-free mode** to switch back. Both use the same agent.
 
 Watchers are asked to draw in the room itself before drawing a picture of it: a path can run in metres from a real object up to the ceiling and down to you, and a plan can be laid on the floor in front of you at its real size. Any drawn thing can be placed in metres (on the floor ahead, at the ceiling, beside you, or offset from a real object), and a small wire model can travel along a path through the room. The kit opens with one page on this, and the server adds a gentle note when an answer comes out flat. A small thing worth looking round (a lock, a molecule, a bottle) can be built at arm's length (`"at":"near"`) from free parts: any curve through the air, any outline turned about its axis, arrows, and beads of light flowing along a curve. Whether an answer goes across the room, on the object, close up or flat is the watcher's own choice each time.
 

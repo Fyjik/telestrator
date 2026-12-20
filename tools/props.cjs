@@ -9,6 +9,15 @@ const req = (method, p, body) => new Promise((res, rej) => { const r = http.requ
   let fails = 0; const ok = (n, v, x) => { if (!v) fails++; console.log((v ? 'ok   ' : 'FAIL ') + n + (x !== undefined ? '  ' + JSON.stringify(x) : '')); }, W = ms => p.waitForTimeout(ms);
   await p.goto('http://127.0.0.1:' + PORT + '/?nomic=1&test=1&beds=0'); await W(1500); await p.click('#goWin'); await W(2000);
   const names = await p.evaluate(() => window.PROP_NAMES || []); ok('props.js is loaded', names.length > 20, names.length);
+  const forms = await p.evaluate(() => {
+    const ball = {kind:'football', size:.28}, style = styleFor({style:'tele'});
+    const light = partLight(ball,style), solid = partMesh(ball,style);
+    const nested = partMesh({kind:'group',parts:[ball,{...ball,solid:false}]},style);
+    const hasSurface = o => { let found = false; o.traverse(n => { if(n.geometry?.type === 'LatheGeometry') found = true; }); return found; };
+    return [light,solid,...nested.children].map(hasSurface);
+  });
+  ok('solid props inherit their surface through groups, with individual linework still available',
+     JSON.stringify(forms) === '[false,true,true,false]', forms);
   const look = async () => { const w = req('GET', '/next?who=Z&wait=20'); await W(300); await p.mouse.move(640, 330); await p.mouse.down(); await W(90); await p.mouse.up(); return (await w).look; };
   const shot = async (nm, v) => { await p.evaluate(v => { document.querySelector('video').style.visibility = 'hidden'; if (v) { T.camera.position.set(v[0], v[1], v[2]); T.camera.lookAt(v[3], v[4], v[5]); T.camera.updateMatrixWorld(true); } }, v || null); await W(250); await p.screenshot({ path: path.join(out, nm + '.png') }); };
   for (let pg = 0; pg * 24 < names.length; pg++) { const id = await look(), part = names.slice(pg * 24, pg * 24 + 24), parts = part.map((n, i) => ({ kind: n, name: n, size: 0.1, pos: [(i % 6 - 2.5) * 0.2, (3 - Math.floor(i / 6)) * 0.19 - 0.3, 0] }));
@@ -73,5 +82,5 @@ const req = (method, p, body) => new Promise((res, rej) => { const r = http.requ
     const a = await hs(); await W(900); const b2 = await hs(); ok('the handle shows itself off until it is taken', a && b2 && a.k !== b2.k && b2.ring, [a, b2]); ok('a small close-up model was brought up to size', a && a.size > .15, a && a.size);
     const g = await p.evaluate(() => { const h = T.HANDLES.filter(q => q.alive())[0], p0 = h.pos(); h.grab(null, p0); const k0 = h.k; h.drag(p0.clone().addScaledVector(h.ch, .3)); const k1 = h.k; h.release(); return { k0: +k0.toFixed(3), k1: +k1.toFixed(3) }; }); await W(700); const c = await hs();
     ok('pinched and pulled, it goes where the hand goes', Math.abs((g.k1 - g.k0) - .3) < .02 || g.k1 === 1, g); ok('and stays where it was left, the hint gone', c && Math.abs(c.k - g.k1) < .001 && !c.ring, c); await shot('props-handle'); }
-  console.log(errs.length ? 'ERRORS\n' + errs.join('\n') : 'no page errors'); if (errs.length) fails++; console.log(fails ? fails + ' FAILED' : 'all passed'); await b.close();
+  console.log(errs.length ? 'ERRORS\n' + errs.join('\n') : 'no page errors'); if (errs.length) fails++; console.log(fails ? fails + ' FAILED' : 'all passed'); await b.close(); process.exitCode = fails ? 1 : 0;
 })();

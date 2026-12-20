@@ -20,6 +20,14 @@ const req = (method, p, body) => new Promise((res, rej) => { const r = http.requ
   // 3. a question with no pinch at all
   { const { p, errs, posts, ctx } = await open('&hf=1', false); const J = f => p.evaluate(f);
     req('GET', '/next?who=Z&wait=40').catch(() => {}); await p.waitForTimeout(2500);   /* a watcher is at its post */
+    const reuse = await J(() => {
+      const s = T.S, at = {look:Promise.resolve('ready'),pos:s.headPos.clone(),dir:s.headDir.clone(),
+        hand:s.did?.at(-1),ink:s.lastAnswerAt,thumb:lastThumb};
+      const old = {...at, pos:at.pos.clone()}; old.pos.x += .2;
+      return [!!sameView(at), !!sameView(old), !!sameView({...at,dir:at.dir.clone().negate()}),
+              !!sameView({...at,point:[.2,.35]}), !!sameView({...at,hand:{}}), !!sameView({...at,ink:-919}), !!sameView({...at,thumb:[0]})];
+    });
+    ok('reuse an early view only while the pose, hands, ink and picture agree', reuse[0] && !reuse.slice(1).some(Boolean), reuse);
     await J(() => T.hfUtter('hey what is that?')); await p.waitForTimeout(700); const h = posts.find(q => q.hearing), sd = posts.find(q => q.said);
     ok('as he begins to speak a look goes ahead with the picture', !!h && h.hearing.live === true && h.hearing.jpeg > 5000 && !!h.hearing.utter, h && h.hearing);
     ok('it says where he was looking and for how long', !!h && Array.isArray(h.hearing.gaze) && h.hearing.settled_s === 1.5);
@@ -52,6 +60,13 @@ const req = (method, p, body) => new Promise((res, rej) => { const r = http.requ
     await J(() => { T.S.waitingFor = null; }); await p.waitForTimeout(1500);
     posts.length = 0; await J(() => T.hfUtter('yeah')); await p.waitForTimeout(600); ok('talk that is not for it: the look is let go and nothing waits', posts.some(q => q.said) && await J(() => !T.S.waitingFor));
     posts.length = 0; await J(() => T.hfUtter('', false)); await p.waitForTimeout(600); const dr = posts.find(q => q.said); ok('a cough: the look that went ahead is dropped', !!dr && dr.said.drop === true, dr && dr.said);
+    ok('a live graph and timeline can start with one observation', await J(async () => {
+      const g = addAnswer({items:[
+        {type:'timeline',at:[.25,.3],points:[['1600s','Indian prints']],now:0},
+        {type:'graph',at:[.75,.3],pts:[[2009,.73]],mark:[2009,.73,'$0.73M']}
+      ]},await grabNext(),null);
+      return g.items.length === 2 && g.items.every(it => it.lines?.length && Number.isFinite(it.dur));
+    }));
     const lifetime = await J(async () => {
       const cue = {look:'hf-1', phrase:'objects', keep:true};
       const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));

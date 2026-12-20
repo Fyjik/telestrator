@@ -78,6 +78,10 @@ gaps = [j['gap_s'] for _, j in steps('hands-free: first audible reply') if isins
 if gaps:
     print('voice    %d spoken replies, median gap %.2f s from end of speech to playback, %d began during speech' %
           (len(gaps), statistics.median(gaps), sum(g < 0 for g in gaps)))
+between = [j['gap_s'] for _, j in steps('hands-free: between lines') if isinstance(j.get('gap_s'), (float, int))]
+if between:
+    print('         %d gaps between lines of one answer, median %.2f s, longest %.2f s' %
+          (len(between), statistics.median(between), max(between)))
 fr = [j for _, j in steps('frames')]
 if fr:
     fps = [j['fps'] for j in fr if j.get('fps')]
@@ -124,6 +128,11 @@ if tut:
 looks = [e for e in Es if e['kind'] == 'look']
 by = lambda kind, lk: [e for e in Es if e['kind'] == kind and e.get('look') == lk]
 print('\nLOOKS    %d asked, %d heard without a pinch, %d unasked glances' % (sum(e['why'] == 'ask' for e in looks), sum(e['why'] == 'heard' for e in looks), sum(e['why'] == 'glance' for e in looks)))
+# An update points to the first look in a phrase even if the wearer
+# spoke long enough for several intermediate sound windows.
+latest = {e.get('continues') or e['look']: e['look'] for e in looks}
+# Older recordings have the replacement on the glasses side only.
+replaced = {j['replaces'] for _, j in steps('hands-free: asked without a pinch') if j.get('replaces')}
 prev = None
 for L in looks:
     lk, why = L['look'], L['why']
@@ -139,6 +148,13 @@ for L in looks:
     print(line + ('  "%s"' % L['said'][:90] if L.get('said') else ''))
     if hd and hd[0].get('hands_did'):
         print('            his hands, before it: ' + '; '.join(hd[0]['hands_did']))
+    if not dr and why == 'heard':
+        if latest[L.get('continues') or lk] != lk:
+            print('            continued in a later update')
+            continue
+        if 'so_far' not in L and lk in replaced:
+            print('            replaced before a reply')
+            continue
     if not dr:
         print('            NO ANSWER'); flags.append('%s  %s (%s) was never answered' % (hm(L['t']), lk, why)); continue
     last_t = None
@@ -179,7 +195,7 @@ if qs:
             flags.append('%s  a question was said ("%s") and the look %.0f s later was skipped: was it meant to carry it?' % (hm(e['t']), e['text'][:70], nxt['t'] - e['t']))
 
 # ---- his hands
-hand_steps = ['handle: taken', 'handle: let go', 'thing: picked up', 'thing: thrown', 'thing: landed', 'thing: blown', 'thing: perched', 'thing: touched', 'part: pulled out', 'company: touched', 'pinch: near a thing but not on it', 'pinch let go by', 'a sweep of the hand was let go by', 'handle: taken again', 'thing: held in two hands', 'thing: stretched', 'thing: a second hand took it, to stretch', 'thing: flicked', 'thing: a model became something for his hands', 'company: sipped', 'a mark while thinking waits its turn', 'picture for his mark', 'floor: something stands where a floor drawing would go']
+hand_steps = ['thing: taken in the hand', 'handle: taken', 'handle: let go', 'thing: picked up', 'thing: thrown', 'thing: landed', 'thing: blown', 'thing: perched', 'thing: touched', 'part: pulled out', 'company: touched', 'pinch: near a thing but not on it', 'pinch let go by', 'a sweep of the hand was let go by', 'handle: taken again', 'thing: held in two hands', 'thing: stretched', 'thing: a second hand took it, to stretch', 'thing: flicked', 'thing: a model became something for his hands', 'company: sipped', 'a mark while thinking waits its turn', 'picture for his mark', 'floor: something stands where a floor drawing would go']
 hs = [(t, j) for t, j in C if j.get('step') in hand_steps]
 if hs:
     print('\nHANDS')

@@ -44,10 +44,42 @@ class WatcherTests(unittest.TestCase):
                 time.sleep(0.05)
         return req
 
+    def test_report_distinguishes_intermediate_audio_from_unanswered_questions(self):
+        crumbs, events = self.root / 'crumbs.log', self.root / 'events.log'
+        now = time.time()
+        stamp = time.strftime('%H:%M:%S', time.localtime(now))
+        crumbs.write_text(stamp + ' {"step":"hands-free: between lines","gap_s":0.24}\n')
+        looks = [dict(kind='look', why='heard', look=str(i), t=now,
+                      continues='0' if i in (1, 2) else None, so_far=i < 2)
+                 for i in range(4)]
+        looks.append(dict(t=now, kind='draw', look='2', say='Yes'))
+        events.write_text(''.join(json.dumps(x) + '\n' for x in looks))
+        report = subprocess.check_output([sys.executable, str(ROOT / 'tools' / 'after.py'),
+                                          str(crumbs), str(events)], text=True)
+        self.assertEqual(report.count('continued in a later update'), 2)
+        self.assertEqual(report.count('NO ANSWER'), 1)
+        self.assertIn('longest 0.24 s', report)
+
+    def test_missing_scene_can_be_replaced_and_modes_can_switch(self):
+        req = self.server()
+        self.w.request = req
+        for live in (False, True):
+            req("look", dict(why="ask", test=True, live=live, voice=False,
+                             jpeg="/9j/2Q==", size=[1000,563]))
+            q = req("next", who="Astra", wait=1, listen=1, stream=1, native=1)
+            self.assertEqual(bool(q.get("classic")), not live)
+            self.w.accept(q)
+            self.w.stream_piece({"scene":"missing"})
+            self.assertFalse(self.w.finished)
+            seq = req("state")["seq"]
+            self.w.stream_piece({"items":[{"type":"circle","at":[.5,.3]}]})
+            self.assertTrue(self.w.finished)
+            self.assertEqual(req("feed", since=seq)["cmds"][-1]["items"][0]["type"], "circle")
+
     def test_scene_is_a_normal_drawing_with_the_watchers_own_words(self):
         shutil.copytree(ROOT / "tools/examples", self.root / "tools/examples")
         req = self.server()
-        for name in ("conduct", "meadow", "orbit", "violin", "violin-play", "butterfly"):
+        for name in ("conduct", "meadow", "orbit", "violin", "violin-play", "butterfly", "football"):
             seq = req("state")["seq"]
             self.assertTrue(req("draw", {"scene":name, "voice":False, "hold":80})["ok"])
             cmd = req("feed", since=seq)["cmds"][-1]

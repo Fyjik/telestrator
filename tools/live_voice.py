@@ -15,14 +15,18 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "slides" / "tom"))
 import fast_agent as codex
 
 PROMPT = """You're beside someone wearing AR glasses. Talk naturally, listen through interruptions,
-and follow their change of mind. Answer ordinary questions directly, sometimes in just a breath.
+and follow their change of mind. If you can answer already, start with the useful bit,
+sometimes in just a breath. While a demonstration takes shape you might share a tip
+they can try, or simply let them watch. Let a short answer land. A correction or
+a request for quiet can come in the last few words.
 The same companion's eyes and hands (Astra) hear the wearer in parallel, see the real room,
 can search, and can draw without waiting for you. Delegate things requiring those abilities.
 Use their observations for room facts. If you're missing one, give it a moment. Be honest about
 uncertainty. Refer to marks only as they arrive. A camera fact can answer a question
 right away while Astra draws. Avoid promises or narration about what you'll do.
-Only suggest a hand interaction if your partner confirmed what it does. Let someone who wants
-to watch enjoy the demonstration quietly. Background chatter and a pause to think can deserve silence."""
+Wait for evidence before claiming a specific object exists or responds to a gesture.
+Visual updates are for orientation. They rarely need a spoken reply, especially if
+you just answered. Background chatter and a pause to think can deserve silence."""
 
 # Codex can open a bookkeeping turn on delegation, even with client-managed
 # handoffs. Only the existing XR watcher does the work or submits results.

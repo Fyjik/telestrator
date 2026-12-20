@@ -1871,6 +1871,10 @@ class H(SimpleHTTPRequestHandler):
                     m['live_call'] = d['live_call']
                 if d.get('style_wish') in ('tele', 'chalk', 'neon', 'blueprint', 'museum', 'field'):
                     m['style_wish'] = d['style_wish']
+                if not live_input and (pinch or m['why'] == 'heard'):
+                    # Carry the wearer's choice with the question. The watcher
+                    # can serve both modes without restarting or changing model.
+                    m['classic'] = True
                 if live_input:
                     m['live'] = True
                     if streaming:
@@ -1946,7 +1950,7 @@ class H(SimpleHTTPRequestHandler):
                 watching = awake()
             if not watching and m['why'] != 'glance' and not d.get('test'):
                 ring('a look with nobody watching')
-            log('look', look=i, why=m['why'], said=m.get('said'), bytes=len(jpg))
+            log('look', look=i, why=m['why'], said=m.get('said'), bytes=len(jpg), continues=m.get('continues'), so_far=m.get('so_far'))
             return self.js({'look': i, 'watching': watching, 'stt': heard, 'spent_ms': int((time.time() - t_in) * 1000)})
         if u.path == '/draw':            # watcher: the answer to a look
             if not self.local():

@@ -1,0 +1,19 @@
+{
+  "hold": 120,
+  "items": [
+    {
+      "type": "model",
+      "name": "football",
+      "at": "near",
+      "parts": [
+        {"kind": "football", "size": 0.28, "solid": true, "finish": "gouache", "color": "#aa4726"}
+      ],
+      "throw": {
+        "kind": "spiral", "axis": "x", "back": 2,
+        "thrown": {"sfx": "swish"}, "landed": {"sfx": "thud"}
+      },
+      "trail": 1.25,
+      "trailColor": "#91dce3"
+    }
+  ]
+}

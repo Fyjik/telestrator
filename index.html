@@ -412,7 +412,7 @@ const SHAPES = { spindle: t => Math.pow(Math.sin(Math.PI * t), .8), egg: t => Ma
 function partLight(p, st) { p = shapeAs(p); /* a part of a model drawn the way everything else is: in lines of light. Its edges, its axis, its coil, standing in the room */
   const k = str(p.kind || 'box', 20), s = p.size, a = i => Array.isArray(s) ? num(s[i], .1) : num(s, .1), col = colour(st, p.color), g = new THREE.Group(), w = clamp(num(p.thick, .003) * num(p.thickK, 1), .0006, .03), hand = clamp(num(p.hand, st && typeof st.wobble === 'number' ? st.wobble * 1.3 : .7), 0, 3);   /* "hand": how freely the lines are drawn. Unless told it follows the pen: loose in chalk, steady in tele, near exact in blueprint */
   if ((window.PROPS && PROPS[k]) || (k === 'group' && Array.isArray(p.parts))) { /* a ready-made thing (props.js): a bulb, a lamp, a plug, a gear ... standing on y 0, "size" tall. Or a "group": parts of your own held together, so that a limb with its hand, or a head with its ears, turns as one about its pin */ const H = clamp(Array.isArray(s) ? num(s[0], .12) : num(s, .12), .005, 6), sub = {}; let list = []; try { list = spreadParts(k === 'group' ? p.parts.slice(0, 30) : (PROPS[k](H, p) || [])); } catch (e) {}
-    for (const q of list) { if (!q || typeof q !== 'object') continue; const q2 = { thick: k === 'group' ? p.thick : num(p.thick, clamp(H * .014, .0009, .005)), ...q, color: q.color || p.color, ghost: q.ghost || p.ghost, hand: q.hand !== undefined ? q.hand : p.hand, finish: q.finish !== undefined ? q.finish : p.finish }, m2 = q.solid || q.kind === 'painting' || q.kind === 'relief' || q.kind === 'petal' || finishes.includes(q2.finish) ? partMesh(q2, st) : partLight(q2, st); let n = m2; if (Array.isArray(q.about)) { n = new THREE.Group(); n.position.set(num(q.about[0], 0), num(q.about[1], 0), num(q.about[2], 0)); m2.position.sub(n.position); n.add(m2); } if (Array.isArray(q.swing)) n.userData.swing = { rot: q.swing.map(v => num(v, 0) * Math.PI / 180), dur: clamp(num(q.dur, .6), .08, 20), ph: num(q.phase, 0) }; g.add(n); if (q.name) sub[q.name] = n; } g.userData.sub = sub;
+    for (const q of list) { if (!q || typeof q !== 'object') continue; const q2 = { thick: k === 'group' ? p.thick : num(p.thick, clamp(H * .014, .0009, .005)), ...q, solid: q.solid ?? p.solid, color: q.color || p.color, ghost: q.ghost || p.ghost, hand: q.hand !== undefined ? q.hand : p.hand, finish: q.finish !== undefined ? q.finish : p.finish }, m2 = q2.solid || q.kind === 'painting' || q.kind === 'relief' || q.kind === 'petal' || finishes.includes(q2.finish) ? partMesh(q2, st) : partLight(q2, st); let n = m2; if (Array.isArray(q.about)) { n = new THREE.Group(); n.position.set(num(q.about[0], 0), num(q.about[1], 0), num(q.about[2], 0)); m2.position.sub(n.position); n.add(m2); } if (Array.isArray(q.swing)) n.userData.swing = { rot: q.swing.map(v => num(v, 0) * Math.PI / 180), dur: clamp(num(q.dur, .6), .08, 20), ph: num(q.phase, 0) }; g.add(n); if (q.name) sub[q.name] = n; } g.userData.sub = sub;
     const pos = Array.isArray(p.pos) ? p.pos : [0, 0, 0]; g.position.set(num(pos[0], 0), num(pos[1], 0), num(pos[2], 0)); const r = Array.isArray(p.rot) ? p.rot : [0, 0, 0]; g.rotation.set(num(r[0], 0) * Math.PI / 180, num(r[1], 0) * Math.PI / 180, num(r[2], 0) * Math.PI / 180); return g; }
   const add = (pts, closed, wide, over) => { const n0 = pts.length; pts = handLine(pts, hand, closed, over); const r = wide || w, m = lineMesh(pts, col, r, 0, false, !(hand > 0 && n0 > 2 && !wide)); if (!m) return; drawOn(m, 1); m.material.transparent = true; const h = lineMesh(pts, col, r * 3.2, 0, 'halo'); if (h) { drawOn(h, 1); h.material.opacity = p.ghost ? .25 : .5; h.userData.baseOpacity = h.material.opacity; g.add(h); } if (p.ghost) { m.material.opacity = .45; m.userData.baseOpacity = .45; } g.add(m); };
   const ring = (R, y, ax, n) => { const pts = []; n = n || 40; for (let i = 0; i < n; i++) { const an = i / n * Math.PI * 2, c = Math.cos(an) * R, d = Math.sin(an) * R; pts.push(ax === 'z' ? new V3(c, d, y) : ax === 'x' ? new V3(y, c, d) : new V3(c, y, d)); } return pts; };
@@ -698,7 +698,7 @@ function paintedPlane(geo,p) {
   return new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map,side:THREE.DoubleSide,transparent:true}));
 }
 function partMesh(p, st) { p = shapeAs(p);
-  if ((window.PROPS && PROPS[str(p.kind, 20)]) || p.kind === 'group') return partLight(p, st);   /* a ready-made thing is built by its own recipe, solid or in light as that says */
+  if ((window.PROPS && PROPS[str(p.kind, 20)]) || p.kind === 'group') return partLight({ ...p, solid: true }, st);
   const k = str(p.kind || 'box', 20), s = p.size; const a = i => Array.isArray(s) ? num(s[i], .1) : num(s, .1); let geo;
   if (k === 'petal') geo = blade(p);
   else if (k === 'relief') geo = relief(p);
@@ -990,12 +990,19 @@ function buildMore(P, st, it, dDef, col, type) {
     const ln = (pts, c, wK, dur, even) => strokeItem(flatSt, pts.map(q => new V3(q[0], q[1], q[2] || 0)), c || col, a.d, wK || 1, dur, even);
     const word = (text, x, y, hM, c, anchor) => { const tm = wordsMesh(st, text, c || col, hM, HAND); tm.mesh.position.set(x + (anchor === 'start' ? tm.w / 2 : anchor === 'end' ? -tm.w / 2 : 0), y, 0); return { obj: tm.mesh, dur: .3, update(t) { fadeUp(tm.mesh, t); } }; };
     const hT = Math.max(CFG.ANG * a.d * 22, Wm * .045); let fig = null;
-    if (type === 'timeline') { const pts = (Array.isArray(it.points) ? it.points : []).slice(0, 7).filter(Array.isArray); if (pts.length < 2) return null; add(ln([[-Wm / 2, 0], [Wm / 2, 0]], col, 1, .7));
-      pts.forEach((q, i) => { const x = -Wm / 2 + Wm * (i / (pts.length - 1)) * .94 + Wm * .03, t0 = .25 + i * .55, hi = it.now === i; add(ln([[x, hT * .45], [x, -hT * .45]], hi ? colour(st, 'accent') : col, 1, .12, true), t0); add(word(str(q[0], 18), x, hT * 1.25, hT, hi ? colour(st, 'accent') : col), t0 + .08); if (q[1]) add(word(str(q[1], 26), x, -hT * 1.2, hT * .72, bright('#ffffff')), t0 + .16); }); }
-    else if (type === 'graph') { const Hm = Wm * clamp(num(it.h, .62), .3, 1.2), series = Array.isArray(it.series) ? it.series.slice(0, 3) : [{ pts: it.pts, label: it.label }], all = series.flatMap(sr => (Array.isArray(sr.pts) ? sr.pts : []).filter(Array.isArray)); if (all.length < 2) return null;
+    if (type === 'timeline') { const pts = (Array.isArray(it.points) ? it.points : []).slice(0, 7).filter(Array.isArray); if (!pts.length) return null; add(ln([[-Wm / 2, 0], [Wm / 2, 0]], col, 1, .7));
+      pts.forEach((q, i) => { const x = -Wm / 2 + Wm * (pts.length === 1 ? .5 : i / (pts.length - 1)) * .94 + Wm * .03, t0 = .25 + i * .55, hi = it.now === i; add(ln([[x, hT * .45], [x, -hT * .45]], hi ? colour(st, 'accent') : col, 1, .12, true), t0); add(word(str(q[0], 18), x, hT * 1.25, hT, hi ? colour(st, 'accent') : col), t0 + .08); if (q[1]) add(word(str(q[1], 26), x, -hT * 1.2, hT * .72, bright('#ffffff')), t0 + .16); }); }
+    else if (type === 'graph') { const Hm = Wm * clamp(num(it.h, .62), .3, 1.2), series = Array.isArray(it.series) ? it.series.slice(0, 3) : [{ pts: it.pts, label: it.label }], all = series.flatMap(sr => (Array.isArray(sr.pts) ? sr.pts : []).filter(Array.isArray)); if (!all.length) return null;
       const xs = all.map(q => num(q[0], 0)), ys = all.map(q => num(q[1], 0)), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(0, ...ys), y1 = Math.max(...ys), X = x => -Wm / 2 + (x1 > x0 ? (x - x0) / (x1 - x0) : .5) * Wm * .92, Y = y => -Hm / 2 + (y1 > y0 ? (y - y0) / (y1 - y0) : .5) * Hm * .9;
       add(ln([[-Wm / 2, Hm / 2], [-Wm / 2, -Hm / 2], [Wm / 2, -Hm / 2]], bright('#ffffff'), .7, .6)); if (it.y) add(word(str(it.y, 20), -Wm / 2, Hm / 2 + hT * .8, hT * .75, bright('#ffffff'), 'start'), .3); if (it.x) add(word(str(it.x, 20), Wm / 2, -Hm / 2 - hT * .8, hT * .75, bright('#ffffff'), 'end'), .4);
-      series.forEach((sr, i) => { const pp = (Array.isArray(sr.pts) ? sr.pts : []).filter(Array.isArray).slice(0, 60); if (pp.length < 2) return; const c = i === 0 ? col : colour(st, sr.color || (i === 1 ? 'second' : 'accent')); add(ln(pp.map(q => [X(num(q[0], 0)), Y(num(q[1], 0))]), c, 1.15, 1.1)); if (sr.label) { const e = pp[pp.length - 1]; add(word(str(sr.label, 18), X(num(e[0], 0)) + hT * .3, Y(num(e[1], 0)) + hT * .6, hT * .7, c, 'end')); } });
+      series.forEach((sr, i) => { const pp = (Array.isArray(sr.pts) ? sr.pts : []).filter(Array.isArray).slice(0, 60); if (!pp.length) return; const c = i === 0 ? col : colour(st, sr.color || (i === 1 ? 'second' : 'accent'));
+        const points = pp.map(q => [X(num(q[0], 0)), Y(num(q[1], 0))]);
+        if (points.length === 1) {
+          // The first observation in a growing series has no line yet.
+          const [x, y] = points[0];
+          add(ln([[x - hT * .08, y], [x + hT * .08, y]], c, 1.8, .14, true));
+        } else add(ln(points, c, 1.15, 1.1));
+        if (sr.label) { const e = pp[pp.length - 1]; add(word(str(sr.label, 18), X(num(e[0], 0)) + hT * .3, Y(num(e[1], 0)) + hT * .6, hT * .7, c, 'end')); } });
       if (Array.isArray(it.mark)) { const mx = X(num(it.mark[0], 0)), my = Y(num(it.mark[1], 0)), ring = []; for (let k = 0; k <= 14; k++) { const an = k / 14 * Math.PI * 2.1; ring.push([mx + Math.cos(an) * hT * .35, my + Math.sin(an) * hT * .35]); } add(ln(ring, colour(st, 'accent'), .8, .2)); if (it.mark[2]) add(word(str(it.mark[2], 22), mx + hT * .6, my + hT * .7, hT * .75, colour(st, 'accent'), 'start')); } }
     else { const H = clamp(num(it.h, 1.75), .2, 30), u = H / 8, c = bright('#ffffff'), head = []; for (let k = 0; k <= 18; k++) { const an = k / 18 * Math.PI * 2.1 + 1; head.push([Math.cos(an) * u * .55, H - u * .6 + Math.sin(an) * u * .6]); }   // a stick figure of a known height, for scale; "at" is where the feet are
       add(ln(head, c, .9, .3)); add(ln([[0, H - u * 1.25], [u * .05, H * .45]], c, .9, .25)); add(ln([[-u * 1.2, H * .58], [0, H - u * 1.9], [u * 1.25, H * .6]], c, .9, .3)); add(ln([[-u * .8, 0], [u * .05, H * .45], [u * .85, 0]], c, .9, .35)); if (it.act) fig = { n: parts.length, H, act: str(it.act, 10), every: clamp(num(it.every, 1.6), .5, 8) }; if (it.text !== false && (it.text || !it.act)) add(word(str(it.text || (H.toFixed(2).replace(/0$/, '') + ' m'), 20), u * 1.6, H * .98, Math.max(hT * .8, u * .5), c, 'start')); }
@@ -1388,7 +1395,7 @@ function handy(P, it, b) { /* three small ways a drawn thing can answer his hand
       if (B.sunk) { zm = Math.max(.002, 1 - (S.now - B.sunkAt) / .28); off.y = -Math.min(.03, (S.now - B.sunkAt) * .12); } }
     if (H && !H.held && tips.length && !(fly && !fly.rest)) { const c = centre().clone().add(off); for (const q of tips) { const free = !q.pinched && q.rec && q.rec.wrist && !S.grab && !HANDLES.some(h => h.held && h.held.src === q.src), pd = q.palm.distanceTo(c); let round = 0; if (free && rad > .025 && q.open < .82 && pd < rad + .1) { const lim = rad * 1.15 + .03; for (const f of q.five) if (f && f.distanceTo(c) < lim) round++; if (q.rec.thumb && q.rec.thumb.distanceTo(c) < lim) round++; } const shut = free && ((q.open < .2 && S.now - q.q.wasOpen < .7 && pd < Math.max(H.reach, rad + .05)) || round >= 3); q.q.shut = shut ? (q.q.shut || 0) + 1 : 0; if (shut && q.q.shut >= 4) { H.grab(q.src, q.palm.clone(), true); if (H.held) { H.held.open0 = q.open; H.held.rad = rad; } crumb('thing: taken in the hand', { name: b.name || it.type, open: +q.open.toFixed(2), fingers_round: round }); break; } } }   /* run 35: "The football, you couldn't like hold it normally. It was a weird pinch thing." A hand closed round it takes it, as a hand holds a ball: fingers curled, three or more fingertips on it, the palm near. A tight fist over it still does too */
     if (blow && tips.length && !(H && H.held) && !fly && S.now - blownAt > .8) { const c = centre().clone().add(off); for (const q of tips) { const sp = q.vel.length(); if (sp > 1.2 && !q.pinched && q.n && q.open > .65 && Math.abs(q.vel.dot(q.n)) > sp * .55 && Math.min(q.palm.distanceTo(c), q.p.distanceTo(c)) < rad + .12) { blownAt = S.now; backing = false; launch(q.vel.clone().multiplyScalar(.55).clampLength(0, 1.6), q.w, FLY.float, 'blown'); try { sfxAny('swish'); } catch (e) {} if (!said) { said = true; crumb('thing: blown', { name: b.name || it.type }); } break; } } }   /* a hand swept past sends it drifting off on the draught, and it finds its way back */
-    if (Tc && tips.length && S.now - touchedAt > again && !(H && H.held) && !(fly && !fly.rest)) { const c = centre().clone().add(off), lim = rad * .7 + .02; for (const q of tips) if (q.p.distanceTo(c) < lim) { touchedAt = S.now; b.touched = (b.touched || 0) + 1; try { if (Tc.tune) tune(Tc.tune); else if (Tc.sfx !== false) sfxAny(Tc.sfx || 'pluck'); if (Tc.gesture !== false && (Tc.gesture || !Tc.act)) layer(() => alive(P, { type: 'act', gesture: Tc.gesture || 'jump' }, b, undefined, true)); if (Tc.act) actDo(Tc.act); if (Tc.burst && b.burstNow) b.burstNow(Tc.burst); if (Tc.point) pointDo(Tc.point); if (!said) { said = true; crumb('thing: touched', { name: b.name || it.type }); } } catch (e) { console.warn('touch', e); } break; } }
+    if (Tc && tips.length && S.now - touchedAt > again && !(H && H.held) && !(fly && !fly.rest)) { const c = centre().clone().add(off), lim = rad * .7 + .02; for (const q of tips) if (q.p.distanceTo(c) < lim) { touchedAt = S.now; b.touched = (b.touched || 0) + 1; try { if (Tc.tune) tune(Tc.tune); else if (Tc.sfx !== false) sfxAny(Tc.sfx || 'pluck'); if (Tc.gesture !== false && (Tc.gesture || !Tc.act)) layer(() => alive(P, { type: 'act', gesture: Tc.gesture || 'jump' }, b, undefined, true)); if (Tc.act) actDo(Tc.act); if (Tc.burst && b.burstNow) b.burstNow(Tc.burst); if (Tc.point) pointDo(Tc.point); if (!said) { said = true; if (b.name) did('touched ' + b.name); crumb('thing: touched', { name: b.name || it.type }); } } catch (e) { console.warn('touch', e); } break; } }
     apply(); };
   return b; }
 function piecesOf(m) { /* the pieces of a game, listed on their board in a line each (a rehearsal watcher wrote twenty-five near-identical lines for five carrom coins): each becomes a small solid model that slides (`body`) on the board it was listed on */
@@ -1792,6 +1799,7 @@ function roomFacts(P) {
       const q = { name: b.name.slice(0, 64), kind: b.it.type, up_s: Math.round(S.now - G.born) };   /* how long it has stood, and whether it is in his hand: facts for the agent to judge what has had its time (run 34: a model stood on long after the talk about it) */
       if (b.frame) q.follow = b.frame.follow;
       if (b.handy?.held) q.in_his_hand = true;
+      if (b.touched) q.touches = b.touched;
       const box = new THREE.Box3().setFromObject(b.obj);
       q.may_extend_past = frameEdges(P, box);
       if (m) {
@@ -2610,8 +2618,16 @@ function playAudio(url, phrase, fallback, loaded) { // queued: a new line starts
       }
       if (question?.why === 'hearing' && question.firstVoice == null) {
         question.firstVoice = performance.now();
+        question.phrase = phrase;
         question.openingLine = el.scriptLine?.slice(0,300);
         measureVoiceGap(question);
+      }
+      if (question?.why === 'hearing') {
+        if (question.lineEnd != null) {
+          crumb('hands-free: between lines', {phrase, gap_s:+((performance.now()-question.lineEnd)/1000).toFixed(2)});
+          delete question.lineEnd;
+        }
+        el.addEventListener('ended', () => { question.lineEnd = performance.now(); }, {once:true});
       }
       voiceSrc = { stop() { try { el.pause(); } catch (e) {} } }; const known = isFinite(el.duration) && el.duration > 0, t0 = performance.now(); let dur = (known ? el.duration : (S.audEst[url] || 4)) / rate; S.voiceUntil = t0 + dur * 1000;   /* a line still arriving has no length yet: go by the estimate, and by the true length as soon as the player learns it */
       if (!known) el.addEventListener('durationchange', () => { if (isFinite(el.duration) && el.duration > 0 && S.voiceEl === el) { dur = el.duration / rate; S.voiceUntil = t0 + dur * 1000; } });
@@ -3175,7 +3191,9 @@ function viewTick() {
   if (pn - VW.since > 30000 || pn - VW.sentAt < 2000 || hfSettled() < .3) return;
   if (S.headDir.angleTo(VW.dir) < .26 && S.headPos.distanceTo(VW.pos) < .5) return;
   VW.pos.copy(S.headPos); VW.dir.copy(S.headDir); VW.sentAt = pn; VW.busy = true;
-  grabNext().then(P => {
+  // A background update can use a recent measurement. Keep the
+  // sensor asleep until a question, real-world pinch or explicit peek.
+  grabNext(true).then(P => {
     if (!P || S.paused || source !== WS.source) return;
     VW.n++;
     return sendLook(P, 'view', '', undefined, { source, pointing_at: hfPoint(P), settled_s: hfSettled() });
@@ -3208,18 +3226,42 @@ function overEnd(U, why) { U.over = false; if (S.overNow) { S.overNow = false; i
 function measureVoiceGap(question) {
   if (question.firstVoice != null && question.speechEnd != null) {
     S.voiceGap = +((question.firstVoice - question.speechEnd) / 1000).toFixed(2);
-    crumb('hands-free: first audible reply', { gap_s: S.voiceGap });
+    crumb('hands-free: first audible reply', { phrase:question.phrase, gap_s: S.voiceGap });
   }
 }
-// Reuse the microphone and the same phrase protocol for native sound.
-// Short requests still take a single trip. A long explanation can supply
-// several overlapping windows, each with its own measured camera view.
+// Ship the next measured view while they speak. A pause can then travel
+// as sound alone. If the room or wearer moved, take a fresh picture.
+function speechView(over) {
+  const at = {settled:hfSettled(), over, pos:S.headPos.clone(), dir:S.headDir.clone(),
+    thumb:S.mode === 'xr' ? MOT.prev?.lum : lastThumb, hand:S.did?.at(-1), ink:S.lastAnswerAt};
+  hfOnset(at);
+  at.pre?.then(P => { at.picture = P; });
+  return at;
+}
+function sameView(at) {
+  if (!at?.look) return false;
+  // A fingertip can cross the room in projection without changing
+  // enough pixels to register in a thumbnail.
+  if (at.point || hfPoint(at.picture)) return false;
+  const now = S.mode === 'xr' ? MOT.prev?.lum : lastThumb;
+  return at.pos.distanceTo(S.headPos) < .06 && at.dir.angleTo(S.headDir) < .06 &&
+    at.hand === S.did?.at(-1) && at.ink === S.lastAnswerAt && (!at.thumb || thumbDiff(at.thumb,now) < 12);
+}
 function soundWindow(U, pn, final) {
   const chain = U.chain || (U.chain = {gen:WS.gen, start:U.t0, seq:0});
   if (chain.sending && !final) return;
-  const first = !chain.seq, at = first ? U : {settled:hfSettled(), over:U.over};
-  if (!first) hfOnset(at);
-  const {look,utter,pre,point,over} = at, seq = ++chain.seq, offer = U.offer;
+  const first = !chain.seq, ready = chain.next;
+  const at = first ? U : sameView(ready) ? ready : speechView(U.over);
+  if (ready && ready !== at) ready.look?.then(id => {
+    if (!id) return;
+    S.pending.delete(id);
+    fetch('look/said', {method:'POST', body:JSON.stringify({look:id,utter:ready.utter,drop:true})}).catch(()=>{});
+  });
+  const {look,utter,pre} = at, seq = ++chain.seq, offer = U.offer, over = U.over;
+  chain.next = final ? null : speechView(over);
+  // Cut at the microphone clock, before waiting on either upload.
+  // A slow camera must not pull the next question into this sound window.
+  const cut = earCut();
   const quiet = Math.max(0, pn - U.last);
   chain.sentAt = pn;
   const current = () => chain.gen === WS.gen && !S.paused && S.started && !S.cancelled.has(chain.root);
@@ -3237,9 +3279,9 @@ function soundWindow(U, pn, final) {
       // A pause can arrive after the wearer has already heard the opening.
       // This belongs to the growing phrase, never the next question.
       opening_started: !first ? question?.openingLine : undefined,
-      settled_s:at.settled, pointing_at:point, asked_while_you_spoke:over || undefined,
+      settled_s:at.settled, pointing_at:at.point, asked_while_you_spoke:over || undefined,
       spoke_s:+((pn-chain.start-quiet)/1000).toFixed(2), quiet_s:+(quiet/1000).toFixed(2)
-    }, undefined, current);
+    }, undefined, current, cut);
     if (ok && !chain.root) chain.root=id;
   };
   // Preserve order even when the wearer stops during an upload.
@@ -3252,10 +3294,16 @@ function sameSpeech(U, id = S.voiceEl?.phrase) {
 }
 T.sameSpeech = sameSpeech;
 function earUtter(pn, lv) { /* he need not pinch to say something: when he has spoken and then paused, what he said goes to Claude with what he was looking at, and Claude judges whether it was meant for it. Classic: only in an open conversation, and the picture is taken after the pause. Hands-free: always, and the picture is taken as he begins to speak, which is when he is looking at the thing. */
-  const U = EAR.utt || (EAR.utt = { on: false, t0: 0, last: 0, loud: 0 }), voiced = pn < (S.voiceUntil || 0) + 400, busy = HF ? (voiced && !BARGE && !U.over) || (TUT.on && TUT.step === 'intro1') : engagedNow() /* hands-free: the ear stays open through a wait, while pieces are drawn, and under our own voice, where the bar is higher and the voice steps down the moment he is heard (?barge=0: our voice shuts the ear, as it did) */, tut = practising();
+  let U = EAR.utt || (EAR.utt = { on: false });
+  const voiced = pn < (S.voiceUntil || 0) + 400, busy = HF ? (voiced && !BARGE && !U.over) || (TUT.on && TUT.step === 'intro1') : engagedNow() /* hands-free: the ear stays open through a wait, while pieces are drawn, and under our own voice, where the bar is higher and the voice steps down the moment he is heard (?barge=0: our voice shuts the ear, as it did) */, tut = practising();
   if (HF) { const hd = S.headDir; if (hd) { if (!S.hfDir || S.hfDir.angleTo(hd) > .14) { S.hfDir = hd.clone(); S.hfMovedAt = S.now; } } }
   if (!((HF || convOpen(pn)) && S.started && !S.paused && !tut && !(S.press && !S.press.released) && !S.listening && !busy && !EAR.busy && !S.busyHeard && (HF || !S.busyGlance) && Q.get('talk') !== '0' && S.an && S.micWorks)) { U.on = false; U.pre = null; if (U.over) overEnd(U, 'the ear closed'); return; }
-  if (lv > earBar() * (HF && voiced && !S.ducked ? 3 : 1)) { S.lastSpokeAt = pn; if (!U.on) { U.chain = null; U.offer = currentOffer(); U.on = true; U.t0 = pn; U.loud = 0; U.pre = null; U.over = false; U.settled = HF ? hfSettled() : undefined; } U.last = pn; U.loud += .09;
+  if (lv > earBar() * (HF && voiced && !S.ducked ? 3 : 1)) {
+    S.lastSpokeAt = pn;
+    // A delayed upload still owns its original pointing and head pose.
+    if (!U.on) U = EAR.utt = { on:true, t0:pn, loud:0, over:false,
+      offer:currentOffer(), settled:HF ? hfSettled() : undefined };
+    U.last = pn; U.loud += .09;
     if (HF && voiced && !sameSpeech(U) && !U.over && U.loud >= .18) { /* he is speaking over our voice: it steps down at once so he can be heard, and comes back up when he stops. What his words mean for the answer is the agent's to decide. */ U.over = true; S.overNow = true; duck(true); crumb('hands-free: he spoke over the voice'); }
     if (U.over && U.loud >= .45 && !S.heldEl && Q.get('hold') !== '0') voiceHold();
     // Once there's enough voice to take a picture, send that sound.
@@ -3283,14 +3331,14 @@ function earUtter(pn, lv) { /* he need not pinch to say something: when he has s
       }
     }
     hfSaid(look, utter, U.t0, pn, ok, pre, { handsfree: true, settled_s: U.settled, pointing_at: U.point, asked_while_you_spoke: over || undefined, offer_showing: U.offer, spoke_s: +((U.last - U.t0) / 1000).toFixed(2), quiet_s: +((pn - U.last) / 1000).toFixed(2) }); } else if (ok) heardNow(U.t0, pn, undefined, undefined, pre, HF ? { live: true, handsfree: true, settled_s: U.settled, pointing_at: U.point } : undefined); U.point = undefined; } }
-async function hfSaid(lookP, utter, t0, t1, ok, pre, facts, said, current) { /* he has paused: the sound completes the look that went ahead as he began to speak, or the look is let go (a cancelled recording or a pinch that got in first). Nothing of a look is shown before it is completed. (said: a test's stand-in for the sound) */
+async function hfSaid(lookP, utter, t0, t1, ok, pre, facts, said, current, cut) { /* he has paused: the sound completes the look that went ahead as he began to speak, or the look is let go (a cancelled recording or a pinch that got in first). Nothing of a look is shown before it is completed. (said: a test's stand-in for the sound) */
   const id = await lookP, drop = why => { if (id) { fetch('look/said', { method: 'POST', body: JSON.stringify({ look: id, utter, drop: true, test: Q.get('test') ? true : undefined }) }).catch(() => {}); S.pending.delete(id); } crumb('hands-free: let go', { look: id, why }); voiceResume('let go: ' + why); };
   if (!id) { voiceResume('no look'); if (ok) return heardNow(t0, t1, said, undefined, pre, { ...facts, live: true }); return; }
   if (!ok) return drop('cancelled');
   if (!current) { if (S.busyHeard) return drop('busy'); S.busyHeard = true; }
   try { const ref = t0 - 500; let audio = null;
-    if (!said) { if (!current) EAR.busy = true; try { await earCut(); const url = b => new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.onerror = () => r(null); fr.readAsDataURL(b); }); audio = [];
-        for (const c of EAR.seg.slice()) { if (!c.blob || c.blob.size < 800 || c.t1 < ref) continue; const data = await url(c.blob); if (data) { audio.push({ data, t0: +((c.t0 - ref) / 1000).toFixed(2), t1: +((c.t1 - ref) / 1000).toFixed(2) }); c.sent = true; } } } finally { if (!current) EAR.busy = false; }
+    if (!said) { if (!current) EAR.busy = true; try { await (cut || earCut()); const url = b => new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.onerror = () => r(null); fr.readAsDataURL(b); }); audio = [];
+        for (const c of EAR.seg.slice()) { if (!c.blob || c.blob.size < 800 || c.t1 < ref || (cut && c.t0 >= t1)) continue; const data = await url(c.blob); if (data) { audio.push({ data, t0: +((c.t0 - ref) / 1000).toFixed(2), t1: +((c.t1 - ref) / 1000).toFixed(2) }); c.sent = true; } } } finally { if (!current) EAR.busy = false; }
       audio = audio.slice(-3); if (!audio.length) return drop('no sound kept'); }
     if (current && !current()) return drop('no longer listening');
     if (S.press && !S.press.released) return drop('a pinch got in first');
@@ -3360,7 +3408,7 @@ function handleNear(p, src) { /* the thing a pinch is for: the nearest handle or
 function did(what) { /* a short record of what he did with his hands to the things drawn, sent with his next look so the watcher knows */ try { (S.did = S.did || []).push({ t: Date.now(), what: String(what).slice(0, 90) }); if (S.did.length > 10) S.did.shift(); } catch (e) {} }
 T.HANDLES = HANDLES;
 function pressStart(pointing, ray, src) {
-  audioOn(); S.lastPinchAt = performance.now(); S.convAt = S.lastPinchAt; depthWant('a pinch'); const now = performance.now(), more = !!S.inkSet; if (more) clearTimeout(S.inkTimer);   // another stroke of the same drawing
+  audioOn(); S.lastPinchAt = performance.now(); S.convAt = S.lastPinchAt; const now = performance.now(), more = !!S.inkSet; if (more) clearTimeout(S.inkTimer);   // another stroke of the same drawing
   if (S.mode === 'xr' && S.hover) { control(S.hover.def.id); S.press = null; S.lastTap = -1e9; return; }
   if (CAL.armed) { S.press = null; return; }   // lining up, and waiting for his hand to be down
   if (S.mode === 'xr' && src && S.grab && S.grab.held) { try { const h = S.grab, a = h.held.src, pa = pinchPoint(a), pb = pinchPoint(src); if (a !== src && h.zoomBy && pa && pb && pb.distanceTo(h.pos()) < Math.max(.3, (h.r || .1) * 2.5) && pa.distanceTo(pb) > .03) { S.stretch = { h, a, b: src, d0: pa.distanceTo(pb), z0: h.zoomNow() }; crumb('thing: a second hand took it, to stretch', { name: h.name || undefined }); } } catch (e) {} S.press = null; S.lastTap = -1e9; return; }   /* a hand already has hold of something: a second pinch on it stretches it, and is never a look */
@@ -3377,6 +3425,9 @@ function pressStart(pointing, ray, src) {
   const pr = { t0: now, pointing, ray, src, P: null, second }; S.press = pr; pr.busy = !tut && !!(S.waitingFor && S.now - S.waitingAt < 25); pr.mid = !tut && now < (S.voiceUntil || 0) + 1500; pr.eng = !tut && engagedNow(); if (S.unasked) { pr.over = true; pr.busy = false; pr.mid = false; pr.eng = false; }   // an answer is on its way, or being given (an unasked remark does not count: his pinch takes over from it)
   if (!more) pluck(620, .05); pr.peak = 0; earAn();
   if (more) { pr.P = S.inkSet.P; pr.timer = setTimeout(() => { if (!pr.released && S.press === pr) listen(pr); }, 700); return; }
+  // Only a real-world target needs ranging. A handle, a control and
+  // a second hand on a virtual object all have positions already.
+  depthWant('a pinch');
   grabNext().then(P => { pr.P = P; if (P && pr.ray) { try { const uv = toUV(P, pr.ray.o.clone().addScaledVector(pr.ray.d, 3)); if (uv && uv[0] > .03 && uv[0] < .97 && uv[1] > .03 && uv[1] < .97) pr.pointing = uv; const r3 = a => a ? a.map(x => +x.toFixed(3)) : null; pr.hand = { which: pr.ray.hand, tip: r3(pr.ray.tip && toUV(P, pr.ray.tip)), thumb: r3(pr.ray.thumb && toUV(P, pr.ray.thumb)), tip_m: pr.ray.tip ? +pr.ray.tip.distanceTo(S.headPos).toFixed(2) : null }; } catch (e) {} }
     if (P && !pr.gesture && !pr.eng && !tut && S.mode !== 'xr') showReticle(P, pr.pointing || [.5, .5]);   /* in the glasses the light is at his fingers instead */ if (pr.released) finish(pr); });
   pr.timer = setTimeout(() => { if (!pr.released && S.press === pr) listen(pr); }, 700);   // held well past a plain pinch: he wants to say something
@@ -3541,7 +3592,7 @@ function tickGlance(now, dt) { tickOffer(now);
 }
 
 async function sendGlance(revisit) {
-  const P = await grabNext();
+  const P = await grabNext(HF);
   let audio;
   // A direct listener already heard this. Other watchers can still get
   // the surrounding words, just as they do for a pinch.

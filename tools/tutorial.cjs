@@ -36,5 +36,5 @@ const req = (method, p, body) => new Promise((res, rej) => { const r = http.requ
   ok('nothing at all was sent during the tutorial', await looks() === n0, { before: n0, after: await looks() });
   await p.evaluate(() => { T.EAR.fake = null; }); const w = req('GET', '/next?who=Z&wait=20'); await W(300); await press(90); const lk = await w; await W(400);
   ok('the first pinch after it is a real look, marked as a beginner\'s', !!lk.look && lk.beginner === true && await p.evaluate(() => !T.TUT.on), { look: lk.look, beginner: lk.beginner });
-  console.log(errs.length ? 'ERRORS\n' + errs.join('\n') : 'no page errors'); console.log(fails ? fails + ' FAILED' : 'all passed'); await b.close();
+  console.log(errs.length ? 'ERRORS\n' + errs.join('\n') : 'no page errors'); if (errs.length) fails++; console.log(fails ? fails + ' FAILED' : 'all passed'); await b.close(); process.exitCode = fails ? 1 : 0;
 })();
