@@ -174,6 +174,9 @@ const req = (method, p, body) => new Promise((res, rej) => { const r = http.requ
         const [left,right] = T.S.groups.at(-1).items.slice(-2).map(b=>b.it.at);
         const apart = left?.w && right?.w && left[0] < right[0] && Math.abs(left.w.distanceTo(right.w)-.2) < .005;
         const rack = T.S.groups.at(-1);
+        const ray = pathOf(rack.P, {pts:['rack','me']}, 2).pts;
+        const namedPath = ray.length === 2 && ray[0].distanceTo(namedPoint('rack')) < .001 &&
+          ray[0].distanceTo(ray[1]) > .01 && pathOf(rack.P, {pts:['missing','me']}, 2).pts.length === 1;
         const box = new THREE.Box3().setFromObject(rack.items[0].obj);
         const inside = !frameEdges(rack.P, box);
         box.translate(new THREE.Vector3(0,-3,0));
@@ -214,7 +217,7 @@ const req = (method, p, body) => new Promise((res, rej) => { const r = http.requ
         await T.S.audioQ;
         T.S.pending.delete('moon');
         const deferred = history.splice(prior);
-        return {history, prepared, opening, deferred, interruption, stayed, audible, stillHeld, strokes:mark?.lines?.length, waiting, appeared, apart, inside, edge, cleared};
+        return {history, prepared, opening, deferred, interruption, stayed, audible, stillHeld, strokes:mark?.lines?.length, waiting, appeared, apart, inside, edge, cleared, namedPath};
       } finally { window.Audio = old; }
     });
     ok('the next line can load before the opening is ready', timing.prepared.slice(0,2).join() === 'voice72,voice71', timing.prepared);
@@ -232,6 +235,7 @@ const req = (method, p, body) => new Promise((res, rej) => { const r = http.requ
     ok('two labels offset from a new model land twenty centimetres apart', timing.apart);
     ok('the camera can report a model extending below the view', timing.inside && timing.edge,timing);
     ok('erasing a model also retires its unnamed labels', timing.cleared);
+    ok('a flow path can start at a named object and end at the wearer', timing.namedPath);
     ok('a narrated step waits for its own line', timing.waiting && timing.appeared, timing);
     ok('hands-free: no page errors', !errs.length, errs.slice(0, 2)); await ctx.close(); }
   // No network calls or account required. Exercise the handoff through the real renderer.
