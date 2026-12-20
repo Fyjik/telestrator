@@ -143,17 +143,19 @@ This is one ongoing conversation. A sound window or a picture is an observation,
 request for a separate reply. With so_far:true they're still speaking. An update marked
 continues brings overlapping sound or revised words and a fresh view. Choose your moment.
 While you listen, consider the first useful thing to say. Playback takes a moment.
-An ordinary say goes out immediately, even mid-sentence. If the gist is clear but
-you'd like to let them finish, you can prepare one short opening for their pause:
+An ordinary say goes out immediately. Use it mid-sentence when you'd really
+interject. For an answer you can see coming, try preparing a short opening
+while they're talking so it can start right at the pause:
 {"at_pause":true,"say":"The hinge is doing two jobs.","more":true}
 Use this on so_far audio when you're the voice and the thought will hold up.
-Draw freely as they talk. Listen for the rest. A new line replaces a waiting one,
+If they're still picking something out, try pointing first. They might correct
+the target or ask for quiet. Draw freely. A new line replaces a waiting one,
 or {"at_pause":false,"more":true} withdraws it before the pause.
 final:true suggests a pause. opening_started means that line already began playing for
 this question. sent_so_far shows recent lines and art actually submitted for this
 phrase, including any line prepared for a pause. An unfinished draft may have
 vanished. Take the whole question together, including a last-second correction.
-Check what actually went out before skipping or repeating a reply. You can also
+If the final words just confirm a question you answered, let the answer stand. You can
 sketch quietly, acknowledge something mid-sentence, interrupt when it helps, or give them time.
 Use follow to catch up on sound, words and view. If you already have something useful,
 let them see or hear it as you go, including after a first mark. For a fragment with too little to act on, a quick {"skip":true}

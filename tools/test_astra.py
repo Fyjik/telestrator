@@ -189,6 +189,40 @@ class WatcherTests(unittest.TestCase):
         self.assertEqual(req("next", **poll)["sent_so_far"], dict(lines=[], drew=False))
         self.assertTrue(req("draw", dict(at_pause=True, say="Too late."), look=mid)["superseded"])
 
+    def test_opening_and_followup_crossing_the_pause_are_both_in_the_receipt(self):
+        req = self.server()
+        poll = dict(who="Astra", stream=1, wait=0)
+        for late in (True, False):
+            with self.subTest(late=late):
+                root = self.words(req, "how far", 1)["look"]
+                req("next", **poll)
+                if late:
+                    self.words(req, "how far is the moon", 2, root, final=True)
+                req("draw", dict(at_pause=True, say="239,000 miles.", more=True), look=root)
+                if not late:
+                    self.words(req, "how far is the moon", 2, root, final=True)
+                req("draw", dict(say="About thirty Earths.", more=True), look=root)
+                req("draw", dict(at_pause=True, say="Late rewrite."), look=root)
+                update = req("next", **poll)
+                self.assertEqual(update["sent_so_far"],
+                                 dict(lines=["239,000 miles.", "About thirty Earths."], drew=False))
+                self.assertNotIn("opening_started", update)
+                req("draw", dict(skip=True), look=update["look"])
+
+    def test_only_the_last_opening_before_the_pause_survives(self):
+        req = self.server()
+        poll = dict(who="Astra", stream=1, wait=0)
+        for immediate in (False, True):
+            with self.subTest(immediate=immediate):
+                root = self.words(req, "the big one", 1)["look"]
+                req("next", **poll)
+                req("draw", dict(at_pause=True, say="The big one.", more=True), look=root)
+                req("draw", dict(at_pause=not immediate, say="The small one."), look=root)
+                self.words(req, "the big one, sorry the small one", 2, root, final=True)
+                final = req("next", **poll)
+                self.assertEqual(final["sent_so_far"], dict(lines=["The small one."], drew=False))
+                req("draw", dict(skip=True), look=final["look"])
+
     def test_classic_voice_and_follow_up_use_direct_ears_without_requiring_extra_frames(self):
         req = self.server()
         clip = dict(data="data:audio/webm;base64,QQ==", t0=-1, t1=0)

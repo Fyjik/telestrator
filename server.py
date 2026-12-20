@@ -70,28 +70,38 @@ def direct_listener():
     return bool(state.get('listeners') or (not state['waiting'] and awake() and state.get('listener')))
 
 
-def sent_so_far(phrase):
+def sent_so_far(phrase, pause_seq=None):
     """Only accepted pieces, never the draft a mid-sentence update interrupted."""
-    lines, drew, prepared = [], False, None
+    lines, drew, opening = [], False, None
     for cmd in feed:
         if cmd.get('phrase') != phrase:
             continue
-        if cmd.get('at_pause') is False:
-            prepared = None
+        # The final sound may arrive while the watcher is still drawing.
+        # Before the pause, a new line can replace the opening. After it,
+        # keep the first opening in order, just as the page plays it.
+        after_pause = pause_seq is not None and cmd['seq'] > pause_seq
+        if not after_pause and cmd.get('at_pause') is False:
+            opening = None
         steps = cmd.get('steps')
         for part in [cmd] + (steps if isinstance(steps, list) else []):
-            if isinstance(part, dict):
-                line = part.get('say') or part.get('live_line')
-                if isinstance(line, str) and line.strip():
-                    if part is cmd and cmd.get('at_pause') is True:
-                        prepared = line[:240]
-                    else:
-                        prepared = None
-                        lines.append(line[:240])
-                drew |= bool(part.get('items') or part.get('act'))
+            if not isinstance(part, dict):
+                continue
+            drew |= bool(part.get('items') or part.get('act'))
+            line = part.get('say') or part.get('live_line')
+            if not isinstance(line, str) or not line.strip():
+                continue
+            if part is cmd and cmd.get('at_pause') is True:
+                if not after_pause or not opening:
+                    opening = len(lines), line[:240]
+            else:
+                if not after_pause:
+                    opening = None
+                lines.append(line[:240])
+    if opening and pause_seq is not None:
+        lines.insert(*opening)
     receipt = dict(lines=lines[-3:], drew=drew)
-    if prepared:
-        receipt['at_pause'] = prepared
+    if opening and pause_seq is None:
+        receipt['at_pause'] = opening[1]
     return receipt
 
 
@@ -1429,7 +1439,7 @@ class H(SimpleHTTPRequestHandler):
                     # A growing phrase can replace a queued draft. Retire its
                     # previous camera anchor only when handing over the new one.
                     if m.get('continues'):
-                        m['sent_so_far'] = sent_so_far(m['continues'])
+                        m['sent_so_far'] = sent_so_far(m['continues'], m.pop('_pause_seq', None))
                         cv.notify_all()
                         for old in list(live):
                             if old != take and meta[old].get('continues', old) == m['continues']:
@@ -1916,6 +1926,8 @@ class H(SimpleHTTPRequestHandler):
                             m['stream_seq'] = sequence
                         if root:
                             m['continues'] = root
+                            if not partial:
+                                m['_pause_seq'] = state['seq']
                             if isinstance(d.get('opening_started'), str):
                                 m['opening_started'] = d['opening_started'][:300]
                             m['prefer'] = takers.get(live[-1]) if live else None
