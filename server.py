@@ -66,8 +66,33 @@ def live_words():
 
 
 def direct_listener():
-    """One answer for the page and for each incoming hands-free question."""
+    """The page and incoming questions use the same audio capability."""
     return bool(state.get('listeners') or (not state['waiting'] and awake() and state.get('listener')))
+
+
+def sent_so_far(phrase):
+    """Only accepted pieces, never the draft a mid-sentence update interrupted."""
+    lines, drew, prepared = [], False, None
+    for cmd in feed:
+        if cmd.get('phrase') != phrase:
+            continue
+        if cmd.get('at_pause') is False:
+            prepared = None
+        steps = cmd.get('steps')
+        for part in [cmd] + (steps if isinstance(steps, list) else []):
+            if isinstance(part, dict):
+                line = part.get('say') or part.get('live_line')
+                if isinstance(line, str) and line.strip():
+                    if part is cmd and cmd.get('at_pause') is True:
+                        prepared = line[:240]
+                    else:
+                        prepared = None
+                        lines.append(line[:240])
+                drew |= bool(part.get('items') or part.get('act'))
+    receipt = dict(lines=lines[-3:], drew=drew)
+    if prepared:
+        receipt['at_pause'] = prepared
+    return receipt
 
 
 def awake():
@@ -927,7 +952,7 @@ STAMP_KINDS = ('star', 'tick', 'cross', 'bang', 'question')
 BASIC = {'plot', 'readout', 'script', 'glow', 'radiate', 'callout', 'point', 'trace', 'corners', 'underline', 'circle', 'ring', 'spot', 'x', 'arrow', 'stroke', 'label', 'text', 'card', 'measure', 'area', 'mover', 'model', 'hoop', 'bubble', 'beam', 'tip',
          'sketch', 'svg', 'flow', 'air', 'stream', 'smoke', 'breeze', 'rays', 'currents', 'drops', 'wave', 'count', 'timeline', 'graph', 'figure', 'brace', 'sweep', 'orbit', 'arc', 'ruler', 'loupe',
          'particles', 'hearts', 'notes', 'pour', 'spray', 'fountain', 'rain', 'snow', 'leaves', 'petals', 'steam', 'puffs', 'mist', 'flames', 'sparks', 'embers', 'bubbles', 'fizz', 'sand', 'dust', 'fireflies', 'twinkles', 'confetti', 'jet', 'picture'}
-TOPKEYS = {'revisit', 'wait', 'sfx', 'say', 'style', 'depth', 'items', 'hold', 'keep', 'moving', 'look_style', 'steps', 'skip', 'more', 'subject', 'clear', 'look', 'now', 'erase', 'note', 'offer', 'grace', 'tune', 'motif', 'under', 'zoom', 'act', 'sfx_at', 'ceiling_m', 'guide', 'wish', 'point', 'finale', 'meanwhile', 'follow'}
+TOPKEYS = {'at_pause', 'revisit', 'wait', 'sfx', 'say', 'style', 'depth', 'items', 'hold', 'keep', 'moving', 'look_style', 'steps', 'skip', 'more', 'subject', 'clear', 'look', 'now', 'erase', 'note', 'offer', 'grace', 'tune', 'motif', 'under', 'zoom', 'act', 'sfx_at', 'ceiling_m', 'guide', 'wish', 'point', 'finale', 'meanwhile', 'follow'}
 HABITS = ['lean in', 'look closely', 'take a look', 'have a look', "here's the thing", 'check this out', 'watch this', 'see that', 'right there', 'the trick is', 'the clever bit', 'the neat part']   # turns of phrase that are fine once and a script the fourth time (run 25: "it doesn't need to tell you lean in every time")
 CUR_LOOK = [None]
 SAID = {}   # habit -> the looks whose answers have used it since the server started
@@ -1345,12 +1370,11 @@ class H(SimpleHTTPRequestHandler):
                             return False
                         # A text watcher can follow live words, but a native
                         # sound window belongs to the watcher that can hear it.
-                        if meta[c].get('stream') and state['listeners'] and not listener and state.get('clips', {}).get(c, {}).get('direct'):
+                        if (not (listener or native) and (state['listeners'] or state['native'])
+                                and state.get('clips', {}).get(c, {}).get('direct')):
                             return False
                         if not meta[c].get('stream') and meta[c].get('live') and state['listeners'] and not listener:
                             return False
-                        if not native and state['native'] and state.get('clips', {}).get(c, {}).get('direct'):
-                            return False  # leave a raw question for the listener who can hear it
                         pf = meta[c].get('prefer')
                         bh = meta[c].get('behind') if isinstance(meta[c].get('behind'), dict) else None
                         if bh and bh.get('of') in meta and not meta[bh['of']].get('parts_spoken') and time.time() - meta[c].get('t', 0) < 16 and bh['of'] not in dead:
@@ -1405,6 +1429,7 @@ class H(SimpleHTTPRequestHandler):
                     # A growing phrase can replace a queued draft. Retire its
                     # previous camera anchor only when handing over the new one.
                     if m.get('continues'):
+                        m['sent_so_far'] = sent_so_far(m['continues'])
                         cv.notify_all()
                         for old in list(live):
                             if old != take and meta[old].get('continues', old) == m['continues']:
@@ -1801,11 +1826,16 @@ class H(SimpleHTTPRequestHandler):
                 # A correction can arrive while the listener is still drawing.
                 listening = direct_listener()
                 native = bool(state.get('native'))
-                send_media = (live_input and listening) or (pinch and native)
-                can_hear = (live_input and listening) or (pinch and native and state['native'] == state['waiting'])
+                # The original controls can use the same ears. Keep the
+                # transcript for a mixed room where either watcher can answer.
+                classic_sound = (not live_input and (pinch or d.get('why') == 'heard')
+                                 and listening and state['listeners'] == state['waiting'])
+                can_hear = ((live_input and listening) or classic_sound or
+                            (pinch and native and state['native'] == state['waiting']))
                 direct = (can_hear and not d.get('maybe') and
                           not d.get('offer') and not d.get('behind') and
                           isinstance(clip, list) and clip and not d.get('said'))
+                send_media = (live_input and listening) or (pinch and native) or direct
             if direct:
                 heard = 'native'
             elif isinstance(clip, list) and clip and not d.get('said'):      # short pieces of sound from round the pinch: what was said during it, and what was said just before

@@ -195,10 +195,25 @@ const req = (method, p, body) => new Promise((res, rej) => { const r = http.requ
         await T.S.audioQ;
         const interruption = history.splice(prior);
         const stayed = !scene.retired && scene.hold>=30 && scene.hold<40 && scene.items[0]?.name==='sky';
-        return {history, prepared, opening, interruption, stayed, audible, stillHeld, strokes:mark?.lines?.length, waiting, appeared, apart, inside, edge, cleared};
+        // A very fast answer can arrive before the upload has returned the phrase ID.
+        const chain = {first:'moon', gen:T.WS.gen};
+        T.EAR.utt = {on:true, chain};
+        for (const seq of [88,89]) {
+          await T.handle({...line,seq,phrase:'moon',at_pause:true});
+          await T.handle({type:'audio',for:seq,audio:'prepared'+seq});
+          if (seq===88) await T.handle({seq:88.5,phrase:'moon',at_pause:false,more:true});
+          if (seq===89) await T.handle({...ink,seq:89.5,phrase:'moon'});
+          releaseOpening(chain,performance.now());
+          releaseOpening(chain,performance.now());
+          await T.S.audioQ;
+        }
+        T.EAR.utt = priorUtterance;
+        const deferred = history.splice(prior);
+        return {history, prepared, opening, deferred, interruption, stayed, audible, stillHeld, strokes:mark?.lines?.length, waiting, appeared, apart, inside, edge, cleared};
       } finally { window.Audio = old; }
     });
     ok('the next line can load before the opening is ready', timing.prepared.slice(0,2).join() === 'voice72,voice71', timing.prepared);
+    ok('a prepared line can be withdrawn, or survive a drawing and play once at the pause', timing.deferred.join() === 'prepared89', timing.deferred);
     ok('both spoken lines play once in the intended order', timing.history.slice(0,3).join() === 'voice71,voice72,test', timing.history);
     ok('a drawing preserves its own opening, a replacement cancels the old line', timing.history.slice(3,4).join() === 'opening', timing.history);
     ok('the agent can take the floor while keeping the drawing', timing.history.slice(4,5).join() === 'new', timing.history);

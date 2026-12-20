@@ -16,7 +16,7 @@ import wave
 
 import moment
 
-from astra import ROOT, Watcher, brief, codex, images
+from astra import ROOT, Watcher, brief, codex, images, opening_line
 
 
 class WatcherTests(unittest.TestCase):
@@ -156,6 +156,74 @@ class WatcherTests(unittest.TestCase):
         look = req("look", view)["look"]
         return req("look/said", dict(look=look, utter=str(n), stream=True,
                    stream_seq=n, said=text, continues=root, so_far=not final, final=final, **facts))
+
+    def test_phrase_receipt_distinguishes_sent_lines_from_unsent_intent(self):
+        req = self.server()
+        poll = dict(who="Astra", stream=1, wait=0)
+        root = self.words(req, "if I put water", 1)["look"]
+        req("next", **poll)
+        req("draw", dict(items=[dict(type="circle", at=[.5,.2])], more=True), look=root)
+        mid = self.words(req, "if I put water in it", 2, root)["look"]
+        self.assertEqual(req("next", **poll)["sent_so_far"], dict(lines=[], drew=True))
+        self.assertTrue(req("draw", {"say":"Missed."}, look=root)["superseded"])
+        req("draw", dict(say="Higher.", more=True), look=mid)
+        self.words(req, "if I put water in it, does the note go higher", 3, root, True)
+        self.assertEqual(req("next", **poll)["sent_so_far"], dict(lines=["Higher."], drew=True))
+        self.words(req, "now the other one", 1)
+        self.assertNotIn("sent_so_far", req("next", **poll))
+
+    def test_preparing_and_withdrawing_an_opening_does_not_claim_it_played(self):
+        req = self.server()
+        poll = dict(who="Astra", stream=1, wait=0)
+        root = self.words(req, "point to that", 1)["look"]
+        req("next", **poll)
+        req("draw", dict(at_pause=True, say="On the left.", more=True), look=root)
+        self.assertTrue(req("feed", since=0)["cmds"][0]["at_pause"])
+        mid = self.words(req, "point to that, sorry", 2, root)["look"]
+        update = req("next", **poll)
+        self.assertEqual(update["sent_so_far"], dict(lines=[], drew=False, at_pause="On the left."))
+        self.assertNotIn("opening_started", update)
+        req("draw", dict(at_pause=False, more=True), look=mid)
+        self.assertFalse(req("feed", since=0)["cmds"][-1]["at_pause"])
+        self.words(req, "the other one, silently", 3, root, True)
+        self.assertEqual(req("next", **poll)["sent_so_far"], dict(lines=[], drew=False))
+        self.assertTrue(req("draw", dict(at_pause=True, say="Too late."), look=mid)["superseded"])
+
+    def test_classic_voice_and_follow_up_use_direct_ears_without_requiring_extra_frames(self):
+        req = self.server()
+        clip = dict(data="data:audio/webm;base64,QQ==", t0=-1, t1=0)
+        poll = dict(who="Astra", stream=1, listen=1, wait=0)
+        req("next", **poll)
+        for why in ("ask", "heard"):
+            answer = req("look", dict(why=why, held_s=1, test=True, voice=False,
+                                      jpeg="/9j/2Q==", audio=[clip]))
+            self.assertEqual(answer["stt"], "native")
+            got = req("next", **poll)
+            self.assertTrue(got["classic"])
+            self.assertEqual(got["media"], dict(direct=True, audio=[clip], frames=[]))
+            self.assertNotIn("live", got)
+            req("draw", {"skip":True}, look=got["look"])
+
+    def test_classic_without_a_dedicated_listener_keeps_transcription(self):
+        req = self.server()
+        clip = dict(data="data:audio/webm;base64,QQ==", t0=-1, t1=0)
+        pinch = dict(test=True, voice=False, jpeg="/9j/2Q==", audio=[clip])
+        for watchers in [("Claude",), ("Astra", "Claude")]:
+            with ThreadPoolExecutor(len(watchers)) as pool:
+                pending = [pool.submit(req, "next", who=w, listen=int(w == "Astra"), wait=4)
+                           for w in watchers]
+                for _ in range(100):
+                    if req("state")["watcher_waiting"] == len(watchers):
+                        break
+                    time.sleep(.02)
+                self.assertEqual(req("look", pinch)["stt"], "ok")
+                for _ in range(100):
+                    if any(w.done() for w in pending):
+                        break
+                    time.sleep(.02)
+                req("stop")
+                got, = [w.result() for w in pending if "look" in w.result()]
+                self.assertNotIn("media", got)
 
     def test_follow_gets_latest_words_and_view_without_interrupting_a_drawing(self):
         req = self.server()
@@ -335,6 +403,8 @@ class WatcherTests(unittest.TestCase):
             self.w.lead_in(dict(stream=True, continues="a", spoke_s=4, quiet_s=.5),
                            dict(audio=[first, second, third]))
             self.assertEqual(listen.call_args.args[:3], ([second, third], 1.5, 3.5))
+            self.w.lead_in(dict(why="heard", classic=True), dict(audio=[first, second]))
+            self.assertEqual(listen.call_args.args[:3], ([first, second], 0, 3))
             self.w.lead_in(dict(why="ask"), dict(audio=[first, second]))
             self.assertEqual(listen.call_args.args[:3], ([first, second], -9, 12))
 
@@ -357,6 +427,8 @@ class WatcherTests(unittest.TestCase):
         for fragment in ('{"say":"no', '{"say":"no","skip":', '{"say":"no","wait":'):
             w.early_line(fragment)
         self.assertFalse(w.request.called)
+        self.assertEqual(opening_line('[{"at_pause":true,"say":"One.","items":['),
+                         {"say":"One.", "at_pause":True})
         partial = '[{"say":"A \\"bow\\".","items":['
         w.early_line(partial)
         w.begin("two", "one")

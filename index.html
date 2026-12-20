@@ -2568,7 +2568,9 @@ function tune(spec, own, mode) { if (!own) S.sndAt = S.now; /* a tune written on
         src.start(a); src.stop(a + (n.long ? n.len + .25 : Math.max(n.len, .2) + 2.2)); } }); } catch (e) { console.warn('tune', e); } }
 T.SND = SND; T.tune = tune; T.motif = motif;
 function duck(on) { S.ducked = !!on; try { if (S.voiceEl) S.voiceEl.volume = on ? .1 : 1; } catch (e) {} }
-function stopVoice() { S.audioQ = S.audioPhrase = null; S.audioGen = (S.audioGen || 0) + 1; if (S.heldEl) { S.heldEl.held = 0; S.heldEl = null; S.heldFor = null; } try { voiceSrc && voiceSrc.stop(); } catch (e) {} voiceSrc = null; S.voiceUntil = 0; try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) {} }
+function stopVoice(keepPhrase) {
+  if (EAR.utt?.chain?.opening && (!keepPhrase || !sameSpeech(EAR.utt, keepPhrase))) EAR.utt.chain.opening = null;
+  S.audioQ = S.audioPhrase = null; S.audioGen = (S.audioGen || 0) + 1; if (S.heldEl) { S.heldEl.held = 0; S.heldEl = null; S.heldFor = null; } try { voiceSrc && voiceSrc.stop(); } catch (e) {} voiceSrc = null; S.voiceUntil = 0; try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) {} }
 S.aud = {}; S.audEst = {};   /* audEst: about how long each line lasts, for a line that starts playing while it is still arriving */
 function audioFor(key, ms) { const e = S.aud[key] || (S.aud[key] = {}); if (e.url) return Promise.resolve(e.url); return new Promise(r => { e.res = r; if (ms) setTimeout(() => r(null), ms); }); }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -3251,8 +3253,25 @@ function sameView(at) {
   return at.pos.distanceTo(S.headPos) < .06 && at.dir.angleTo(S.headDir) < .06 &&
     at.hand === S.did?.at(-1) && at.ink === S.lastAnswerAt && (!at.thumb || thumbDiff(at.thumb,now) < 12);
 }
+// A prepared line belongs to the sound we're hearing. Replacing that sound
+// discards the line too. Only the usual playback callback reports it heard.
+function prepareOpening(chain, cmd, line) {
+  const url = audioFor(cmd.seq + ':say', 6000);
+  const loaded = url.then(src => src ? prepareVoice(src) : null);
+  chain.opening = { url, loaded, line, at: performance.now() };
+  crumb('hands-free: a line is ready for this pause', { phrase: cmd.phrase });
+}
+function releaseOpening(chain, pn) {
+  const phrase = chain.root || chain.first, opening = chain.opening;
+  chain.opening = null;
+  if (!phrase || !opening || chain.gen !== WS.gen || !S.started || S.paused || !PREF.voice || S.cancelled.has(phrase)) return;
+  if (S.audioPhrase && S.audioPhrase !== phrase) stopVoice();
+  playAudio(opening.url, phrase, opening.line, opening.loaded);
+  crumb('hands-free: releasing the prepared line', { phrase, ready_for_s: +((pn - opening.at)/1000).toFixed(2) });
+}
 function soundWindow(U, pn, final) {
   const chain = U.chain || (U.chain = {gen:WS.gen, start:U.t0, seq:0});
+  if (final) releaseOpening(chain, pn);
   if (chain.sending && !final) return;
   const first = !chain.seq, ready = chain.next;
   const at = first ? U : sameView(ready) ? ready : speechView(U.over);
@@ -3272,6 +3291,8 @@ function soundWindow(U, pn, final) {
   const send = async () => {
     const id = await look;
     if (!current() || !id) return;
+    // The feed can return the first response before the upload is acknowledged.
+    if (!chain.root) chain.first = id;
     const question = S.pending.get(chain.root || id);
     if (final && question) {
       question.speechEnd = pn - quiet;
@@ -3294,7 +3315,7 @@ function soundWindow(U, pn, final) {
   });
 }
 function sameSpeech(U, id = S.voiceEl?.phrase) {
-  return !!(id && U.on && (U.chain?.root===id || WS.first===id));
+  return !!(id && U.on && ((U.chain?.root || U.chain?.first)===id || WS.first===id));
 }
 T.sameSpeech = sameSpeech;
 function earUtter(pn, lv) { /* he need not pinch to say something: when he has spoken and then paused, what he said goes to Claude with what he was looking at, and Claude judges whether it was meant for it. Classic: only in an open conversation, and the picture is taken after the pause. Hands-free: always, and the picture is taken as he begins to speak, which is when he is looking at the thing. */
@@ -3376,7 +3397,7 @@ async function heardNow(t0, t1, said, meanwhile, pre, facts) { /* (said: a test'
   } catch (e) { crumb('a spoken follow-up could not be sent', { err: String(e).slice(0, 100) }); } finally { S.busyHeard = false; } }
 T.heardNow = heardNow; T.convOpen = () => convOpen(performance.now());
 function earStream(c) { // while the glasses are in use (a pinch in the last minute and a half, or an answer on its way or playing) each piece of sound that holds talk goes to the Mac to be written down as it happens. When he is simply out and about, nothing leaves the glasses.
-  try { const pn = performance.now(), inUse = S.started && !S.paused && !practising() && (convOpen(pn) || engagedNow()); if (!inUse || (HF && S.hearsDirect) || c.sent || !c.blob || c.blob.size < 800 || Q.get('talk') === '0' || !(S.an && S.micWorks) || earLoud(c.t0, c.t1) < .5) return;
+  try { const pn = performance.now(), inUse = S.started && !S.paused && !practising() && (convOpen(pn) || engagedNow()); if (!inUse || S.hearsDirect || c.sent || !c.blob || c.blob.size < 800 || Q.get('talk') === '0' || !(S.an && S.micWorks) || earLoud(c.t0, c.t1) < .5) return;
     c.sent = true; c.talked = true; const fr = new FileReader(); fr.onload = () => fetch('talk', { method: 'POST', body: JSON.stringify({ audio: fr.result, ago0: +((performance.now() - c.t0) / 1000).toFixed(1), ago1: +((performance.now() - c.t1) / 1000).toFixed(1), test: Q.get('test') ? true : undefined }) }).catch(() => {}); fr.readAsDataURL(c.blob); if (!EAR.streamSaid) { EAR.streamSaid = true; crumb('talk is being written down while the glasses are in use'); } } catch (e) {} }
 function earCut() { // close the piece being recorded and begin the next; resolves when its sound is ready
   const c = EAR.cur; if (!c) return Promise.resolve(); c.t1 = performance.now(); EAR.cur = null; const p = new Promise(r => { c.done = r; setTimeout(r, 700); }); try { c.mr.stop(); } catch (e) {} earStart(); return p; }
@@ -3796,6 +3817,12 @@ async function handle(cmd) {
     return;
   }
   if (cmd.skip) { if (why === 'glance') S.skips++; return; }
+  const speech = EAR.utt?.chain;
+  if (speech && sameSpeech(EAR.utt, cueLook) &&
+      (cmd.at_pause === false || cmd.say || cmd.steps?.some?.(step => step?.say))) {
+    speech.opening = null;
+  }
+  if (cmd.at_pause === false && !cmd.say && !cmd.items && !cmd.steps && !cmd.act && !cmd.erase && !cmd.clear) return;
   // Taking the floor and keeping an existing drawing are independent.
   if (cmd.now === true) {
     interruptLesson(cueLook);
@@ -3821,7 +3848,7 @@ async function handle(cmd) {
   if (cmd.keep !== true) {
     P.placed = []; P.boards = {}; S.film = (S.film || 0) + 1;
     // Replacing the scene in the same answer should not cut off its voice.
-    if (!S.audioPhrase || S.audioPhrase !== (cmd.phrase || cmd.look)) stopVoice();
+    if (!S.audioPhrase || S.audioPhrase !== cueLook) stopVoice(cueLook);
   }
   if (Array.isArray(cmd.steps) && cmd.steps.length) { const gen = S.film || 0; if (S.filmGen !== gen) { S.filmGen = gen; S.filmBusy = 0; S.filmQ = null; } S.filmBusy++; S.filmQ = (cmd.keep === true && S.filmQ ? S.filmQ : Promise.resolve()).then(() => gen === (S.film || 0) ? runFilm(cmd, P, shift) : null).catch(e => console.warn('film', e)).then(() => { if (S.filmGen === gen) S.filmBusy = Math.max(0, S.filmBusy - 1); }); return; }
   const G = addAnswer(cmd, P, shift); G.born = S.now; duet?.presented(cmd, G); S.lastAnswerAt = S.now; itemSounds(cmd.items); if (cmd.sfx) sfxAny(cmd.sfx, .3); if (cmd.motif) setTimeout(() => motif(cmd.motif), 300); if (cmd.tune) tune(cmd.tune); if (cmd.zoom) zoomDo(cmd.zoom); if (cmd.act) actDo(cmd.act, cmd.hold); if (cmd.point) pointDo(cmd.point); if (cmd.under !== undefined) { under(cmd.under); if (SND.underName && cmd.more !== true) { clearTimeout(SND.underT); SND.underT = setTimeout(() => under(false), Math.max(8, num(G.end, 0) + 4) * 1000); } }
@@ -3829,6 +3856,8 @@ async function handle(cmd) {
   if (line) {
     if (!PREF.voice || cmd.caption) showCaption(line);
     else if (!cmd.voice_coming) speakHere(line);
+    else if (cmd.at_pause === true && EAR.utt?.chain && sameSpeech(EAR.utt, cueLook))
+      prepareOpening(EAR.utt.chain, cmd, line);
     else playAudio(audioFor(cmd.seq + ':say', 6000), cmd.phrase || cmd.look, line);
   } else if (!HF) blip(660, .09, .05);
 }
@@ -3862,7 +3891,7 @@ async function runFilm(cmd, P, shift) { // a lesson in steps: each step's drawin
   for (const G of made) if (!G.retired) releaseStep(G, hold); S.lastAnswerAt = S.now;
 }
 async function poll() {
-  for (;;) { try { const r = await (await fetch('feed?since=' + S.since + '&w=' + (S.watching ? 1 : 0), { signal: AbortSignal.timeout ? AbortSignal.timeout(28000) : undefined })).json(); S.netBadAt = 0; S.watching = r.watching; S.senses = !!r.senses; if (HF && r.direct != null) S.hearsDirect = r.direct; wordCapability(r.live_words); for (const c of r.cmds) { S.since = Math.max(S.since, c.ord || c.seq);   /* by the order things joined the feed, not by their names: see Feed in server.py */ c.at = performance.now(); if (c.look && !c.type) { S.parts = S.parts || {}; S.parts[c.look] = (S.parts[c.look] || 0) + 1; } if (S.started) S.chain = (S.chain || Promise.resolve()).then(() => handle(c)).catch(e => console.warn(e)); } if (!S.started) S.since = r.seq; }
+  for (;;) { try { const r = await (await fetch('feed?since=' + S.since + '&w=' + (S.watching ? 1 : 0), { signal: AbortSignal.timeout ? AbortSignal.timeout(28000) : undefined })).json(); S.netBadAt = 0; S.watching = r.watching; S.senses = !!r.senses; if (r.direct != null) S.hearsDirect = r.direct; wordCapability(r.live_words); for (const c of r.cmds) { S.since = Math.max(S.since, c.ord || c.seq);   /* by the order things joined the feed, not by their names: see Feed in server.py */ c.at = performance.now(); if (c.look && !c.type) { S.parts = S.parts || {}; S.parts[c.look] = (S.parts[c.look] || 0) + 1; } if (S.started) S.chain = (S.chain || Promise.resolve()).then(() => handle(c)).catch(e => console.warn(e)); } if (!S.started) S.since = r.seq; }
     catch (e) { if (!S.netBadAt) S.netBadAt = performance.now(); await new Promise(r => setTimeout(r, 1500)); } }
 }
 window.addEventListener('offline', () => { if (!S.netBadAt) S.netBadAt = performance.now() - 4000; });
@@ -3936,7 +3965,7 @@ document.fonts && document.fonts.load('700 30px "Barlow C"');
 async function hello() { // before he starts: is the Mac there and is an assistant connected? Said plainly on the start screen
   const el = $('ready'); if (!el || S.started) return;
   if (navigator.onLine === false) { el.textContent = 'The glasses have no internet connection.'; el.className = 'bad'; return; }
-  try { const r = await (await fetch('hello', { cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(4500) : undefined })).json(); S.watching = !!r.watching; S.senses = !!r.senses; if (HF && r.direct != null) S.hearsDirect = r.direct; wordCapability(r.live_words); S.helloFails = 0;
+  try { const r = await (await fetch('hello', { cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(4500) : undefined })).json(); S.watching = !!r.watching; S.senses = !!r.senses; if (r.direct != null) S.hearsDirect = r.direct; wordCapability(r.live_words); S.helloFails = 0;
     if (r.watching) { el.textContent = 'Connected. Start when you’re ready.'; el.className = 'good'; S.rangAt = 0; }
     else if (S.rangAt && performance.now() - S.rangAt > 75000) { el.textContent = 'Still waiting. Ask your assistant to start Telestrator XR.'; el.className = 'bad'; }
     else if (r.waking || S.rangAt) { el.textContent = 'Connecting to your assistant…'; el.className = 'warn'; }

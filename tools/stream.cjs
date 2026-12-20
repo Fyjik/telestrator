@@ -65,4 +65,7 @@ const { chromium } = require('playwright');
   ok('a normal visit restores the preference', await settings());
   await p.click('#goWin'); await w(1800);
   ok('direct sound leaves browser recognition off', await p.evaluate(() => window.__made === 0));
+  await p.goto(home.replace('hf=1', 'classic=1'));
+  await p.waitForFunction(() => window.T && T.S.hearsDirect);
+  ok('Original hears audio without starting the hands-free stream', await p.evaluate(() => !liveAudio() && !wantsWords() && !T.S.liveWords));
   ok('no page errors', !errs.length); if (errs.length) console.log(errs.slice(0, 3)); console.log(JSON.stringify(posts)); await b.close(); if (failures) process.exitCode = 1; else console.log('all passed'); })();

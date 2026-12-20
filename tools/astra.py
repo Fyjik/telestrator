@@ -59,7 +59,7 @@ def opening_line(prefix):
         s = s[1:].lstrip()
         while s:
             key, end = _JSON.raw_decode(s)
-            if key not in ("more", "keep", "hold", "subject", "depth", "style", "now", "erase", "clear", "say"):
+            if key not in ("more", "keep", "hold", "subject", "depth", "style", "now", "erase", "clear", "say", "at_pause"):
                 return
             s = s[end:].lstrip()
             if not s.startswith(":"):
@@ -71,6 +71,8 @@ def opening_line(prefix):
                 voice["say"] = value
             elif key == "now" and value is True:
                 voice["now"] = True
+            elif key == "at_pause" and isinstance(value, bool):
+                voice["at_pause"] = value
             elif isinstance(value, dict):
                 return
             s = s[1:].lstrip()[end:].lstrip()
@@ -126,21 +128,32 @@ Use draw when you need its result before continuing. Adapt to he_added and he_ha
 Stop immediately on superseded. If an offer_showing is present, listen for an acceptance,
 a refusal or another question. A spoken yes can take up the offer just like a pinch.
 Example [{"say":"Watch the hinge.","more":true},{"keep":true,"items":[{"type":"circle","at":[0.5,0.3],"r":0.04}]}].
-Let the picture change with the idea. A real object can come alive, a path cross
-the room, a tiny detail open into a whole scene. A close model is one option.
+Imagine the best seat in a demonstration. What could happen in this room that
+would be hard to convey in words? A mark on the actual object might open into a
+scene, a mechanism might send something across the room and into their hand.
+When the thought moves on, change scale, viewpoint or medium if it helps. Let
+the story move, and let a single clear gesture be enough when it is.
 In classic:true the wearer chose the original pinch-led experience. For an explanation
 compose a little sequence of narrated scenes with steps, each landing where it belongs.
 Stream the first piece while you make the next. A simple request can still stay simple.
+In a spoken follow-up (why:heard) judge whether they're addressing you. Skip background talk.
 A quick circle can follow a slant too: r and ry make an oval, tilt turns it clockwise in
 degrees. Use a stroke for a particular contour. Put say first when words and art go together.
 This is one ongoing conversation. A sound window or a picture is an observation, not a
 request for a separate reply. With so_far:true they're still speaking. An update marked
 continues brings overlapping sound or revised words and a fresh view. Choose your moment.
-While you listen, consider the first useful thing to say. If the intent is clear as they
-wind down, you can send it then. Playback takes a moment. If you speak early, leave room
-to hear the end before building a whole explanation. Their last words may change the question.
+While you listen, consider the first useful thing to say. Playback takes a moment.
+An ordinary say goes out immediately, even mid-sentence. If the gist is clear but
+you'd like to let them finish, you can prepare one short opening for their pause:
+{"at_pause":true,"say":"The hinge is doing two jobs.","more":true}
+Use this on so_far audio when you're the voice and the thought will hold up.
+Draw freely as they talk. Listen for the rest. A new line replaces a waiting one,
+or {"at_pause":false,"more":true} withdraws it before the pause.
 final:true suggests a pause. opening_started means that line already began playing for
-this question. Pick up from there, change course if needed, or skip if you've answered. You can also
+this question. sent_so_far shows recent lines and art actually submitted for this
+phrase, including any line prepared for a pause. An unfinished draft may have
+vanished. Take the whole question together, including a last-second correction.
+Check what actually went out before skipping or repeating a reply. You can also
 sketch quietly, acknowledge something mid-sentence, interrupt when it helps, or give them time.
 Use follow to catch up on sound, words and view. If you already have something useful,
 let them see or hear it as you go, including after a first mark. For a fragment with too little to act on, a quick {"skip":true}
@@ -186,8 +199,10 @@ The voice relies on you for sight, measurements and tools. On a fresh view it ca
 orient it with a few precise facts, including what is near or supporting a thing. Use voice_context
 for that, even with no ink. Keep those observations current as the wearer moves. If a reply depends
 on your eyes, share the useful fact quickly, e.g. {"say":"The left one is cracked at the rim.","more":true}.
-Here say is a handoff to the live voice, who can paraphrase. Avoid a second answer to something
-it can already answer. For quiet context use {"voice_context":"The left mug is red."}.
+Here say is a handoff to the live voice, who can paraphrase. Check recent for what it
+already said. requested_help_s_ago means the voice handed work to you. If it left a
+question unanswered, give it the answer with say, even if you think it could answer
+on its own. For quiet context use {"voice_context":"The left mug is red."}.
 Describe what you actually see. The page reports marks as they appear. Don't announce unfinished
 drawing. For a hands-on demonstration, quietly share what's grabbable and what actually moves.
 You can speak up first, change your mind or leave a silence. Keep a silent demonstration silent.
@@ -313,10 +328,11 @@ class Watcher:
         if clips and self.can_hear:
             end = min(60, max(0, float(clips[-1].get("t1",0))))
             duration = min(20, max(1, end-float(clips[0].get("t0",0))))
-            # In a hands-free stream, time zero is already half a second
+            # For spoken questions, time zero is already half a second
             # before speech. The recorder block can start ten seconds earlier.
-            # Earlier sound remains available through moment.
-            if data.get("stream"):
+            # A pinch, by contrast, may refer to something said just before it.
+            spoken = data.get("stream") or data.get("why") == "heard"
+            if spoken:
                 duration = min(duration, max(1, end))
             # Retain a little overlap, measuring from the last sound this
             # watcher actually received. Intermediate windows can be skipped.
@@ -327,7 +343,7 @@ class Watcher:
             if phrase and data.get("continues") == phrase and isinstance(elapsed, (float, int)) and elapsed > through:
                 duration = min(duration, elapsed - through + 1.5)
             start = end - duration
-            if data.get("stream"):
+            if spoken:
                 clips = [c for c in clips if float(c.get("t1", end)) > start]
             audio = moment.listen(clips, start, duration, folder/"question.wav")
             if audio:
@@ -578,7 +594,7 @@ if __name__ == "__main__":
     parser.add_argument("--port", type=int, default=os.getenv("TELE_PORT", "8822"))
     sound = parser.add_mutually_exclusive_group()
     sound.add_argument("--words", action="store_true", help="use transcription for live questions and pinches")
-    sound.add_argument("--senses", action="store_true", help="also hear classic pinches directly and see their lead-in")
+    sound.add_argument("--senses", action="store_true", help="require direct hearing and include the visual lead-in on moving or marked pinches")
     parser.add_argument("--limit", type=int, help="finish after this many looks (a growing phrase counts once, when settled)")
     options = parser.parse_args()
     if not re.fullmatch("[a-zA-Z0-9]{1,8}", options.name):
