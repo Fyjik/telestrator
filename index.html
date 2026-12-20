@@ -2906,6 +2906,36 @@ function tickDepth(now) {
   } catch (e) { D.fails = (D.fails || 0) + 1; if (!D.ok) depthState('started'); if (D.fails === 1) crumb('depth read failed', { err: String(e).slice(0, 160), usage: D.usage, format: D.fmt }); if (D.fails >= 6) { D.off = true; S.cloud = null; crumb('depth switched off for this session'); } }
 }
 T.speechOf = (pr, pn, hears, inked) => speechOf(pr, pn, hears, inked); T.sensedAt = sensedAt; T.sensedFar = sensedFar; T.camNow = camNow;
+/* A picture nobody asked for (a glance, a change of view while he talks) must not cost frames: reading the camera's whole picture back from the graphics chip stops the drawing for several frames, which shows as a judder in anything drawn close to him. So such a picture is shrunk on the chip to the size that is sent, read back without waiting (the chip hands it over a frame or two later), and paired with where his head was when it was taken. Anything that goes wrong falls back to the old way for the rest of the session. ?lightcam=0 turns this off. */
+const LG = { bad: false, n: 0 };
+function lightGrab(gl, w, h, view, rt) {
+  const t0 = performance.now(), back = () => { gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, null, 0); renderer.resetState(); renderer.setRenderTarget(rt); };
+  const fail = why => { LG.bad = true; crumb('light camera picture: back to the full read', { why: String(why).slice(0, 120) }); };
+  try {
+    if (typeof gl.fenceSync !== 'function' || gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) { fail('no sync or incomplete'); return null; }
+    const W2 = Math.min(CFG.picW, w), H2 = Math.round(W2 * h / w), srgb = gl.getFramebufferAttachmentParameter(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.FRAMEBUFFER_ATTACHMENT_COLOR_ENCODING) === gl.SRGB, key = W2 + 'x' + H2 + (srgb ? 's' : '');
+    // A resize must not replace a buffer the previous frame is still reading.
+    if (LG.busy || gl.isContextLost()) return null;
+    if (LG.key !== key) { if (LG.fb) { gl.deleteFramebuffer(LG.fb); gl.deleteRenderbuffer(LG.rb); gl.deleteBuffer(LG.pbo); } LG.fb = gl.createFramebuffer(); LG.rb = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, LG.rb); gl.renderbufferStorage(gl.RENDERBUFFER, srgb ? gl.SRGB8_ALPHA8 : gl.RGBA8, W2, H2); gl.bindFramebuffer(gl.FRAMEBUFFER, LG.fb); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, LG.rb); gl.bindRenderbuffer(gl.RENDERBUFFER, null); LG.pbo = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, LG.pbo); gl.bufferData(gl.PIXEL_PACK_BUFFER, W2 * H2 * 4, gl.STREAM_READ); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); LG.key = key; LG.px = new Uint8ClampedArray(W2 * H2 * 4); LG.cv = document.createElement('canvas'); LG.cv.width = W2; LG.cv.height = H2; LG.busy = false; }
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fbo); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, LG.fb); gl.disable(gl.SCISSOR_TEST);
+    gl.blitFramebuffer(0, 0, w, h, 0, H2, W2, 0, gl.COLOR_BUFFER_BIT, gl.LINEAR);   /* upside down on purpose: the chip's rows run bottom to top */
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, LG.fb); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, LG.pbo); gl.readPixels(0, 0, W2, H2, gl.RGBA, gl.UNSIGNED_BYTE, 0);
+    const err = gl.getError(); if (err !== gl.NO_ERROR) { back(); fail('gl error ' + err); return null; }
+    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); back();
+    const M = new M4().fromArray(view.transform.matrix), Pm = new M4().fromArray(view.projectionMatrix), at = S.now, pbo = LG.pbo; LG.busy = true;
+    return new Promise(res => { let tries = 0; const poll = () => { let st; try { st = gl.clientWaitSync(sync, 0, 0); } catch (e) { st = gl.WAIT_FAILED; }
+        if (st === gl.TIMEOUT_EXPIRED && ++tries < 60) return void setTimeout(poll, 6);
+        try { gl.deleteSync(sync); } catch (e) {}
+        LG.busy = false;
+        if (st === gl.WAIT_FAILED || st === gl.TIMEOUT_EXPIRED || LG.pbo !== pbo) { fail('the read never came back'); return res(null); }
+        try { gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, LG.px); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+          LG.cv.getContext('2d').putImageData(new ImageData(LG.px, W2, H2), 0, 0); const P = pack(LG.cv, W2, H2, M, Pm, 'glasses camera', false, false); P.t = at; P.aspect = w / h; P.light_ms = Math.round(performance.now() - t0);
+          if (!LG.n++) crumb('light camera picture works', { w: W2, h: H2, srgb, ms: P.light_ms, polls: tries }); res(P);
+        } catch (e) { fail(e); res(null); } };
+      setTimeout(poll, 4); });
+  } catch (e) { try { back(); } catch (e2) {} fail(e); return null; }
+}
+T.LG = LG;
 function grabNow(keep) { // call only inside a frame
   if (S.mode === 'win') { if (!vid.videoWidth) return null; return pack(vid, vid.videoWidth, vid.videoHeight, new M4(), camera.projectionMatrix, 'window', false, keep); }
   const frame = S.frame, vp = S.viewerPose; if (!frame || !vp) return null; const gl = renderer.getContext();
@@ -2916,6 +2946,7 @@ function grabNow(keep) { // call only inside a frame
       if (!S.readOK) crumb('reading camera picture');
       const w = view.camera.width, h = view.camera.height, tex = binding.getCameraImage(view.camera); if (!tex) continue;
       const rt = renderer.getRenderTarget(); fbo = fbo || gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+      if (!keep && S.readOK && !LG.bad && Q.get('lightcam') !== '0') { const later = lightGrab(gl, w, h, view, rt); if (later) return later; gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0); }
       let px = null; if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) { px = new Uint8ClampedArray(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); }
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, null, 0); renderer.resetState(); renderer.setRenderTarget(rt);
       if (!S.readOK) { S.readOK = true; crumb('camera picture read', { ok: !!px }); }
@@ -2926,7 +2957,7 @@ function grabNow(keep) { // call only inside a frame
   if (vid.videoWidth) { const c = camNow(); return pack(vid, vid.videoWidth, vid.videoHeight, c.M, c.Pm, 'camera stream', false, keep); }   // the ordinary camera stream
   return null;
 }
-const grabNext = light => new Promise(res => S.grabWaiters.push({ res, light: !!light }));
+const grabNext = light => new Promise(res => S.grabWaiters.push({ res, light: !!light })); T.grabNext = grabNext;
 
 // ---------- has the thing moved in the picture since the look? compare a small patch (shape and shading) around it
 function ncc(a, aw, ax, ay, b, bw, bh, bx, by, r) {
@@ -2969,6 +3000,55 @@ function zoomOf(mk, asp) { // the middle of what he marked, as a box [u0, v0, u1
   const d = mk.drawn, b = d.box, c = mk.pointing || d.centre, line = d.kind === 'line', hw = line ? .13 : clamp(.3 * (b[2] - b[0]), .1, .2), hh = (line ? .1 : clamp(.3 * (b[3] - b[1]) / asp, .08, .15)) * asp;
   const cu = clamp(c[0], hw, 1 - hw), cv = clamp(c[1], hh, 1 - hh); return [cu - hw, cv - hh, cu + hw, cv + hh];
 }
+// Encode small, automatic views away from the drawing loop. Keep the
+// original canvas so a worker failure can fall back to the same frame.
+let ENC = null;
+async function encodeOff(F, q) {
+  if (ENC === false || Q.get('enc') === '0' || typeof OffscreenCanvas === 'undefined' ||
+      typeof createImageBitmap !== 'function' || typeof Worker === 'undefined') return null;
+  function quit(why) {
+    if (ENC === false) return;
+    if (ENC) {
+      ENC.w.terminate();
+      for (const finish of ENC.wait.values()) finish(null);
+      ENC.wait.clear();
+    }
+    ENC = false;
+    crumb('picture encoding: back on the page', { why: String(why).slice(0, 100) });
+  }
+  try {
+    if (!ENC) {
+      const source = `self.onmessage = async ({data:{bmp,id,q}}) => {
+        try {
+          const c = new OffscreenCanvas(bmp.width, bmp.height);
+          c.getContext('2d').drawImage(bmp, 0, 0);
+          bmp.close();
+          const blob = await c.convertToBlob({type:'image/jpeg',quality:q});
+          self.postMessage({id, u:new FileReaderSync().readAsDataURL(blob)});
+        } catch (err) { self.postMessage({id, err:String(err)}); }
+      };`;
+      const url = URL.createObjectURL(new Blob([source], {type:'text/javascript'}));
+      try { ENC = {w:new Worker(url), n:0, wait:new Map()}; }
+      finally { URL.revokeObjectURL(url); }
+      ENC.w.onmessage = ({data}) => {
+        if (data.err) return quit(data.err);
+        const finish = ENC && ENC.wait.get(data.id);
+        if (!finish) return;
+        ENC.wait.delete(data.id);
+        finish(data.u?.startsWith('data:image/jpeg') ? data.u : null);
+      };
+      ENC.w.onerror = e => quit(e.message || 'worker error');
+    }
+    const worker = ENC, bmp = await createImageBitmap(F);
+    if (ENC !== worker) { bmp.close(); return null; }
+    return await new Promise(resolve => {
+      const id = ++worker.n, timeout = setTimeout(() => quit('slow'), 900);
+      worker.wait.set(id, value => { clearTimeout(timeout); resolve(value); });
+      worker.w.postMessage({id, bmp, q}, [bmp]);
+    });
+  } catch (e) { quit(e); return null; }
+}
+T.encodeOff = encodeOff; T.encState = () => ENC === false ? 'page' : ENC ? 'worker' : 'unused';
 async function sendLook(P, why, said, pointing, extra, marks, zoom) {
   if (!P) { flash('No camera picture'); return; }
   const started = performance.now();
@@ -2989,7 +3069,9 @@ async function sendLook(P, why, said, pointing, extra, marks, zoom) {
   // Speech and view updates use the small frame. Waiting for idle canvas
   // encoding here can stall the ear for seconds in a busy XR render loop.
   const encodeAt = performance.now();
-  const jpeg = automatic && !hi ? F.toDataURL('image/jpeg', .82) : await new Promise(r => { try { F.toBlob(b => { if (!b) return r(F.toDataURL('image/jpeg', .8)); const fr = new FileReader(); fr.onload = () => r(fr.result); fr.onerror = () => r(F.toDataURL('image/jpeg', .8)); fr.readAsDataURL(b); }, 'image/jpeg', why === 'glance' ? .7 : .82); } catch (e) { r(F.toDataURL('image/jpeg', .8)); } });   /* made off the drawing thread, so that a large picture costs no frames */
+  const off = automatic && !hi ? await encodeOff(F, .82) : null;
+  const encodedBy = off ? 'worker' : 'page';
+  const jpeg = off ? off : automatic && !hi ? F.toDataURL('image/jpeg', .82) : await new Promise(r => { try { F.toBlob(b => { if (!b) return r(F.toDataURL('image/jpeg', .8)); const fr = new FileReader(); fr.onload = () => r(fr.result); fr.onerror = () => r(F.toDataURL('image/jpeg', .8)); fr.readAsDataURL(b); }, 'image/jpeg', why === 'glance' ? .7 : .82); } catch (e) { r(F.toDataURL('image/jpeg', .8)); } });   /* made off the drawing thread, so that a large picture costs no frames */
   const captured = performance.now();
   // A short lead-in on a moving or marked ask. The sharp, measured
   // picture with the ruler is always the drawing surface.
@@ -3015,7 +3097,7 @@ async function sendLook(P, why, said, pointing, extra, marks, zoom) {
   if (why !== 'peek' && why !== 'heard' && why !== 'hearing' && why !== 'view') { S.lastLookAt = S.now; S.stats.looks++; }   /* something said aloud counts as a look only once it is taken up */
   try { const tSend = performance.now(), r = await (await fetch('look', { method: 'POST', body: JSON.stringify(body) })).json(), net = performance.now() - tSend - num(r.spent_ms, 0); if (hi && net > 2500) { S.picSmall = 4; crumb('slow link: smaller pictures for the next few looks', { net_ms: Math.round(net), kb: Math.round(jpeg.length / 1370) }); } else if (S.picSmall > 0 && why !== 'glance' && why !== 'peek') S.picSmall--;   /* the full-size picture is worth about a third of a megabyte: on a link that takes seconds to carry it, the wait matters more */
     if (automatic || why === 'ask') crumb('camera update', {why, look:r.look, kb:Math.round(jpeg.length / 1370),
-      prepare_ms:Math.round(tSend - started), encode_ms:Math.round(captured - encodeAt), roundtrip_ms:Math.round(net)});
+      prepare_ms:Math.round(tSend - started), encode_ms:Math.round(captured - encodeAt), encoded_by:encodedBy, light_ms:P.light_ms, roundtrip_ms:Math.round(net)});
     if (r.ignored) return 'ignored'; P.why = why; S.pending.set(r.look, P); moments.set(r.look, captured); if (moments.size>60) moments.delete(moments.keys().next().value); if (why !== 'glance' && why !== 'peek' && why !== 'view') { S.lookPose = S.lookPose || {};
       for (const [id, pose] of Object.entries(S.lookPose)) if (S.now - pose.t > 90) delete S.lookPose[id];
       S.lookPose[r.look] = { pos: new V3().setFromMatrixPosition(P.M), yaw: yawOf(P.M), t: S.now }; } if (r.stt === 'failed') crumb('transcription failed on the Mac for this look', { look: r.look }); if (mine && body.behind) S.lastLookId = r.look; else if (mine) { if (S.askLook && S.askLook !== r.look) { S.cancelled.add(S.askLook); fetch('cancel?look=' + S.askLook, { method: 'POST', body: '{}' }).catch(() => {}); } S.askLook = r.look; S.lastLookId = r.look; } S.watching = r.watching; if (!r.watching && mine) { S.rangAt = S.rangAt || performance.now(); if (S.mode !== 'xr' || Q.get('test')) flash(performance.now() - S.rangAt > 75000 ? 'Claude has not woken up. Ask it in the chat' : 'Claude was asleep. Waking it: about half a minute', 4); } /* in the glasses the waking notes say it */ for (const k of S.pending.keys()) if (S.pending.size <= 12) break; else if (k !== S.waitingFor && k !== WS.source && k !== WS.first) S.pending.delete(k); return r.look; }
