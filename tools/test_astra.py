@@ -16,7 +16,8 @@ import wave
 
 import moment
 
-from astra import ROOT, Watcher, brief, codex, images, opening_line
+from growing import Growing
+from astra import ROOT, Watcher, brief, codex, first_sentence, images, opening_line
 
 
 class WatcherTests(unittest.TestCase):
@@ -472,6 +473,110 @@ class WatcherTests(unittest.TestCase):
         w.early_line(partial)
         pieces = [(c.kwargs["look"], c.args[1].get("say")) for c in w.request.call_args_list]
         self.assertEqual(pieces, [("one",'A "bow".'), ("two",None), ("three",'A "bow".')])
+
+    def test_first_sentence_is_voiced_while_the_line_is_still_being_written(self):
+        self.assertIsNone(first_sentence('[{"say":"It pushes the air'))
+        self.assertIsNone(first_sentence('[{"say":"It pushes the air.'))
+        self.assertIsNone(first_sentence('[{"say":"In the U.S. people'))
+        self.assertIsNone(first_sentence('[{"items":[],"say":"It pushes the air. Then'))
+        self.assertEqual(first_sentence('[{"say":"It pushes the air. Then it'), {"say": "It pushes the air."})
+        w = self.w
+        w.begin("wrapped")
+        w.request = Mock(return_value={"ok": True})
+        w.early_line('[{"say":"It pushes the air. Then it')
+        w.stream_piece({"say": "It pushes the air. Then it falls back.", "items": []})
+        self.assertEqual([c.args[1].get("say") for c in w.request.call_args_list],
+                         ["It pushes the air.", "Then it falls back."])
+
+    def test_say_speaks_at_once_and_is_not_repeated_by_the_answer(self):
+        w = self.w
+        w.begin("one")
+        w.request = Mock(return_value={"ok": True, "silence_in_s": 1.8})
+        self.assertEqual(w.handle("say", {"line": "It's pushing the cold air down."})["silence_in_s"], 1.8)
+        w.request.assert_called_with("draw", {"say": "It's pushing the cold air down.", "more": True, "keep": True}, look="one")
+        w.stream_piece({"say": "It's pushing the cold air down.", "items": [{"type": "circle"}]})
+        self.assertNotIn("say", w.request.call_args.args[1])
+        self.assertEqual(len(w.request.call_args.args[1]["items"]), 1)
+        w.begin("two")
+        with self.assertRaises(ValueError):
+            w.handle("say", {"line": " "})
+
+    def test_the_worked_examples_are_in_the_brief_and_pass_the_server(self):
+        import re
+        with patch.object(sys, "argv", ["server.py"]), patch.object(sys, "path", [str(ROOT), *sys.path]):
+            import server
+        text = (ROOT / "EXAMPLES.md").read_text(encoding="utf-8")
+        self.assertIn(text, brief())
+        blocks = re.findall(r"```json\n(.*?)```", text, re.S)
+        self.assertGreaterEqual(len(blocks), 6)
+        for block in blocks:
+            pieces = json.loads(block)
+            for i, piece in enumerate(pieces):
+                self.assertEqual(piece.get("more") is True, i < len(pieces) - 1)
+                self.assertEqual(server.prepare(piece, .5625), [])
+
+    def test_a_drawing_goes_up_while_it_is_being_written(self):
+        """Whatever arrives early plus what is left is the whole answer, once each, in order."""
+        def redraw(sent):
+            standing, extras = [], {}
+            for piece in sent:
+                for item in piece.get("items", []) + piece.get("steps", []):
+                    standing.append({k: v for k, v in item.items() if k not in ("growing", "draw", "build")})
+                acts = piece.get("act") or []
+                for act in acts if isinstance(acts, list) else [acts]:
+                    thing = next((i for i in standing if i.get("name") == act["name"]), None)
+                    if "whole" in act:
+                        thing.update({k: v for k, v in act["whole"].items()})
+                    elif thing:
+                        thing["parts"] = thing["parts"] + act.get("add", [])
+                        thing.update({k: v for k, v in act.items() if k not in ("add", "draw", "grown", "name")})
+                    else:
+                        standing.append(act)
+                extras.update({k: v for k, v in piece.items() if k not in ("items", "steps", "act", "more", "keep")})
+            return standing, extras
+        parts = [{"kind": "box", "size": [1, .2, .3], "name": f"p{n}"} for n in range(9)]
+        pieces = [
+            {"more": True, "depth": 2.5, "items": [{"type": "model", "name": "car", "at": [.5, .4, 2.5], "parts": parts,
+                                                    "animate": [{"part": "p1", "move": [0, .1, 0]}]}, {"type": "circle", "at": [.2, .3], "r": .05}]},
+            {"keep": True, "more": True, "say": "One. Two.", "items": [{"type": "model", "at": "near", "name": "cup", "parts": parts, "labels": {"p1": "rim"}}]},
+            {"keep": True, "steps": [{"say": "a", "items": []}, {"say": "b", "items": []}], "pause": 2},
+        ]
+        for piece in pieces:
+            now, sent = [0.], []
+            grow = Growing(sent.append, clock=lambda: now[0])
+            text = json.dumps(piece)
+            for n in range(1, len(text)):
+                now[0] += .006
+                grow.feed(text[:n], fresh=True)
+            early = len(sent)
+            self.assertGreaterEqual(early, 1)
+            self.assertTrue(all(p["more"] is True for p in sent))
+            self.assertFalse(any("pause" in p for p in sent))
+            sent.append(grow.rest(piece))
+            self.assertEqual(sent[-1].get("more"), piece.get("more"))
+            standing, extras = redraw(sent)
+            whole, others = redraw([piece])
+            for a, b in zip(standing, whole, strict=True):
+                self.assertEqual(a, b)
+            self.assertEqual(extras, others)
+        # Parts added to a thing that already stands arrive the same way, and only once.
+        piece = {"keep": True, "act": {"name": "car", "add": parts, "animate": [{"part": "p8", "rot": [0, 9, 0]}]}, "sfx": "pop"}
+        now, sent = [0.], []
+        grow = Growing(sent.append, clock=lambda: now[0])
+        text = json.dumps(piece)
+        for n in range(1, len(text)):
+            now[0] += .006
+            grow.feed(text[:n])
+        sent.append(grow.rest(piece))
+        self.assertGreater(len(sent), 2)
+        self.assertEqual([p for s in sent for p in s.get("act", {}).get("add", [])], parts)
+        self.assertEqual([s["act"]["animate"] for s in sent if "animate" in s.get("act", {})], [piece["act"]["animate"]])
+        self.assertEqual(sent[-1]["sfx"], "pop")
+        # A piece that has not said whether it replaces the scene waits, unless it is the first.
+        grow = Growing(sent.append)
+        grow.feed('{"more":true,"items":[{"type":"circle","at":[0.5,0.3]},')
+        self.assertFalse(grow.begun)
+        self.assertEqual(grow.rest(piece), piece)
 
     def test_change_of_topic_can_speak_before_the_replacement_is_built(self):
         self.w.begin("new")

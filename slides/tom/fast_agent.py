@@ -312,6 +312,30 @@ def parse_reply(source):
     raise ValueError("Too many malformed decimals")
 
 
+def unfinished(text):
+    """An object still being written: its whole fields, the field being written, and that field's text."""
+    fields, s = {}, text.lstrip()[1:].lstrip()
+    while s:
+        try:
+            key, end = json.JSONDecoder().raw_decode(s)
+            s = s[end:].lstrip()
+            if not isinstance(key, str) or not s.startswith(":"):
+                break
+            s = s[1:].lstrip()
+        except (ValueError, RecursionError):
+            break
+        try:
+            value, end = json.JSONDecoder().raw_decode(s)
+        except (ValueError, RecursionError):
+            return fields, key, s
+        after = s[end:].lstrip()
+        if not after.startswith(","):  # a number may still gain digits
+            return fields, key, s
+        fields[key] = value
+        s = after[1:].lstrip()
+    return fields, "", ""
+
+
 class Pieces:
     """Deliver each complete JSON object as it arrives, before the array closes."""
 

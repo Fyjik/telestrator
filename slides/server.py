@@ -471,7 +471,7 @@ def has(sl, tid):
 def svg_parts(o, th):
     """The named groups inside a free drawing are parts either hand can mark, point at, rub out, or redraw in place; its written words are listed as its labels."""
     if isinstance(o.get('svg'), str):
-        pt, later = th.setdefault('pt', {}), o.get('op') not in ('add', 'swap')
+        pt, later = th.setdefault('pt', {}), o.get('op') not in ('add', 'swap') and not o.get('grow')     # "grow": the same drawing, still arriving from an author who is writing it
         if later:
             th['overlays'] = th.get('overlays', 0) + 1
         stack, kids = [], th.setdefault('kids', {})
@@ -774,7 +774,7 @@ def tidy(op, by):
                 out.append(t)
             return ''.join(out) + svg[pos:]
         o['svg'] = _top(o['svg'])
-        if k == 'draw':     # a later layer's unnamed groups and beads get names too, so that an overlay can be rubbed out by itself
+        if k == 'draw' and not o.get('grow'):     # a later layer's unnamed groups and beads get names too, so that an overlay can be rubbed out by itself
             def _ng(m):
                 S['nid'] += 1
                 return "<%s id='o%d'" % (m.group(1), S['nid'])

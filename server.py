@@ -125,6 +125,27 @@ def untag(text):
     return re.sub(r'\s{2,}', ' ', re.sub(r'\[[^\]]{1,40}\]', '', text)).strip()
 
 
+LINK = re.compile(r'\[([^\]\n]{1,120})\]\(https?://[^\s)]*\)')
+
+
+def unlink(d):
+    """A web link written as a citation is not something to read off a wall or hear aloud: what is shown keeps its name, what is said loses it."""
+    if isinstance(d, list):
+        return [unlink(x) for x in d]
+    if not isinstance(d, dict):
+        return d
+    out = {}
+    for k, v in d.items():
+        if k == 'say' and isinstance(v, str) and '](http' in v:
+            v = re.sub(r'\s+([.,;:!?])', r'\1', re.sub(r'\s{2,}', ' ', LINK.sub(r'\1', re.sub(r'\s*\((?:%s[\s,;]*)+\)' % LINK.pattern.replace('([^', '(?:[^', 1), '', v)))).strip()
+        elif k == 'text' and isinstance(v, str) and '](http' in v:
+            v = LINK.sub(r'\1', v).strip()
+        elif isinstance(v, (dict, list)):
+            v = unlink(v)
+        out[k] = v
+    return out
+
+
 VOICES = {'adam': 's3TPKV1kjDlVtZbl4Ksh', 'ryan': 'tJHJUEHzOkMoPmJJ5jo2', 'don': '8IbUB2LiiCZ85IJAHNnZ', 'archer': 'L0Dsvb3SLTyegXwtm47J', 'luca': '4JVOFy4SLQs9my0OLhEw', 'bateman': 'XTdzBt8oIEvodkwhxeA0', 'toby': 'pYDLV125o4CgqP8i49Lg',
           'alexandra': 'kdmDKE6EkgrWrrykO9Qt', 'hope': 'uYXf8XasLslADfZ2MB4u', 'jessica': 'cgSgspJ2msm6clMCkdW9', 'alice': 'Xb7hH8MSUJpSbSDYk0k2', 'julian': '7p1Ofvcwsv7UBPoFNcpI', 'spuds': 'NOpBlnGInO9m6vDvFkFC',   # the voices offered on the start page: Adam, then the ones he liked next ("Ryan was probably second best"), women's voices, older ones
           'will': 'bIHbv24MWmeRgasZH58o', 'mark': 'UgBBYS2sOqTuMpoF3BR0', 'lowell': 'XxGp0QgHUscY6yYqUxAi', 'cedric': 'VvVVKaa2nHZpbZdtSRSX', 'hale': 'wWWn96OtTHu1sn8SRGEr'}   # no longer on the page, kept so that a choice saved earlier still speaks
@@ -962,7 +983,7 @@ STAMP_KINDS = ('star', 'tick', 'cross', 'bang', 'question')
 BASIC = {'plot', 'readout', 'script', 'glow', 'radiate', 'callout', 'point', 'trace', 'corners', 'underline', 'circle', 'ring', 'spot', 'x', 'arrow', 'stroke', 'label', 'text', 'card', 'measure', 'area', 'mover', 'model', 'hoop', 'bubble', 'beam', 'tip',
          'sketch', 'svg', 'flow', 'air', 'stream', 'smoke', 'breeze', 'rays', 'currents', 'drops', 'wave', 'count', 'timeline', 'graph', 'figure', 'brace', 'sweep', 'orbit', 'arc', 'ruler', 'loupe',
          'particles', 'hearts', 'notes', 'pour', 'spray', 'fountain', 'rain', 'snow', 'leaves', 'petals', 'steam', 'puffs', 'mist', 'flames', 'sparks', 'embers', 'bubbles', 'fizz', 'sand', 'dust', 'fireflies', 'twinkles', 'confetti', 'jet', 'picture'}
-TOPKEYS = {'at_pause', 'revisit', 'wait', 'sfx', 'say', 'style', 'depth', 'items', 'hold', 'keep', 'moving', 'look_style', 'steps', 'skip', 'more', 'subject', 'clear', 'look', 'now', 'erase', 'note', 'offer', 'grace', 'tune', 'motif', 'under', 'zoom', 'act', 'sfx_at', 'ceiling_m', 'guide', 'wish', 'point', 'finale', 'meanwhile', 'follow'}
+TOPKEYS = {'at_pause', 'pause', 'revisit', 'wait', 'sfx', 'say', 'style', 'depth', 'items', 'hold', 'keep', 'moving', 'look_style', 'steps', 'skip', 'more', 'subject', 'clear', 'look', 'now', 'erase', 'note', 'offer', 'grace', 'tune', 'motif', 'under', 'zoom', 'act', 'sfx_at', 'ceiling_m', 'guide', 'wish', 'point', 'finale', 'meanwhile', 'follow'}
 HABITS = ['lean in', 'look closely', 'take a look', 'have a look', "here's the thing", 'check this out', 'watch this', 'see that', 'right there', 'the trick is', 'the clever bit', 'the neat part']   # turns of phrase that are fine once and a script the fourth time (run 25: "it doesn't need to tell you lean in every time")
 CUR_LOOK = [None]
 SAID = {}   # habit -> the looks whose answers have used it since the server started
@@ -1400,7 +1421,7 @@ class H(SimpleHTTPRequestHandler):
                     while not mine() and not fresh_view() and epoch == state['stop_epoch'] and time.time() < end:
                         # If the other poll already took the pause (or a new
                         # question), release follow so its writer can take the cue.
-                        if q.get('growing') == '1' and q.get('follow') != state.get('phrase'):
+                        if q.get('growing') == '1' and (q.get('follow') != state.get('phrase') or q['follow'] == state.get('ended')):
                             break
                         cv.wait(min(.5 if looks else 5, max(.05, end - time.time())))
                     if not mine() and fresh_view() and epoch == state['stop_epoch']:
@@ -1904,7 +1925,7 @@ class H(SimpleHTTPRequestHandler):
                 m = {'look': i, 'picture': p, 'why': d.get('why', 'ask'), 't': time.time()}
                 if isinstance(d.get('hand'), dict) and d['hand'].get('tip_m'):
                     m['hand_m'] = d['hand']['tip_m']
-                for k in ('said', 'pointing', 'size', 'zoom', 'mode', 'depth_m', 'depths', 'since_last_s', 'voice', 'held_s', 'heard_from', 'speech', 'drawn', 'your_drawing_is_showing', 'hand_in_the_way', 'hands_did', 'revisit', 'settled_s', 'since_speech_s', 'since_aside_s', 'beginner', 'prefer', 'accepted_offer', 'offer_showing', 'said_before', 'said_before_gap_s', 'motion', 'travel_mps', 'in_room', 'view_change', 'test', 'during_answer', 'seconds_ago', 'asked_while_you_spoke', 'speed_mps', 'scene_streaming'):
+                for k in ('said', 'pointing', 'size', 'zoom', 'mode', 'depth_m', 'depths', 'since_last_s', 'voice', 'held_s', 'heard_from', 'speech', 'drawn', 'your_drawing_is_showing', 'hand_in_the_way', 'hands_did', 'revisit', 'settled_s', 'since_speech_s', 'since_aside_s', 'beginner', 'prefer', 'accepted_offer', 'offer_showing', 'said_before', 'said_before_gap_s', 'motion', 'travel_mps', 'in_room', 'floor_in_view_from_m', 'view_change', 'test', 'during_answer', 'seconds_ago', 'asked_while_you_spoke', 'speed_mps', 'scene_streaming'):
                     if d.get(k) is not None:
                         m[k] = d[k]
                 if voice_bridge and voice_bridge.for_call(d.get('live_call')):
@@ -1963,7 +1984,10 @@ class H(SimpleHTTPRequestHandler):
                     return self.js({'look': i, 'watching': True, 'stt': heard})
                 if m['why'] != 'glance':
                     state.pop('fresh_view', None)
-                    state['phrase'] = (root or i) if partial else None
+                    # A dip in the voice is taken as the end, and the same
+                    # sentence may still go on. A pause proper closes it.
+                    state['phrase'] = (root or i) if partial or d.get('dip') is True else None
+                    state['ended'] = None if partial else (root or i)
                 if root:
                     # Revisions contain the full text. A newer one takes the
                     # place of any unread version without cancelling live ink.
@@ -2002,6 +2026,7 @@ class H(SimpleHTTPRequestHandler):
                 assert isinstance(d, dict)
             except Exception as e:
                 return self.js({'error': 'not valid JSON: ' + str(e)[:200]}, 400)
+            d = unlink(d)
             look = q.get('look') or d.get('look') or ''
             if look in hearing:
                 return self.js({'superseded': True})
@@ -2200,6 +2225,12 @@ class H(SimpleHTTPRequestHandler):
             if d.get('skip') and look in live and (meta.get(look) or {}).get('behind'):
                 with cv:
                     live.remove(look)
+            # How long the wearer will be hearing something from here, so whoever
+            # is answering can pace itself: a fact, given with every piece.
+            talk = state.setdefault('talk', {})
+            who_for = (meta.get(owner) or {}).get('continues', owner)
+            until = max(talk.get(who_for, 0), time.time() + .6) + sum(est_secs(line) for line in spoke) if spoke else talk.get(who_for, 0)
+            state['talk'] = {who_for: until}
             over = owner in dead
             with cv:
                 added = state.setdefault('added', {}).pop(look, None)
@@ -2207,7 +2238,7 @@ class H(SimpleHTTPRequestHandler):
                 mv = moved_since(owner) if d.get('more') is True else None
             if mv:
                 log('moved', look=look, **mv)
-            return self.js(dict({'ok': True, 'answered_after_s': took, 'new_looks_waiting': len(looks)}, **({'live_voice': call.context()} if call else {}), **({'warnings': warnings} if warnings else {}), **({'superseded': True} if over else {}), **({'he_added': added} if added else {}), **({'clearer_picture': clearer} if clearer else {}), **({'he_has_moved': mv} if mv else {})))
+            return self.js(dict({'ok': True, 'answered_after_s': took, 'new_looks_waiting': len(looks)}, **({'live_voice': call.context()} if call else {}), **({'warnings': warnings} if warnings else {}), **({'superseded': True} if over else {}), **({'he_added': added} if added else {}), **({'clearer_picture': clearer} if clearer else {}), **({'he_has_moved': mv} if mv else {}), **({'silence_in_s': max(0, round(until - time.time(), 1))} if d.get('more') is True and until else {})))
         if u.path == '/tutvoice':        # glasses: one of the tutorial's own spoken lines (showcase.json, "lines"), made once for each voice and kept
             try:
                 b = json.loads(body or b'{}')

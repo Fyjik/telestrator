@@ -8,7 +8,7 @@ const IW = '/Users/hemanthasirvatham/Claude/bloom/tools/node_modules/iwer/build/
   const wire = pg => { pg.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(m.text()); }); pg.on('pageerror', e => errs.push(String(e.stack || e))); }; wire(p);
   const boot = async pg => { await pg.addInitScript(fs.readFileSync(IW, 'utf8') + ';window.XD=new IWER.XRDevice(IWER.metaQuest3);XD.installRuntime({forceInstall:true});XD.position.set(0,1.5,0);'); await pg.goto('http://127.0.0.1:' + PORT + '/?nomic=1&test=1'); await pg.waitForTimeout(1500); };
   await boot(p); let fails = 0; const ok = (n, v, x) => { if (!v) fails++; console.log((v ? 'ok   ' : 'FAIL ') + n + (x !== undefined ? '  ' + JSON.stringify(x) : '')); }, J = (f, a) => p.evaluate(f, a), W = ms => p.waitForTimeout(ms);
-  ok('the start screen says how things stand', /asleep|watching|Waking|wakes up/.test(await J(() => document.getElementById('ready').textContent)), await J(() => document.getElementById('ready').textContent));
+  ok('the start screen says how things stand', /asleep|Connected|Waking|wakes up/.test(await J(() => document.getElementById('ready').textContent)), await J(() => document.getElementById('ready').textContent));
   await p.click('#goSkip'); await W(2500); ok('session started', await J(() => T.S.mode === 'xr' && T.S.started));
   ok('there is a sixth sign in the controls for lining up', await J(() => T.chips.length === 6 && T.chips[4].def.id === 'cal'));
   const c0 = await J(() => ({ yaw: T.CFG.yaw, pitch: T.CFG.pitch, px: T.CFG.px, py: T.CFG.py })); await J(() => T.control('cal')); await W(500);

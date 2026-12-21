@@ -19,6 +19,7 @@ from urllib.parse import urlencode
 ROOT = Path(__file__).resolve().parent.parent  # slides/
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(ROOT)]
 import fast_agent
+from inking import Inking
 from plot_tool import expand
 from tom_brief import LOOKS, instructions
 from picture_search import PictureSearch
@@ -625,7 +626,10 @@ class Tom:
                 post(next_page + [op])
                 next_page.clear()
 
-        reader = Ops(emit)
+        # A picture goes up while it is being written: its first shapes as soon
+        # as they are whole, then the rest.
+        inking = Inking(emit)
+        reader = Ops(lambda op: [emit(part) for part in inking.rest(op)])
 
         def stream(chunk):
             nonlocal started
@@ -633,11 +637,14 @@ class Tom:
                 started = True
                 self._record("first_delta", n=n, elapsed=time.monotonic() - received)
             reader.feed(chunk)
+            if reader.pending and not on_check and not flight.obsolete:
+                inking.feed(reader.pending)
 
         def reset():
             # A steer can arrive in the middle of a JSON string. Preserve
             # published objects, drop only the unfinished object and draft.
             reader.clear()
+            inking.clear()
             on_check.clear()
             next_page.clear()
             due.clear()
