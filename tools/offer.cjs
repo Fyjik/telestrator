@@ -24,7 +24,7 @@ suite(async () => {
     await J(()=>{T.S.did=[{t:Date.now(),what:'moved the dot'}]});
     const play = await w;
     ok('the same room can become interesting again after play',play.why==='glance' &&
-      play.hands_did?.includes('moved the dot') && !play.revisit);
+      play.hands_did?.some(s => s.startsWith('moved the dot')) && !play.revisit);
     await draw(play.look,{say:'There it goes.'});
     await p.waitForFunction(()=>T.S.voiceUntil>performance.now(),null,{timeout:6000});
     ok('a voice-only follow-up leaves the illustration up',await J(()=>T.S.groups.some(

@@ -2,7 +2,7 @@
 const fs = require('fs'), path = require('path');
 const { suite, open, ok, dir } = require('./harness.cjs');
 suite(async () => {
-  const kept = path.join(dir, 'cal.test.json'); fs.rmSync(kept, { force: true });
+  const kept = path.join(dir, 'cal.test.json'); fs.rmSync(kept, { force: true }); process.on('exit', () => fs.rmSync(kept, { force: true }));      // what it lines up is its own: another suite would see through it
   let { p, W, J, shot } = await open('', { xr: true, start: null });
   const fresh = async () => { await p.context().close(); ({ p, W, J, shot } = await open('', { xr: true, start: null })); await W(800); };
   ok('the start screen says how things stand', await J(() => { const e = document.getElementById('ready'); return !!e.textContent.trim() && !!e.className && e.className !== 'bad'; }), await J(() => document.getElementById('ready').textContent));
@@ -25,6 +25,7 @@ suite(async () => {
   await fresh(); const c3 = await J(() => ({ yaw: T.CFG.yaw, pitch: T.CFG.pitch, px: T.CFG.px, py: T.CFG.py }));
   ok('and a fresh page starts with it', Math.abs(c3.yaw - c2.yaw) < .01 && Math.abs(c3.px - c2.px) < .0005 && Math.abs(c3.pitch - c2.pitch) < .01, c3);
   // the tick box on the start screen: line up first, then the tutorial if that was ticked too
+  ok('nobody who has lined up is asked to again', await J(() => document.getElementById('calFirst').hidden)); fs.rmSync(kept, { force: true }); await fresh();
   await p.click('#more'); await p.check('#optCal', { force: true }); await p.click('#goAR'); await W(2200); ok('ticking the box on the start screen begins with the line-up', await J(() => T.CAL.armed && !T.TUT.on)); await W(1800);
   ok('and the outlines come up by themselves', await J(() => T.CAL.on)); await J(() => T.control('cal')); await W(600); ok('the tutorial follows once the line-up is closed', await J(() => !T.CAL.on && T.TUT.on), await J(() => T.TUT.step));
   ok('the box is not left ticked', await J(() => !document.getElementById('optCal').checked));
@@ -32,5 +33,4 @@ suite(async () => {
   await J(() => { T.LAG.lag = .183; return fetch('cal?test=1', { method: 'POST', body: JSON.stringify({ near: T.CAL.near, far: T.CAL.far, lag: .183 }) }); }); await W(300); await J(() => fetch('cal?test=1', { method: 'POST', body: JSON.stringify({ near: T.CAL.near, far: T.CAL.far }) })); await W(300);
   let sv = null; try { sv = JSON.parse(fs.readFileSync(kept, 'utf8')); } catch (e) {} ok('a measured camera delay is kept on the Mac, and survives a later line-up', !!sv && sv.lag === .183, sv && sv.lag);
   await fresh(); ok('and a fresh page starts with that delay', await J(() => T.LAG.lag === .183), await J(() => T.LAG.lag));
-  fs.rmSync(kept, { force: true });
 });

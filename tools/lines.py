@@ -55,8 +55,8 @@ def carry(pen, piece):
 
 
 class Lines:
-    def __init__(self, send, lost=lambda text: None):
-        self.send, self.lost = send, lost
+    def __init__(self, send, lost=lambda text: None, let_go=lambda: None):
+        self.send, self.lost, self.let_go = send, lost, let_go
         self.clear()
 
     def clear(self):
@@ -95,7 +95,9 @@ class Lines:
             return True
         if line is None:
             return False
-        if not line.get("skip"):
+        if line.get("skip"):
+            self.let_go()
+        else:
             self.send(piece(line))
         return True
 

@@ -127,7 +127,7 @@ Which was the sea. And the sea, from a table, is a very long way down.
 The bear had been watching this for some time.
 {"type":"model","name":"bear","at":[0.48,0.34],"spring":true,"parts":[{"kind":"bear","size":0.26,"color":"#e8b04a","name":"b"}]}
 He didn't say anything. He's a bear. He just went and got a balloon.
-{"type":"model","name":"balloon","at":"ollie","off":[0,0.24,0],"bob":0.012,"grow":1,"t":3.4,"sound":"stretch","parts":[{"kind":"sphere","solid":true,"finish":"gouache","size":[0.055,0.065,0.055],"color":"#ffd84a"},{"kind":"path","thick":0.0015,"pts":[[0,-0.065,0],[0.008,-0.11,0],[0,-0.16,0]]}]}
+{"type":"model","name":"balloon","at":"ollie","off":[0,0.33,0],"bob":0.012,"grow":1,"t":3.4,"sound":"stretch","parts":[{"kind":"sphere","solid":true,"finish":"gouache","size":[0.055,0.065,0.055],"color":"#ffd84a"},{"kind":"path","thick":0.0015,"pts":[[0,-0.065,0],[0.008,-0.11,0],[0,-0.16,0]]}]}
 {"name":"bear","travel":[[0.08,0,0.1],[0.1,0,0.16]],"hop":0.015,"dur":2.5,"loop":false,"at":1}
 And down he went... slower than anybody's ever fallen off a table.
 {"name":"ollie","travel":[[0.28,0.08,0.05],[0.36,-0.1,-0.1],[0.4,"floor",-0.25]],"dur":5,"loop":false,"mood":"happy"}

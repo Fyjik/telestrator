@@ -3,7 +3,7 @@
 # Safe to run twice. The watchers are not started here: a Claude session starts those (see CLAUDE.md, "Booting it up").
 cd "$(dirname "$0")" || exit 1
 T="cloudflared tunnel --url http://127.0.0.1:8822"
-pgrep -f "server.py 8822" > /dev/null || (nohup python3 server.py 8822 > server.log 2>&1 &)
+pgrep -f "server.py 8822" > /dev/null || (nohup python3 server.py 8822 > server.log 2>&1 & P=$!; command -v caffeinate > /dev/null && exec nohup caffeinate -i -w $P > /dev/null 2>&1 &)   # the Mac stays awake for as long as the server runs
 link() { grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' tunnel.log 2> /dev/null | head -1; }
 if ! pgrep -f "$T" > /dev/null; then
   for i in 1 2 3 4 5; do

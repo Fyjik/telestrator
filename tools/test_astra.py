@@ -1,5 +1,6 @@
 """Local AR queue and watcher protocol. No network service, camera or login needed."""
 from concurrent.futures import Future, ThreadPoolExecutor
+from http.client import IncompleteRead
 import json
 from pathlib import Path
 import queue
@@ -129,8 +130,8 @@ class WatcherTests(unittest.TestCase):
         self.assertTrue(req("look/said", dict(look=look, utter="other", said="hello"))["ignored"])
         phrase = dict(look=look, utter="one", said="Again")
         self.assertEqual(req("look/said", phrase)["look"], look)
-        self.assertTrue(req("look/said", phrase)["ignored"])
-        self.assertEqual(req("state")["looks"], 1)
+        self.assertEqual(req("look/said", phrase)["look"], look)        # sent again, since the reply was lost on the way
+        self.assertEqual((req("state")["looks"], req("state")["queued"]), (1, [look]))
         ask = req("next", who="Claude", wait=0)
         self.assertEqual((ask["why"], ask["said"], ask["style_wish"]), ("heard", "Again", "field"))
         self.assertEqual((ask["pointing_at"], ask["gaze"]), ([.7, .2], [.5, .25]))
@@ -706,6 +707,33 @@ Done."""
             self.w.converse([copy(0), copy(1)], {}, 0)
         return sent, asked, told
 
+    def test_the_last_words_can_interrupt_an_extra_sentence_but_preserve_ink(self):
+        # A copy that heard only the beginning took the floor just as the last
+        # words became available. The next line has already started in the same chunk.
+        for ink in (False, True):
+            with self.subTest(ink=ink):
+                whole = threading.Event()
+                last = iter([dict(look="b", live=True, final=True, continues="a")])
+                def during(kw, sent):
+                    return next(last, None) if kw["settled"] else None
+                def full(data, write, dropped):
+                    whole.set()
+                    self.assertTrue(dropped.wait(3))
+                def early(data, write, dropped):
+                    if data["look"] != "a":
+                        return
+                    self.assertTrue(whole.wait(3))
+                    write('Otter.\n' + ('{"type":"circle",' if ink else 'It likes to'))
+                    until = time.monotonic() + .4
+                    while not self.steered[1] and time.monotonic() < until:
+                        time.sleep(.01)
+                    if not self.steered[1]:
+                        write('"at":[0.5,0.3]}\n' if ink else ' swim.\n')
+                    write("done\n")
+                sent, _, _ = self.two([full, early], iter([dict(look="a", live=True, so_far=True)]), during)
+                self.assertEqual(sent, ["Otter."])
+                self.assertEqual(sum(bool(p.get("items")) for _, p in self.draws), int(ink))
+
     def test_a_winning_half_respects_the_receipt_at_the_pause(self):
         # An earlier update withdrew its words, but its drawing is still up.
         # While one copy reads the full question, the other gets a line in.
@@ -1239,6 +1267,146 @@ Done."""
         self.assertEqual(asked, ["a", "a", "b"])
         self.assertEqual(session.prepare.call_count, 2)
 
+    def test_words_that_were_not_for_it_give_the_voice_back_at_once(self):
+        # It is interrupted, lets the words pass, and goes on drawing. The voice does not wait for the end of that.
+        sent, asked, let_go = [], threading.Event(), threading.Event()
+        looks = iter([dict(look="a", live=True, final=True)])
+        def request(name, body=None, **kw):
+            if name == "draw":
+                sent.append((kw["look"], body.get("say") or ("skip and more" if body.get("more") else "skip")))
+                return {"ok": True}
+            if "during" in kw:
+                if not asked.is_set():
+                    asked.set()
+                    return dict(look="b", live=True, final=True, reply_on_hold=dict(heard_up_to="A", not_yet_heard=["pipe."]))
+                return {"none": True}
+            return next(looks, {"stop": True})
+        def turn(text, schema, delta, **kw):
+            delta("A pipe.\n")
+            self.assertTrue(let_go.wait(2))
+            delta('{"skip":true}\nIt goes up.\ndone\n')
+        def steer(text, **kw):
+            self.assertIn("pipe.", text)
+            kw["accepted"]()
+            let_go.set()
+            return True
+        session = Mock(searches=[])
+        session.turn.side_effect, session.steer.side_effect = turn, steer
+        with patch.object(self.w, "request", request):
+            self.w.converse([Mind(self.w, session)], {}, 0)
+        self.assertEqual(sent, [("a", "A pipe."), ("b", "skip and more"), ("b", "It goes up."), ("b", "skip")])
+
+    def test_only_a_copy_that_heard_it_all_can_let_it_pass(self):
+        # One knows the first half and thinks it was not meant for it. The other has the whole question.
+        whole, passed = threading.Event(), threading.Event()
+        last = iter([dict(look="b", live=True, final=True, continues="a")])
+        def half(data, write, dropped):
+            if data["look"] == "a":
+                self.assertTrue(whole.wait(3))
+                write('{"skip":true}\n')
+                passed.set()
+        def full(data, write, dropped):
+            whole.set()
+            self.assertTrue(passed.wait(3))
+            write("The real answer.\ndone\n")
+        sent, _, _ = self.two([full, half], iter([dict(look="a", live=True, so_far=True)]), lambda kw, sent: next(last, None))
+        self.assertEqual(sent, ["The real answer."])
+        self.assertFalse(any(piece.get("skip") and piece.get("more") for _, piece in self.draws))
+
+    def test_when_the_one_that_heard_it_all_lets_it_pass_the_other_is_quiet(self):
+        whole, passed, ended = threading.Event(), threading.Event(), threading.Event()
+        last = iter([dict(look="b", live=True, final=True, continues="a")])
+        def half(data, write, dropped):
+            if data["look"] == "a":
+                self.assertTrue(passed.wait(3))
+                write("An answer to half of it.\n")
+                ended.set()
+        def full(data, write, dropped):
+            write('{"skip":true}\n')
+            passed.set()
+            self.assertTrue(ended.wait(3))
+            write("done\n")
+        sent, _, _ = self.two([full, half], iter([dict(look="a", live=True, so_far=True)]), lambda kw, sent: next(last, None))
+        self.assertEqual(sent, [])
+
+    def test_an_answer_cut_off_by_the_server_going_is_a_lost_connection(self):
+        class Cut:
+            def __enter__(self): return self
+            def __exit__(self, *args): pass
+            def read(self): raise IncompleteRead(b"{")
+        with patch("astra.urlopen", return_value=Cut()), self.assertRaises(ConnectionError):
+            self.w.request("next")
+
+    def test_a_page_that_knew_the_server_before_it_was_restarted_misses_nothing(self):
+        req = self.server()
+        req("draw", {"say": "Hello.", "voice": False})
+        run = req("feed", since=0)["run"]
+        self.assertEqual(len(req("feed", since=1, run="earlier")["cmds"]), 1)
+        self.assertEqual(len(req("feed", since=0, run=run)["cmds"]), 1)
+
+    def test_a_long_drawing_after_words_it_let_pass_is_not_taken_for_silence(self):
+        calls = iter([dict(look="b", live=True, final=True)])
+        def first(data, write, dropped):
+            write("A pipe.\n")
+            while not self.steered[0]:
+                time.sleep(.01)
+            write('{"skip":true}\n')
+            self.assertFalse(dropped.wait(.6))
+            write("It goes up.\ndone\n")
+        def other(data, write, dropped):
+            write("done\n")
+        with patch("astra.STUCK", .2):
+            sent, _, _ = self.two([first, other], iter([dict(look="a", live=True, final=True)]),
+                                  lambda kw, sent: next(calls, None) if sent else None)
+        self.assertEqual(sent, ["A pipe.", "It goes up."])
+
+    def test_a_server_that_goes_in_the_middle_of_an_answer_does_not_end_it(self):
+        gone = []
+        def during(kw, sent):
+            if sent and not gone:
+                gone.append(1)
+                raise ConnectionRefusedError("refused")
+        def turn(data, write, dropped):
+            write("One.\n" if data["look"] == "a" else "Two.\n")
+            dropped.wait(.3)
+            write("done\n")
+        sent, _, _ = self.two([turn, turn], iter([dict(look=name, live=True, final=True) for name in "ab"]), during)
+        self.assertEqual((sent, gone), (["One.", "Two."], [1]))
+
+    def test_a_server_begun_again_finds_its_watcher_still_there(self):
+        polls = iter([OSError("refused"), OSError("refused"), dict(look="a", live=True, final=True)])
+        def request(name, body=None, **kw):
+            if name == "draw":
+                return {"ok": True}
+            reply = {"none": True} if "during" in kw else next(polls, {"stop": True})
+            if isinstance(reply, OSError):
+                raise reply
+            return reply
+        session = Mock(searches=[])
+        session.turn.side_effect = lambda text, schema, delta, **kw: delta("Here.\n")
+        with patch.object(self.w, "request", request), patch.object(astra.time, "sleep"):
+            self.assertEqual(self.w.converse([Mind(self.w, session)], {}, 0), 1)
+
+    def test_what_the_room_left_out_comes_back_to_be_mended(self):
+        turns = []
+        def request(name, body=None, **kw):
+            return {"warnings": ['unknown item type "tree"; it was left out']} if name == "draw" and body.get("items") else {"ok": True} if name == "draw" else {"none": True} if "during" in kw else dict(look="a", live=True, final=True)
+        def turn(text, schema, delta, **kw):
+            turns.append(json.loads(text))
+            delta('{"type":"tree"}\nA tree.\n' if len(turns) == 1 else "done\n")
+        session = Mock(searches=[])
+        session.turn.side_effect = turn
+        with patch.object(self.w, "request", request):
+            self.w.converse([Mind(self.w, session)], {}, 1)
+        self.assertEqual(len(turns), 2)
+        self.assertIn("tree", turns[1]["not_drawn"][0])
+
+    def test_what_was_never_heard_reaches_the_watcher(self):
+        req = self.server()
+        for live in (False, True):
+            look = req("look", dict(jpeg="/9j/2Q==", live=live, test=True, said="and?", never_heard=["It is a mango."]))["look"]
+            self.assertEqual(req("next", who="Astra", wait=0)["never_heard"], ["It is a mango."], look)
+
     def test_a_line_that_could_not_be_drawn_comes_back_once(self):
         turns = []
         def request(name, body=None, **kw):
@@ -1661,10 +1829,11 @@ Done."""
         req("look", dict(shot, said="and that?"))
         asked = req("next", who="Astra", wait=0)
         earlier, = asked["earlier"]
-        self.assertEqual((earlier["said"], earlier["drew"], earlier["style"], earlier["by"]), ("Watch the shadow.", ["model", "circle", "arrow"], "chalk", "Astra"))
+        self.assertEqual((earlier["said"], earlier["drew"], earlier["style"], earlier["by"]), ("Watch the shadow.", ['model "sun"', "circle", "arrow"], "chalk", "Astra"))
         self.assertEqual(asked["told_before"], ["Watch the shadow."])
-        past, = req("recall", q="shadow")["found"]
-        self.assertEqual((past["he_asked"], past["drew"]), ("how does it work?", ["model", "circle", "arrow"]))
+        for words in ("shadow", "the sun you drew"):
+            past, = req("recall", q=words)["found"]
+            self.assertEqual((past["he_asked"], past["drew"]), ("how does it work?", ['model "sun"', "circle", "arrow"]))
 
     def test_moment_is_single_use_and_can_be_cancelled(self):
         req = self.server()

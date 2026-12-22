@@ -30,7 +30,7 @@ suite(async () => {
     ok('hand play waits for the observer to be free', !(await ask('state')).queued.length);
     await skip(turned);
     const play = await next();
-    ok('the latest hand action survives the wait', play.hands_did?.includes('lifted the cup'));
+    ok('the latest hand action survives the wait', play.hands_did?.some(s => s.startsWith('lifted the cup')));
     await skip(play);
     await p.waitForFunction(()=>!T.S.openGlance);
     await p.evaluate(()=>{T.S.lastGlanceAt=T.S.lastLookAt=-999;});

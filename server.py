@@ -57,7 +57,7 @@ def with_dialogue(data, look):
 state = {'seq': 0, 'n': 0, 'watcher': 0.0, 'waiting': 0, 'stop_epoch': 0, 'page': 0.0}
 live = []           # questions still wanted: the one being answered, and any he pinched for while it was (those wait their turn)
 dead = set()        # questions he has moved on from: a watcher still on one is told so
-RUN = time.strftime('%H%M%S')
+RUN = '%x' % time.time_ns()
 
 
 def live_words():
@@ -621,7 +621,7 @@ def recall(q, n=8):
         return []
     out = []
     for e in by.values():
-        text = (e['he_asked'] + ' ' + ' '.join(e['you_said'])).lower()
+        text = ' '.join([e['he_asked'], *e['you_said'], *e['drew']]).lower()
         score = sum(text.count(w) for w in words) if words else 1
         if score:
             out.append((score, e['t'], e))
@@ -1063,7 +1063,7 @@ class H(SimpleHTTPRequestHandler):
         u = urlparse(self.path)
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
         if u.path == '/feed':            # glasses: wait for drawings newer than ?since
-            since = int(q.get('since', 0))
+            since = int(q.get('since', 0)) if q.get('run') in (None, '', RUN) else 0      # another run's count says nothing about this one's
             end = time.time() + 20
             with cv:
                 state['page'] = time.time()
@@ -1073,7 +1073,7 @@ class H(SimpleHTTPRequestHandler):
                 out = [c for c in feed if c['ord'] > since]
                 watching = awake()
                 at = Feed.n
-            return self.js({'cmds': out, 'watching': watching, 'seq': at, 'senses': bool(state.get('native')), 'direct': direct_listener(), 'live_words': live_words()})
+            return self.js({'cmds': out, 'watching': watching, 'seq': at, 'run': RUN, 'senses': bool(state.get('native')), 'direct': direct_listener(), 'live_words': live_words()})
         if u.path == '/next':            # watcher: wait for the next look
             if not self.local():
                 return self.send_error(403)
@@ -1525,6 +1525,8 @@ class H(SimpleHTTPRequestHandler):
                     if u.path == '/look/said':
                         i = d['look']
                         first = hearing.get(i)
+                        if not first and i in meta and not d.get('drop'):      # sent again: the first reply was lost on the way
+                            return self.js({'look': i, 'watching': awake()})
                         if not first or first[0].get('utter') != d.get('utter'):
                             return self.js({'ignored': True})
                         fields, jpg, start = hearing.pop(i)
@@ -1640,7 +1642,7 @@ class H(SimpleHTTPRequestHandler):
                 m = {'look': i, 'picture': p, 'why': d.get('why', 'ask'), 't': time.time()}
                 if isinstance(d.get('hand'), dict) and d['hand'].get('tip_m'):
                     m['hand_m'] = d['hand']['tip_m']
-                for k in ('said', 'pointing', 'size', 'zoom', 'mode', 'depth_m', 'depths', 'since_last_s', 'voice', 'held_s', 'heard_from', 'speech', 'drawn', 'your_drawing_is_showing', 'hand_in_the_way', 'hands_did', 'revisit', 'settled_s', 'since_speech_s', 'since_aside_s', 'beginner', 'prefer', 'accepted_offer', 'offer_showing', 'said_before', 'said_before_gap_s', 'motion', 'travel_mps', 'in_room', 'floor_in_view_from_m', 'view_deg', 'near_fits_cm', 'view_change', 'test', 'seconds_ago', 'asked_while_you_spoke', 'speed_mps', 'scene_streaming'):
+                for k in ('said', 'pointing', 'size', 'zoom', 'mode', 'depth_m', 'depths', 'since_last_s', 'voice', 'held_s', 'heard_from', 'speech', 'drawn', 'your_drawing_is_showing', 'hand_in_the_way', 'hands_did', 'reply_on_hold', 'never_heard', 'revisit', 'settled_s', 'since_speech_s', 'since_aside_s', 'beginner', 'prefer', 'accepted_offer', 'offer_showing', 'said_before', 'said_before_gap_s', 'motion', 'travel_mps', 'in_room', 'floor_in_view_from_m', 'view_deg', 'near_fits_cm', 'view_change', 'test', 'seconds_ago', 'asked_while_you_spoke', 'speed_mps', 'scene_streaming'):
                     if d.get(k) is not None:
                         m[k] = d[k]
                 if voice_bridge and voice_bridge.for_call(d.get('live_call')):
@@ -1669,7 +1671,7 @@ class H(SimpleHTTPRequestHandler):
                             if isinstance(d.get('opening_started'), str):
                                 m['opening_started'] = d['opening_started'][:300]
                             m['prefer'] = takers.get(live[-1]) if live else None
-                    for key in ('gaze', 'pointing_at', 'spoke_s', 'quiet_s', 'previous_voice_gap_s', 'reply_on_hold', 'while', 'of', 'speech_level', 'facing'):
+                    for key in ('gaze', 'pointing_at', 'spoke_s', 'quiet_s', 'previous_voice_gap_s', 'while', 'of', 'speech_level', 'facing'):
                         if key in d:
                             m[key] = d[key]
                 if m['why'] == 'view':
@@ -1850,7 +1852,7 @@ class H(SimpleHTTPRequestHandler):
             # An answer comes as lines of words and lines of drawing: either is worth remembering, under the question it
             # answers even when it was drawn on a fresher view.
             words = [re.sub(r'\[[^\]]{1,40}\]\s*', '', q) for q in (x.get('say') or x.get('live_line') for x in parts) if isinstance(q, str) and q.strip()]
-            drew = list(dict.fromkeys(it['type'] for x in parts for it in (x.get('items') if isinstance(x.get('items'), list) else []) if isinstance(it, dict) and isinstance(it.get('type'), str)))
+            drew = list(dict.fromkeys(it['type'] + (' "%s"' % it['name'][:40] if isinstance(it.get('name'), str) and it['name'] != it['type'] else '') for x in parts for it in (x.get('items') if isinstance(x.get('items'), list) else []) if isinstance(it, dict) and isinstance(it.get('type'), str)))
             if owner in meta and (words or drew):
                 style = d['style'] if isinstance(d.get('style'), str) else None
                 with cv:

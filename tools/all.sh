@@ -6,7 +6,7 @@
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 export TELE_DIR="${TELE_DIR:-$HERE}" PORT="${PORT:-8824}" SHOTS="${SHOTS:-0}"
 # The first four need a server that no watcher has called in the last two minutes and with no question queued.
-ALL="opening wake walk stream props drawn blocks flow play company tutorial sound room instrument unasked offer coach followup notes pinches quiet barge xr handswap lineup lag depth encode moving handsfree"
+ALL="opening wake walk stream props drawn blocks flow play company tutorial sound room instrument unasked offer coach followup notes pinches quiet barge xr handswap lineup lag depth encode moving voice handsfree"
 [ $# -gt 0 ] && ALL="$*"
 curl -s -m 3 "127.0.0.1:$PORT/state" > /dev/null || { echo "no server on port $PORT"; exit 2; }
 mkdir -p "$TELE_DIR/shots"; bad=""; twice=""; t00=$(date +%s)

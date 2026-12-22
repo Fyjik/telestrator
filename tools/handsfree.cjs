@@ -145,12 +145,13 @@ suite(async () => {
         await T.handle({...line, seq:81, voice:'held'});
         await T.handle({...line, seq:82, voice:'queued'});
         await new Promise(r => setTimeout(r, 20));
+        const asks = id => { const a = asking(false); partNamed(a, askPart(a), id); return a; };
         T.S.heldEl = T.S.voiceEl;
-        T.S.heldFor = 'followup';
+        const followup = T.S.heldBy = asks('followup');
         await T.handle({look:'followup', phrase:'followup', so_far:true, skip:true, seq:82.5});
         const stillHeld = !!T.S.heldEl;
         const priorUtterance = T.EAR.utt;
-        T.EAR.utt = {on:true, over:true, chain:{root:'followup'}};
+        T.EAR.utt = {on:true, over:true, chain:{root:'followup', ask:followup}};
         T.S.overNow = true;
         T.duck(true);
         await T.handle({...line, seq:83, look:'followup', phrase:'followup', more:false, voice:'reply'});
@@ -188,7 +189,7 @@ suite(async () => {
         const interruption = history.splice(prior);
         const stayed = !scene.retired && scene.hold>=30 && scene.hold<40 && scene.items[0]?.name==='sky';
         // A very fast answer can arrive before the upload has returned the phrase ID.
-        const chain = {first:'moon', gen:T.WS.gen};
+        const chain = {ask:{id:'moon'}, gen:T.WS.gen};
         T.S.pending.set('moon', {why:'hearing'});
         T.EAR.utt = {on:true, chain};
         const opens = (answers, voice, more) => T.handle({...line, seq:88+Math.random(), phrase:'moon', at_pause:true, so_far:true, answers, voice, ...more});
@@ -211,7 +212,7 @@ suite(async () => {
         const deferred = history.splice(prior);
         // A breath in the middle of a sentence. The answer begun there joins
         // the words still waiting, whether it lands before or in the next dip.
-        const breath = {first:'clock', gen:T.WS.gen}, U = {on:true, chain:breath};
+        const breath = {ask:{id:'clock'}, gen:T.WS.gen}, U = {on:true, chain:breath};
         const says = (answers, voice, more) => T.handle({...line, seq:90+Math.random(), phrase:'clock', answers, voice, so_far:false, ...more});
         const drafts = (answers, voice) => says(answers, voice, {at_pause:true, so_far:true});
         T.S.pending.set('clock', {why:'hearing'});
@@ -231,6 +232,14 @@ suite(async () => {
         releaseOpening(breath, performance.now());
         await T.S.audioQ;
         const takenBack = !history.splice(prior).length;
+        // They have resumed after a breath. An explicit interjection should still get through now.
+        await drafts('c4', 'old draft');
+        await says('c5', 'right away', {now:true, so_far:true});
+        await T.S.audioQ;
+        const interjected = history.splice(prior);
+        releaseOpening(breath, performance.now());
+        await T.S.audioQ;
+        const afterInterjection = history.splice(prior);
         // Something new asked in a rest of an answer that is written already.
         const S = T.S, ruled = [S.waitingFor, S.giveWay];
         const old = (n, more) => T.handle({seq:n, look:'tides', say:'old', voice:'old'+n, voice_coming:true, keep:true, more:true, ...more});
@@ -240,7 +249,7 @@ suite(async () => {
           await old(1); await old(2, {pause:.4}); await old(3); await old(4);
           while (!history.includes('old2')) await new Promise(r => setTimeout(r, 5));
           await new Promise(r => setTimeout(r, 120));
-          S.waitingFor = null; yields(id);
+          S.waitingFor = null; yields(asks(id));
           await T.handle(reply);
           for (let i = 0; i < 200 && S.linesAhead + S.cues > 0; i++) await new Promise(r => setTimeout(r, 10));
           S.pending.delete('tides'); S.pending.delete(id); stopVoice(); return history.splice(prior).join();
@@ -251,24 +260,26 @@ suite(async () => {
         [S.waitingFor, S.giveWay] = ruled;
         T.EAR.utt = priorUtterance;
         T.S.pending.delete('clock');
-        return {history, prepared, early, cut, joined, takenBack, swapped, resumed, opening, deferred, interruption, stayed, audible, stillHeld, strokes:mark?.lines?.length, waiting, appeared, apart, inside, edge, cleared, namedPath};
+        return {history, prepared, early, cut, joined, takenBack, interjected, afterInterjection, swapped, resumed, opening, deferred, interruption, stayed, audible, stillHeld, strokes:mark?.lines?.length, waiting, appeared, apart, inside, edge, cleared, namedPath};
       } finally { window.Audio = old; }
     });
     const room = await J(() => { const S = T.S, keep = [S.waitingFor, S.giveWay], out = [];
-      const ask = (id, olds) => { S.giveWay = {olds: new Set(olds), by: id}; S.pending.set(id, {why:'heard'}); };
+      const asks = id => { const a = asking(false); partNamed(a, askPart(a), id); return a; }, ask = (id, olds) => { S.giveWay = {olds: new Set(olds), by: asks(id)}; S.pending.set(id, {why:'heard'}); }, answer = look => { S.paused = true; T.handle({look, items:[], more:true}); S.paused = false; };   /* (paused, so that nothing of it is built here) */
       ask('nice', ['moonlight']); T.handle({look:'nice', skip:true, so_far:true}); out.push(!!S.giveWay, S.cancelled.has('moonlight'));
       T.handle({look:'nice', skip:true}); out.push(!!S.giveWay, S.cancelled.has('moonlight'));
-      ask('and mars', ['moonlight']); T.handle({look:'and mars', wait:false, wait_only:false, at_pause:false, more:true}); out.push(!!S.giveWay, S.cancelled.has('moonlight'));
-      { const [el, was] = [S.voiceEl, S.voiceUntil]; S.voiceEl = S.heldEl = { phrase: 'saturn', held: 1, currentTime: 0, play: async () => {} }; S.heldFor = 'and pluto'; voiceResume('no word back'); out.push(S.cancelled.has('saturn'));
-        S.pending.set('and pluto', {why:'heard'}); T.handle({look:'and pluto', wait:false, wait_only:false, at_pause:false, more:true}); out.push(S.cancelled.has('saturn')); [S.voiceEl, S.voiceUntil] = [el, was]; S.pending.delete('and pluto'); S.cancelled.delete('saturn'); }
+      ask('and mars', ['moonlight']); T.handle({look:'and mars', at_pause:false, more:true}); out.push(!!S.giveWay, S.cancelled.has('moonlight')); answer('and mars'); out.push(!!S.giveWay, S.cancelled.has('moonlight'));
+      { const [el, was] = [S.voiceEl, S.voiceUntil]; S.voiceEl = S.heldEl = { phrase: 'saturn', held: 1, currentTime: 0, play: async () => {} }; S.heldBy = asks('and pluto'); voiceResume('no word back'); out.push(S.cancelled.has('saturn'));
+        S.pending.set('and pluto', {why:'heard'}); answer('and pluto'); out.push(S.cancelled.has('saturn')); [S.voiceEl, S.voiceUntil] = [el, was]; S.pending.delete('and pluto'); S.cancelled.delete('saturn'); }
       for (const id of ['nice', 'and mars']) S.pending.delete(id); S.cancelled.delete('moonlight'); [S.waitingFor, S.giveWay] = keep; return out; });
-    ok('something said in the room ends the answer being given only if the agent answers it', JSON.stringify(room.slice(0, 6)) === '[true,false,false,false,false,true]', room);
-    ok('an answer taken up again for want of a word back gives way when the word comes', JSON.stringify(room.slice(6)) === '[false,true]', room);
+    ok('something said in the room ends the answer being given only if the agent answers it: not by a skip, nor by taking back a draft', JSON.stringify(room.slice(0, 8)) === '[true,false,false,false,true,false,false,true]', room);
+    ok('an answer taken up again for want of a word back gives way when the word comes', JSON.stringify(room.slice(8)) === '[false,true]', room);
     ok('the next line loads while the first is spoken', timing.early, timing.prepared);
     ok('an answer begun at a breath joins the words that wait, in order', timing.joined.join() === 'escapement,tooth,tick', timing.joined);
     ok('a new question in a rest of the old answer is answered next, and the old one ends', timing.swapped === 'old1,old2,new', timing.swapped);
     ok('if the agent lets it pass, the old answer goes on', timing.resumed === 'old1,old2,old3,old4', timing.resumed);
     ok('waiting words can be taken back after a breath', timing.takenBack);
+    ok('an intentional interruption speaks during the resumed sentence', timing.interjected.join() === 'right away', timing.interjected);
+    ok('neither the replacement nor the draft repeats at the pause', !timing.afterInterjection.length, timing.afterInterjection);
     ok('an opening can be withdrawn or begun again; the last update\'s sentences play once, in order, at the pause', timing.deferred.join() === 'one,two,three', timing.deferred);
     ok('both spoken lines play once in the intended order', timing.history.slice(0,3).join() === 'voice71,voice72,test', timing.history);
     ok('a drawing preserves its own opening, a replacement cancels the old line', timing.cut && timing.history.slice(3,4).join() === 'opening', timing.history);
