@@ -120,7 +120,7 @@ class Voice:
                                params=dict(threadId=session.thread, **fields)))
         try:
             session.end = time.monotonic() + 15
-            session.prepare(RELAY, "gpt-6.3-astra")
+            session.prepare(RELAY, codex.PREFER[0])
             account = session._request("account/read", {"refreshToken": False}).get("account") or {}
             if account.get("type") != "chatgpt" or self.done.is_set():
                 return

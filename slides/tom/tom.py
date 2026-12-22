@@ -11,6 +11,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.error
 import urllib.request
 import uuid
 import re
@@ -23,10 +24,9 @@ from inking import Inking
 from plot_tool import expand
 from tom_brief import LOOKS, instructions
 from picture_search import PictureSearch
-from tom_address import ADDRESS, CORRECTION
+from tom_address import ADDRESS, CORRECTION, bare
 
 AUTHOR = {"name": "Tom", "role": "author", "bridge": True}
-ONCE = ("crowded",)  # server notes given a single time, which a silent poll must not swallow
 
 # Interrupt for direct addresses and clear requests for visual changes.
 # The server still delivers softer cues to the author on its next normal pull.
@@ -72,17 +72,13 @@ class Tom:
     ):
         self.attached = bool(attach)
         self.author = dict(AUTHOR, name=attach or AUTHOR["name"])
+        fast_agent.on_link = lambda slow: self._looking(slow, "link")
         self.private = bool(private)
         self.port = int(port)
         self.base = f"http://127.0.0.1:{self.port}/"
         self.url = self.base + "?go=1&clean=1&mic=0"
-        # Live transcription when this computer has an OpenAI key for it; otherwise
-        # Chrome's own recogniser, which needs no key and costs nothing.
-        self.live_url = self.base + (
-            "?stt=live&engine=openai"
-            if os.environ.get("OPENAI_API_KEY") or (ROOT.parent / "openai.key").is_file()
-            else ""
-        )
+        # The browser's own recogniser: no key, no cost. Live transcription is asked for, on the page.
+        self.live_url = self.base
         self.model = model or fast_agent.MODEL
         self.refs = Path(refs).resolve() if refs else None
         self.log = Path(log).resolve() if log else None
@@ -91,8 +87,6 @@ class Tom:
         self._spare_lock = threading.Lock()
         self.opening_look = opening_look
         self.system = instructions(commons, opening_look)
-        if self.attached and os.environ.get("SLIDES_NOTE"):
-            self.system += "\nA starting suggestion from the presenter: " + os.environ["SLIDES_NOTE"]
         self.search = PictureSearch(self.request, ROOT) if commons else None
         self.server = self.worker = None
         self.hears = False
@@ -236,7 +230,10 @@ class Tom:
         if self.refs and not self.refs.is_dir():
             raise ValueError("Provide a folder of slide images.")
         try:
-            state = self.request("state") if self.attached else self._launch_board()
+            try:
+                state = self.request("state") if self.attached else self._launch_board()
+            except urllib.error.URLError as error:
+                raise RuntimeError(f"No board is running at {self.base}: start it first (slides/start.sh).") from error
             if self.attached and (state.get("author") or state.get("stopped")):
                 raise RuntimeError("The board already has an author or has stopped.")
             if self.attached:
@@ -293,7 +290,6 @@ class Tom:
                 return True
             return False
 
-        data.pop("seeing_the_board", None)
         refs = data.pop("references", None) or data.pop("references_new", None)
         if refs and self.refs:
             # Both initial and incremental bridge packets are complete indexes.
@@ -383,15 +379,20 @@ class Tom:
         if fresh and active.partial:
             # A final is often the very request GPT is already working on.
             # Send changed wording in full. Leave the native cursor untouched.
+            # In a group it can settle as several, one for each voice.
             prior = re.findall(r"\w+", active.partial.casefold())
-            settled = re.findall(r"\w+", fresh[0].casefold())
-            if settled == prior:
+            while fresh and prior:
+                settled = re.findall(r"\w+", bare(fresh[0]).casefold())
+                if settled != prior[:len(settled)]:
+                    prior = []
+                    break
                 fresh.pop(0)
-            active.partial = ""
+                prior = prior[len(settled):]
+            active.partial = " ".join(prior)
         active.pending.extend(fresh)
-        direct = next((t for t in reversed(fresh) if ADDRESS.search(t)), None)
+        direct = next((t for t in reversed(fresh) if ADDRESS.search(bare(t))), None)
         correction = next((t for t in reversed(fresh) if CORRECTION.search(t)), None)
-        request = next((t for t in reversed(fresh) if ASK_DRAWING.search(t)), None)
+        request = next((t for t in reversed(fresh) if ASK_DRAWING.search(bare(t))), None)
         if direct or correction or request:
             active.retry_signal = (direct, correction, request)
             active.retry_count = 0
@@ -464,13 +465,21 @@ class Tom:
         path.write_bytes(raw)
         return path
 
+    def _looking(self, busy, what="looking"):
+        """Let the room see that something is being looked up, or that the connection is slow; the drawing never waits for it."""
+        def tell():
+            try:
+                self.request("turn", {**self.author, what: busy, "expected_talk": self.sid}, timeout=3)
+            except Exception:
+                pass
+        threading.Thread(target=tell, daemon=True).start()
+
     def _turn(self, data, inspect=None, hear=None):
         self.seq += 1
         n = self.seq
         flight = Flight(
             n, self.room, self.sid, data.pop("heardThrough"), data.get("unfinished", "")
         )
-        on_check = []
         images = self._resolve_images(data, inspect)
         asked = bool(hear)
         if not hear and self.hears and self.hear_always:
@@ -519,7 +528,6 @@ class Tom:
                     ops=batch,
                     post_only=True,
                     expected_talk=flight.sid,
-                    checked_from=flight.consumed,
                 ),
                 timeout=9,
             )
@@ -529,11 +537,8 @@ class Tom:
             if out.get("warnings"):
                 self._record("warnings", n=n, warnings=out["warnings"])
                 self.issues.extend(out["warnings"])
-            if out.get("held_for_check"):
-                due.update(immediate=True, force=True)
-                return
             for op in batch:
-                if op["op"] not in ("check", "plan", "cue", "unhold") and not op.get(
+                if op["op"] not in ("plan", "cue", "unhold") and not op.get(
                     "hold"
                 ):
                     # A change of surface or removal of the listening dots
@@ -616,8 +621,6 @@ class Tom:
                 self.issues.append(
                     "Use a returned picture ref or a supplied page, or draw it yourself."
                 )
-            elif name == "check" or on_check:
-                on_check.append(op)
             elif name == "slide" and set(op) <= {"op", "how"}:
                 next_page[:] = [op]
             elif next_page and name == "look":
@@ -637,7 +640,7 @@ class Tom:
                 started = True
                 self._record("first_delta", n=n, elapsed=time.monotonic() - received)
             reader.feed(chunk)
-            if reader.pending and not on_check and not flight.obsolete:
+            if reader.pending and not flight.obsolete:
                 inking.feed(reader.pending)
 
         def reset():
@@ -645,7 +648,6 @@ class Tom:
             # published objects, drop only the unfinished object and draft.
             reader.clear()
             inking.clear()
-            on_check.clear()
             next_page.clear()
             due.clear()
             self._record("reset_pen", n=n)
@@ -661,6 +663,7 @@ class Tom:
                 on_delta=stream,
                 web_search=self.search is not None,
                 on_search=lambda item: self._record("web_search", n=n, query=item.get("query")),
+                on_looking=self._looking,
                 images=images,
                 on_reset=reset,
                 turn_key=n,
@@ -679,8 +682,8 @@ class Tom:
         if not reader.n and answer.strip():
             reader.clear()
             reader.feed(answer)
-        # Incremental ink may already be on the board. A held draft and
-        # acknowledgment of steered speech need a complete, valid response.
+        # Incremental ink may already be on the board. Speech that was steered
+        # in counts as heard only after a complete, valid response.
         try:
             parsed = fast_agent.parse_reply(answer)
             if not isinstance(parsed, list) or len(parsed) != reader.n:
@@ -688,17 +691,16 @@ class Tom:
         except ValueError:
             reader.invalid = True
         if reader.pending.strip() or reader.invalid:
+            unread = " ".join([*reader.lost, reader.pending]).strip()
             self.issues.append(
                 "A drawing command was incomplete or invalid. Check what landed before continuing."
+                + (" Not drawn: " + unread[:200] if unread else "")
             )
-            self._record("parse_error", n=n, unread=reader.pending[:400])
+            self._record("parse_error", n=n, unread=unread[:400])
             due.clear()
-            if on_check:
-                on_check.clear()
-                self.issues.append("The incomplete checked batch was discarded.")
         else:
-            if next_page or on_check:
-                post(next_page + on_check)
+            if next_page:
+                post(next_page)
             if flight.consumed:
                 due["consumed"] = flight.consumed
         self.last_elapsed = time.monotonic() - received
@@ -715,7 +717,6 @@ class Tom:
         failures = 0
         delayed_refs = None
         last_approach = None
-        once = {}
         while not self.stopped.is_set():
             try:
                 again = due.pop("force", False)
@@ -751,7 +752,6 @@ class Tom:
                     self.pages.clear()
                     self.issues = []
                     retry = missed_address = inspect = delayed_refs = None
-                    once = {}
                     last_approach = None
                     again = timed = False
                     quiet = failures = 0
@@ -784,7 +784,9 @@ class Tom:
                     not new
                     and (retry is None or failures > 2)
                     and not result_ready
-                    and not ((again or timed or data.get("warnings")) and quiet < 3)
+                    # What the author asked for itself it gets, for as long as anyone could
+                    # still be watching; an empty room is not drawn to all night.
+                    and not (again and quiet < 20 or (timed or data.get("warnings")) and quiet < 3)
                 ):
                     # A room may sit open for a long time before the speaker starts.
                     # Don't consume the slides on a silent housekeeping poll.
@@ -793,16 +795,12 @@ class Tom:
                         or data.get("references")
                         or delayed_refs
                     )
-                    # A note the server gives once (this board is filling up) is kept for the next turn the model sees.
-                    once.update({k: data[k] for k in ONCE if k in data})
                     continue
                 if delayed_refs is not None and not (
                     data.get("references_new") or data.get("references")
                 ):
                     data["references"] = delayed_refs
                 delayed_refs = None
-                while once:
-                    data.setdefault(*once.popitem())
                 quiet = 0 if new else quiet + 1
                 address = data.get("addressed_to_you")
                 if retry is not None:

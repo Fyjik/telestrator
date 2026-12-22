@@ -29,6 +29,9 @@ import urllib.request
 import webbrowser
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.append(os.path.join(HERE, 'tom'))
+from codex_cli import find_codex
+
 PIDS = os.path.join(HERE, '.go.json')     # what this command started, so that stop ends only that
 MAC = sys.platform == 'darwin'
 WIN = sys.platform.startswith('win')
@@ -51,24 +54,6 @@ def find_chrome():
     for name in ('google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser', 'microsoft-edge'):
         if shutil.which(name):
             return shutil.which(name)
-    return None
-
-
-def find_codex():
-    places = [os.environ.get('CODEX'), shutil.which('codex')]
-    if MAC:
-        for base in ('/Applications', os.path.expanduser('~/Applications')):
-            for app in ('Codex.app', 'ChatGPT.app'):
-                root = os.path.join(base, app, 'Contents', 'Resources', 'codex-cli')
-                places.extend(os.path.join(root, tail) for tail in ('bin/codex', 'CodexCLI.app/Contents/MacOS/codex'))
-    if WIN:     # the Codex app's own copy, where its installer usually puts it (a guess: `CODEX=path` settles it if these miss)
-        for base in (os.environ.get('LOCALAPPDATA'), os.environ.get('PROGRAMFILES')):
-            for app in ('Programs\\Codex', 'Codex', 'Programs\\ChatGPT', 'OpenAI\\Codex'):
-                if base:
-                    places.append(os.path.join(base, app, 'resources', 'codex-cli', 'bin', 'codex.exe'))
-    for c in places:
-        if c and os.path.isfile(c):
-            return c
     return None
 
 
@@ -194,11 +179,11 @@ def author_prompt(port, name='K'):
     f = lambda x: here + '/' + x
     sh = 'bash ' if WIN else ''     # on Windows the tools run in Git Bash, which is Claude Code's own shell there
     return ('Your NAME is %s. You are the author for a live talk: the only hand at the board, a companion thinking alongside the speaker. '
-            'The board\'s name is Tom; AUTHOR.md says what to do when someone in the room speaks to it. First, in ONE message, read three files whole: '
+            'The board\'s name is Tom; AUTHOR.md says what to do when someone in the room speaks to it. First, in ONE message, read four files whole: '
             '%s (and, if you have a Monitor tool for streaming a command\'s output, load it). Then start `%s%s%s %s` as a background stream of the talk '
             'as AUTHOR.md says, if you can, and start the loop with an empty list: run `%s%s%s %s author` in the foreground (a long timeout: 300000 ms, or the longest your shell tool allows) with your operations as a JSON list on stdin, '
             'over and over. Paths such as tools/quick.sh in those files are inside %s. Keep commentary between turns to nothing. Someone is about to give a real talk. Stop when a reply has "stop": true, then give the report AUTHOR.md asks for.'
-            % (name, reads(['AUTHOR.md', 'BOARD.md', 'LOOKS.md']), env, sh, f('tools/words.sh'), name, env, sh, f('tools/turn.sh'), name, here + (' (run them with bash too)' if WIN else '')))
+            % (name, reads(['COMPANION.md', 'AUTHOR.md', 'BOARD.md', 'LOOKS.md']), env, sh, f('tools/words.sh'), name, env, sh, f('tools/turn.sh'), name, here + (' (run them with bash too)' if WIN else '')))
 
 
 def spawn(cmd, env, log):
@@ -234,7 +219,7 @@ def start(a):
             open_board(url, s['chrome'])
         # A previous launch may have opened a perfectly good board but no
         # author. Give the assistant a way to connect without losing the talk.
-        if not running.get('author') and not running.get('scribe'):
+        if not running.get('author'):
             say_agent(a.port, url if a.no_open else None)
         return 0
     env = dict(os.environ)

@@ -3,9 +3,9 @@
 phrase by phrase, made final at each pause, every word at its true moment in the recording.
 
     tools/timed.py PORT NAME        plays voice/samples/NAME.words.json ([{"t": seconds, "w": word}, ...]); or give a .json path
-Waits until both hands are at the board (/state; NEED=1 for a scribe alone; one author is enough by itself), starts a fresh talk, then plays. Prints and, with
+Waits until the author is at the board (/state; AUTHORS=3 waits for a lead and two proposers), starts a fresh talk, then plays. Prints and, with
 T0FILE=path, writes the wall-clock instant (epoch seconds) of t=0, so a recording of the board can be lined up with the audio.
-At the end it waits TAIL seconds (8) and stops the hands. PAUSE (0.7 s) is the silence that ends a phrase. DELAY (0.5 s) is added to
+At the end it waits TAIL seconds (20: a room lingers, and the last picture is often still on its way) and stops the talk. PAUSE (0.7 s) is the silence that ends a phrase. DELAY (0.5 s) is added to
 every word: a live recogniser does not deliver a word the instant it begins (DELAY=0 sends each at its first sound).
 """
 import json, os, re, sys, time, urllib.request
@@ -13,7 +13,7 @@ import json, os, re, sys, time, urllib.request
 PORT, WORDS = sys.argv[1], sys.argv[2]
 if not WORDS.endswith('.json'):
     WORDS = os.path.join(os.environ.get('SAMPLES') or os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'voice', 'samples'), WORDS + '.words.json')
-NEED, TAIL = int(os.environ.get('NEED', 2)), float(os.environ.get('TAIL', 8))
+AUTHORS, TAIL = int(os.environ.get('AUTHORS', 1)), float(os.environ.get('TAIL', 20))
 PAUSE, DELAY = float(os.environ.get('PAUSE', .7)), float(os.environ.get('DELAY', .5))
 URL = 'http://127.0.0.1:%s/' % PORT
 
@@ -54,11 +54,11 @@ def phrases(words):
 def main():
     words = json.load(open(WORDS))
     plan = phrases(words)
-    print('waiting for %d hand%s (or one author) at the board on port %s ...' % (NEED, 's' if NEED > 1 else '', PORT), flush=True)
+    print('waiting for the author at the board on port %s ...' % PORT, flush=True)
     while True:
         try:
             s = get('state')
-            if (s.get('scribe') and len(s.get('agents') or {}) >= NEED) or (s.get('author') and len(s.get('agents') or {}) >= int(os.environ.get('AUTHORS', '1'))):     # AUTHORS=3: a lead and two proposers     # an author is the one hand: nobody else is coming
+            if s.get('author') and len(s.get('agents') or {}) >= AUTHORS:
                 break
         except Exception:
             pass
@@ -68,8 +68,8 @@ def main():
     t0 = time.time() + 2.0          # the page clears the board for the new talk before the first word
     if os.environ.get('T0FILE'):
         open(os.environ['T0FILE'], 'w').write('%.3f' % t0)
-    print('hands here; t=0 at %.3f (%s)' % (t0, time.strftime('%H:%M:%S', time.localtime(t0))), flush=True)
-    try:     # the recording's own sound, for a hand that chooses to listen: tools/audio.sh cuts what has been played so far
+    print('here; t=0 at %.3f (%s)' % (t0, time.strftime('%H:%M:%S', time.localtime(t0))), flush=True)
+    try:     # the recording's own sound, for an author that chooses to listen: tools/audio.sh cuts what has been played so far
         au = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'sessions', 'audio'); os.makedirs(au, exist_ok=True)
         src = re.sub(r'\.words\.json$', '.m4a', WORDS)
         if os.path.exists(src): json.dump({'src': os.path.abspath(src), 't0': t0, 'port': PORT}, open(os.path.join(au, 'sample-%s.json' % PORT), 'w'))
@@ -88,7 +88,7 @@ def main():
     end = t0 + plan[-1][0] + TAIL if plan else time.time()
     time.sleep(max(0, end - time.time()))
     get('stop')
-    print('talk played: %d words in %d phrases, %.1f s; hands stopped' % (sum(len(p) for _, p in plan), len(plan), time.time() - t0), flush=True)
+    print('talk played: %d words in %d phrases, %.1f s; stopped' % (sum(len(p) for _, p in plan), len(plan), time.time() - t0), flush=True)
 
 
 if __name__ == '__main__':

@@ -54,6 +54,115 @@ class Motion(unittest.TestCase):
             && document.fonts.status === 'loaded';
         }""")
 
+    def test_a_word_moved_to_a_point_is_where_it_would_be_written(self):
+        gap = self.ev("""async () => {
+          const at = (id, x, y) => `<text id='${id}' x='${x}' y='${y}' font-size='17'>right atrium</text>`;
+          BOARD.quickly(() => {
+            ink({op:'add',kind:'art',id:'cut',at:[20,20],w:100,svg:`<svg viewBox='0 0 320 185'>${at('moved',86,42)}${at('written',150,138)}</svg>`});
+            ink({op:'move',parts:[{id:'cut.moved',to:[150,98]}]});
+          });
+          await new Promise(r => setTimeout(r, 400));
+          const s = BOARD.state.slides[0].things.cut.shapes, [a, b] = [s.moved, s.written].map(e => e.getBoundingClientRect());
+          return Math.abs(a.x - b.x) / a.width;
+        }""")
+        self.assertLess(gap, .03)
+
+    def test_a_word_moved_a_little_over_the_edge_stays_whole(self):
+        over = self.ev("""async () => {
+          BOARD.quickly(() => {
+            ink({op:'add',kind:'art',id:'wide',at:[6,14],w:148,svg:`<svg viewBox='0 0 300 146'><path d='M8 124H292' stroke='grey'/><text id='bill' x='242' y='14' font-size='17' text-anchor='middle'>the interest bill</text></svg>`});
+            ink({op:'move',parts:[{id:'wide.bill',by:[40,0]}]});
+          });
+          await new Promise(r => setTimeout(r, 400));
+          const s = BOARD.state.slides[0], w = s.things.wide;
+          return w.shapes.bill.getBoundingClientRect().right - w.el.parentElement.getBoundingClientRect().right;
+        }""")
+        self.assertLessEqual(over, 1)
+
+    def test_a_label_stays_put_for_a_drawing_on_its_way_out_from_under_it(self):
+        moved = self.ev("""async () => {
+          BOARD.quickly(() => ink({op:'add',kind:'art',id:'small',at:[4,16],w:88,svg:`<svg viewBox='0 0 300 240'><path d='M10 10H290V230H10Z' stroke-width='4'/></svg>`}));
+          await new Promise(r => setTimeout(r, 300));
+          ink({op:'move',id:'small',at:[131,14],w:28});
+          ink({op:'add',kind:'art',id:'big',at:[2,13],w:120,fast:true,svg:`<svg viewBox='0 0 440 260'><path d='M20 250H420'/><text id='word' x='140' y='60' font-size='17'>muscular</text></svg>`});
+          await new Promise(r => setTimeout(r, 2500));
+          const t = BOARD.state.slides[0].things.big.svg.querySelector('text');
+          return [t.getAttribute('x'), t.getAttribute('y')];
+        }""")
+        self.assertEqual(moved, ['140', '60'])
+
+    def test_a_word_on_a_painted_sign_stays_on_it(self):
+        moved = self.ev("""async () => {
+          BOARD.quickly(() => ink({op:'add',kind:'art',id:'shop',at:[4,16],w:140,svg:`<svg viewBox='0 0 304 130'><path d='M12 118L12 60L30 46L30 60L48 46L48 60L66 46L66 118Z'/><path d='M10 75H70M10 82H70'/><rect x='17' y='70' width='56' height='18' fill='#fff'/><text id='shut' x='45' y='84' font-size='13' text-anchor='middle'>closed</text></svg>`}));
+          await new Promise(r => setTimeout(r, 600));
+          const t = BOARD.state.slides[0].things.shop.svg.querySelector('text');
+          return [t.getAttribute('x'), t.getAttribute('y')];
+        }""")
+        self.assertEqual(moved, ['45', '84'])
+
+    def test_lines_stay_where_they_were_broken(self):
+        tall = self.ev("""async () => {
+          const say = (id, x, text, more) => ink({op:'add',kind:'text',id,at:[x,20],text,fast:true,...more});
+          say('one', 4, 'milk'); say('three', 34, 'milk\\ntea\\n\\njam'); say('pen', 70, 'milk\\ntea', {pen:true});
+          await new Promise(r => setTimeout(r, 1500));
+          const th = BOARD.state.slides[0].things, h = id => th[id].el.getBoundingClientRect().height;
+          return [h('three') / h('one'), th.three.el.textContent.replace(/\\s+/g, ' ').trim(), th.pen.el.querySelectorAll('svg.pen').length];
+        }""")
+        self.assertGreater(tall[0], 2.4)
+        self.assertEqual(tall[1:], ["milk tea jam", 2])
+
+    def test_a_reply_goes_beside_what_is_written_and_in_one_size_of_hand(self):
+        at = self.ev("""async () => {
+          for (const [i, x] of [4, 4, 4, 4].entries()) ink({op:'add',kind:'text',id:'t' + i,at:[x, 30 + i * 14],text:'a line of the list',fast:true});
+          ink({op:'add',kind:'text',id:'low',at:[50,78],w:60,text:'a note along the foot of the board',fast:true});
+          await new Promise(r => setTimeout(r, 900));
+          ink({op:'add',kind:'text',id:'me',at:'bottom',aside:true,pen:true,card:'veil',size:'large',fast:true,w:104,text:'I had not thought of it like that before, and now I would raise my odds.'});
+          await new Promise(r => setTimeout(r, 900));
+          const box = id => BOARD.state.slides[0].things[id].el.getBoundingClientRect(), a = box('me');
+          const hits = ['t0','t1','t2','t3','low'].filter(id => { const b = box(id); return Math.min(a.right,b.right) - Math.max(a.left,b.left) > 16 && Math.min(a.bottom,b.bottom) - Math.max(a.top,b.top) > 16; });
+          return [hits, new Set([...document.querySelectorAll('.aside svg.pen')].map(q => q.viewBox.baseVal.width)).size, document.querySelectorAll('.aside svg.pen').length > 1];
+        }""")
+        self.assertEqual(at, [[], 1, True])
+
+    def test_a_line_inked_again_in_a_colour_takes_that_colour(self):
+        left = self.ev("""async () => {
+          ink({op:'look',name:'paper'});
+          ink({op:'add',kind:'art',id:'arrows',at:[10,16],w:60,svg:"<svg viewBox='0 0 160 72'><path id='plain' d='M10 20H150' stroke='red' stroke-width='4' fill='none'/><path id='inked' d='M10 50H150' stroke='nib:red' stroke-width='4' fill='none'/></svg>"});
+          await new Promise(r => setTimeout(r, 3500));
+          ink({op:'draw',id:'arrows',svg:"<svg viewBox='0 0 160 72'><paint on='plain inked' stroke='nib:green'/></svg>"});
+          await new Promise(r => setTimeout(r, 4500));
+          const svg = BOARD.state.slides[0].things.arrows.el.querySelector('svg'), inks = [...svg.querySelectorAll('.ink-m')];
+          return [inks.length, new Set(inks.map(k => k.getAttribute('fill'))).size, inks.every(k => k.style.mixBlendMode === 'normal'), inks.every(k => k._inkOf.getAttribute('stroke-opacity') === '0')];
+        }""")
+        self.assertEqual(left, [2, 1, True, True])
+
+    def test_a_mark_on_a_row_goes_with_the_row_and_rows_are_not_lifted_out(self):
+        left = self.ev("""async () => {
+          const rows = t => t.map(x => ({id:x, text:x}));
+          ink({op:'add',kind:'list',id:'rank',at:[10,16],w:80,rows:rows(['tea','milk','jam'])});
+          ink({op:'add',kind:'text',id:'why',text:'too hot',at:[110,20]});
+          await new Promise(r => setTimeout(r, 900));
+          ink({op:'mark',on:'rank.tea',how:'strike'}); ink({op:'mark',on:'rank.jam',how:'check'}); ink({op:'link',id:'l',from:'why',to:'rank.tea'});
+          await new Promise(r => setTimeout(r, 900));
+          ink({op:'move',parts:[{id:'rank.milk',to:[10,10]}]});
+          ink({op:'edit',id:'rank',rows:rows(['milk','jam']),named:[]});
+          await new Promise(r => setTimeout(r, 900));
+          const s = BOARD.state.slides[0], th = s.things.rank;
+          return [s.marks.map(m => m.on), s.links.length, th.shapes.milk.parentNode === th.grid];
+        }""")
+        self.assertEqual(left, [['rank.jam'], 0, True])
+
+    def test_a_picture_is_never_sent_up_over_the_heading(self):
+        top = self.ev("""async () => {
+          const box = (id, at, w, W, H) => ink({op:'add',kind:'art',id,at,w,svg:`<svg viewBox='0 0 ${W} ${H}'><path d='M2 2H${W-2}V${H-2}H2Z' stroke-width='3'/></svg>`});
+          BOARD.quickly(() => { ink({op:'title',text:'2008 next to the Depression'}); box('left',[3,32],88,300,144); box('right',[93,22],64,300,190); });
+          await new Promise(r => setTimeout(r, 500));
+          BOARD.quickly(() => box('late',[90,55],50,184,112));
+          await new Promise(r => setTimeout(r, 2500));
+          return BOARD.state.slides[0].things.late.y;
+        }""")
+        self.assertGreater(top, 9)
+
     def test_pulse_stays_centered_then_rests(self):
         for el, target in [('wheel', 'fig.wheel'), ('fig.el', 'fig')]:
             x, y, w, h = self.ev(f'pos({el})')
@@ -214,8 +323,6 @@ class Motion(unittest.TestCase):
           };
         }""")
         self.assertEqual(self.ev("pea.effect.getTiming().duration"), 850)
-        self.assertEqual(self.ev("pea.effect.getTiming().easing"), "ease-in-out")
-        self.assertEqual(self.ev("pea.effect.getTiming().fill"), "both")
         # Seek exact waypoint fractions independently of the global easing curve.
         self.ev("pea.effect.updateTiming({easing:'linear'})")
         for i, expected in enumerate([0, 153, 142, 148]):

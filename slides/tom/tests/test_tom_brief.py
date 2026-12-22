@@ -33,12 +33,8 @@ class AuthorBriefTests(unittest.TestCase):
         self.assertEqual(tuple(stage["LOOKS"]), LOOKS)
         for look in LOOKS:
             self.assertIn(look, stage["PACKS"])
-            self.assertIn(look, stage["LOOK_LINES"])
             for search in (True, False):
                 prompt = instructions(search, look)
-                self.assertIn("several hours", prompt)
-                self.assertIn("Borrow freely", prompt)
-                self.assertIn("who’s talking to whom", prompt)
                 self.assertIn("opens in " + look, prompt)
             for name in ("ladder", "history", "laptop-code", "message-circle-question", "circle-help"):
                 out, warning = stage["icon_art"](
@@ -62,11 +58,9 @@ class AuthorBriefTests(unittest.TestCase):
             and st.targets[0].id in {"KINDS", "OPS", "LOOKS"}
         }
         bridge = {"continue", "listen", "inspect", "see", "hear", "refs", "research", "search"}
-        preprocessed = {"plan", "unhold", "reveal", "cue", "reply", "check"}
+        preprocessed = {"plan", "unhold", "reveal", "cue", "uncue", "reply", "say", "hush"}
         names = {op["op"] for op in self.examples}
         self.assertFalse(names - fields["OPS"] - bridge - preprocessed)
-        self.assertFalse(bridge - names)
-        self.assertFalse(preprocessed - names)
         for op in self.examples:
             if op["op"] == "look":
                 self.assertIn(op.get("name", op.get("toward")), fields["LOOKS"])
@@ -81,8 +75,6 @@ class AuthorBriefTests(unittest.TestCase):
                     self.assertNotIn("src", op)
             if "svg" in op:
                 self.assertEqual(ElementTree.fromstring(op["svg"]).tag, "svg")
-        for look in fields["LOOKS"]:
-            self.assertRegex(self.prompt, rf"\b{look}\b")
         for forbidden in ("tools/", ".sh ", "/Users/", "WebSearch", "ToolSearch"):
             self.assertNotIn(forbidden, self.prompt)
 

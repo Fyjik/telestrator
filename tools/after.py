@@ -2,7 +2,7 @@
 # tools/after.py [--save NAME] [crumbs.log [events.log]] -> the report to read after a run on the glasses, before anything else.
 # It lines up what the page said about itself (crumbs.log) with what the server did (events.log) and prints, for the last session:
 # how the glasses ran (frame rate, depth, microphone), the tutorial, every look in order (who took it, when its first words came,
-# when each later piece went out, any filler line, any pause), what his hands did and what the glasses reported of them, and a list
+# when each later piece went out, any pause), what his hands did and what the glasses reported of them, and a list
 # headed WORTH A LOOK of the things that have gone wrong before: late first words, a pause between pieces, the same thing answered
 # twice, a pinch that just missed something he could take, a hand lost while holding, voice failures, slow frames, page errors.
 # --save NAME copies crumbs.log and the session's slice of events.log to archive/runs/NAME-*.log (crumbs.log is emptied by start.sh).
@@ -95,7 +95,7 @@ for name in ('error', 'rejection', 'session refused', 'audio element failed', 'v
     for t, j in steps(name):
         flags.append('%s  page: %s  %s' % (hm(t), j.get('step'), json.dumps({k: v for k, v in j.items() if k not in ('step', 't')})[:200]))
 for e in Es:
-    if e['kind'] in ('eleven-failed', 'eleven-skipped', 'meanwhile-failed'):
+    if e['kind'] in ('eleven-failed', 'eleven-skipped'):
         flags.append('%s  voice: %s (%s)' % (hm(e['t']), e['kind'], str(e.get('why'))[:120]))
 
 for t, j in steps('voice was left turned down'):
@@ -157,13 +157,9 @@ for L in looks:
             continue
     if not dr:
         print('            NO ANSWER'); flags.append('%s  %s (%s) was never answered' % (hm(L['t']), lk, why)); continue
-    last_t = None
     for d in dr:
         tag = 'skipped' if d.get('skip') else 'note: ' + d['note'] if d.get('note') and not d.get('say') else '%d things' % (d.get('items') or 0)
         print('     +%5.1f  %-10s %s' % (d.get('took_s') or 0, tag, (d.get('say') or '')[:120]))
-    for e in by('meanwhile', lk):
-        spoken = [j for t, j in steps('meanwhile: said') if abs(t - e['t']) < 40]
-        print('            filler line ready ("%s")%s' % (e.get('text', '')[:50], ': SAID, %.1f s into the pause' % spoken[0].get('gap_s', 0) if spoken else ', not needed'))
     for w in by('warnings', lk):
         for x in w.get('w', []):
             print('            server note: ' + x[:150])

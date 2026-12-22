@@ -1,20 +1,34 @@
-// node tools/company.cjs -> the company that turns up during a wait: pinches, lets nobody answer, and photographs what gathers round him (shots/company-N-VIEW.png), three waits in a row.
-// Checks that things appear, that each wait brings a different handful, and that they go when the answer comes.
-const { chromium } = require('/Users/hemanthasirvatham/Claude/middle-aged-earth/node_modules/playwright'); const path = require('path'), http = require('http');
-const dir = (process.env.TELE_DIR || path.join(__dirname, '..')), out = path.join(dir, 'shots'), PORT = +(process.env.PORT || 8822);
-const req = (method, p, body) => new Promise((res, rej) => { const r = http.request({ host: '127.0.0.1', port: PORT, path: p, method, headers: body ? { 'Content-Length': Buffer.byteLength(body) } : {} }, x => { let s = ''; x.on('data', d => s += d); x.on('end', () => { try { res(JSON.parse(s)); } catch (e) { res({}); } }); }); r.on('error', rej); if (body) r.write(body); r.end(); });
-(async () => {
-  const b = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--use-file-for-fake-video-capture=' + path.join(dir, 'test/cam.y4m'), '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
-  const ctx = await b.newContext({ permissions: ['camera', 'microphone'], viewport: { width: 1280, height: 720 } }); const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(String(e.stack || e)));
-  let fails = 0; const ok = (n, v, x) => { if (!v) fails++; console.log((v ? 'ok   ' : 'FAIL ') + n + (x !== undefined ? '  ' + JSON.stringify(x) : '')); }, W = ms => p.waitForTimeout(ms);
-  await p.goto('http://127.0.0.1:' + PORT + '/?nomic=1&test=1&beds=0'); await W(1500); await p.click('#goWin'); await W(2000); const seen = [];
-  for (let n = 1; n <= 3; n++) { const w = req('GET', '/next?who=Z&wait=20'); await W(300); await p.mouse.move(640, 330); await p.mouse.down(); await W(90); await p.mouse.up(); const A = await w; await W(5200);
-    const who = await p.evaluate(() => T.COMPANY.guests.map(g => [g.name, +g.k.toFixed(2)])); ok('wait ' + n + ': company has gathered', who.length >= 3 && who.every(q => q[1] > .5), who); seen.push(who.map(q => q[0]).sort().join(','));
-    if (process.env.SHOTS !== '0') { const base = await p.evaluate(() => ({ p: T.camera.position.toArray(), q: T.camera.quaternion.toArray() }));
-      for (const [nm, v] of [['his', null], ['left', [-0.3, 0, 0.3, -2, -0.3, -1.2]], ['right', [0.3, 0, 0.3, 2, -0.3, -1.2]], ['up', [0, 0, 0.6, 0, 1.6, -1.6]], ['above', [0, 3.6, 0.8, 0, 0, -1]]]) { await p.evaluate(v => { document.querySelector('video').style.visibility = v ? 'hidden' : ''; if (v) { T.camera.position.set(v[0], v[1], v[2]); T.camera.lookAt(v[3], v[4], v[5]); T.camera.updateMatrixWorld(true); } }, v); await W(200); await p.screenshot({ path: path.join(out, 'company-' + n + '-' + nm + '.png') }); }
-      await p.evaluate(b => { document.querySelector('video').style.visibility = ''; T.camera.position.fromArray(b.p); T.camera.quaternion.fromArray(b.q); T.camera.updateMatrixWorld(true); }, base); }
-    await req('POST', '/draw?look=' + A.look, JSON.stringify({ subject: [0.5, 0.3], say: 'There it is.', items: [{ type: 'circle', at: [0.5, 0.3], r: 0.05 }] })); await W(2600);
-    const left = await p.evaluate(() => T.COMPANY.guests.length); ok('wait ' + n + ': they leave when the answer comes', left === 0, left); await W(1500); }
-  ok('each wait brought a different handful', new Set(seen).size === 3, seen);
-  console.log(errs.length ? 'ERRORS\n' + errs.join('\n') : 'no page errors'); if (errs.length) fails++; console.log(fails ? fails + ' FAILED' : 'all passed'); await b.close();
-})();
+// node tools/company.cjs [GUEST ...] -> the company that turns up during a wait. Three waits nobody answers: things gather round him and leave when the answer comes.
+// Then each guest that answers a hand (butterfly wisp apple balloon pop chimes, or those named) with a stand-in fingertip where it is: it comes to the finger, is carried, pops
+// or rings, and goes with the answer. Photographs: shots/company-N-VIEW.png and shots/hands-GUEST.png.
+const { suite, open, ok, draw } = require('./harness.cjs');
+suite(async () => {
+  const { p, W, look, idle, shot } = await open('&beds=0'), named = process.argv.slice(2);
+  const until = (f, a) => p.waitForFunction(f, a, { timeout: 12000 }).catch(() => {});
+  const wait = async nm => { await idle(); const id = await look();
+    await until(nm => nm ? T.COMPANY.guests.some(g => g.name === nm && g.k > .9) : T.COMPANY.guests.length >= 3 && T.COMPANY.guests.every(g => g.k > .9), nm); return async () => { await draw(id, { subject: [0.5, 0.3], say: 'There it is.', items: [{ type: 'circle', at: [0.5, 0.3], r: 0.05 }] }); await W(2600); }; };
+  const hide = away => p.evaluate(a => { document.querySelector('video').style.visibility = a ? 'hidden' : ''; }, away);
+  const base = await p.evaluate(() => ({ p: T.camera.position.toArray(), q: T.camera.quaternion.toArray() }));
+  const back = () => p.evaluate(b => { T.camera.position.fromArray(b.p); T.camera.quaternion.fromArray(b.q); T.camera.updateMatrixWorld(true); }, base);
+  for (let n = 1; n <= (named.length ? 0 : 3); n++) { const answer = await wait();
+    const who = await p.evaluate(() => T.COMPANY.guests.map(g => [g.name, +g.k.toFixed(2)])); ok('wait ' + n + ': company has gathered', who.length >= 3 && who.every(q => q[1] > .5), who);
+    if (process.env.SHOTS !== '0') { await shot('company-' + n + '-his'); await hide(true);
+      for (const [nm, v] of [['left', [-0.3, 0, 0.3, -2, -0.3, -1.2]], ['right', [0.3, 0, 0.3, 2, -0.3, -1.2]], ['up', [0, 0, 0.6, 0, 1.6, -1.6]], ['above', [0, 3.6, 0.8, 0, 0, -1]]]) await shot('company-' + n + '-' + nm, v);
+      await hide(false); await back(); }
+    await answer(); const left = await p.evaluate(() => T.COMPANY.guests.length); ok('wait ' + n + ': they leave when the answer comes', left === 0, left); await W(1500); }
+  await hide(true);
+  for (const nm of named.length ? named : ['butterfly', 'wisp', 'apple', 'balloon', 'pop', 'chimes']) { await back(); await p.evaluate(nm => { Q.set('hands', nm); T.COMPANY.pokeCrumb = false; T.S.rays = new Map(); }, nm);   // the address can ask for one guest; here one page asks for each in turn
+    const answer = await wait(nm);
+    const there = await p.evaluate(nm => { const G = T.COMPANY.guests.find(g => g.name === nm); if (!G) return null; const c = new T.THREE.Box3().setFromObject(G.g).getCenter(new T.THREE.Vector3()); T.camera.lookAt(c); T.camera.updateMatrixWorld(true); return { c: c.toArray().map(v => +v.toFixed(3)), k: +G.k.toFixed(2), d: +c.distanceTo(T.camera.position).toFixed(2) }; }, nm);
+    ok(nm + ': is there, within reach', !!there && there.k > .5 && there.d < .8, there); if (!there) continue;
+    await W(250); await shot('hands-' + nm);
+    if (nm === 'butterfly' || nm === 'wisp') { const r = await p.evaluate(async nm => { const G = T.COMPANY.guests.find(g => g.name === nm), V = T.THREE.Vector3, tip = G.g.position.clone().add(new V(.12, -.1, .05)); T.S.rays = new Map([['fake', { tip, thumb: tip.clone().add(new V(.08, 0, 0)) }]]); await new Promise(r => setTimeout(r, 3200)); const d1 = new T.THREE.Box3().setFromObject(G.g).getCenter(new V()).distanceTo(tip), sat = !!G.perched; T.S.rays = new Map(); await new Promise(r => setTimeout(r, 2600)); return { sat, d1: +d1.toFixed(3), home: !G.perched }; }, nm);
+      ok(nm + ': comes to a finger held still and sits on it', r.sat && r.d1 < .09, r); ok(nm + ': goes home when the hand leaves', r.home, r); await p.evaluate(nm => { const G = T.COMPANY.guests.find(g => g.name === nm); const tip = G.g.position.clone(); tip.x += .1; tip.y -= .08; T.S.rays = new Map([['fake', { tip, thumb: tip.clone().setX(tip.x + .08) }]]); }, nm); await W(3000); await shot('hands-' + nm + '-perched'); }
+    if (nm === 'apple' || nm === 'balloon') { const r = await p.evaluate(async nm => { const G = T.COMPANY.guests.find(g => g.name === nm), V = T.THREE.Vector3, h = T.HANDLES.find(h => h.alive()); if (!h) return { none: true }; const c0 = h.pos().clone(), tip = c0.clone(); T.S.rays = new Map([['fake', { tip, thumb: tip.clone() }]]); h.grab('fake', c0.clone()); await new Promise(r => setTimeout(r, 300)); tip.add(new V(.12, .1, 0)); T.S.rays.get('fake').thumb.copy(tip); await new Promise(r => setTimeout(r, 500)); const c1 = h.pos().clone(); h.release(); T.S.rays = new Map(); await new Promise(r => setTimeout(r, 900)); const c2 = h.pos().clone(); return { moved: +c1.distanceTo(c0).toFixed(3), stays: +c2.distanceTo(c1).toFixed(3), handles: T.HANDLES.length }; }, nm);
+      ok(nm + ': can be taken between finger and thumb and carried', !r.none && r.moved > .1 && r.moved < .22, r); ok(nm + ': stays where he lets go', !r.none && r.stays < .05, r); }
+    if (nm === 'pop') { const r = await p.evaluate(async () => { const G = T.COMPANY.guests.find(g => g.name === 'pop'), V = T.THREE.Vector3; let w = G.g.children.find(c => c.scale.x > .7) || G.g.children[0]; const tip = w.position.clone(); T.S.rays = new Map([['fake', { tip, thumb: tip.clone().add(new V(.08, 0, 0)) }]]); const s0 = w.scale.x; await new Promise(r => setTimeout(r, 500)); const s1 = w.scale.x; T.S.rays = new Map(); return { s0: +s0.toFixed(2), s1: +s1.toFixed(3), noted: !!T.COMPANY.pokeCrumb }; });
+      ok('pop: a bubble bursts at a fingertip', r.s1 < .05 && r.noted, r); }
+    if (nm === 'chimes') { const r = await p.evaluate(async () => { const G = T.COMPANY.guests.find(g => g.name === 'chimes'), V = T.THREE.Vector3, rod = G.g.children[2], tip = rod.getWorldPosition(new V()); tip.y -= .035; T.S.rays = new Map([['fake', { tip, thumb: tip.clone().add(new V(.08, 0, 0)) }]]); await new Promise(r => setTimeout(r, 250)); const a = Math.abs(rod.rotation.z); T.S.rays = new Map(); return { swing: +a.toFixed(2), noted: !!T.COMPANY.pokeCrumb }; });
+      ok('chimes: a rod rings and swings when touched', r.noted && r.swing > .08, r); }
+    await answer(); const left = await p.evaluate(() => [T.COMPANY.guests.length, T.HANDLES.filter(h => h.alive()).length]); ok(nm + ': gone with the answer, and its handle with it', left[0] === 0 && left[1] === 0, left); await W(1500); }
+});

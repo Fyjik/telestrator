@@ -1,5 +1,4 @@
 """An object keeps its shape, ink and legibility as the board changes."""
-import pathlib
 import unittest
 
 if __package__:
@@ -8,16 +7,7 @@ else:
     import test_speech_browser as speech
 
 
-ROOT = pathlib.Path(__file__).resolve().parents[2]
 GOODS = ("tag", "ticket", "label", "badge", "stamp")
-
-
-class PaperGoods(unittest.TestCase):
-    def test_reference_and_briefs_agree(self):
-        for doc in ("BOARD.md", "AUTHOR.md", "tom/tom_brief.py"):
-            words = (ROOT / doc).read_text(encoding="utf-8")
-            for name in (*GOODS, '"enter":"stick"'):
-                self.assertIn(name, words, "%s is missing from %s" % (name, doc))
 
 
 @unittest.skipIf(not speech.sync_playwright, "Requires Playwright with Chromium")

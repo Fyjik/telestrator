@@ -1,7 +1,7 @@
 /* Live transcription for Telestrator Slides: a second way of listening beside the browser's own recogniser.
    Loaded by index.html only when asked for (?stt=live, or the l key): it spends ElevenLabs (or OpenAI) credits, about 24 a minute.
    Measured and designed in STT-PLAN.md (8 Dec 2026). The page gives it a small bridge and it gives the page words through the
-   page's own say(text, final), so /say, the ear, the scribe and the artist see nothing new but how: 'live'.
+   page's own say(text, final), so /say, the ear and the author see nothing new but how: 'live'.
 
    window.STT.start(B)   B: { L, say, hud, Q, $, pause(on), fallback(why) }   sets B.L.rec = { start, stop } and listens
    window.STT.stop()     closes the session and the microphone
@@ -22,10 +22,15 @@
     /* ElevenLabs realtime Scribe: elevenlabs.io/docs/api-reference/speech-to-text/v-1-speech-to-text-realtime */
     elevenlabs(o) {
       let ws = null, first = true, ctx = '', want = false, spk = '', ses = 0, merged = {};
-      /* ?voices=1: Scribe v3 Live tells voices apart. The phrase's voice is the commonest speaker_id in its last partial, so a final waits for nothing;
-         ids are per session, so each is sent as session:id, and the server marks a phrase in a voice not the session's main one */
-      const voice = ws_ => { const n = {}; for (const w of ws_ || []) { let id = w.speaker_id; while (id && merged[id]) id = merged[id]; if (id && w.type !== 'spacing') n[id] = (n[id] || 0) + 1; }
-        const top = Object.keys(n).sort((a, b) => n[b] - n[a])[0]; return top ? ses + ':' + top : ''; };
+      /* Scribe v3 Live tells voices apart, word by word, in a message about a tenth of a second behind the settled phrase. A phrase is held that long and
+         passed on in turns, one for each change of voice (a single stray word stays with its neighbours). Ids are per session, so each goes as session:id */
+      let held = null, wait = 0;
+      const letGo = words => { if (!held) return; clearTimeout(wait); const text = held; held = null; const runs = [];
+        for (const w of words || []) { if (w.type === 'spacing' || !(w.text || '').trim()) continue; let id = w.speaker_id || ''; while (merged[id]) id = merged[id]; const last = runs[runs.length - 1]; if (last && last.id === id) last.w.push(w.text.trim()); else runs.push({ id, w: [w.text.trim()] }); }
+        for (let i = 1; i < runs.length - 1; i++) if (runs[i].w.length === 1 && runs[i - 1].id === runs[i + 1].id) { runs[i - 1].w.push(...runs[i].w, ...runs[i + 1].w); runs.splice(i--, 2); }
+        if (!runs.length) return o.final(text, spk ? ses + ':' + spk : ''); for (const r of runs) o.final(r.w.join(' '), r.id ? ses + ':' + r.id : ''); };
+      const begins = t => t.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '').slice(0, 12);
+      const voice = ws_ => { const n = {}; for (const w of ws_ || []) if (w.speaker_id && w.type !== 'spacing') n[w.speaker_id] = (n[w.speaker_id] || 0) + 1; return Object.keys(n).sort((a, b) => n[b] - n[a])[0] || ''; };
       const KIND = { auth_error: ['auth', true], quota_exceeded: ['credit', true], unaccepted_terms: ['auth', true], invalid_request: ['input', true],
         rate_limited: ['busy', false], resource_exhausted: ['busy', false], queue_overflow: ['busy', false], session_time_limit_exceeded: ['limit', false],
         commit_throttled: ['busy', false], chunk_size_exceeded: ['input', false], input_error: ['input', false], insufficient_audio_activity: ['limit', false],
@@ -33,7 +38,7 @@
       return {
         rate: 16000, name: 'ElevenLabs' + (o.model === 'scribe_v3_live' ? ' (Scribe v3 Live)' : ''),
         connect(tok, context) {
-          first = true; ctx = (context || '').slice(-50); want = false; spk = ''; ses++; merged = {};
+          letGo(); first = true; ctx = (context || '').slice(-50); want = false; spk = ''; ses++; merged = {};
           const q = new URLSearchParams({ model_id: o.model || 'scribe_v2_realtime', token: tok.token, audio_format: 'pcm_16000', commit_strategy: 'vad', vad_silence_threshold_secs: '0.8', language_code: o.lang || 'en' });
           for (const k of (tok.keyterms || []).slice(0, 100)) q.append('keyterms', k);
           if (o.voices) q.set('diarize', 'true');
@@ -44,9 +49,9 @@
             ws.onclose = e => { if (!up) return rej(new Error('connection closed during setup')); if (me === ws) o.closed({ code: e.code, reason: e.reason, wasUp: up }); };
             ws.onmessage = m => { if (me !== ws) return; let d; try { d = JSON.parse(m.data); } catch (e) { return; } const t = d.message_type;
               if (t === 'partial_transcript') { o.partial(d.text || ''); if (o.voices && d.words) spk = voice(d.words); }
-              else if (t === 'committed_transcript') { o.final(d.text || '', spk); spk = ''; }
+              else if (t === 'committed_transcript') { letGo(); if (o.voices && (d.text || '').trim()) { held = d.text; wait = setTimeout(letGo, 400); } else o.final(d.text || ''); }
               else if (t === 'speakers_merged') merged[d.from_speaker_id] = d.to_speaker_id;
-              else if (t === 'diarized_transcript' && o.dbg) o.dbg('diarized', d.segment_index, voice(d.words), (d.text || '').slice(0, 60));
+              else if (t === 'diarized_transcript') { const heard = begins((d.words || []).filter(w => w.type !== 'spacing').map(w => w.text || '').join('')); if (held && heard && heard === begins(held)) letGo(d.words); }     /* one that comes late belongs to a phrase already passed on */
               else if (KIND[t]) o.problem({ kind: KIND[t][0], fatal: KIND[t][1], detail: t + (d.error ? ': ' + d.error : '') }); };
           });
         },
@@ -54,7 +59,8 @@
         commit() { want = true; },          /* with the next chunk */
         pause() {},                         /* the service commits by itself after 0.8 s of silence */
         backlog() { return ws ? ws.bufferedAmount * 0.75 / 2 / 16000 : 0; },
-        close() { const w = ws; ws = null; try { w && w.close(); } catch (e) {} },
+        flush() { letGo(); },
+        close() { letGo(); const w = ws; ws = null; try { w && w.close(); } catch (e) {} },
         drop() { try { ws && ws.close(4000, 'restart'); } catch (e) {} },
       };
     },
@@ -249,7 +255,7 @@
 
   function Listener(B, engName, model) {
     const L = B.L, lang = (B.Q.get('lang') || navigator.language || 'en').slice(0, 2).toLowerCase();
-    const REPLAY_S = 30, OVERLAP = 15, PREROLL = 15, REST_S = 180, LATE_S = 2.5, FORCE_S = 6, STALL_S = 6;
+    const REPLAY_S = 30, OVERLAP = 15, PREROLL = 15, REST_S = 180, LATE_S = 2.5, FORCE_S = 4, STALL_S = 6;
     const dbg = (...a) => { if (B.Q.get('sttdebug')) console.log('[stt]', ...a); };
     const M = { st: '', hist: [], up: false, tries: 0, heard: '', lastText: 0, lastFinal: performance.now(), dips: [], speechAt: 0, speechRun: 0, quietRun: 0, sent: 0, sessions: 0,
       stalls: 0, resting: false, stopped: false, dead: false, lateAt: 0, afterReplay: false, opening: false };
@@ -272,14 +278,14 @@
       if (s === 'listening') tag(live, ''); else if (s === 'connecting') tag(live + ' · starting', ''); else if (s === 'late') tag(live + ' · words arriving late', 'warn');
       else if (s === 'reconnecting') tag(live + ' · reconnecting', 'warn'); else if (s === 'resting') tag(live + ' · resting in the quiet', '');
       else if (s === 'failed') tag('browser · live stopped: ' + why, 'bad'); else if (s === 'stopped') tag('', ''); };
-    const eng = ENGINES[engName]({ model, lang, voices: !!B.Q.get('voices') && engName === 'elevenlabs', dbg: B.Q.get('sttdebug') ? dbg : null,
+    const eng = ENGINES[engName]({ model, lang, voices: model === 'scribe_v3_live', dbg: B.Q.get('sttdebug') ? dbg : null,
       partial: t => { if (M.stopped || M.dead || M.draining) return; t = tidy(t); if (!t.trim()) return;      /* empty partials come while a session is warming up: they are not words */
-        M.lastText = performance.now(); M.stalls = 0; if (M.st === 'late' || M.st === 'reconnecting') set('listening'); if (M.afterReplay) t = unrepeat(M.heard, t); if (t && L.on) B.say(t, false); },
-      final: (t, who, remaining, finalMs) => { if (M.stopped || M.dead) return; t = tidy(t); const now = performance.now(); M.lastText = M.lastFinal = now; M.dips = []; M.stalls = 0; M.tries = 0;
+        M.part = t; M.lastText = performance.now(); M.stalls = 0; if (M.st === 'late' || M.st === 'reconnecting') set('listening'); if (M.afterReplay) t = unrepeat(M.heard, t); if (t && L.on) B.say(t, false); },
+      final: (t, who, remaining, finalMs) => { if (M.stopped || M.dead) return; t = tidy(t); const now = performance.now(); M.part = ''; M.askAt = 0; M.lastText = M.lastFinal = now; M.dips = []; M.stalls = 0; M.tries = 0;
         // Keep precisely the unconfirmed OpenAI audio. ElevenLabs uses overlap.
         M.hist = M.hist.slice(Math.max(0, M.hist.length - (remaining ?? OVERLAP)));
         if (M.afterReplay) { t = unrepeat(M.heard, t); M.afterReplay = false; }
-        if (t && t.trim()) { M.heard = (M.heard + ' ' + t).slice(-400); if (L.on || M.draining) { if (Number.isFinite(finalMs)) B.say(t, true, false, who, finalMs); else if (who) B.say(t, true, false, who); else B.say(t, true); dbg('final', who || '-', t.slice(0, 60)); } }
+        if (t && t.trim()) { M.heard = (M.heard + ' ' + t).slice(-400); if (L.on || M.draining || M.flushing) { if (Number.isFinite(finalMs)) B.say(t, true, false, who, finalMs); else if (who) B.say(t, true, false, who); else B.say(t, true); dbg('final', who || '-', t.slice(0, 60)); } }
         if (M.draining && !eng.pending()) M.draining(); },
       closed: () => { if (M.up && performance.now() - M.openAt > 30000) M.tries = 0; M.up = false; if (M.draining) return M.draining(); if (M.stopped || M.resting || M.dead) return; reconnect(); },
       problem: p => { if (p.fatal) fail(p.kind === 'credit' ? 'out of credit' : p.kind === 'auth' ? 'the service refused' : p.detail); } });
@@ -335,7 +341,8 @@
       M.up = true; M.sessions++; M.openAt = performance.now(); setTimeout(refill, 3000); M.afterReplay = engName !== 'openai' && M.sessions > 1 && M.hist.length > 0;
       for (const f of M.hist) { if (eng.audio(f)) M.sent += f.length / eng.rate; }      /* everything since the last final (and any gap) again, at once */
     }
-    function fail(why) { if (M.stopped || M.dead) return; if (M.draining) return M.draining(); M.dead = true; set('failed', why); eng.close(); stopInput(); B.fallback(why); }
+    const flush = () => { M.flushing = true; eng.flush?.(); M.flushing = false; };      /* a phrase waiting for its speakers is passed on before the listening ends */
+    function fail(why) { if (M.stopped || M.dead) return; if (M.draining) return M.draining(); flush(); M.dead = true; set('failed', why); eng.close(); stopInput(); B.fallback(why); }
     function refused(e) { return e && (e.status === 403 || e.status === 503 || e.status === 502); }      /* 429 and 504 (the service slow to give a token) are tried again */
     function reconnect() {
       if (M.stopped || M.dead || M.opening) return; set('reconnecting');
@@ -355,9 +362,9 @@
       M.hist.push(pcm); const cap = (M.resting ? PREROLL : REPLAY_S * 10); if (M.hist.length > cap) M.hist.splice(0, M.hist.length - cap);
       if (M.resting) { if (M.speechAt && now - M.speechAt < 300 && !M.opening) { M.resting = false; set('connecting'); open().then(() => set('listening')).catch(e => refused(e) ? fail(e.message) : reconnect()); } return; }
       if (!M.up) return;
-      /* finals often: in a noisy room the service heard no pause for 35 s. After 6 s without one, ask at the next dip in level (or 3 s later) */
-      if (now - M.lastFinal > FORCE_S * 1000) { M.dips.push(level); const srt = M.dips.slice(-30).sort((a, b) => a - b), med = srt[srt.length >> 1];      /* a real dip: near silence, or under half the recent level */
-        if ((M.dips.length >= 5 && (level < 0.006 || level < med * 0.5)) || now - M.lastFinal > (FORCE_S + 4) * 1000) { eng.commit(); M.lastFinal = now; M.dips = []; } }
+      /* finals often: in a noisy room the service heard no pause for 35 s. After 4 s without one, ask at the next real quiet, a third of a second of it, or 13 s later: who is speaking is known only once a phrase settles. Not while a request to Tom is being said: a cut there once lost the number in it for good */
+      if (now - M.lastFinal > FORCE_S * 1000) { M.dips.push(level); const srt = M.dips.slice(-30).sort((a, b) => a - b), med = srt[srt.length >> 1], low = v => v < 0.006 || v < med * 0.35, asking = /\b(?:tom|claude)\b[^.?!]*$/i.test(M.part || ''); M.askAt = asking ? M.askAt || now : 0;
+        if ((!(asking && now - M.askAt < 5000) && M.dips.length >= 5 && M.dips.slice(-3).every(low)) || now - M.lastFinal > (FORCE_S + 13) * 1000) { eng.commit(); M.lastFinal = now; M.dips = []; } }
       if (eng.audio(pcm)) M.sent += pcm.length / eng.rate;
       /* silence is billed: after three minutes with no speech and no words, close and wait for the next speech (a 1.5 s pre-roll is kept) */
       if (now - Math.max(M.speechAt, M.lastText, M.startAt) > REST_S * 1000) { M.resting = true; eng.close(); M.up = false; set('resting'); return; }
@@ -409,6 +416,7 @@
           });
         }
         if (M.draining) return M.draining();
+        if (drain) flush();
         dbg('stop'); M.stopped = true; eng.close(); M.up = false;
         if (!M.dead) set('stopped');
       },
@@ -421,7 +429,7 @@
 
   window.STT = {
     start(B) {
-      const want = B.Q.get('engine') === 'openai' ? 'openai' : 'elevenlabs', model = B.Q.get('model') || (B.Q.get('voices') && want === 'elevenlabs' ? 'scribe_v3_live' : '');
+      const want = B.Q.get('engine') === 'openai' ? 'openai' : 'elevenlabs', model = B.Q.get('model') || (want === 'elevenlabs' ? 'scribe_v3_live' : '');
       if (cur && !cur.dead() && !cur.idle()) { B.L.rec = cur.rec; return cur; }      /* asked twice while starting: one listener */
       if (cur) cur.stop();
       cur = Listener(B, want, model);

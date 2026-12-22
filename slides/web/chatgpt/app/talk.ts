@@ -46,7 +46,7 @@ export function step(row: Row, action: string, a: Mark, now: number) {
   const same = session === a.session
   const alive = !t.ended && t.last > 0 && now - t.last < 90000
   const status = () => ({
-    author: alive ? 'Tom' : false, scribe: false, hand: alive ? 'listening' : 'waiting',
+    author: alive ? 'Tom' : false, hand: alive ? 'listening' : 'waiting',
     ear: t.mic && now < t.until ? (t.mic === a.pid ? 'here' : 'other') : 'off',
     ended: t.ended, hasContent: !!(seq || spoken), session, tom_n: t.last
   })

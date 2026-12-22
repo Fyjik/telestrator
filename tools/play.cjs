@@ -1,9 +1,7 @@
-// node tools/play.cjs [throw short lost fist cup touch blow pull read miss] -> the things a watcher can hand him: a stand-in hand (a whole one, with wrist, knuckles and
-// fingertips, moved a frame at a time as the glasses would report it) throws a football with and without spin, lets go too soon, vanishes mid-hold, closes round
-// a thing, wafts a feather, takes a torch apart, and is read for how open it is. Photographs in shots/play-*.png. Uses no credits.
-const { chromium } = require('/Users/hemanthasirvatham/Claude/middle-aged-earth/node_modules/playwright'); const path = require('path'), http = require('http');
-const dir = (process.env.TELE_DIR || path.join(__dirname, '..')), out = path.join(dir, 'shots'), PORT = +(process.env.PORT || 8822);
-const req = (method, p, body) => new Promise((res, rej) => { const r = http.request({ host: '127.0.0.1', port: PORT, path: p, method, headers: body ? { 'Content-Length': Buffer.byteLength(body) } : {} }, x => { let s = ''; x.on('data', d => s += d); x.on('end', () => { try { res(JSON.parse(s)); } catch (e) { res({}); } }); }); r.on('error', rej); if (body) r.write(body); r.end(); });
+// node tools/play.cjs [throw short lost fist cup feel touch blow pull read miss any two stretch sip pocket strike] -> the things a watcher can hand him: a stand-in hand (a whole
+// one, with wrist, knuckles and fingertips, moved a frame at a time as the glasses would report it) throws a football with and without spin, lets go too soon, vanishes mid-hold,
+// closes round a thing, wafts a feather, takes a torch apart, and is read for how open it is. One page, its room emptied before each scene. Photographs in shots/play-*.png.
+const { suite, open, ok, draw } = require('./harness.cjs');
 const FOOT = { subject: [0.5, 0.5], depth: 2.5, steps: [{ say: 'Here.', items: [{ type: 'model', at: 'near', name: 'football', throw: 'spiral', trail: 1.5, parts: [{ kind: 'football', size: 0.26 }] }, { type: 'readout', with: 'football.far', at: 'near', off: [0.3, 0.12, 0], text: 'it went {v}' }] }] };
 const FEATHER = { subject: [0.5, 0.5], depth: 2.5, steps: [{ say: 'Here.', items: [{ type: 'model', at: 'near', name: 'feather', blow: true, parts: [{ kind: 'path', pts: [[0, 0, 0], [0.02, 0.07, 0], [0, 0.16, 0]], color: '#ffd9a0' }, { kind: 'spindle', size: [0.15, 0.05], pos: [0.005, 0.09, 0], color: '#fff3d6' }] }] }] };
 const TORCH = { subject: [0.5, 0.5], depth: 2.5, steps: [{ say: 'Here.', items: [{ type: 'model', at: 'near', name: 'torch', pull: true, labels: { cap: 'cap', cell: 'cell', bulb: 'bulb' }, parts: [{ kind: 'cylinder', name: 'cap', size: [0.035, 0.03], pos: [-0.12, 0.1, 0], rot: [0, 0, 90], color: '#9ad' }, { kind: 'cylinder', name: 'cell', size: [0.028, 0.1], pos: [0, 0.1, 0], rot: [0, 0, 90], color: '#fc6' }, { kind: 'bulb', name: 'bulb', size: 0.06, pos: [0.12, 0.07, 0] }] }] }] };
@@ -12,33 +10,30 @@ const PLANT = { subject: [0.5, 0.5], depth: 2.5, steps: [{ say: 'Here.', items: 
 const CARROM = { subject: [0.5, 0.5], depth: 2.5, steps: [{ say: 'Here.', items: [{ type: 'model', at: 'near', name: 'board', grab: false, parts: [{ kind: 'box', size: [0.8, 0.01, 0.8], color: '#dca' }] }, { type: 'model', at: 'near', off: [-0.15, 0.02, 0], name: 'striker', body: { mass: 3, within: 'board', push: { toward: 'piece', speed: 0.8 }, at: 6 }, parts: [{ kind: 'cylinder', size: [0.03, 0.01], color: '#fff' }] }, { type: 'model', at: 'near', off: [0.05, 0.02, 0], name: 'piece', body: { mass: 1, within: 'board' }, parts: [{ kind: 'cylinder', size: [0.02, 0.01], color: '#f66' }] }] }] };   /* a heavy striker sent at a light piece on a board */
 const POCKET = { subject: [0.5, 0.5], depth: 2.5, steps: [{ say: 'Here.', items: [{ type: 'model', at: 'table', name: 'board', grab: false, turn: [0, 35, 0], parts: [{ kind: 'box', size: [0.6, 0.01, 0.6], color: '#dca' }, { kind: 'ring', name: 'p1', size: 0.03, rot: [90, 0, 0], pos: [0.22, 0.012, 0.22], color: '#fff' }], pieces: { each: { r: 0.02, holes: ['board.p1'] }, list: [{ name: 'coin', pos: [0, 0], color: '#f66' }, { name: 'puck', pos: [-0.15, -0.15], slide: 0.2, color: '#6cf' }] } }, ] }] };   /* a board turned 35 degrees on a table-top, its two pieces listed on it in a line each: one sent at its pocket, one sent hard at its edge */
 const SCENES = { pocket: POCKET, strike: CARROM, any: PLANT, feel: PLANT, touch: PLANT, two: PLANT, stretch: PLANT, sip: PLANT, throw: FOOT, short: FOOT, lost: FOOT, fist: FOOT, cup: { scene: "football" }, miss: FOOT, blow: FEATHER, pull: TORCH, read: FLOWER };
-(async () => {
-  const b = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--use-file-for-fake-video-capture=' + path.join(dir, 'test/cam.y4m'), '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
-  const ctx = await b.newContext({ permissions: ['camera', 'microphone'], viewport: { width: 1280, height: 720 } }); const errs = [];
-  let fails = 0; const ok = (n, v, x) => { if (!v) fails++; console.log((v ? 'ok   ' : 'FAIL ') + n + (x !== undefined ? '  ' + JSON.stringify(x) : '')); };
+suite(async () => {
+  const { p, W, look, shot } = await open('&beds=0&company=0');
+  await p.evaluate(() => { document.querySelector('video').style.visibility = 'hidden';
+    /* the stand-in hand. skel() lays out a whole hand as the glasses give it: wrist, three knuckles, five fingertips, the wrist's turn. open 1 is a flat hand, 0 a fist; pinch brings finger and thumb together */
+    const V = T.THREE.Vector3, Qn = T.THREE.Quaternion, recs = new Map(); T.S.rays = recs;
+    const skel = (o) => { const W = o.at.clone(), fwd = (o.fwd || new V(0, 0, -1)).clone().normalize(), up = (o.up || new V(0, 1, 0)).clone().normalize(), side = fwd.clone().cross(up).normalize(), k = o.open === undefined ? 1 : o.open, reach = .075 + .105 * k;
+      const tipOf = s => W.clone().addScaledVector(fwd, reach).addScaledVector(side, s), rec = { hand: 'right', wrist: W, k2: W.clone().addScaledVector(fwd, .09), k1: W.clone().addScaledVector(fwd, .088).addScaledVector(side, -.022), k4: W.clone().addScaledVector(fwd, .08).addScaledVector(side, .03), tip: tipOf(-.022), mid: tipOf(0), ring: tipOf(.02), pinky: tipOf(.038), wq: o.wq || new Qn(), t: T.S.now };
+      rec.thumb = o.pinch ? rec.tip.clone().addScaledVector(side, -.008) : W.clone().addScaledVector(fwd, .05).addScaledVector(side, -.07); return rec; };
+    const frame = () => new Promise(r => requestAnimationFrame(r));
+    window.H = { V, Qn, recs, skel, frame, put(id, o) { const r = skel(o); recs.set(id, r); return r; }, async run(secs, fn) { const t0 = performance.now(); for (;;) { const t = (performance.now() - t0) / 1000; if (t >= secs) break; fn(t, t / secs); await frame(); } }, wait: ms => new Promise(r => setTimeout(r, ms)),
+      thing() { return T.HANDLES.find(h => h.alive() && h.what === 'thing'); },
+      /* a wrist placed so that the pinch (finger and thumb together) lands on a point */ wristFor(pt, open) { return pt.clone().add(new V(.026, 0, .075 + .105 * (open === undefined ? 1 : open))); } }; });
+  const clear = () => p.evaluate(() => { const S = T.S; wipe(); H.recs.clear(); S.rays = H.recs; S.grab = S.stretch = S.lastHeld = S.press = S.waitingFor = null; S.did = []; TWO.h = null; T.HANDLES.length = T.BODIES.length = 0; });   // nothing drawn, nothing held, no hand
   const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(SCENES);
-  for (const nm of names) { const p = await ctx.newPage(), W = ms => p.waitForTimeout(ms); p.on('pageerror', e => errs.push(nm + ': ' + String(e.stack || e).slice(0, 400)));
-    await p.goto('http://127.0.0.1:' + PORT + '/?nomic=1&test=1&beds=0&company=0'); await W(1500); await p.click('#goWin'); await W(2000);
-    const w = req('GET', '/next?who=Z&wait=25'); await W(300); await p.mouse.move(640, 330); await p.mouse.down(); await W(90); await p.mouse.up(); const A = await w;
-    const r0 = await req('POST', '/draw?look=' + A.look, JSON.stringify(SCENES[nm])); if ((r0.warnings || []).length) console.log('     server said: ' + JSON.stringify(r0.warnings).slice(0, 300)); await W(3600);
-    await p.evaluate(() => { document.querySelector('video').style.visibility = 'hidden';
-      /* the stand-in hand. skel() lays out a whole hand as the glasses give it: wrist, three knuckles, five fingertips, the wrist's turn. open 1 is a flat hand, 0 a fist; pinch brings finger and thumb together */
-      const V = T.THREE.Vector3, Qn = T.THREE.Quaternion, recs = new Map(); T.S.rays = recs;
-      const skel = (o) => { const W = o.at.clone(), fwd = (o.fwd || new V(0, 0, -1)).clone().normalize(), up = (o.up || new V(0, 1, 0)).clone().normalize(), side = fwd.clone().cross(up).normalize(), k = o.open === undefined ? 1 : o.open, reach = .075 + .105 * k;
-        const tipOf = s => W.clone().addScaledVector(fwd, reach).addScaledVector(side, s), rec = { hand: 'right', wrist: W, k2: W.clone().addScaledVector(fwd, .09), k1: W.clone().addScaledVector(fwd, .088).addScaledVector(side, -.022), k4: W.clone().addScaledVector(fwd, .08).addScaledVector(side, .03), tip: tipOf(-.022), mid: tipOf(0), ring: tipOf(.02), pinky: tipOf(.038), wq: o.wq || new Qn(), t: T.S.now };
-        rec.thumb = o.pinch ? rec.tip.clone().addScaledVector(side, -.008) : W.clone().addScaledVector(fwd, .05).addScaledVector(side, -.07); return rec; };
-      const frame = () => new Promise(r => requestAnimationFrame(r));
-      window.H = { V, Qn, recs, skel, frame, put(id, o) { const r = skel(o); recs.set(id, r); return r; }, async run(secs, fn) { const t0 = performance.now(); for (;;) { const t = (performance.now() - t0) / 1000; if (t >= secs) break; fn(t, t / secs); await frame(); } }, wait: ms => new Promise(r => setTimeout(r, ms)),
-        thing() { return T.HANDLES.find(h => h.alive() && h.what === 'thing'); },
-        /* a wrist placed so that the pinch (finger and thumb together) lands on a point */ wristFor(pt, open) { return pt.clone().add(new V(.026, 0, .075 + .105 * (open === undefined ? 1 : open))); } }; });
-    await p.screenshot({ path: path.join(out, 'play-' + nm + '.png') });
+  for (const nm of names) { await clear();
+    const r0 = await draw(await look(), SCENES[nm]); if ((r0.warnings || []).length) console.log('     server said: ' + JSON.stringify(r0.warnings).slice(0, 300)); await W(3600);
+    await shot('play-' + nm);
 
-    if (nm === 'throw') { const res = {}; for (const spin of [true, false]) { if (spin) setTimeout(() => p.screenshot({ path: path.join(out, 'play-throw-fly.png') }).catch(() => {}), 1500), setTimeout(() => p.screenshot({ path: path.join(out, 'play-throw-landed.png') }).catch(() => {}), 4300); res[spin ? 'spin' : 'none'] = await p.evaluate(async spin => { const h = H.thing(); if (!h) return { none: true }; const c0 = h.pos().clone(), miss = new H.V(.04, .03, 0), at0 = H.wristFor(c0.clone().add(miss)); H.put('r', { at: at0, pinch: true }); await H.wait(150);
+    if (nm === 'throw') { const res = {}; for (const spin of [true, false]) { if (spin) setTimeout(() => shot('play-throw-fly').catch(() => {}), 1500), setTimeout(() => shot('play-throw-landed').catch(() => {}), 4300); res[spin ? 'spin' : 'none'] = await p.evaluate(async spin => { const h = H.thing(); if (!h) return { none: true }; const c0 = h.pos().clone(), miss = new H.V(.04, .03, 0), at0 = H.wristFor(c0.clone().add(miss)); H.put('r', { at: at0, pinch: true }); await H.wait(150);
           const before = T.S.depthNeedAt, took = T.pinchOn('r'); if (!took) return { notTaken: true };
           const ranged = T.S.depthNeedAt !== before; let peak = 0;
           await H.run(.25, () => H.put('r', { at: at0, pinch: true }));   /* he holds it a moment */
           await H.run(.42, (t, u) => { H.put('r', { at: at0.clone().add(new H.V(0, .24 * u * u, -.55 * u * u)), pinch: true, wq: new H.Qn().setFromAxisAngle(new H.V(0, 0, -1), spin ? t * 10 : 0) }); });   /* the swing, with or without a twist of the wrist */
-          const last = H.recs.get('r'); H.put('r', { at: last.wrist, pinch: false, wq: last.wq }); T.pinchOff(); const t1 = performance.now(), path = []; let flew = 0, nose = 0, n = 0;
+          const last = H.recs.get('r'); H.put('r', { at: last.wrist, pinch: false, wq: last.wq }); T.pinchOff();
           await H.run(4.3, t => { H.put('r', { at: last.wrist, pinch: false, wq: last.wq }); const pos = h.pos(); peak = Math.max(peak, pos.distanceTo(c0)); });
           const far = T.handleK('football.far'), rd = (T.S.did || []).map(d => d.what).slice(-3); await H.run(3.4, () => {}); const home = h.pos().distanceTo(c0);
           const txt = (() => { let s = ''; T.scene.traverse(o => { if (o.userData && typeof o.userData.text === 'string' && /went/.test(o.userData.text)) s = o.userData.text; }); return s; })();
@@ -118,7 +113,7 @@ const SCENES = { pocket: POCKET, strike: CARROM, any: PLANT, feel: PLANT, touch:
 
     if (nm === 'pull') { const r = await p.evaluate(async () => { const hs = T.HANDLES.filter(h => h.alive() && h.part); if (hs.length < 3) return { handles: T.HANDLES.length }; const h = hs.find(x => x.part === 'cell'), oth = hs.find(x => x.part === 'cap'), c0 = h.pos().clone(), o0 = oth.pos().clone();
         H.put('r', { at: H.wristFor(c0.clone().add(new H.V(.01, .015, 0))), pinch: true }); await H.wait(120); const took = T.pinchOn('r'); const w0 = H.recs.get('r').wrist.clone(); await H.run(.6, (t, u) => H.put('r', { at: w0.clone().add(new H.V(0, .1 * u, .06 * u)), pinch: true })); const outD = h.pos().distanceTo(c0), othD = oth.pos().distanceTo(o0), did = (T.S.did || []).map(d => d.what).slice(-1)[0];
-        const last = H.recs.get('r').wrist.clone(); H.put('r', { at: last, pinch: false }); T.pinchOff(); await H.run(1.4, () => H.put('r', { at: last, pinch: false })); return { parts: hs.map(x => x.part), took: took && took.part, out: +outD.toFixed(3), other: +othD.toFixed(3), back: +h.pos().distanceTo(c0).toFixed(3), did }; }); await p.screenshot({ path: path.join(out, 'play-pull-1.png') });
+        const last = H.recs.get('r').wrist.clone(); H.put('r', { at: last, pinch: false }); T.pinchOff(); await H.run(1.4, () => H.put('r', { at: last, pinch: false })); return { parts: hs.map(x => x.part), took: took && took.part, out: +outD.toFixed(3), other: +othD.toFixed(3), back: +h.pos().distanceTo(c0).toFixed(3), did }; }); await shot('play-pull-1');
       ok('pull: each named part can be taken', r.parts && r.parts.length === 3 && r.took === 'cell', r); ok('pull: the part comes out with the hand and the others stay', r.out > .09 && r.out < .14 && r.other < .01, r); ok('pull: it goes back when let go, and the watcher is told', r.back < .01 && /pulled the cell out of torch/.test(r.did || ''), r); }
 
     if (nm === 'read') { const r = await p.evaluate(async () => { const V = H.V, at = T.camera.position.clone().add(new V(.1, -.25, -.4)), o = {}; o.none = T.handRead('hand.open');
@@ -164,6 +159,5 @@ const SCENES = { pocket: POCKET, strike: CARROM, any: PLANT, feel: PLANT, touch:
         /* and a fingertip run into the piece flicks it */ const c = pc.pos().clone(), before = pc.pos().clone(); await H.run(.35, (t, u) => H.put('r', { at: c.clone().add(new H.V(.022 - (-.12 + .16 * u), 0, .18)), open: 1 })); await H.run(1.2, () => {}); H.recs.clear(); const flicked = pc.pos().distanceTo(before);
         return { striker_went: +sA.toFixed(2), piece_went: +pA.toFixed(2), rest: +rest.toFixed(2), flicked: +flicked.toFixed(2), r: +pc.r.toFixed(3), did: (T.S.did || []).map(d => d.what).slice(-3) }; });
       ok('strike: the striker is sent at the piece and strikes it', !r.none && (r.did || []).some(d => /striker struck piece/.test(d)), r); ok('strike: the light piece leaps ahead and the heavy striker carries on behind it', r.piece_went > .08 && r.striker_went > .08 && r.striker_went < .15 + r.piece_went, r); ok('strike: both slide to a stop, and stay on the board', r.rest < .01 && r.piece_went < .34, r); ok('strike: a fingertip run into a piece flicks it', r.flicked > .03 && (r.did || []).some(d => /flicked piece/.test(d)), r); }
-    await p.close(); }
-  console.log(errs.length ? 'ERRORS\n' + errs.join('\n') : 'no page errors'); if (errs.length) fails++; console.log(fails ? fails + ' FAILED' : 'all passed'); await b.close(); process.exitCode = fails ? 1 : 0;
-})();
+  }
+});

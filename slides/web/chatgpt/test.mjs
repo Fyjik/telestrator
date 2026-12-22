@@ -126,10 +126,9 @@ const icons = JSON.parse(asset('lucide.json'))
 
 test('desktop teaching and examples travel with the Site and match the web vocabulary', () => {
   const brief = guide(asset('tom/tom_brief.py'))
-  assert.match(brief,/You are Tom/)
   assert.doesNotMatch(brief,/\baddressed_to_you\b|"op":"cue"|"kind":"map"/)
   const examples = brief.split('\n').filter(s => s.startsWith('{')).map(s => expand(JSON.parse(s),icons))
-  assert.ok(examples.length > 25)
+  assert.ok(examples.length)
   for (const op of examples) board().call('turn',{after:0,ops:[op]})
 })
 

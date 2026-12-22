@@ -122,6 +122,43 @@ class NativeMicrophone(unittest.TestCase):
         for selector in ("#bar", "#panel", "#hud", "#type"):
             self.assertFalse(self.page.locator(selector).is_visible())
 
+    def live_voices(self):
+        self.page.goto("http://127.0.0.1:8351/?stt=live&cap=1")
+        self.start()
+        self.run_js("""() => { window.say = (t, words) => { sockets.at(-1).emit({message_type:'committed_transcript', text:t});
+          if (words) sockets.at(-1).emit({message_type:'diarized_transcript', text:t, words}) };
+          window.by = s => s.split('|').flatMap((run,i) => run.trim().split(' ').map(text => ({text, speaker_id:'speaker_' + 'ab'[i % 2]}))) }""")
+        return lambda: self.run_js("sent.filter(x => x.final).map(x => [x.text, x.voice || x.speaker || ''])")
+
+    def test_a_phrase_two_people_share_arrives_as_two_turns(self):
+        said = self.live_voices()
+        self.run_js("say('How about April? Tom, swap those two. Okay.', by('How about April? | Tom, swap those two. | Okay.'))")
+        self.wait("sent.filter(x => x.final).length === 3")
+        got = said()
+        self.assertEqual([x[0] for x in got], ["How about April?", "Tom, swap those two.", "Okay."])
+        self.assertEqual([x[1][-1] for x in got], ["a", "b", "a"])
+
+    def test_a_phrase_still_arrives_if_its_voices_never_do(self):
+        said = self.live_voices()
+        self.run_js("say('No labels came.')")
+        self.wait("sent.filter(x => x.final).length === 1")
+        self.assertEqual(said()[0][0], "No labels came.")
+
+    def test_a_late_label_is_not_given_to_the_next_phrase(self):
+        said = self.live_voices()
+        self.run_js("say('Phrase one here.')")
+        self.wait("sent.filter(x => x.final).length === 1")
+        self.run_js("""() => { say('Another thing entirely.'); sockets.at(-1).emit({message_type:'diarized_transcript', words:by('Phrase one here.')});
+            sockets.at(-1).emit({message_type:'diarized_transcript', words:by('Another | thing entirely.')}); }""")
+        self.wait("sent.filter(x => x.final).length === 3")
+        self.assertEqual([x[0] for x in said()], ["Phrase one here.", "Another", "thing entirely."])
+
+    def test_a_phrase_waiting_for_its_voices_is_kept_when_he_pauses(self):
+        said = self.live_voices()
+        self.run_js("() => { say('One last thing.'); LIVE.pause(); }")
+        self.wait("sent.filter(x => x.final).length === 1")
+        self.assertEqual(said()[0][0], "One last thing.")
+
     def test_hearing_shares_the_transcription_mic(self):
         self.run_js("""() => {
             window.feedStatus = {hear:true};

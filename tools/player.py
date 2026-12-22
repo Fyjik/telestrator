@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """tools/player.py PORT SET.json: a stand-in watcher that gives written answers at a live agent's pace.
-Each scene in SET.json may carry "answer": a list of pieces (or a file holding one). When its question
-is asked, the first line goes out at 1.7 s and the rest is written out at RATE characters a second
-(180, as measured from Astra), each thing going up as it is finished, exactly as a live answer does.
+Each scene in SET.json may carry "answer": the lines of an answer, or a file holding them. When its
+question is asked they are written out at RATE characters a second (180, as measured from Astra),
+beginning after 1.7 s, and each happens as it is finished, exactly as a live answer does.
 For filming a worked example without spending a model on it. Used by tools/scenes.cjs, AGENT=script."""
 import json, os, sys, time
 from pathlib import Path
 from urllib.request import Request, urlopen
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from growing import Growing
+from lines import Lines, carry
 
 port, scenes = sys.argv[1], json.load(open(sys.argv[2]))
 rate = float(os.environ.get("RATE", 180))
@@ -23,29 +23,19 @@ def ask(path, body=None):
 
 
 def play(scene, look):
-    pieces = scene["answer"] if isinstance(scene["answer"], list) else json.load(open(scene["answer"]))
-    start, size = time.time(), 0
+    text = scene["answer"] if "\n" in scene["answer"] else Path(scene["answer"]).read_text(encoding="utf-8")
+    start, pen = time.time(), {}
 
     def send(piece):
-        if piece:
-            got = ask("draw?look=" + look, piece)
-            print(scene["name"], "+%.1f" % (time.time() - start), ",".join(piece), got.get("warnings") or "", flush=True)
+        got = ask("draw?look=" + look, carry(pen, piece))
+        print(scene["name"], "+%.1f" % (time.time() - start), ",".join(piece), got.get("warnings") or "", flush=True)
 
-    growing = Growing(send)
-    for i, piece in enumerate(pieces):
-        said = {}
-        if i == 0 and piece.get("say"):                   # what the say tool does
-            time.sleep(1.7)
-            send({"say": piece["say"], "more": True, "keep": True})
-            said = {"say"}
-            time.sleep(1.5)
-            start, size = start, int((time.time() - start) * rate)
-        text = json.dumps({k: v for k, v in piece.items() if k not in said}, separators=(",", ":"))
-        for n in range(24, len(text), 24):
-            time.sleep(max(0, start + (size + n) / rate - time.time()))
-            growing.feed(text[:n], fresh=i == 0)
-        size += len(text)
-        send(growing.rest({k: v for k, v in piece.items() if k not in said}))
+    lines = Lines(send, lambda text: print(scene["name"], "unreadable:", text[:200], flush=True))
+    for n in range(0, len(text), 24):
+        time.sleep(max(0, start + 1.7 + n / rate - time.time()))
+        lines.feed(text[n:n + 24])
+    lines.end()
+    ask("draw?look=" + look, {"skip": True})
 
 
 try:

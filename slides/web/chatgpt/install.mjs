@@ -41,7 +41,7 @@ patch("else if (e.key === 'l' && !L.demo) liveToggle();", '')
 patch("navigator.sendBeacon?.('ear', JSON.stringify({pid:L.pid, off:true}))","Site.release(L.pid)")
 patch("if (on && L.ended) life?.begin(true);", "if (on && L.ended) { Site.ready(L); return; }")
 patch('    L.started = true;', '    if (!Site.ready(L)) return;\n    L.started = true;')
-patch("    $('go').classList.toggle('waiting', st.author === false && !st.artist && !st.scribe);", '')
+patch("    $('go').classList.toggle('waiting', st.author === false);", '')
 patch("if (st.ear === 'other' && L.wantMic) {", "startCheck = setTimeout(checkStart, 3000);\n    if (st.ear === 'other' && L.wantMic) {\n      L.otherScreen = true;")
 patch("hint.textContent = 'Waiting for Tom…';",
   "hint.textContent = st.ended ? 'Press start to resume, or choose new talk.' : 'Tom draws as you talk.';")

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Plays a written talk into the slides server as if it were being spoken: words arrive a few at a time, as a browser's
-speech recognition gives them, and each sentence is made final when it ends.  A rehearsal for the scribe and the board.
+speech recognition gives them, and each sentence is made final when it ends.  A rehearsal for the author and the board.
 
     tools/replay.py talks/NAME.txt [words a minute, 155] [--new] [--raw]      (--new starts a fresh talk first)
 A blank line in the file is a pause of two seconds; a line that is only a number is a pause of that many seconds;

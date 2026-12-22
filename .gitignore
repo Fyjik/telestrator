@@ -20,7 +20,7 @@ HISTORY.md
 stage/
 archive/
 shots/
-test/
+/test
 .DS_Store
 __pycache__/
 audition/
@@ -39,7 +39,7 @@ docs/send/
 # a key for OpenAI realtime transcription, if one is ever put here
 openai.key
 
-# icon cache: Iconify icons fetched live for words the bundled sets (slides/packs/sets/) lack; rebuilt by slides/tools/packs.py
+# icon cache: Iconify icons fetched live for words the bundled sets (slides/packs/sets/) lack
 slides/packs/icons.json*
 node_modules/
 .venv/

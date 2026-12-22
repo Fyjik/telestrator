@@ -1,17 +1,9 @@
-// node tools/blocks.cjs -> the general blocks added after run 25's rehearsals: callout labels on a model's parts, "explode", a ring round a named part ("point"),
+// node tools/blocks.cjs -> the general blocks: callout labels on a model's parts, "explode", a ring round a named part ("point"),
 // moods and gestures, a later step animating a part of an earlier model, a name used as a place, a handle that snaps and that drives another thing, trails, and a staged "finale".
 // Photographs go to shots/blocks-*.png.
-const { chromium } = require('/Users/hemanthasirvatham/Claude/middle-aged-earth/node_modules/playwright'); const path = require('path'), http = require('http');
-const dir = (process.env.TELE_DIR || path.join(__dirname, '..')), out = path.join(dir, 'shots'), PORT = +(process.env.PORT || 8822);
-const req = (method, p, body) => new Promise((res, rej) => { const r = http.request({ host: '127.0.0.1', port: PORT, path: p, method, headers: body ? { 'Content-Length': Buffer.byteLength(body) } : {} }, x => { let s = ''; x.on('data', d => s += d); x.on('end', () => { try { res(JSON.parse(s)); } catch (e) { res({}); } }); }); r.on('error', rej); if (body) r.write(body); r.end(); });
-(async () => {
-  const b = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--use-file-for-fake-video-capture=' + path.join(dir, 'test/cam.y4m'), '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
-  const ctx = await b.newContext({ permissions: ['camera', 'microphone'], viewport: { width: 1280, height: 720 } }); const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(String(e.stack || e)));
-  let fails = 0; const ok = (n, v, x) => { if (!v) fails++; console.log((v ? 'ok   ' : 'FAIL ') + n + (x !== undefined ? '  ' + JSON.stringify(x) : '')); }, W = ms => p.waitForTimeout(ms);
-  await p.goto('http://127.0.0.1:' + PORT + '/?nomic=1&test=1&beds=0&company=0'); await W(1500); await p.click('#goWin'); await W(2000);
-  const look = async () => { const w = req('GET', '/next?who=Z&wait=20'); await W(300); await p.mouse.move(640, 330); await p.mouse.down(); await W(90); await p.mouse.up(); return (await w).look; };
-  const shot = async nm => { await p.evaluate(() => { document.querySelector('video').style.visibility = 'hidden'; }); await W(200); await p.screenshot({ path: path.join(out, nm + '.png') }); };
-  const draw = (id, d) => req('POST', '/draw?look=' + id, JSON.stringify(d));
+const { suite, open, ok, draw } = require('./harness.cjs');
+suite(async () => {
+  const { p, W, look, shot } = await open('&beds=0&company=0', { hide: true });
   const item = nm => p.evaluate(nm => { let it = null; for (const g of T.S.groups) if (!g.retired) for (const q of (g.items || [])) if (q.name === nm) it = q; if (!it) return null; const inner = it.obj.children[0], v = new T.THREE.Vector3(); return { gone: !!it.gone, vis: it.obj.visible, pos: it.obj.getWorldPosition(v).toArray().map(x => +x.toFixed(3)), kids: inner ? inner.children.map(c => c.position.toArray().map(x => +x.toFixed(3))) : [], faces: (it.faces || []).length, lit: (it.faces || []).filter(m => m.material && m.material.opacity > .5).length, mood: it.it && JSON.stringify(it.it.parts).includes('"mood"'), rot: inner ? inner.children.map(c => +c.rotation.z.toFixed(3)) : [] }; }, nm);
 
   { /* callouts, explode, a ring round the part being named */
@@ -43,5 +35,4 @@ const req = (method, p, body) => new Promise((res, rej) => { const r = http.requ
     const id = await look(); const r = await draw(id, { subject: [0.5, 0.3], depth: 1.5, hold: 60, steps: [{ items: [{ type: 'model', name: 'one', light: true, at: 'near', off: [-0.1, 0, 0], parts: [{ kind: 'star', size: 0.06 }] }, { type: 'model', name: 'two', light: true, at: 'near', off: [0.1, 0, 0], spring: true, parts: [{ kind: 'bulb', size: 0.08 }] }], pause: 1.2, finale: { how: 'home', after: 0.3 } }] });
     ok('finale: no complaint from the checker', !(r.warnings || []).length, r.warnings); await W(2600); const a = await item('one'); await W(3200); const one = await item('one'), two = await item('two');
     ok('both things were up before the finale', a && a.vis && !a.gone, a && [a.vis, a.gone]); ok('and both have left', (!one || one.gone || !one.vis) && (!two || two.gone || !two.vis), [one && [one.gone, one.vis], two && [two.gone, two.vis]]); }
-  console.log(errs.length ? 'ERRORS\n' + errs.join('\n') : 'no page errors'); if (errs.length) fails++; console.log(fails ? fails + ' FAILED' : 'all passed'); await b.close();
-})();
+});

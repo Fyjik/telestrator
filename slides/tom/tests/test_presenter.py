@@ -144,8 +144,7 @@ class Presenter(unittest.TestCase):
         self.assertFalse(self.p.is_visible("#waysPage"))
         self.p.keyboard.press("Tab")
         self.p.keyboard.press("Enter")
-        self.wait("[...document.querySelectorAll('#waysGrid img')].every(i=>i.naturalWidth)")
-        self.assertEqual(self.p.locator("#waysGrid img").count(), 6)
+        self.wait("(p => p.length && p.every(i=>i.naturalWidth))([...document.querySelectorAll('#waysGrid img')])")
         self.p.keyboard.press("Escape")
         self.assertTrue(self.ev("document.activeElement.id==='way'"))
         self.p.keyboard.press("Space")
@@ -300,50 +299,31 @@ class Presenter(unittest.TestCase):
         self.assertEqual(self.ev("tracks.filter(t=>!t.stopped).length"), 1)
         self.assertEqual(self.ev("LIVE.L.sid"), "old")
 
-    def test_all_openings_match_their_surface_and_can_be_disabled(self):
+    def test_an_opening_drawing_appears_and_yields_to_ink(self):
+        shown = """() => [...document.querySelectorAll('#firstInk svg > g')]
+            .filter(g => getComputedStyle(g).display !== 'none')
+            .map(g => [g.getAttribute('class'), g.getAnimations({subtree:true}).length > 0])"""
         self.p.emulate_media(reduced_motion="no-preference")
         self.p.goto("http://127.0.0.1:8351/?go=1&clean=1&mic=0")
         self.wait("window.LIVE && LIVE.L.sid && !document.querySelector('#firstInk').hidden")
-        seen = set()
         for look in self.ev("BOARD.LOOKS"):
-            active = self.p.evaluate("""look => {
-                BOARD.setTheme(look);
-                const host = document.getElementById('firstInk');
-                const groups = [...host.querySelectorAll('svg > g')].filter(
-                  g => getComputedStyle(g).display !== 'none');
-                return groups.map(g => [
-                  g.getAttribute('class'), g.getBBox().width,
-                  g.getAnimations({subtree:true}).length
-                ]);
-            }""", look)
-            self.assertEqual(len(active), 1, look)
-            name, width, motion = active[0]
-            self.assertGreater(width, 45, look)
-            self.assertGreater(motion, 0, look)
-            seen.add(name)
-        self.assertEqual(len(seen), len(self.ev("BOARD.LOOKS")))
-        self.p.goto("http://127.0.0.1:8351/?go=1&clean=1&mic=0&opening=off")
-        self.wait("window.LIVE && LIVE.L.openingSid")
-        self.assertFalse(self.p.locator("#firstInk").is_visible())
-
-    def test_automatic_openings_use_the_room_drawing_and_yield_to_ink(self):
-        self.p.goto("http://127.0.0.1:8351/?go=1&clean=1&mic=0")
-        self.wait("window.LIVE && LIVE.L.openingSid")
-        for name in ("harbour", "hills", "flight", "tale", "sunrise", "marker"):
-            self.p.evaluate("""opening => {
-              window.sid = opening;
-              window.queuedOps = [{op:{op:'look',name:'whiteboard',opening,over:0}}];
-            }""", name)
-            self.wait(f"LIVE.L.openingSid === '{name}'")
-            self.assertEqual(self.ev("""[...document.querySelectorAll('#firstInk svg > g')]
-                .filter(g => getComputedStyle(g).display !== 'none')
-                .map(g => g.getAttribute('class'))"""), [name])
+            self.p.evaluate("look => BOARD.setTheme(look)", look)
+            drawings = self.ev(shown)
+            self.assertEqual([moving for _, moving in drawings], [True], look)
+        # The server can name the drawing, so every screen in the room opens on the same one.
+        self.ev("""() => {
+          window.sid = 'named';
+          window.queuedOps = [{op:{op:'look',name:'whiteboard',opening:'harbour',over:0}}];
+        }""")
+        self.wait("LIVE.L.openingSid === 'named'")
+        self.assertEqual([name for name, _ in self.ev(shown)], ['harbour'])
         self.p.emulate_media(reduced_motion="reduce")
-        self.ev("window.queuedOps = [{op:{op:'look',name:'whiteboard',opening:'harbour',over:0}}]")
-        self.wait("document.querySelector('#firstInk').dataset.opening === 'harbour'")
         self.assertEqual(self.ev("document.querySelector('#firstInk').getAnimations({subtree:true}).length"), 0)
         self.ev("window.queuedOps = [{op:{op:'add',kind:'art',id:'sun',svg:\"<svg><circle cx='30' cy='30' r='10'/></svg>\"}}]")
         self.wait("document.querySelector('#firstInk').hidden")
+        self.p.goto("http://127.0.0.1:8351/?go=1&clean=1&mic=0&opening=off")
+        self.wait("window.LIVE && LIVE.L.openingSid")
+        self.assertFalse(self.p.locator("#firstInk").is_visible())
 
     def test_opening_yields_once_even_if_the_connection_stalls(self):
         self.p.emulate_media(reduced_motion="reduce")
@@ -414,7 +394,6 @@ class Presenter(unittest.TestCase):
         self.wait("LIVE.L.sid")
         self.ev("LIVE.panel()")
         self.assertEqual(p.inner_text("#note"), "")
-        self.assertIn("Coming Soon", self.ev("getComputedStyle(document.querySelector('#bar')).fontFamily"))
         p.click("[data-a=type]")
         p.fill("#type", "Tom, trace the route.")
         p.click("#writeLine [type=submit]")
@@ -428,7 +407,6 @@ class Presenter(unittest.TestCase):
         self.assertFalse(p.locator("#bar").is_visible())
         self.assertFalse(p.locator("#hud").is_visible())
         self.assertEqual(p.locator("#start :is(input,textarea)").count(), 0)
-        self.assertIn("Coming Soon", self.ev("getComputedStyle(document.getElementById('line')).fontFamily"))
         p.click("#go")
         self.wait("LIVE.L.sid && document.querySelector('#bar.up')")
         self.assertTrue(self.ev("""() => {

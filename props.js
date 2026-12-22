@@ -3,7 +3,6 @@
 // A part with no colour of its own takes the prop's "color". Add a new one by adding a function here; nothing else needs to change.
 (function () {
   const vc = (r, cx, cy, n, z) => { const a = []; for (let i = 0; i < (n || 28); i++) { const t = i / (n || 28) * Math.PI * 2; a.push([cx + Math.cos(t) * r, cy + Math.sin(t) * r, z || 0]); } return a; };   // a circle standing upright, facing him
-  const hc = (r, y, n) => { const a = []; for (let i = 0; i < (n || 28); i++) { const t = i / (n || 28) * Math.PI * 2; a.push([Math.cos(t) * r, y, Math.sin(t) * r]); } return a; };                 // a circle lying flat
   const ell = (rx, ry, cy, tilt, turn, n) => { const a = [], ct = Math.cos(tilt), st = Math.sin(tilt), cu = Math.cos(turn), su = Math.sin(turn); for (let i = 0; i < (n || 36); i++) { const t = i / (n || 36) * Math.PI * 2, x = Math.cos(t) * rx, z = Math.sin(t) * ry, y = z * st, z2 = z * ct; a.push([x * cu - z2 * su, cy + y, x * su + z2 * cu]); } return a; };
   // Each wing is a pair of curved membranes with a small phase lag.
   // The long axis of each blade starts at its attachment to the body.

@@ -1,17 +1,9 @@
-// PORT=8823 node tools/depth.cjs -> the depth-sensing path in the emulated headset, with a made-up depth map standing in for the glasses' sensor.
+// node tools/depth.cjs -> the depth-sensing path in the emulated headset, with a made-up depth map standing in for the glasses' sensor.
 // The room it pretends: a wall 4 m ahead, and a box 2 m ahead filling the left third of the view. Both ways of receiving depth are tried
 // (numbers, and a texture in each of the three formats, flat and layered).
-const { chromium } = require('playwright'); const fs = require('fs'), path = require('path'), http = require('http');
-const IW = process.env.IWER || path.join(path.dirname(require.resolve('iwer')), '..', 'build', 'iwer.min.js'), dir = (process.env.TELE_DIR || path.join(__dirname, '..')), PORT = +(process.env.PORT || 8822);
-const req = (method, p, body) => new Promise((res, rej) => { const r = http.request({ host: '127.0.0.1', port: PORT, path: p, method, headers: body ? { 'Content-Length': Buffer.byteLength(body) } : {} }, x => { let s = ''; x.on('data', d => s += d); x.on('end', () => res(JSON.parse(s || '{}'))); }); r.on('error', rej); if (body) r.write(body); r.end(); });
-(async () => {
-  const b = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--use-file-for-fake-video-capture=' + path.join(dir, 'test/cam.y4m'), '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
-  const ctx = await b.newContext({ permissions: ['camera', 'microphone'], viewport: { width: 1280, height: 720 } }); const p = await ctx.newPage(); const errs = [];
-  p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(m.text()); }); p.on('pageerror', e => errs.push(String(e.stack || e)));
-  await p.addInitScript(fs.readFileSync(IW, 'utf8') + ';window.XD=new IWER.XRDevice(IWER.metaQuest3);XD.installRuntime({forceInstall:true});XD.position.set(0,1.5,0);');
-  await p.goto('http://127.0.0.1:' + PORT + '/?nomic=1&test=1'); await p.waitForTimeout(1200);
-  const J = (f, a) => p.evaluate(f, a), W = ms => p.waitForTimeout(ms); let fails = 0;
-  const ok = (name, v, extra) => { if (!v) fails++; console.log((v ? 'ok   ' : 'FAIL ') + name + (extra !== undefined ? '  ' + JSON.stringify(extra) : '')); };
+const { suite, open, ok, req } = require('./harness.cjs');
+suite(async () => {
+  const { p, W, J, pinch, shot } = await open('', { xr: true, start: null });
   await J(() => { document.getElementById('optGlance').checked = false; }); await p.click('#goSkip'); await W(2500);
   ok('the session grants depth', await J(() => !!T.S.depth), await J(() => T.S.depth && ({ usage: T.S.depth.usage, fmt: T.S.depth.fmt })));
   ok('with no depth from the device there is no cloud, and nothing breaks', await J(() => !T.S.cloud && !T.S.depth.off));
@@ -22,19 +14,19 @@ const req = (method, p, body) => new Promise((res, rej) => { const r = http.requ
   // z-depth 4 m straight ahead is 4 m along the line of sight; the box on the left is about 2 m (a little more along a slanted line)
   ok('numbers: the wall straight ahead measures 4 m and the box on the left about 2 m', Math.abs(r.mid - 4) < .15 && r.left > 1.9 && r.left < 2.6, r);
   // an answer aimed at the middle with a rough guess of 3 m is drawn at the measured 4 m
-  const watcher = req('GET', '/next?wait=20'); await W(300); await J(() => XD.controllers.right.updateButtonValue('trigger', 1)); await W(120); await J(() => XD.controllers.right.updateButtonValue('trigger', 0)); const look = await watcher;
+  const watcher = req('GET', '/next?wait=20'); await W(300); await pinch(120); const look = await watcher;
   ok('the watcher is told the measured distance', Math.abs((look.depth_m || 0) - 4) < .6, { depth_m: look.depth_m, pointing: look.pointing });
   const head0 = await J(() => T.S.headPos.toArray());
-  await req('POST', '/draw?raw=1&look=' + look.look, JSON.stringify({ depth: 3.4, say: 'Test.', items: [{ type: 'circle', at: [.5, .5], r: .08 }, { type: 'stroke', pts: [[.4, .6], [.5, .62], [.6, .6]] }, { type: 'label', at: [.7, .3], text: 'Wall', to: [.5, .5] }] })); await W(3000);
+  await req('POST', '/draw?raw=1&look=' + look.look, { depth: 3.4, say: 'Test.', items: [{ type: 'circle', at: [.5, .5], r: .08 }, { type: 'stroke', pts: [[.4, .6], [.5, .62], [.6, .6]] }, { type: 'label', at: [.7, .3], text: 'Wall', to: [.5, .5] }] }); await W(3000);
   const c = await J(() => { const g = T.S.groups.find(G => !G.found); if (!g) return null; const b = new THREE.Box3().setFromObject(g.items[0].obj), v = new THREE.Vector3(); b.getCenter(v); return v.toArray(); });
   ok('a guess of 3.4 m is corrected: the circle sits on the wall 4 m ahead (a measurement more than a fifth beyond the guess would be taken for glass)', c && Math.abs(c[2] - (head0[2] - 3.94)) < .25, c && c.map(x => +x.toFixed(2)));
   // glass and thin things: the sensor reads the wall behind them, so a measurement much farther than the watcher's own figure is not believed
-  await req('POST', '/draw?raw=1&look=' + look.look, JSON.stringify({ depth: 1.5, say: 'Test.', items: [{ type: 'circle', at: [.5, .5], r: .05 }] })); await W(2500);
+  await req('POST', '/draw?raw=1&look=' + look.look, { depth: 1.5, say: 'Test.', items: [{ type: 'circle', at: [.5, .5], r: .05 }] }); await W(2500);
   const thin = await J(() => { const g = T.S.groups[T.S.groups.length - 1]; if (!g) return null; const b = new THREE.Box3().setFromObject(g.items[0].obj), v = new THREE.Vector3(); b.getCenter(v); return v.toArray(); });
   ok('a watcher who says 1.5 m where the sensor says 4 m is believed (a glass, with the wall seen through it)', thin && Math.abs(thin[2] - (head0[2] - 1.5)) < .2, thin && thin.map(x => +x.toFixed(2)));
   // things asked to sit behind or in front of the real thing: at the box's edge "behind" lands on the wall, a number is metres behind, "front" is metres nearer
   const eu = await J(() => { const c = T.camNow(), P = { cloud: T.S.cloud, M: c.M, Pinv: c.Pm.clone().invert() }; for (let u = .1; u < .35; u += .01) { const n = T.sensedAt(P, u, .5), f = T.sensedFar(P, u, .5); if (n && f && n < 3 && f > 3.5) return +u.toFixed(2); } return null; });   // a spot on the box with the wall showing just beside it
-  await req('POST', '/draw?raw=1&look=' + look.look, JSON.stringify({ subject: [eu, .5], depth: 2.3, items: [{ type: 'circle', at: [eu, .5], r: .03 }, { type: 'circle', at: [eu, .5], r: .03, behind: true }, { type: 'circle', at: [eu, .5], r: .03, behind: .5 }, { type: 'circle', at: [eu, .5], r: .03, front: .5 }] })); await W(2500);
+  await req('POST', '/draw?raw=1&look=' + look.look, { subject: [eu, .5], depth: 2.3, items: [{ type: 'circle', at: [eu, .5], r: .03 }, { type: 'circle', at: [eu, .5], r: .03, behind: true }, { type: 'circle', at: [eu, .5], r: .03, behind: .5 }, { type: 'circle', at: [eu, .5], r: .03, front: .5 }] }); await W(2500);
   const ds = await J(() => { const g = T.S.groups[T.S.groups.length - 1], h = T.S.headPos; return g.items.map(q => { const b = new THREE.Box3().setFromObject(q.obj), v = new THREE.Vector3(); b.getCenter(v); return +v.distanceTo(h).toFixed(2); }); });
   ok('behind lands on the wall behind the box; numbers move it by metres either way', eu && ds.length === 4 && ds[0] < 3 && ds[1] > ds[0] * 1.5 && Math.abs(ds[2] - ds[0] - .5) < .12 && Math.abs(ds[0] - ds[3] - .5) < .12, { at: eu, metres: ds });
   // the quick way of reading: the map's own numbers, taken in one go and checked once against the slow way
@@ -56,7 +48,7 @@ const req = (method, p, body) => new Promise((res, rej) => { const r = http.requ
     await W(900); r = await wallAt(); ok('texture, ' + fmt + (arr ? ', layered' : '') + ': wall 4 m, box about 2 m', r.n > 2000 && Math.abs(r.mid - 4) < .15 && r.left > 1.9 && r.left < 2.6 && await J(() => !T.S.depth.off && !T.S.depth.fails), r); }
   // the drawing pass must leave the renderer as it found it: the earlier answer is still on screen and frames still run
   const t0 = await J(() => T.S.now); await W(400); ok('frames still run and the drawing is still up after the texture reads', (await J(() => T.S.now)) - t0 > .3 && await J(() => T.S.groups.length >= 1));
-  await p.screenshot({ path: path.join(dir, 'shots/depth-1.png') });
+  await shot('depth-1');
   // Resting must consume the request. Otherwise the same timestamp wakes
   // depth again on the very next frame, even with a complete measurement.
   await J(() => new Promise(resolve => T.S.jobs.push(() => {
@@ -92,6 +84,4 @@ const req = (method, p, body) => new Promise((res, rej) => { const r = http.requ
   // 3. a read that throws is survived, and after six in a row depth is switched off for the session
   await J(() => { T.S.depth = { usage: 'cpu-optimized', fmt: 'float32' }; T.S.jobs.push(() => { Object.getPrototypeOf(T.S.frame).getDepthInformation = function () { throw new Error('made-up failure'); }; }); });
   await W(2600); ok('six failed reads switch depth off without breaking the session', await J(() => T.S.depth.off === true && T.S.cloud === null && T.S.started));
-  console.log(errs.length ? 'PAGE ERRORS\n' + errs.join('\n') : 'no page errors'); console.log(fails ? fails + ' FAILED' : 'all passed'); await b.close();
-  if (fails || errs.length) process.exitCode = 1;
-})();
+});

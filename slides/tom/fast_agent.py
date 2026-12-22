@@ -15,12 +15,14 @@ import os
 from pathlib import Path
 import queue
 import re
-import shutil
+import socket
 import subprocess
 import tempfile
 import threading
 import time
 import warnings
+
+from codex_cli import find_codex
 
 
 # The models a board may ask for, by Codex id. TOM_MODELS adds others (comma separated).
@@ -37,25 +39,25 @@ MODELS = tuple(
 )
 # Fastest first. A session takes the first tier its model offers; TOM_TIER names one outright.
 TIERS = ("ultrafast", "priority", "fast")
-EFFORT = os.environ.get("TOM_EFFORT") or "low"
-
-
-def _cli():
-    for candidate in (
-        os.environ.get("CODEX"),
-        shutil.which("codex"),
-        "/Applications/Codex.app/Contents/Resources/codex-cli/bin/codex",
-        str(Path.home() / "Applications/Codex.app/Contents/Resources/codex-cli/bin/codex"),
-    ):
-        if candidate and Path(candidate).is_file():
-            return Path(candidate)
-    return Path("codex")
-
-
-CLI = _cli()
+EFFORT = os.environ.get("TOM_EFFORT") or "medium"  # on the same talks "low" was a third of a second sooner and lettered more; "medium" drew scenes
+CLI = Path(find_codex() or "codex")
 IDLE_SECONDS = 900
-LIVE_STREAM_IDLE = 20
+LIVE_START_IDLE = 6.5     # seconds of nothing at all, not even thinking, before an answer begins. Of 2,705 turns 132 never began, and 37 began later than this
+LIVE_STREAM_IDLE = 9      # and in the middle of one: the longest pause of a healthy answer was 7.5
+LINK_PATIENCE = 30        # how long a silence is put down to the connection before asking again all the same
 MAX_ROOMS = 6
+on_link = None            # told True when the connection to the service is what holds things up, False when it is back
+
+
+def link_slow(host=("chatgpt.com", 443), secs=1.5):
+    """Whether this computer can barely reach the service. Asking again over a stuck connection only adds to the queue."""
+    try:
+        socket.create_connection(host, timeout=secs).close()
+        return False
+    except OSError:
+        return True
+
+
 # A room can include an audience or a remote microphone. Desktop control
 # and personal apps are selected by the owner at launch, never by speech.
 _PERSONAL = {
@@ -106,6 +108,11 @@ def _rejected_tier(error):
 
 class TurnFailed(AgentError):
     """The turn is over. The same thread can accept the next request."""
+
+
+class _Drop:
+    def __init__(self, key):
+        self.key = key
 
 
 class _Steer:
@@ -301,6 +308,27 @@ def _leading_zero(source, error):
     return source[:pos] + "0" + source[pos:]
 
 
+def take(text, begins):
+    """The object at the front of a stream, what follows it, and anything lost on the way.
+    (None, text, "") while it is still being written. An object that cannot be read is given
+    up only once the next one has begun; begins is the pattern for how the next one starts."""
+    while True:
+        try:
+            data, end = json.JSONDecoder().raw_decode(text)
+            return data, text[end:], ""
+        except ValueError as error:
+            repaired = isinstance(error, json.JSONDecodeError) and _leading_zero(text, error)
+            if repaired:
+                text = repaired
+                continue
+            # Unfinished text fails at its end, broken text fails before it. Only a
+            # broken object is given up: the next one may be inside this one.
+            if str(error).startswith("Unterminated string") or getattr(error, "pos", 0) > len(text.rstrip()) - 8:
+                return None, text, ""
+        after = re.compile(begins).search(text, 1)
+        return (None, text[after.start():], text[:after.start()]) if after else (None, text, "")
+
+
 def parse_reply(source):
     for _ in range(65):
         try:
@@ -347,51 +375,40 @@ class Pieces:
     def clear(self):
         self.invalid = False
         self.pending = ""
-        self.repairs = 0
-        self.decoder = json.JSONDecoder()
+        self.lost = []
         self.n = 0
 
     def feed(self, delta):
         self.pending += delta
         while self.pending:
-            self.pending = self.pending.lstrip(" \n\t\r[,]")
-            if self.pending.startswith("```json"):
-                self.pending = self.pending[7:]
-                continue
-            if self.pending.startswith("```"):
-                self.pending = self.pending[3:]
-                continue
-            if not self.pending or self.pending[0] != "{":
+            self.pending = re.sub(r"^(?:[\s,\[\]]|```(?:json)?)+", "", self.pending)
+            if not self.pending.startswith("{"):
                 break
-            try:
-                data, end = self.decoder.raw_decode(self.pending)
-            except json.JSONDecodeError as error:
-                repaired = _leading_zero(self.pending, error)
-                if repaired is None or self.repairs >= 64:
-                    break
-                self.repairs += 1
-                self.pending = repaired
+            data, self.pending, lost = take(self.pending, r'\{\s*"op"\s*:')
+            if lost:
+                self.lost.append(lost)
+                self.invalid = True
                 continue
-            except ValueError:
+            if data is None:
                 break
-            self.pending = self.pending[end:]
-            if not isinstance(data, dict) or (self.require_op and not isinstance(data.get("op"), str)):
+            if self.require_op and not isinstance(data.get("op"), str):
                 self.invalid = True
                 continue
             self.n += 1
-            if self.n <= 40:
-                self.send(data)
-            else:
-                self.invalid = True
+            self.send(data)
 
 
 class _Session:
-    def __init__(self, *, policy=_POLICY, tools=(), on_tool=None, tier=None, effort=EFFORT, web_search=True, personal=None):
+    def __init__(self, *, policy=_POLICY, tools=(), on_tool=None, tier=None, effort=EFFORT, web_search=True, personal=None, aloud=False):
+        # aloud: everything the model writes is the answer, its running
+        # commentary between tool calls as much as its closing message.
+        self.aloud = aloud
         # Slides exposes no dynamic tools. The AR watcher supplies its own set.
         self.policy, self.tools, self.on_tool = policy, tools, on_tool
         self.web_search = web_search
         self.personal = os.getenv("TELE_PERSONAL_TOOLS") == "1" if personal is None else personal
         self.searches = []
+        self.on_looking = None  # told True as a web search starts, False as it ends
         self.requested_tier, self.effort = tier, effort
         self.lock = threading.Lock()
         self.users = 0
@@ -404,8 +421,8 @@ class _Session:
         self.serial = self.turns = 0
         self.pinned = False
         self.idle_timeout = None
-        self.reported_retries = 0
-        self.in_turn = False
+        self.reported_retries, self.retry_said = 0, ""
+        self.in_turn = self.leaving = False
 
     def steer(self, text, *, timeout=2., turn_key=None, media=(), accepted=None):
         """Only the turn writer switches to the new view, and only on acknowledgement."""
@@ -429,10 +446,31 @@ class _Session:
                 return False
             raise AgentError("Codex has not confirmed the correction.") from None
 
+    def drop(self, turn_key):
+        """Break off that turn if it is still running. Its writer sees it end as TurnFailed."""
+        if self.events is not None:
+            self.events.put(_Drop(turn_key))
+
+    def tell(self, exchange):
+        """Add (role, text) pairs to the conversation as things already said, without a turn."""
+        self._request("thread/inject_items", {"threadId": self.thread, "items": [
+            {"type": "message", "role": role,
+             "content": [{"type": "output_text" if role == "assistant" else "input_text", "text": text}]}
+            for role, text in exchange]})
+
+    def _leave(self, turn_id):
+        self.leaving = False
+        self.serial += 1
+        self._send({"id": -self.serial, "method": "turn/interrupt",
+                    "params": {"threadId": self.thread, "turnId": turn_id}})
+
     def _send(self, obj):
         if self.cancelled:
             raise AgentError("Drawing session cancelled.")
-        print(json.dumps(obj, separators=(",", ":")), file=self.proc.stdin, flush=True)
+        try:
+            print(json.dumps(obj, separators=(",", ":")), file=self.proc.stdin, flush=True)
+        except (OSError, ValueError):
+            raise AgentError(f"{self.model} has closed.") from None
 
     def _event(self, turn_id=None):
         while True:
@@ -444,6 +482,13 @@ class _Session:
             event = self.events.get(timeout=seconds)
             if self.cancelled:
                 raise AgentError("Drawing session cancelled.")
+            if isinstance(event, _Drop):
+                if self.in_turn and event.key == self.turn_key:
+                    if self.active:
+                        self._leave(self.active)
+                    else:
+                        self.leaving = True
+                continue
             if isinstance(event, _Steer):
                 if event is not self.pending or event.turn != self.active:
                     continue
@@ -508,6 +553,7 @@ class _Session:
                 info = event.get("params", {})
                 if self.in_turn and info.get("willRetry") and info.get("threadId") == self.thread:
                     self.reported_retries += 1
+                    self.retry_said = str((info.get("error") or {}).get("message") or "")[:160]
                 # Codex can recover a transport error itself. For a failed
                 # active turn, wait for the terminal event before reusing it.
                 if info.get("willRetry") or (
@@ -538,10 +584,11 @@ class _Session:
 
     def _request(self, method, params):
         self.serial += 1
-        self._send({"id": self.serial, "method": method, "params": params})
+        serial = self.serial        # a steer taken while waiting has its own
+        self._send({"id": serial, "method": method, "params": params})
         while True:
             event = self._event()
-            if event.get("id") == self.serial:
+            if event.get("id") == serial:
                 return event["result"]
 
     def prepare(self, instructions, model):
@@ -631,7 +678,7 @@ class _Session:
     def turn(self, text, schema, on_delta, images=(), on_reset=None, turn_key=None):
         try:
             self.searches.clear()
-            self.in_turn = True
+            self.in_turn, self.leaving = True, False
             self.turn_key = turn_key
             return self._run_turn(text, schema, on_delta, images, on_reset)
         finally:
@@ -656,14 +703,7 @@ class _Session:
         # a unique negative RPC id. The terminal event is the proof of life.
         with _lock:
             self.active = None
-        self.serial += 1
-        self._send(
-            {
-                "id": -self.serial,
-                "method": "turn/interrupt",
-                "params": {"threadId": self.thread, "turnId": turn_id},
-            }
-        )
+        self._leave(turn_id)
         self.end = time.monotonic() + 3
         while True:
             # Drop uncommitted bytes. A dead pipe or no terminal event
@@ -677,7 +717,7 @@ class _Session:
             ):
                 raise TurnFailed(
                     f"Stalled drawing ended. Last progress: {last_event}. "
-                    f"Service retries reported: {self.reported_retries}. Resuming on the same thread."
+                    f"Service retries reported: {self.reported_retries}{self.retry_said and ' (' + self.retry_said + ')'}. Resuming on the same thread."
                 )
 
     def _run_turn(self, text, schema, on_delta, images, on_reset):
@@ -697,14 +737,29 @@ class _Session:
         turn_id = None
         long_work = set()
         last_event = "start"
-        self.reported_retries = 0
+        heard = 0
+        closed = set()
+        self.reported_retries, self.retry_said = 0, ""
+        quiet_since, link_told = None, False
         while True:
             try:
                 event = self._event(turn_id)
             except queue.Empty:
                 if turn_id and self.idle_timeout:
+                    quiet_since = quiet_since or time.monotonic()
+                    slow = time.monotonic() - quiet_since < LINK_PATIENCE and link_slow()
+                    if slow != link_told and on_link:
+                        on_link(slow)
+                    if slow or link_told:     # and once it is back, a moment for what was on its way
+                        self.end = time.monotonic() + (1 if slow else 2.5)
+                        link_told = slow
+                        continue
                     self._interrupt_stalled_turn(turn_id, last_event)
                 raise
+            quiet_since = None
+            if link_told and on_link:
+                on_link(False)
+            link_told = False
             data = event.get("params", {})
             if data.get("threadId") != self.thread:
                 continue
@@ -735,10 +790,13 @@ class _Session:
                     long_work.discard("contextCompaction")
                 grace = self.idle_timeout
                 if schema is None and not long_work and not method.startswith("item/reasoning/"):
-                    grace = min(grace, LIVE_STREAM_IDLE)
+                    begun = method == "item/agentMessage/delta" or (data.get("item") or {}).get("type") not in (None, "userMessage")
+                    grace = min(grace, LIVE_STREAM_IDLE if begun else LIVE_START_IDLE)
                 self.end = time.monotonic() + grace
             if method == "turn/started":
                 turn_id = data["turn"]["id"]
+                if self.leaving:
+                    self._leave(turn_id)
                 if on_reset is not None:
                     with _lock:
                         self.active = turn_id
@@ -755,6 +813,8 @@ class _Session:
                     "webSearch", "imageView", "mcpToolCall", "commandExecution",
                     "imageGeneration", "collabAgentToolCall", "plan", "toolSearch",
                 ):
+                    if item["type"] == "webSearch" and self.on_looking:
+                        self.on_looking(method == "item/started")
                     if item["type"] == "webSearch" and method == "item/completed":
                         self.searches.append(item)
                     continue
@@ -767,7 +827,22 @@ class _Session:
                     "contextCompaction",
                 ):
                     raise AgentError("Codex attempted an unexpected action.")
-                if item["type"] == "agentMessage" and item.get("phase") != "commentary":
+                if item["type"] == "agentMessage" and self.aloud:
+                    key = item["id"]
+                    if key == self.superseded or key in closed:
+                        continue
+                    if self.message != key:
+                        if self.message is not None:        # news cut the last message off mid-line
+                            closed.add(self.message)
+                            if on_reset:
+                                on_reset()
+                        self.message, heard = key, 0
+                    if method == "item/completed":
+                        closed.add(key)
+                        if on_delta:
+                            on_delta(item["text"][heard:] + "\n")
+                        self.message, answer = None, "said"
+                elif item["type"] == "agentMessage" and item.get("phase") != "commentary":
                     if item["id"] == self.superseded:
                         continue
                     if self.message is not None and self.message != item["id"]:
@@ -805,7 +880,10 @@ class _Session:
                 and self.message == data.get("itemId")
             ):
                 on_delta(data["delta"])
-                chunks.append(data["delta"])
+                if self.aloud:
+                    heard += len(data["delta"])
+                else:
+                    chunks.append(data["delta"])
             elif method == "turn/completed":
                 if data["turn"]["id"] != turn_id:
                     continue
@@ -813,8 +891,7 @@ class _Session:
                     raise TierUnavailable(f"Codex rejected the requested speed for {self.model}.")
                 if (
                     data["turn"]["status"] != "completed"
-                    or not answer
-                    or self.message == self.superseded
+                    or not self.aloud and (not answer or self.message == self.superseded)
                 ):
                     raise TurnFailed(f"{self.model} returned no complete drawing.")
                 self.turns += 1
@@ -1033,6 +1110,7 @@ def generate(
     on_delta=None,
     web_search=True,
     on_search=None,
+    on_looking=None,
     timeout=45,
     images=None,
     on_reset=None,
@@ -1057,6 +1135,7 @@ def generate(
     )
     references = _images(images)
     with _use(room, instructions, model, timeout, web_search=web_search) as session:
+        session.on_looking = on_looking
         answer = session.turn(text, schema, on_delta, references, on_reset, turn_key)
         if on_search:
             for item in session.searches:

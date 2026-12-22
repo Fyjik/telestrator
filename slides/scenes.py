@@ -5,6 +5,7 @@ motion all work on it. A later `draw` on the same id may speak the scene's own l
 a new arrangement of a crowd) and is turned into ordinary layers and moves here.
 """
 
+import difflib
 import gzip
 import json
 import math
@@ -77,9 +78,10 @@ def atlas():
     return ATLAS
 
 
-def place(name):
-    """A country, a state or a city by the word a speaker would use: (layer, canonical name) or ('city', [lon, lat]) or None."""
-    A = atlas(); k = str(name).strip().lower()
+def place(name, american=False):
+    """A country, a state or a city by the word a speaker would use: (layer, canonical name) or ('city', [lon, lat]) or None. On an American map Georgia is the state."""
+    A = atlas(); k = str(name).strip().lower(); state = re.sub(r',?\s*(?:usa|u\.s\.a?\.?|us|state)$', '', k).title()
+    if state in A['states'] and (state.lower() != k or american): return ('states', state)
     if k in ALIAS: return ('hi', ALIAS[k])
     if k in A['names']: return A['names'][k]
     point = A['cities_l'].get(city_key(k))
@@ -168,8 +170,10 @@ class Frame:
     def __init__(self, box, W=400.0, width=96):
         x0, y0, x1, y1 = box
         self.box = box; self.W = W
+        self.american = x1 < -50 and y0 > 10
         self.points = {}
         self.regions = {}
+        self.areas = []
         self.k = max(.5, min(1, math.cos(math.radians((y0 + y1) / 2)))) if x1 - x0 < 200 else .78
         self.s = W / ((x1 - x0) * self.k)
         self.H = round((y1 - y0) * self.s, 1)
@@ -180,7 +184,7 @@ class Frame:
 
     def snapshot(self):
         """Keep the editable map on the board as plain data, like a crowd."""
-        return dict(box=self.box, W=self.W, width=self.width, points=self.points, regions=self.regions)
+        return dict(box=self.box, W=self.W, width=self.width, points=self.points, regions=self.regions, areas=self.areas)
 
     @classmethod
     def from_snapshot(cls, data):
@@ -188,12 +192,14 @@ class Frame:
         # A rejected layer must not change the live board's pins or region IDs.
         frame.points = dict(data['points'])
         frame.regions = dict(data['regions'])
+        frame.areas = list(data.get('areas', ()))
         return frame
 
     def xy(self, lon, lat):
         return (round((lon - self.box[0]) * self.k * self.s, 1), round((self.box[3] - lat) * self.s, 1))
 
-    def path(self, layer, name, tol=.9, near=False):
+    def path(self, layer, name, tol=.9, near=False, line=False):
+        """An outline within the frame. As a `line` it stops where the picture stops; a region to be filled runs on along the edge."""
         d = []
         for r in (homeland if near else rings)(layer, name):
             c = clip(r, self.box)
@@ -202,8 +208,31 @@ class Frame:
             if len(pts) < 3: continue
             xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
             if (max(xs) - min(xs)) * (max(ys) - min(ys)) < 5: continue      # a speck at this scale
-            d.append('M' + ' '.join('%g %g' % p for p in pts) + 'Z')
+            if pts[0] == pts[-1]: pts.pop()
+            gaps = sorted(math.dist(a, b) for a, b in zip(pts, pts[1:]))
+            curved = layer != 'states' and len(pts) > 5 and gaps[len(gaps) // 2] > 5      # so close in that the map's own corners would show
+            edge = lambda a, b: any(abs(a[k] - v) < .15 and abs(b[k] - v) < .15 for k, v in ((0, 0), (0, self.W), (1, 0), (1, self.H)))
+            cuts = [k for k in range(len(pts)) if edge(pts[k - 1], pts[k])] if line else []
+            if not cuts:
+                d.append(stroke(pts, curved, True))
+                continue
+            for a, b in zip(cuts, cuts[1:] + [cuts[0] + len(pts)]):
+                run = [pts[k % len(pts)] for k in range(a, b)]
+                if len(run) > 1: d.append(stroke(run, curved, False))
         return ' '.join(d)
+
+
+def stroke(pts, curved, closed):
+    """Points as one line of a path: straight between them, or bending through the middle of each step as a hand would take it."""
+    say = lambda p: '%g %g' % (round(p[0], 1), round(p[1], 1))
+    if not curved or len(pts) < 3: return 'M' + ' '.join(map(say, pts)) + ('Z' if closed else '')
+    mid = lambda a, b: ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+    if closed: return 'M' + say(mid(pts[-1], pts[0])) + ''.join('Q%s %s' % (say(p), say(mid(p, q))) for p, q in zip(pts, pts[1:] + pts[:1])) + 'Z'
+    return 'M' + say(pts[0]) + ''.join('Q%s %s' % (say(p), say(mid(p, q))) for p, q in zip(pts[1:-1], pts[2:-1] + [pts[-1]])) + 'L' + say(pts[-1])
+
+
+def areas_of(op):
+    return [a for a in (op.get('areas') or []) if isinstance(a, dict)][:12]
 
 
 def frame_for(op):
@@ -214,7 +243,7 @@ def frame_for(op):
     elif isinstance(of, (list, tuple)) and len(of) == 4 and all(isinstance(v, (int, float)) for v in of): box = tuple(of)
     else:
         want = ([of] if isinstance(of, str) else list(of or [])) + (names if not of else [])
-        pts, pins = [], set()
+        pts, pins = [], set(); american = op.get('states') or any((place(n) or ' ')[0] == 'states' for n in want if isinstance(n, str))
         for c in (op.get('cities') or [])[:24]:
             at = city_point(c)
             if at:
@@ -224,7 +253,7 @@ def frame_for(op):
             ends = [r.get('from'), r.get('to')] if isinstance(r, dict) else r[:2]
             want.extend(n for n in ends if not isinstance(n, str) or city_key(n) not in pins)
         for n in want:
-            p = place(n) if isinstance(n, str) else None
+            p = place(n, american) if isinstance(n, str) else None
             if p and p[0] != 'city':
                 r = max(rings(*p), key=len, default=[])
                 if p[1] == 'United States of America': r = [q for q in r if -126 < q[0] < -66 and 24 < q[1] < 50] or r
@@ -232,15 +261,24 @@ def frame_for(op):
             else:
                 q = lonlat(n) if n else None
                 if q: pts.append(q)
+        for a in areas_of(op):
+            pts += [p for p in (lonlat(q) for q in (a.get('points') or a.get('pts') or []) if isinstance(q, (list, tuple))) if p]
         if pts:
             xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
-            mx = max(2.5, (max(xs) - min(xs)) * .14); my = max(2, (max(ys) - min(ys)) * .14)
+            wide, tall = max(xs) - min(xs), max(ys) - min(ys)
+            mx = max(2.5, wide * .14); my = max(2, tall * .14)
+            if not want and not areas_of(op): mx, my = max(mx, (11 - wide) / 2), max(my, (8 - tall) / 2)      # a few towns: far enough back to see what country it is
             box = (max(-180, min(xs) - mx), max(-58, min(ys) - my), min(180, max(xs) + mx), min(82, max(ys) + my))
     if not box: box = REGIONS['world']
     x0, y0, x1, y1 = box
     if (x1 - x0) * .8 < (y1 - y0) * .9:      # too tall for a board: widen
         cx = (x0 + x1) / 2; half = (y1 - y0) * .62; x0, x1 = cx - half, cx + half
-    return Frame((x0, y0, x1, y1), width=op.get('w', 96))
+    F = Frame((x0, y0, x1, y1), width=op.get('w', 96))
+    wide = F.width / 76 * (y1 - y0) / F.k           # degrees across that fill the width asked for at a board's height
+    if x1 - x0 < wide:
+        cx = (x0 + x1) / 2
+        F = Frame((max(-180, cx - wide / 2), y0, min(180, cx + wide / 2), y1), width=F.width)
+    return F
 
 
 def route_svg(F, r, i):
@@ -267,7 +305,8 @@ def city_point(c):
     if not isinstance(c, str):
         return lonlat(c) if isinstance(c, (tuple, list)) else None
     # 'New York' in cities means the city, even though color names the state.
-    point = atlas()['cities_l'].get(city_key(c))
+    key = city_key(c)
+    point = atlas()['cities_l'].get(key) or (key.endswith(' city') and atlas()['cities_l'].get(key[:-5]))     # Quebec City is Quebec
     return tuple(point) if point else None
 
 
@@ -277,7 +316,12 @@ def city_svg(F, c):
     if not at:
         if city_key(name) in atlas()['cities_l']:
             return '', 'several places called "%s": add a state or country, or give [lon, lat]' % esc(name)
-        return '', 'no place called "%s"' % esc(name)
+        near = difflib.get_close_matches(city_key(name), atlas()['cities_l'], 1, .72)
+        return '', 'no place called "%s"%s, or give [lon, lat]' % (esc(name), ': perhaps "%s"' % near[0].title() if near else '')
+    # A place a hair past the edge stands on it.
+    mx, my = (F.box[2] - F.box[0]) * .03, (F.box[3] - F.box[1]) * .03
+    if F.box[0] - mx <= at[0] <= F.box[2] + mx and F.box[1] - my <= at[1] <= F.box[3] + my:
+        at = (min(max(at[0], F.box[0]), F.box[2]), min(max(at[1], F.box[1]), F.box[3]))
     if not (F.box[0] <= at[0] <= F.box[2] and F.box[1] <= at[1] <= F.box[3]):
         return '', '"%s" is outside this map' % esc(name)
     F.points[city_key(name)] = at
@@ -302,8 +346,34 @@ def city_svg(F, c):
         part, home, x, y, col, x + 7, y + 4, F.letter, esc(label)), None
 
 
-def country_svg(F, word, colour, label, layer_states=False, names=None):
-    p = place(word)
+def area_path(F, a):
+    """The outline of a region given in degrees, as a path on this map and its corners."""
+    pts = [p for p in (lonlat(q) for q in (a.get('points') or a.get('pts') or [])[:80] if isinstance(q, (list, tuple))) if p]
+    pts = clip(pts, F.box) if len(pts) > 2 else []
+    if len(pts) < 3: return '', []
+    xy = [F.xy(*p) for p in pts]
+    if math.dist(xy[0], xy[-1]) < .1: xy.pop()
+    mid = [((p[0] + q[0]) / 2, (p[1] + q[1]) / 2) for p, q in zip(xy, xy[1:] + xy[:1])]     # an even curve through the middle of each side
+    d = 'M%g %g' % mid[-1] + ''.join(' Q%g %g %g %g' % (*p, *m) for p, m in zip(xy, mid)) + 'Z'
+    return d, xy
+
+
+def area_svg(F, a, i):
+    """A region the author outlines in degrees, laid true on the land: a claim, an empire, a storm, the range of a bird."""
+    name = a.get('name') or a.get('id') or 'area'
+    d, xy = area_path(F, a)
+    if not d: return '', 'the area "%s" needs three or more [lon, lat] points on this map' % esc(name)
+    F.areas.append(slug(name))
+    colour = esc(a.get('color') or COLOURS[i % len(COLOURS)])
+    out = "<g id='%s'><path data-region='1' d='%s' stroke='%s' fill='wash:%s' stroke-width='2'/>" % (slug(name), d, colour, colour)
+    if a.get('label', True):
+        x, y = sum(p[0] for p in xy) / len(xy), sum(p[1] for p in xy) / len(xy)
+        out += "<text x='%g' y='%g' text-anchor='middle' font-size='%g'>%s</text>" % (x, y, F.letter, esc(name if a.get('label', True) is True else a['label']))
+    return out + '</g>', None
+
+
+def country_svg(F, word, colour, label, layer_states=False):
+    p = place(word, F.american)
     if not p or p[0] == 'city': return '', 'no country or state called "%s"' % esc(word)
     tol = .9; d = F.path(*p, tol, True)
     while len(d) > 5600 and tol < 8: tol *= 1.4; d = F.path(*p, tol, True)
@@ -317,44 +387,8 @@ def country_svg(F, word, colour, label, layer_states=False, names=None):
         if p[1] == 'Russia': c = (60, 58)
         x, y = F.xy(min(max(c[0], F.box[0] + 3), F.box[2] - 3), min(max(c[1], F.box[1] + 2), F.box[3] - 2))
         text = str(word if isinstance(label, bool) else label)
-        if names is not None:          # several names on one map are placed together, clear of each other (name_spots)
-            n = [float(v) for v in re.findall(r'-?\d+(?:\.\d+)?', d)]; xs, ys = n[0::2] or [x], n[1::2] or [y]
-            names.append({'i': len(names), 'x': x, 'y': y, 'text': text, 'box': (min(xs), min(ys), max(xs), max(ys))})
-            out += '\x00NAME%d\x00' % (len(names) - 1)
-        else:
-            out += "<text x='%g' y='%g' text-anchor='middle' font-size='15'>%s</text>" % (x, y, esc(text))
+        out += "<text x='%g' y='%g' text-anchor='middle' font-size='%g'>%s</text>" % (x, y, F.letter + 2, esc(word if isinstance(label, bool) else label))      # the page finds its place: it knows the lettering and what else is named
     return out + '</g>', None
-
-
-def name_spots(F, names):
-    """Where each country's name goes when several share a map. A name wider than its country stands just outside it, on the side away from the others; names that would still touch are eased apart."""
-    if not names: return {}
-    mx, my = sum(n['x'] for n in names) / len(names), sum(n['y'] for n in names) / len(names)
-    for n in names:
-        n['w'] = len(n['text']) * (F.letter + 2) * .56 + 6; n['h'] = F.letter + 4
-        bw, bh = n['box'][2] - n['box'][0], n['box'][3] - n['box'][1]
-        if len(names) > 1 and (bw < n['w'] or bh < n['h'] * 1.3):
-            dx, dy = n['x'] - mx, n['y'] - my
-            if abs(dy) >= abs(dx) * .6 or abs(dx) < 4: n['y'] = (n['box'][1] - 7) if dy <= 0 else (n['box'][3] + 15)
-            else: n['x'] = (n['box'][0] - n['w'] / 2 - 3) if dx < 0 else (n['box'][2] + n['w'] / 2 + 3)
-    for _ in range(12):
-        moved = False
-        for a in names:
-            for b in names:
-                if a['i'] >= b['i']: continue
-                ox = (a['w'] + b['w']) / 2 - abs(a['x'] - b['x']); oy = (a['h'] + b['h']) / 2 - abs(a['y'] - b['y'])
-                if ox > 0 and oy > 0:
-                    up, dn = (a, b) if a['y'] <= b['y'] else (b, a)
-                    up['y'] -= oy / 2 + .5; dn['y'] += oy / 2 + .5; moved = True
-        if not moved: break
-    for n in names:
-        n['x'] = min(max(n['x'], n['w'] / 2 + 2), F.W - n['w'] / 2 - 2); n['y'] = min(max(n['y'], 14), F.H - 4)
-    return {n['i']: "<text x='%.1f' y='%.1f' text-anchor='middle' font-size='%g'>%s</text>" % (n['x'], n['y'], F.letter + 2, esc(n['text'])) for n in names}
-
-
-def with_names(F, svg, names):
-    spots = name_spots(F, names)
-    return re.sub(r'\x00NAME(\d+)\x00', lambda m: spots.get(int(m.group(1)), ''), svg)
 
 
 def map_art(op):
@@ -364,15 +398,15 @@ def map_art(op):
     states = op.get('states') or (isinstance(op.get('of'), str) and op['of'].strip().lower() in ('usa', 'thirteen colonies'))
     layer = 'lo' if span > 75 else 'hi'
     colour = op.get('color') if isinstance(op.get('color'), dict) else {}
-    featured = {place(w)[1] for w in colour if place(w) and place(w)[0] != 'city'}
+    featured = {p[1] for p in (place(w, F.american) for w in colour) if p and p[0] != 'city'}
     def land_at(tol):
         out = []
         for n in atlas()[layer]:
             if n in featured or n == 'Antarctica' or (states and n == 'United States of America'): continue
-            out += [d for d in F.path(layer, n, tol).split(' M') if d]
+            out += [d for d in F.path(layer, n, tol, line=True).split(' M') if d]
         if states:
             for n in atlas()['states']:
-                if n not in featured: out += [d for d in F.path('states', n, tol).split(' M') if d]
+                if n not in featured: out += [d for d in F.path('states', n, tol, line=True).split(' M') if d]
         return [d if d[0] == 'M' else 'M' + d for d in out]
     tol = 1.4 if span > 75 else 1.0
     land = land_at(tol)
@@ -384,18 +418,20 @@ def map_art(op):
         if len(d) <= 5400: cur += (' ' if cur else '') + d
     if cur: chunks.append(cur)
     svg = ["<svg viewBox='0 0 %g %g'>" % (F.W, F.H), "<g id='land' data-quick='1' stroke='grey' stroke-width='1.2' stroke-opacity='.6' fill='none'>%s</g>" % ''.join("<path d='%s'/>" % c for c in chunks)]
-    labels = op.get('labels', True); names = []
+    labels = op.get('labels', True)
     for i, (w, c) in enumerate(list(colour.items())[:24]):
         lab = labels if isinstance(labels, bool) else (w in labels)
-        s, e = country_svg(F, w, c if isinstance(c, str) and c else COLOURS[i % len(COLOURS)], lab, names=names)
+        s, e = country_svg(F, w, c if isinstance(c, str) and c else COLOURS[i % len(COLOURS)], lab)
         svg.append(s); e and warn.append(e)
+    for i, a in enumerate(areas_of(op)):
+        s, e = area_svg(F, a, i); svg.append(s); e and warn.append(e)
     for c in (op.get('cities') or [])[:24]:
         s, e = city_svg(F, c); svg.append(s); e and warn.append(e)
     for i, r in enumerate((op.get('routes') or [])[:16]):
         s, e = route_svg(F, r, i); svg.append(s); e and warn.append(e)
     svg.append('</svg>')
-    art = {k: v for k, v in op.items() if k not in ('of', 'region', 'show', 'color', 'cities', 'routes', 'labels', 'states')}
-    art.update(kind='art', svg=with_names(F, ''.join(svg), names))
+    art = {k: v for k, v in op.items() if k not in ('of', 'region', 'show', 'color', 'areas', 'cities', 'routes', 'labels', 'states')}
+    art.update(kind='art', svg=''.join(svg))
     art.setdefault('w', 96)
     return art, '; '.join(warn) or None, F
 
@@ -403,15 +439,25 @@ def map_art(op):
 def map_draw(op, F):
     """A later layer on a map, in the map's own words: more countries coloured, cities, routes."""
     warn = []; svg = ["<svg viewBox='0 0 %g %g'>" % (F.W, F.H)]
-    colour = op.get('color') if isinstance(op.get('color'), dict) else {}; names = []
+    colour = op.get('color') if isinstance(op.get('color'), dict) else {}
     for i, (w, c) in enumerate(list(colour.items())[:24]):
-        s, e = country_svg(F, w, c or COLOURS[i % len(COLOURS)], op.get('labels', True), names=names); svg.append(s); e and warn.append(e)
+        s, e = country_svg(F, w, c or COLOURS[i % len(COLOURS)], op.get('labels', True)); svg.append(s); e and warn.append(e)
+    moves = []
+    for i, a in enumerate(areas_of(op)):
+        part = slug(a.get('name') or a.get('id') or 'area')
+        if part in F.areas:             # already on the map: it bends into its new outline
+            d, _ = area_path(F, a)
+            if d: moves.append({'id': part, 'morph': d, 'dur': op.get('dur', 3)})
+            else: warn.append('the area "%s" needs three or more [lon, lat] points on this map' % esc(part))
+            continue
+        s, e = area_svg(F, a, i); svg.append(s); e and warn.append(e)
     for c in (op.get('cities') or [])[:24]:
         s, e = city_svg(F, c); svg.append(s); e and warn.append(e)
     for i, r in enumerate((op.get('routes') or [])[:16]):
         s, e = route_svg(F, r, i); svg.append(s); e and warn.append(e)
-    out = {k: v for k, v in op.items() if k not in ('color', 'cities', 'routes', 'labels')}
-    out['svg'] = with_names(F, ''.join(svg), names) + '</svg>'
+    out = {k: v for k, v in op.items() if k not in ('color', 'areas', 'cities', 'routes', 'labels')}
+    if moves: out['animate'] = moves + [m for m in (op.get('animate') or []) if isinstance(m, dict)]
+    if len(svg) > 1 or not moves: out['svg'] = ''.join(svg) + '</svg>'
     return out, '; '.join(warn) or None
 
 
@@ -518,11 +564,24 @@ def crowd_labels(spec, how, H):
     return "<g id='labels'>%s</g>" % crowd_words(spec, how, H)
 
 
+def lines_for(words, room):
+    """A name broken at its spaces to fit a width in letters, in three lines at most."""
+    out = ['']
+    for w in words.split():
+        if out[-1] and len(out[-1]) + 1 + len(w) > room and len(out) < 3: out.append(w)
+        else: out[-1] = (out[-1] + ' ' + w).strip()
+    return out
+
+
 def crowd_words(spec, how, H):
     out = []; groups = spec['groups']; G = len(groups)
     if how in ('split', 'bars'):
-        for gi, g in enumerate(groups):
-            if g.get('label'): out.append("<text id='l%d' x='%g' y='%g' text-anchor='middle' font-size='13' fill='%s'>%s</text>" % (gi, CW / G * (gi + .5), H - 8, esc(g['color']), esc(g['label'])))
+        wide = CW / G * .94 / .54; names = [str(g.get('label') or '') for g in groups]      # a long name takes a second line and smaller writing, never its neighbour's room
+        said = [[n] for n in names] if max(map(len, names)) * 13 <= wide else [lines_for(n, wide / 10) for n in names]
+        size = min(13 if all(len(ls) == 1 for ls in said) else 10, wide / max(1, max(len(l) for ls in said for l in ls))); up = 8 if size > 10 else 4 + (max(map(len, said)) - 1) * size * .92
+        for gi, (g, ls) in enumerate(zip(groups, said)):
+            for k, l in enumerate(ls):
+                if l: out.append("<text id='l%d%s' x='%g' y='%.1f' text-anchor='middle' font-size='%.1f' fill='%s'>%s</text>" % (gi, 'b' * k, CW / G * (gi + .5), H - up + k * size * .92, size, esc(g['color']), esc(l)))
     return ''.join(out)
 
 

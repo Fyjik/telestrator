@@ -5,6 +5,7 @@ from pathlib import Path
 import queue
 import sys
 import threading
+import time
 import unittest
 from unittest.mock import Mock, patch
 
@@ -94,6 +95,18 @@ class BridgeTests(unittest.TestCase):
         return self.pool.submit(
             bridge.generate, self.room, "draw", {}, timeout=3, **kwargs
         )
+
+    def test_a_slip_costs_one_operation(self):
+        ops = [f'{{"op":"add","id":"{i}","text":"{i}"}}' for i in "abcd"]
+        ops[1] = '{"op":"add","id":"b","text":"b"" }'
+        for joint in (",", ",\n"):
+            with self.subTest(joint=joint):
+                got = []
+                reader = bridge.Pieces(got.append, require_op=True)
+                for ch in "[" + joint.join(ops) + "]":
+                    reader.feed(ch)
+                self.assertEqual([op["id"] for op in got], ["a", "c", "d"])
+                self.assertIn('"id":"b"', reader.lost[0])
 
     def test_missing_suffix_is_recovered_once_and_stale_events_drop(self):
         chunks = []
@@ -300,7 +313,7 @@ class BridgeTests(unittest.TestCase):
         self.addCleanup(bridge.cancel, self.room)
         chunks = []
         proc = self.s.proc
-        with self.assertRaises(bridge.TurnFailed):
+        with self.assertRaises(bridge.TurnFailed), patch.object(bridge, "link_slow", return_value=False):
             bridge.generate(self.room, "draw", {}, on_delta=chunks.append, timeout=0.08)
         request = self.s.received[-1]
         self.assertEqual(request["method"], "turn/interrupt")
@@ -313,6 +326,23 @@ class BridgeTests(unittest.TestCase):
         self.s.finish("ok")
         self.assertEqual(f.result(1), "ok")
         self.launch.assert_not_called()
+
+    def test_a_stuck_connection_is_waited_for_and_not_asked_again(self):
+        with bridge._lock:
+            bridge._pool["tom:slow"] = bridge._pool.pop(self.room)
+        self.room = "tom:slow"
+        self.addCleanup(bridge.cancel, self.room)
+        told = []
+        with patch.object(bridge, "link_slow", side_effect=[True, False]), patch.object(bridge, "on_link", told.append):
+            f = self.pool.submit(bridge.generate, self.room, "draw", {}, timeout=0.08)
+            self.assertTrue(self.s.started.wait(1))
+            end = time.monotonic() + 4
+            while told != [True, False] and time.monotonic() < end:
+                time.sleep(.02)
+            self.s.finish("late but whole")
+            self.assertEqual(f.result(2), "late but whole")
+        self.assertEqual(told, [True, False])
+        self.assertNotEqual(self.s.received[-1]["method"], "turn/interrupt")
 
     def test_live_idle_budget_follows_progress_and_preserves_long_work(self):
         # Advance a simulated clock between events. A healthy long drawing
@@ -328,7 +358,7 @@ class BridgeTests(unittest.TestCase):
             def read(*args):
                 nonlocal now
                 gaps.append(self.s.end - now)
-                now += 5
+                now += 4
                 return original(*args)
 
             def prepare():
@@ -344,8 +374,8 @@ class BridgeTests(unittest.TestCase):
 
             with patch.object(self.s, "_event", read), patch.object(self.s, "start", prepare):
                 self.assertEqual(self.s.turn("draw", None, None), "abcde")
-        self.assertEqual(gaps[:7], [50, 20, 50, 20, 50, 20, 15])
-        self.assertTrue(all(gap == 20 for gap in gaps[7:]))
+        self.assertEqual(gaps[:7], [50, bridge.LIVE_START_IDLE, 50, bridge.LIVE_STREAM_IDLE, 50, bridge.LIVE_STREAM_IDLE, bridge.LIVE_STREAM_IDLE - 4])
+        self.assertTrue(all(gap == bridge.LIVE_STREAM_IDLE for gap in gaps[7:]))
         self.assertEqual(self.s.reported_retries, 1)
 
     def test_unkeyed_client_still_works(self):

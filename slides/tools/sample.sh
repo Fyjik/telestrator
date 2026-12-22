@@ -2,11 +2,11 @@
 # tools/sample.sh NAME [PORT] : one sample video of the board drawing itself to a real recording.
 # Needs voice/samples/NAME.m4a and NAME.words.json (tools/timed.py's input). Starts a clean board server on PORT (8836),
 # records the board (tools/record.cjs) while tools/timed.py plays the words in real time, then lays the recording's own audio
-# under it, t=0 on t=0, into voice/samples/out/NAME.mp4 (H.264, AAC, 1080p, faststart). The board trails the voice by the hands'
+# under it, t=0 on t=0, into voice/samples/out/NAME.mp4 (H.264, AAC, 1080p, faststart). The board trails the voice by the author's
 # thinking time, as it does live; nothing is shifted to hide that. CAPTION=1 adds a quiet line for the last second. CAP=1 shows the heard words along the foot
 # (off by default, as on the live page; for synthetic-voice reruns only).
-# The hand is started by whoever runs this (see CLAUDE.md, "Starting it", with SLIDES_PORT=PORT), and this waits for it. Or TOM=1 brings its own:
-# the streaming author (tom/tom.py), on TOM_MODEL if given (gpt-6.2-sol unless said; gpt-6.2-astra), with public look-ups unless TOM_SEARCH=0.
+# The author is started by whoever runs this (see CLAUDE.md, "Starting it", with SLIDES_PORT=PORT), and this waits for it. Or TOM=1 brings its own:
+# the streaming author (tom/tom.py), on TOM_MODEL if given (the best the account lists, unless said), with public look-ups unless TOM_SEARCH=0.
 cd "$(dirname "$0")/.." || exit 1
 NAME="$1"; PORT="${2:-8836}"; S=${SAMPLES:-../voice/samples}; OUT=$S/out
 [ -n "$NAME" ] && [ -f "$S/$NAME.m4a" ] && [ -f "$S/$NAME.words.json" ] || { echo "usage: tools/sample.sh NAME [PORT]  (needs $S/NAME.m4a and NAME.words.json)"; exit 1; }
@@ -27,7 +27,7 @@ if [ -n "$PICK_LOOK$PICK_APPROACH" ]; then
   python3 -c 'import json,sys; print(json.dumps(dict(look=sys.argv[1], approach=sys.argv[2])))' "$PICK_LOOK" "$PICK_APPROACH" |
     curl -fsS --data-binary @- "127.0.0.1:$PORT/note" >/dev/null
 fi
-[ -n "$TOM" ] && echo "board up on port $PORT with the streaming author." || echo "board up on port $PORT. WAITING FOR THE HAND: start the author now, with SLIDES_PORT=$PORT in its turn.sh commands."
+[ -n "$TOM" ] && echo "board up on port $PORT with the streaming author." || echo "board up on port $PORT. WAITING FOR THE AUTHOR: start it now, with SLIDES_PORT=$PORT in its turn.sh commands."
 T0FILE="$T0" node tools/record.cjs "$PORT" "$VID" > "$OUT/$NAME.record.log" 2>&1 &
 REC=$!
 T0FILE="$T0" python3 tools/timed.py "$PORT" "$NAME" || { kill $REC 2>/dev/null; stop_board; exit 1; }

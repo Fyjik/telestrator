@@ -16,7 +16,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) process
   // 2. the projector screen opens the same address: told another screen is listening, offers to show only
   const B = await mk({ width: 1920, height: 1080 }); await B.goto(U); await B.waitForTimeout(900);
   let bb = await st(B); ok(/another screen/.test(bb.line) && /listen here/.test(bb.show), 'second screen offers to only show: "' + bb.line + '" / "' + bb.show + '"');
-  await B.click('#go'); await B.waitForTimeout(1500); bb = await st(B); ok(!bb.on && bb.st.ear === 'other' && /another screen|no scribe/.test(bb.who), 'second screen shows and does not listen: ' + bb.who + ' mic=' + bb.mic);
+  await B.click('#go'); await B.waitForTimeout(1500); bb = await st(B); ok(!bb.on && bb.st.ear === 'other' && /another screen/.test(bb.who), 'second screen shows and does not listen: ' + bb.who + ' mic=' + bb.mic);
   await A.evaluate(() => window.SpeechRecognition.last.hear('is a pump with four chambers', false)); await B.waitForTimeout(1200);
   const capB = await B.evaluate(() => document.querySelector('#cap span').textContent); ok(/four chambers/.test(capB), 'words heard by the laptop are pencilled on the second screen: "' + capB + '"');
   // 3. he presses space on the projector screen: it takes the listening, the laptop lets go by itself

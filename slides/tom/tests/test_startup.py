@@ -30,7 +30,7 @@ class Startup(unittest.TestCase):
     def test_mac_finds_bundled_cli_even_without_a_shell_shortcut(self):
         path = os.path.join("/Applications", "ChatGPT.app", "Contents", "Resources", "codex-cli",
                             "CodexCLI.app/Contents/MacOS/codex")
-        with patch.object(go, "MAC", True), patch.object(go, "WIN", False), \
+        with patch.object(go.sys, "platform", "darwin"), \
              patch.object(go.os.path, "isfile", side_effect=lambda p: p == path):
             self.assertEqual(go.find_codex(), path)
 
@@ -78,7 +78,7 @@ class Startup(unittest.TestCase):
     def test_server_or_unrelated_agent_alone_is_never_ready(self):
         proc = Mock()
         proc.poll.return_value = None
-        pending = {"agents": {"K": {"role": "aide"}}}
+        pending = {"agents": {"K": {"role": "proposer"}}}
         with patch.object(go, "state", return_value=pending):
             self.assertFalse(go.wait_for(1, proc, 0, want_author=True))
         ready = {"author": "Tom", "agents": {"Tom": {"engine": {

@@ -45,7 +45,7 @@ MOMENTS = {
             "<path d='M62 52 L112 52 M62 76 L104 76 M62 100 L112 100' stroke='chalk:amber' fill='none'/><path d='M104 46 L113 52 L104 58 M96 70 L105 76 L96 82 M104 94 L113 100 L104 106' stroke='chalk:amber' fill='none'/>"
             "<g transform='rotate(-23 160 76)'><circle cx='160' cy='76' r='44' stroke='chalk' fill='wash:sky'/><path d='M160 14 L160 138' stroke='chalk:gold' fill='none'/>"
             "<path d='M116 76 Q160 92 204 76' stroke='chalk' fill='none' stroke-dasharray='5 5'/><path d='M128 46 Q160 58 192 46' stroke='chalk:pink' fill='none'/></g>"
-            "<path d='M160 22 L160 6' stroke='chalk' fill='none' stroke-dasharray='3 4'/><text x='168' y='12'>23.5°</text><text x='92' y='34'>north gets it full</text></svg>"),
+            "<path d='M160 22 L160 6' stroke='chalk' fill='none' stroke-dasharray='3 4'/><text x='168' y='12'>23.5°</text><text x='58' y='26'>north gets it full</text></svg>"),
         text('so', "it's the tilt", [6, 58], size=1.9, color='gold'),
         {'op': 'mark', 'on': 'so', 'how': 'box', 'secs': 90},
     ],

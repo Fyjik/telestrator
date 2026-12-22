@@ -26,7 +26,6 @@ class ViewClock(unittest.TestCase):
                 stage,
                 time=self.clock,
                 log=Mock(),
-                look_seed=lambda: "whiteboard",
                 random=random.Random(1),
                 S={},
                 TOUCH={},
@@ -34,8 +33,6 @@ class ViewClock(unittest.TestCase):
                 EAR=dict(pid="", at=0, said=0, how=""),
                 EYE=dict(pid="", at=0),
                 NOTE=dict(text=""),
-                AUTHOR_PULL=True,
-                AUTHOR_NUDGES=False,
             )
         )
         stage.fresh()

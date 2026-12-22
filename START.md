@@ -121,8 +121,8 @@ The board, the launcher and the streaming Codex author are plain Python and run 
 
 | They want | Do this |
 |---|---|
-| No record kept of the talk | `go.py --private`, or **Ultra privacy mode** (see `README.md`, "A private session") |
-| A particular surface to open on | `go.py --look chalk` (also paper, night, whiteboard, blueprint and nine more; the author may change it as the talk goes) |
+| No record kept of the talk | `go.py --private`, or **Ultra privacy mode** (see `README.md`) |
+| A particular surface to open on | `go.py --look chalk` (also paper, night, whiteboard, blueprint and fourteen more; the author may change it as the talk goes) |
 | A confidential subject, with the streaming author | `go.py --no-search`: nothing is looked up on the public web |
 | The board to know their own slides or notes | put PDFs, pictures or short notes in `slides/refs/` before starting |
 | A different port | `go.py --port 8840` |

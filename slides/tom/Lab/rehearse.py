@@ -1,8 +1,7 @@
 """Record one native Telestrator projector in real time, feeding only a WAV to the mic.
 
-From Showdown:
-    python3 -Bu Lab/rehearse.py Lab/audio/scale.wav Lab/takes/scale 8950 --refs Lab/slides
-    python3 -Bu Lab/rehearse.py Lab/audio/ask.wav Lab/takes/ask 8952 --start 138 --duration 56.8
+From slides/tom:
+    python3 -Bu Lab/rehearse.py TALK.wav takes/NAME 8950 [--start 25 --duration 70] [--refs FOLDER]
 
 Uses the signed-in author and OpenAI Realtime. Headless Chromium only. Each run
 needs an unused loopback port, that port + 100, and a fresh output directory.

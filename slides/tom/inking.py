@@ -81,6 +81,8 @@ class Inking:
         if self.clock() < self.at:
             return
         fields, field, raw = unfinished(text)
+        if self.head is not None and fields.get("id") != self.head["id"]:
+            self.clear()  # the drawing before this one was given up unfinished
         svg = fields.pop("svg", None)
         if svg is None:
             svg = text_so_far(raw) if field == "svg" else ""

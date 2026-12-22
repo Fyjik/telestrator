@@ -74,7 +74,7 @@ class Launch(unittest.TestCase):
         root = self.root = Path(tmp.name)
         source = Path(__file__).resolve().parents[2]
         (root / "tom").mkdir()
-        for pattern in ("*.py", "tom/*.py", "lucide.json"):
+        for pattern in ("*.py", "tom/*.py", "lucide.json", "COMPANION.md"):
             for item in source.glob(pattern):
                 shutil.copy(item, root / item.relative_to(source))
         with socket.socket() as sock:

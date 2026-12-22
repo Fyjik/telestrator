@@ -1,8 +1,7 @@
 // node tools/lag.cjs -> the camera-delay measurement, on made-up data with a known answer: how far a picture slid, and which delay explains a head's turning
-const { chromium } = require('/Users/hemanthasirvatham/Claude/middle-aged-earth/node_modules/playwright'); const PORT = +(process.env.PORT || 8822);
-(async () => {
-  const b = await chromium.launch(); const p = await b.newPage(); const errs = []; p.on('pageerror', e => errs.push(String(e.stack || e)));
-  await p.goto('http://127.0.0.1:' + PORT + '/?nomic=1&test=1'); await p.waitForTimeout(1200); let fails = 0; const ok = (n, v, x) => { if (!v) fails++; console.log((v ? 'ok   ' : 'FAIL ') + n + (x !== undefined ? '  ' + JSON.stringify(x) : '')); };
+const { suite, open, ok } = require('./harness.cjs');
+suite(async () => {
+  const { p } = await open('', { start: null });
   const sh = await p.evaluate(() => { let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647; const base = []; let v = 0; for (let i = 0; i < 400; i++) { v += rnd() - .5; base.push(v * 40); }
     const prof = off => { const o = new Float32Array(160); for (let i = 0; i < 160; i++) { const x = i + 100 - off, k = Math.floor(x), f = x - k; o[i] = base[k] * (1 - f) + base[k + 1] * f; } const d = new Float32Array(160); for (let i = 1; i < 159; i++) d[i] = o[i + 1] - o[i - 1]; return d; };
     return [3.4, -6.25, 0, 11].map(s => [s, T.lagShift(prof(0), prof(s), 14)]); });
@@ -18,5 +17,4 @@ const { chromium } = require('/Users/hemanthasirvatham/Claude/middle-aged-earth/
   const pose = await p.evaluate(() => { const TH = T.THREE, S = T.S; S.mode = 'xr'; S.poses = []; for (let i = 0; i < 100; i++) S.poses.push({ t: 10 + i * .0139, M: new TH.Matrix4().makeRotationY(i * .01) }); S.now = 10 + 99 * .0139; T.LAG.lag = .2; T.LAG.shown = S.now - .01;
     const want = T.camWhen(), m = T.headAt(want), ang = Math.atan2(m.elements[8], m.elements[10]); S.mode = null; S.poses = null; T.LAG.lag = null; return { ago_ms: Math.round((S.now - want) * 1000), turn_then: +ang.toFixed(3), turn_now: .99 }; });
   ok('a picture is paired with the head as it was when the frame was taken (measured delay before it came on show)', pose.ago_ms === 210 && Math.abs(pose.turn_then - (.99 - .21 / .0139 * .01)) < .012, pose);
-  console.log(errs.length ? 'ERRORS\n' + errs.join('\n') : 'no page errors'); console.log(fails ? fails + ' FAILED' : 'all passed'); await b.close();
-})();
+});

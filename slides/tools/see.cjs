@@ -1,14 +1,14 @@
 // node tools/see.cjs [name] -> a picture of the board as the room sees it right now (every stroke finished), saved as shots/see-NAME.jpg; prints the path.
-// For the hands at the board: draw, then look, then fix what came out wrong. It opens its own quiet copy of the page; nothing on the real one changes.
-const { chromium } = require('./chromium.cjs'); const path = require('path'), fs = require('fs');
+// For the author at the board: draw, then look, then fix what came out wrong. It opens its own quiet copy of the page; nothing on the real one changes.
+const path = require('path'), fs = require('fs');
 (async () => {
   const name = (process.argv[2] || 'now').replace(/[^\w-]/g, ''), out = path.join(__dirname, '..', 'shots'); fs.mkdirSync(out, { recursive: true });
-  let PORT = +process.env.SLIDES_PORT || 0;   /* unless told, the board this hand is at: whichever slides server has a hand of this name (8830 is the live one; rehearsals run beside it) */
+  let PORT = +process.env.SLIDES_PORT || 0;   /* unless told, the board this author is at: whichever slides server has one of this name (8830 is the live one; rehearsals run beside it) */
   for (let q = 8830; !PORT && q <= 8839; q++) { try { const st = await (await fetch('http://127.0.0.1:' + q + '/state', { signal: AbortSignal.timeout(800) })).json(); if (st.agents && name in st.agents) PORT = q; } catch (e) {} }
   PORT = PORT || 8830;
   /* the eye (tools/eye.cjs, kept open by the server) answers in a fraction of a second; a fresh browser is the slow way, used when the eye is not up */
   if (process.env.SEE_EYE !== '0') { try { const r = await (await fetch('http://127.0.0.1:' + (PORT + 100) + '/shot?name=' + name + (process.env.SEE_WORDS === '0' ? '&words=0' : ''), { signal: AbortSignal.timeout(6000) })).json(); if (r.path && fs.existsSync(r.path)) { console.log(r.path); return; } } catch (e) {} }
-  const b = await chromium.launch(); try { const p = await (await b.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 })).newPage();
+  const { chromium } = require('./chromium.cjs'), b = await chromium.launch(); try { const p = await (await b.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 })).newPage();
     await p.goto('http://127.0.0.1:' + PORT + '/?mic=0&go=1&see=1&cap=0' + (process.env.LOOK ? '&look=' + process.env.LOOK : '')); await p.waitForFunction(() => window.LIVE && LIVE.L.sid, null, { timeout: 8000 }).catch(() => {}); await p.waitForTimeout(900);
     /* things stand where they stand on the real page (which reports its positions to the server), not where a fresh replay would happen to settle them */
     try { const st = await (await fetch('http://127.0.0.1:' + PORT + '/state')).json(); if (st.boxes) { await p.evaluate(bx => BOARD.place(bx), st.boxes); await p.waitForTimeout(250); } } catch (e) {}

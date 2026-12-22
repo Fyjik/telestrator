@@ -35,7 +35,7 @@ def listen(parts, start, duration, target):
     # and "that" still line up with the right movement.
     samples = bytearray(round(duration * RATE) * 2)
     heard = False
-    for part in parts[-5:]:
+    for part in parts[-7:]:
         try:
             offset = round((float(part["t0"]) - start)*RATE)*2
             raw = part["raw"] if isinstance(part.get("raw"), bytes) else decode(part["data"])

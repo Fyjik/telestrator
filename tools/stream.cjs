@@ -1,19 +1,22 @@
-const { chromium } = require('playwright');
-(async () => { const b = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--mute-audio'] }); const p = await b.newPage({ viewport: { width: 1280, height: 720 } }); const posts = [], errs = [];
-  p.on('pageerror', e => errs.push(String(e))); p.on('request', r => { const u = new URL(r.url()); if (u.pathname === '/look/said') { try { const d = JSON.parse(r.postData()); posts.push({ look: d.look, said: d.said, so_far: d.so_far, final: d.final, cont: !!d.continues, seq: d.stream_seq, offer: d.offer_showing, drop: d.drop, audio: !!d.audio }); } catch (e) {} } });
-  await p.addInitScript(() => { window.__made = 0; window.__SR = class { start() { window.__made++; window.__sr = this; if (window.__deny) setTimeout(() => { this.onerror({ error: 'not-allowed' }); this.onend(); }, 20); } stop() {} }; window.__res = (list, from) => window.__sr.onresult({ resultIndex: from || 0, results: list.map(([t, f]) => Object.assign([{ transcript: t }], { isFinal: !!f })) }); });
-  const origin = 'http://127.0.0.1:' + (process.env.PORT || 8828);
+// node tools/stream.cjs -> his words as they are said: unfinished words go at once, corrections and the settled sentence follow as one request, our own voice and late words
+// are not sent, and the choice to join in or wait for pauses is kept. The browser's recogniser is stood in for. Needs a server with nobody waiting and nothing queued.
+const { suite, open, ok, origin } = require('./harness.cjs');
+suite(async () => {
+  const posts = [];
   const state = await (await fetch(origin + '/state')).json();
   if (state.queued.length || state.watcher_waiting) throw new Error('Use a fresh rehearsal server');
   // Use the real shell watcher's negotiation for a text-only session.
   require('child_process').execFileSync(__dirname + '/wait.sh', ['Stream', '0'], {
     env: { ...process.env, TELE_PORT: new URL(origin).port }
   });
-  await p.goto(origin + '/?test=1&mic=1&company=0&hf=1&beds=0');
+  const { p } = await open('&mic=1&company=0&hf=1&beds=0', { start: null, before: async p => {
+    p.on('request', r => { const u = new URL(r.url()); if (u.pathname === '/look/said') { try { const d = JSON.parse(r.postData()); posts.push({ look: d.look, said: d.said, so_far: d.so_far, final: d.final, cont: !!d.continues, seq: d.stream_seq, offer: d.offer_showing, drop: d.drop, audio: !!d.audio }); } catch (e) {} } });
+    await p.addInitScript(() => { window.__made = 0; window.__SR = class { start() { window.__made++; window.__sr = this; if (window.__deny) setTimeout(() => { this.onerror({ error: 'not-allowed' }); this.onend(); }, 20); } stop() {} }; window.__res = (list, from) => window.__sr.onresult({ resultIndex: from || 0, results: list.map(([t, f]) => Object.assign([{ transcript: t }], { isFinal: !!f })) }); });
+  } });
   await p.click('#more');
   await p.waitForSelector('#liveChoice');
   await p.click('#goWin'); await p.waitForTimeout(2500);
-  let failures = 0; const ok = (name, c) => (c || failures++, console.log((c ? 'ok   ' : 'FAIL ') + name)); const w = ms => p.waitForTimeout(ms);
+  const w = ms => p.waitForTimeout(ms);
   const flushed = async () => { await w(700); await p.evaluate(() => T.WS.q); await w(100); };
   const said = () => posts.filter(x => x.said); const last = () => said()[said().length - 1];
   ok('a shell watcher gets live words by default', await p.evaluate(() => T.S.liveWords && !document.getElementById('liveChoice').hidden && document.getElementById('optLive').checked));
@@ -68,4 +71,4 @@ const { chromium } = require('playwright');
   await p.goto(home.replace('hf=1', 'classic=1'));
   await p.waitForFunction(() => window.T && T.S.hearsDirect);
   ok('Original hears audio without starting the hands-free stream', await p.evaluate(() => !liveAudio() && !wantsWords() && !T.S.liveWords));
-  ok('no page errors', !errs.length); if (errs.length) console.log(errs.slice(0, 3)); console.log(JSON.stringify(posts)); await b.close(); if (failures) process.exitCode = 1; else console.log('all passed'); })();
+});

@@ -170,6 +170,46 @@ class Attention(unittest.TestCase):
             return mexico.isPointInFill(center.matrixTransform(mexico.getScreenCTM().inverse()));
         }""")
 
+    def test_no_name_on_a_map_stands_on_a_neighbour(self):
+        south = "Texas Arkansas Louisiana Mississippi Alabama Florida Georgia Tennessee Virginia".split() + ["South Carolina", "North Carolina"]
+        balkans = "Greece Bulgaria Serbia Montenegro Albania Romania Turkey".split()
+        for places, more in ((south, {"cities": ["Vicksburg"]}), (balkans, {})):
+            art, warning, _ = scenes.map_art({"op": "add", "kind": "map", "id": "m", "at": [7, 12], "w": 140, "color": dict.fromkeys(places, "red"), **more})
+            self.assertFalse(warning)
+            wrong = self.ev("""op => {
+              BOARD.quickly(()=>{ ink({op:'erase',id:'m'}); ink(op); });
+              const svg=sheet.things.m.svg, lands=[...svg.querySelectorAll('path[data-region]')].map(e=>({e,t:e.closest('[data-aid]').querySelector('text')}));
+              const on=(e,x,y)=>e.isPointInFill(new DOMPoint(x,y).matrixTransform(e.getScreenCTM().inverse())), bad=[];
+              for (const {t} of lands) { const r=t.getBoundingClientRect(), x=r.x+r.width/2, y=r.y+r.height/2;
+                for (const o of lands) if (o.t!==t) { if (on(o.e,x,y)) bad.push(t.textContent+' stands on '+o.t.textContent);
+                  const q=o.t.getBoundingClientRect(); if (Math.abs(q.x+q.width/2-x)<(q.width+r.width)*.45 && Math.abs(q.y+q.height/2-y)<(q.height+r.height)*.3) bad.push(t.textContent+' runs over '+o.t.textContent); } }
+              return lands.length ? bad : ['no lands'];
+            }""", art)
+            self.assertEqual(wrong, [])
+
+    def test_ink_sits_on_solid_paint_and_a_marker_runs_along_a_line(self):
+        self.ev("""() => BOARD.quickly(()=>{ ink({op:'look',name:'porcelain',over:0}); ink({op:'add',kind:'art',id:'p',at:[40,20],w:80,svg:
+          "<svg viewBox='0 0 200 120'><path id='pale' d='M5 5H60V60H5Z' fill='gouache:red' fill-opacity='.5' stroke='none'/><path id='slab' d='M70 5H195V115H70Z' fill='gouache:red' stroke='none'/><path id='way' d='M80 15L185 105' stroke='brush:gold' stroke-width='5' fill='none'/><path id='bare' d='M5 80L60 110' stroke='brush:gold' fill='none'/></svg>"});
+          ink({op:'mark',on:'p.way',how:'highlight',color:'gold',secs:60}); })""")
+        self.wait("() => sheet.marks.some(m=>m.how==='highlight'&&m.g.querySelector('path')) && sheet.things.p.svg.querySelectorAll('.ink-m').length>3")
+        pale, solid, on_paint, on_paper, marker, line = self.ev("""() => { const v=sheet.things.p.svg, all=[...v.querySelectorAll('.ink-m')];
+          const of=id=>all.filter(e=>e._inkOf.closest(`[data-aid="${id}"]`)||e._inkOf.dataset.aid===id), paint=id=>+of(id)[0].querySelector('[fill-opacity]').getAttribute('fill-opacity');
+          const m=sheet.marks.find(m=>m.how==='highlight').g.querySelector('path'), l=of('way')[0].getBoundingClientRect();
+          return [paint('pale'),paint('slab'),of('way')[0].style.mixBlendMode,of('bare')[0].style.mixBlendMode,m.getTotalLength(),Math.hypot(l.width,l.height)]; }""")
+        self.assertLess(pale, .6 * solid)
+        self.assertEqual((on_paint, on_paper), ("", "multiply"))
+        self.assertLess(abs(marker / line - 1), .25)   # one pass from end to end, not a sweep over the box
+
+    def test_long_words_on_an_arrow_are_all_there(self):
+        said = "From a shared achievement to a shared identity"
+        self.ev("said => BOARD.quickly(()=>ink({op:'link',from:'a',to:'b',label:said,id:'l'}))", said)
+        self.wait("() => sheet.links.length && sheet.links.at(-1).g.querySelector('text')")
+        rows, wide = self.ev("""() => { const t=sheet.links.at(-1).g.querySelector('text');
+          return [[...t.children].map(r=>r.textContent), t.getBoundingClientRect().width/innerWidth]; }""")
+        self.assertEqual(" ".join(rows), said)
+        self.assertGreater(len(rows), 1)
+        self.assertLess(wide, .25)
+
     def test_erased_stroke_releases_label_position(self):
         y = self.ev("""() => {
           BOARD.quickly(()=>{

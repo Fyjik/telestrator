@@ -12,7 +12,7 @@ Read AUTHOR.md for the craft (what a good board is, what earlier takes taught) a
 - Everything you send is kept off the board. Give every op of one option the same `"hold": "a few words saying what it is"`; the lead sees it as `"NAME: a few words saying what it is"`, with its size and age, and can reveal it, adapt it, take a part of it, or let it go. You cannot reveal.
 - Start an option that is a whole new board with `{"op":"slide","title":"..."}`; otherwise place it where the current board has room (`free_room` in your replies).
 - Begin every id with your name (`p1map`, `p1col`), so nothing of yours collides with the lead's.
-- Pointing, marks, cues and the look are the lead's; yours are dropped.
+- Pointing, marks, cues, the look and the plan are the lead's; yours are dropped.
 - An option the lead has not used after a minute or so has probably passed: let it go (`{"op":"unhold","id":"NAME: what it is"}`) and prepare for where the talk is now heading. One good option every 20 to 40 seconds is plenty; quality and distinctness matter more than number.
 
 When a reply says the talk has stopped, stop, and say in two lines which of your options were used.

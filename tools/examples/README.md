@@ -17,7 +17,7 @@ The watcher can choose a different answer. To try a specific drawing, ask it to 
 
 ## For the watcher
 
-Send `{"scene":"violin"}` and later `{"scene":"violin-play"}` through the usual draw tool. The second piece targets the original objects by name. Supply any spoken words in your own `say`. When you want to invent something, the [kit](../../KIT.md) describes every part. The same objects, sounds and controls work in pictures you make from scratch.
+Send `{"scene":"violin"}` and later `{"scene":"violin-play"}` through the usual draw tool. The second piece targets the original objects by name. Any spoken words are your own, as a line before it. When you want to invent something, the [kit](../../KIT.md) describes every part. The same objects, sounds and controls work in pictures you make from scratch.
 
 These files are ordinary drawing commands. To add your own scene, put one drawing object in a JSON file here with a short lowercase name using letters, digits and dashes. Tell the watcher its name. A scene loads at draw time. Gesture tracking, notes and movement run on the headset after that.
 

@@ -1,6 +1,6 @@
 #!/bin/bash
 # tools/words.sh NAME : the talk as it is spoken, one settled phrase per line ("[12.3s] the words"), until the talk stops. Any agent can run it,
-# read it, or tail it; a Claude agent can run it under its Monitor tool so phrases arrive while it works. With NAME, the hand's own turns then
+# read it, or tail it; a Claude agent can run it under its Monitor tool so phrases arrive while it works. With NAME, the author's own turns then
 # leave out what this stream has already given it. SLIDES_PORT picks the board (default 8830).
 NAME="${1:-}"; PORT="${SLIDES_PORT:-8830}"
 . "$(dirname "$0")/py.sh"

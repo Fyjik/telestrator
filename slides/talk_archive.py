@@ -79,12 +79,17 @@ def save(sessions, state, board, elapsed, final):
 
 
 def handout(sessions, sid, path):
-    pdf = Path(sessions) / (sid + '.pdf')
+    """The talk's folder shows the PDF too: the same file under a second name, or a copy where the disk has no hard links."""
+    pdf, shown = Path(sessions) / (sid + '.pdf'), path / 'Slides.pdf'
     if pdf.is_file():
         try:
-            shutil.copyfile(pdf, path / 'Slides.pdf')
+            shown.unlink(missing_ok=True)
+            try:
+                os.link(pdf, shown)
+            except OSError:
+                shutil.copyfile(pdf, shown)
         except OSError as exc:
-            print('The PDF is available at %s. Could not copy it to the talk folder: %s' % (pdf, exc), flush=True)
+            print('The PDF is available at %s. Could not put it in the talk folder: %s' % (pdf, exc), flush=True)
 
 
 def saved(sessions, port):

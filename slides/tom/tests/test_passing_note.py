@@ -21,13 +21,7 @@ def note(label, **kwargs):
 
 class NoteListing(unittest.TestCase):
     def setUp(self):
-        for name, value in (
-            ("log", lambda *a, **kw: None),
-            ("look_seed", lambda: "whiteboard"),
-        ):
-            stub = patch.object(stage, name, value)
-            stub.start()
-            self.addCleanup(stub.stop)
+        self.enterContext(patch.object(stage, "log"))
         stage.fresh()
 
     def post(self, *ops):

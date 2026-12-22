@@ -1,17 +1,9 @@
 // node tools/flow.cjs -> the freer tools added on 6 Dec 2026: particles (pour, steam, sparks, sand, any of them from a named part), colour ranges,
 // a model drawn in by the pen and added to on a later step, a handle given later, brushes and rippling lines, and the three ways a thing answers a hand (touch, grab, perch).
 // Photographs go to shots/flow-*.png.
-const { chromium } = require('/Users/hemanthasirvatham/Claude/middle-aged-earth/node_modules/playwright'); const path = require('path'), http = require('http');
-const dir = (process.env.TELE_DIR || path.join(__dirname, '..')), out = path.join(dir, 'shots'), PORT = +(process.env.PORT || 8822);
-const req = (method, p, body) => new Promise((res, rej) => { const r = http.request({ host: '127.0.0.1', port: PORT, path: p, method, headers: body ? { 'Content-Length': Buffer.byteLength(body) } : {} }, x => { let s = ''; x.on('data', d => s += d); x.on('end', () => { try { res(JSON.parse(s)); } catch (e) { res({}); } }); }); r.on('error', rej); if (body) r.write(body); r.end(); });
-(async () => {
-  const b = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--use-file-for-fake-video-capture=' + path.join(dir, 'test/cam.y4m'), '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
-  const ctx = await b.newContext({ permissions: ['camera', 'microphone'], viewport: { width: 1280, height: 720 } }); const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(String(e.stack || e))); p.on('console', m => { if (m.type() === 'warning' && /failed|skipped|nothing drawn/.test(m.text())) errs.push('warn: ' + m.text().slice(0, 300)); });
-  let fails = 0; const ok = (n, v, x) => { if (!v) fails++; console.log((v ? 'ok   ' : 'FAIL ') + n + (x !== undefined ? '  ' + JSON.stringify(x) : '')); }, W = ms => p.waitForTimeout(ms);
-  await p.goto('http://127.0.0.1:' + PORT + '/?nomic=1&test=1&beds=0&company=0'); await W(1500); await p.click('#goWin'); await W(2000);
-  const look = async () => { const w = req('GET', '/next?who=Z&wait=20'); await W(300); await p.mouse.move(640, 330); await p.mouse.down(); await W(90); await p.mouse.up(); return (await w).look; };
-  const shot = async nm => { await p.evaluate(() => { document.querySelector('video').style.visibility = 'hidden'; }); await W(200); await p.screenshot({ path: path.join(out, nm + '.png') }); };
-  const draw = (id, d) => req('POST', '/draw?look=' + id, JSON.stringify(d));
+const { suite, open, ok, req, draw, errs } = require('./harness.cjs');
+suite(async () => {
+  const { p, W, look, shot } = await open('&beds=0&company=0', { hide: true, before: p => p.on('console', m => { if (m.type() === 'warning' && /failed|skipped|nothing drawn/.test(m.text())) errs.push('warn: ' + m.text().slice(0, 300)); }) });
   const pts = nm => p.evaluate(nm => { let it = null; for (const g of T.S.groups) if (!g.retired) for (const q of (g.items || [])) if (q.name === nm) it = q; if (!it) return null; let pm = null; it.obj.traverse(o => { if (o.isPoints && o.geometry.attributes.sz) pm = o; }); if (!pm) return { none: true }; const c = pm.geometry.attributes.color.array, q = pm.geometry.attributes.position.array; let lit = 0, lo = 1e9, hi = -1e9, red = 0, blue = 0; for (let i = 0; i < c.length; i += 3) if (c[i] + c[i + 1] + c[i + 2] > .04) { lit++; lo = Math.min(lo, q[i + 1]); hi = Math.max(hi, q[i + 1]); if (c[i] > c[i + 2] * 1.3) red++; if (c[i + 2] > c[i] * 1.3) blue++; } return { lit, lo: +lo.toFixed(3), hi: +hi.toFixed(3), red, blue, piled: (() => { let n = 0; it.obj.traverse(o => { if (o.isPoints && !o.geometry.attributes.sz) { const a = o.geometry.attributes.color.array; for (let i = 0; i < a.length; i += 3) if (a[i] > .02) n++; } }); return n; })() }; }, nm);
 
   { /* things that pour, rise, burst and pile */
@@ -100,5 +92,4 @@ const req = (method, p, body) => new Promise((res, rej) => { const r = http.requ
     const within = (o, c) => { let n = 0; for (let i = 0; i < o.fcol.length; i += 3) if (o.fcol[i] + o.fcol[i + 1] + o.fcol[i + 2] > .04 && Math.hypot(o.fa[i] - c[0], o.fa[i + 1] - c[1], o.fa[i + 2] - c[2]) < .05) n++; return n; };
     const f0 = await st(), c0 = f0.fc, n0 = within(f0, c0); await tip(c0); await W(1600); const f1 = await st(), n1 = within(f1, c0); await tip(null);
     ok('fireflies scatter from a hand put among them', n0 >= 4 && n1 <= n0 * .5, [n0, n1]); await shot('flow-hand'); }
-  console.log(errs.length ? 'ERRORS\n' + errs.join('\n') : 'no page errors'); if (errs.length) fails++; console.log(fails ? fails + ' FAILED' : 'all passed'); await b.close(); if (fails) process.exitCode = 1;
-})();
+});

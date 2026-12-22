@@ -1,3 +1,3 @@
 #!/bin/sh
-# tools/draw.sh <look-id> < drawing.json   -> sends the drawing for that look to the glasses.
-exec curl -s -m 40 -X POST --data-binary @- -H 'Content-Type: application/json' "http://127.0.0.1:${TELE_PORT:-8822}/draw?look=$1"
+# tools/draw.sh LOOK < lines   -> what you write happens for that look: a line of words is spoken, a line of JSON is drawn. A last line "done" closes the answer.
+exec python3 "$(dirname "$0")/lines.py" "$1"

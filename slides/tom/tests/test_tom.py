@@ -15,8 +15,6 @@ import tom
 with patch.object(sys, "argv", ["server.py"]):
     import server as stage
 stage.log = lambda *a, **kw: None
-stage.look_seed = lambda: "whiteboard"
-stage.AUTHOR_PULL = True
 
 
 def add(name):
@@ -136,14 +134,12 @@ class Board(unittest.TestCase):
             self.assertEqual(stage.status()["next_mark_s"], {})
 
     def test_opening_style_sets_the_first_surface_without_locking_it(self):
-        self.assertEqual(set(tom.LOOKS), set(stage.LOOKS))
         for name in tom.LOOKS:
             with patch.dict("os.environ", {"SLIDES_OPENING_LOOK": name}):
                 stage.fresh()
                 self.app.sid = stage.S["sid"]
                 self.post()
                 self.assertEqual(stage.S["look"]["name"], name)
-                self.assertIn("opens in " + name, tom.instructions(opening_look=name))
                 next_name = "chalk" if name != "chalk" else "night"
                 self.post({"op": "look", "name": next_name})
                 self.assertEqual(stage.S["look"]["name"], next_name)
@@ -226,13 +222,13 @@ class Board(unittest.TestCase):
         self.assertIn("addressed_to_you", self.pull())
 
     def test_checking_on_a_student_leaves_the_decision_to_tom(self):
-        for words in ("Maggie, are you there?", "Can you hear me?", "are you still listening"):
+        for words in ("Maggie, are you there?", "Can you hear me?", "are you still listening", "Next slide", "Write this down", "what do you think Tom"):
             stage.said(words, True)
             turn = self.pull()
             self.assertEqual(turn.get("perhaps_to_you"), words)
             self.assertNotIn("addressed_to_you", turn)
         self.assertFalse(any(f["op"].get("id") == "tom-hears" for f in stage.S["feed"]))
-        for words in ("Tom, are you there?", "Hey Tom can you hear me", "Next slide"):
+        for words in ("Tom, are you there?", "Hey Tom can you hear me"):
             stage.said(words, True)
             self.assertEqual(self.pull().get("addressed_to_you"), words)
 
@@ -283,41 +279,6 @@ class Board(unittest.TestCase):
             self.assertFalse(self.pull().get("stop"))
             stage.S["stop"] = True
             self.assertTrue(self.pull()["stop"])
-
-    def test_check_defers_whole_board_including_erase_and_title(self):
-        self.post(add("old"), {"op": "title", "text": "Opening"})
-        stage.said("Here is the setup", False)
-        self.pull()
-        stage.said("Here is the setup", True)
-        stage.said("Moving somewhere else", False)
-        seq = stage.S["seq"]
-        result = self.post(
-            {"op": "check", "words": 3},
-            {"op": "erase", "id": "old"},
-            {"op": "title", "text": "Late"},
-            {"op": "slide", "title": "Closing"},
-            add("x"),
-            add("y"),
-            {"op": "link", "from": "x", "to": "y"},
-        )
-        self.assertTrue(result["held_for_check"])
-        self.assertEqual(seq, stage.S["seq"])
-        self.assertEqual(stage.S["slides"][0]["title"], "Opening")
-        self.assertIn("old", stage.S["slides"][0]["things"])
-        self.assertEqual(
-            self.pull()["the_talk_moved_on"]["said_since_you_last_looked"],
-            "Moving somewhere else",
-        )
-        self.post({"op": "reveal", "id": "draft"})
-        self.assertEqual(stage.S["cur"], 1)
-        self.assertEqual(stage.S["slides"][1]["title"], "Closing")
-        self.assertTrue(stage.S["slides"][1]["links"])
-        self.assertNotIn("old", stage.S["slides"][0]["things"])
-        stage.said("A different idea", False)
-        self.post({"op": "check", "words": 1}, {"op": "wipe"})
-        self.post({"op": "unhold", "id": "draft"})
-        self.assertNotIn("draft", stage.S["held_ops"])
-        self.assertIn("x", stage.S["slides"][1]["things"])
 
     def test_link_follows_destination_across_canvas(self):
         self.post(add("source"), add("target"))
@@ -374,6 +335,15 @@ class Board(unittest.TestCase):
             self.assertEqual(f.consumed, 2)
             self.assertIn("circle", steer.call_args.args[1]["correction"])
 
+    def test_a_group_is_heard_through_the_letters_of_its_voices(self):
+        self.app.flight = f = tom.Flight(7, "room", "sid", 0, "Yeah, exactly. Can you draw the water cycle")
+        with patch.object(tom.fast_agent, "steer", return_value=True) as steer:
+            self.app._follow(f, reply(1, "(voice A) Yeah, exactly."))
+            self.app._follow(f, reply(2, "(voice B) Can you draw the water cycle?"))
+            steer.assert_not_called()       # he has this already
+            self.app._follow(f, reply(3, "(voice B) Tom, stop."))
+            self.assertIn("stop", steer.call_args.args[1]["addressed_to_you"])
+
     def test_uncertain_interrupt_is_not_repeated_or_consumed(self):
         self.app.flight = f = tom.Flight(3, "room", "sid", 0, "")
         with patch.object(
@@ -405,7 +375,7 @@ class Board(unittest.TestCase):
             attempts.append(data)
             if len(attempts) == 1:
                 on_delta(
-                    '[{"op":"title","text":"Orchard"},{"op":"check"},{"op":"wipe"}'
+                    '[{"op":"title","text":"Orchard"},{"op":"wipe"'
                 )
                 raise tom.fast_agent.AgentError("simulated disconnection")
             self.app.stopped.set()
@@ -448,18 +418,18 @@ class Board(unittest.TestCase):
         stage.said("Tom, write one.", True)
         with patch.object(tom.fast_agent, "generate", generate):
             self.app._turn(self.pull())
-        self.assertEqual(self.app.first_ink, [5])
+        self.assertEqual([round(t, 6) for t in self.app.first_ink], [5])
 
     def test_mid_command_interrupt_preserves_ink_and_later_words(self):
         def generate(*args, on_delta, on_reset, **kw):
             on_delta(
-                '[{"op":"title","text":"Stable"},{"op":"check"},{"op":"wipe"},{"op":"add","text":"unfinished'
+                '[{"op":"title","text":"Stable"},{"op":"add","text":"unfinished'
             )
             msg = "Could you show a map?"
             stage.said(msg, True)
             self.app._follow(self.app.flight, reply(1, msg))
             on_reset()
-            answer = '[{"op":"check","words":1},{"op":"add","kind":"text","id":"map","text":"Map"},{"op":"continue"}]'
+            answer = '[{"op":"add","kind":"text","id":"map","text":"Map"},{"op":"continue"}]'
             on_delta(answer)
             return answer
 
@@ -480,7 +450,7 @@ class Board(unittest.TestCase):
         def generate(*args, on_delta, **kw):
             stage.said("Tom, please change it.", True)
             self.app.flight.consumed = 1
-            answer = '[{"op":"title","text":"Fine"},{"op":"check"},{"op":"wipe"}'
+            answer = '[{"op":"title","text":"Fine"},{"op":"wipe"'
             on_delta(answer)
             return answer
 
@@ -560,6 +530,26 @@ class ResearchWake(unittest.TestCase):
         signal["expected_talk"] = "stale"
         self.assertIn("ignored", stage.turn(signal))
         self.assertFalse(state.get("research_ready"))
+
+    def test_a_finding_ends_any_wait(self):
+        stage.fresh()
+        ready = dict(tom.AUTHOR, research_ready=True, expected_talk=stage.S["sid"])
+        for pull in ("words", "pause", "until"):
+            with self.subTest(pull=pull):
+                stage.turn(ready)
+                began = time.monotonic()
+                stage.turn(dict(tom.AUTHOR, ops=[], expected_talk=stage.S["sid"], pull=pull, parg="9"))
+                self.assertLess(time.monotonic() - began, 1.5)
+
+    def test_a_finding_that_came_with_another_turn_does_not_end_the_next_wait(self):
+        stage.fresh()
+        stage.turn(dict(tom.AUTHOR, research_ready=True, expected_talk=stage.S["sid"]))
+        stage.S["addressed"] = dict(n=99, sid=stage.S["sid"], final=True, t=time.time(), text="Tom, a teapot")
+        ask = dict(tom.AUTHOR, ops=[], expected_talk=stage.S["sid"], pull="pause", parg="1")
+        stage.turn(ask)
+        began = time.monotonic()
+        stage.turn(ask)
+        self.assertGreater(time.monotonic() - began, .8)
 
 
 class PresentationPower(unittest.TestCase):

@@ -45,6 +45,18 @@ class InkingTest(unittest.TestCase):
         self.assertEqual(marks(early + rest), marks([dict(svg=SVG)]))
         self.assertTrue(all("viewBox='0 0 300 180'" in o["svg"] for o in early + rest))
 
+    def test_shapes_of_a_drawing_never_land_on_the_one_given_up_before_it(self):
+        now, early = [0.0], []
+        ink = Inking(early.append, clock=lambda: now[0])
+        for name in ("sun", "boat"):        # the sun never got its closing bracket
+            text = json.dumps(dict(op="add", kind="art", id=name, svg=SVG))
+            for n in range(7, len(text), 7):
+                now[0] += .04
+                ink.feed(text[:n])
+        self.assertEqual({"sun", "boat"}, {op["id"] for op in early})
+        self.assertEqual(marks(op for op in early if op["id"] == "boat"),
+                         marks(op for op in early if op["id"] == "sun"))
+
     def test_a_named_group_arrives_whole(self):
         early, rest = play(dict(op="add", kind="art", id="boat", svg=SVG), step=3)
         sent = [o["svg"] for o in early + rest if "id='sail'" in o["svg"]]

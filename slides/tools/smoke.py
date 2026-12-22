@@ -23,6 +23,7 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))     # slides/
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8851
 GO = [sys.executable, os.path.join(HERE, 'go.py')]
 BASE = 'http://127.0.0.1:%d' % PORT
+os.environ['SLIDES_DECK'] = '0'     # no PDF of a pretend talk
 FAILED = []
 
 
@@ -64,9 +65,7 @@ def sessions():
 
 
 def one_run(private):
-    label = 'private: ' if private else ''
-    for f in sessions():
-        os.remove(f)
+    label, before = 'private: ' if private else '', set(sessions())
     code, out = go('--author', 'agent', '--port', str(PORT), '--no-open', *(['--private'] if private else []))
     if not check(label + 'go.py starts a board', code == 0 and 'AUTHOR PROMPT' in out, out[-600:]):
         return
@@ -111,9 +110,9 @@ def one_run(private):
         code, out = go('check')
         check(label + 'go.py check sees the author at the board', 'is at the board' in out, out[-300:])
         if not private:
-            check('a record of the talk is kept', len(sessions()) == 1)
+            check('a record of the talk is kept', len(set(sessions()) - before) == 1)
         else:
-            check('private: no record of the talk is written', len(sessions()) == 0)
+            check('private: no record of the talk is written', set(sessions()) == before)
     finally:
         code, out = go('stop')
         time.sleep(1.5)
@@ -123,8 +122,16 @@ def one_run(private):
         except Exception:
             alive = False
         check(label + 'go.py stop ends it', 'stopped' in out and not alive, out[-200:])
+    if not private:     # a newcomer's library should not open with a pretend talk
+        for f in set(sessions()) - before:
+            sid = os.path.basename(f)[:-len('.jsonl')]
+            for folder in glob.glob(os.path.join(HERE, 'sessions', 'Talks', '*')):
+                if folder.endswith('[%s]' % sid):
+                    shutil.rmtree(folder)
+            for kept in glob.glob(f[:-len('.jsonl')] + '.*'):     # the record, and the handout made from it
+                os.remove(kept)
     if private:
-        left = sessions() + glob.glob(os.path.join(HERE, 'sessions', '.private-%d' % PORT))
+        left = list(set(sessions()) - before) + glob.glob(os.path.join(HERE, 'sessions', '.private-%d' % PORT))
         check('private: nothing of the talk is left afterwards', not left, str(left))
 
 
