@@ -121,6 +121,41 @@ def sent_so_far(phrase, pause_seq=None):
     return receipt
 
 
+def phrase_of(look):
+    """More of a sentence goes by the name of its first look."""
+    return (meta.get(look) or {}).get('continues', look)
+
+
+def growing(phrase):
+    """They are still talking: this sentence has not reached its pause."""
+    return state.get('phrase') == phrase and state.get('ended') != phrase
+
+
+def beside_the_opening(look, cmd):
+    """They have paused and are hearing an opening. The page plays no other for the half-heard sentence."""
+    opened = state.get('opened') or {}
+    return bool(opened.get('look') and opened['phrase'] == phrase_of(look) and opened['look'] != look and (meta.get(look) or {}).get('so_far')
+                and isinstance(cmd.get('say'), str) and not cmd.get('now'))
+
+
+def takes_floor(look, cmd):
+    """Several watchers may think about one sentence while it grows. The first to write has the
+    floor. Until the pause nobody has heard its opening, so one that has heard more may still put
+    its own there. False when another has the floor."""
+    phrase, who, held = phrase_of(look), takers.get(look), state.get('floor') or {}
+    if set(cmd) <= {'skip', 'more', 'seq', 'look', 'keep'}:
+        return True                 # nothing to say to it is not an answer
+    ink = any(isinstance(x, dict) and (x.get('items') or x.get('act')) for x in [cmd] + (cmd.get('steps') if isinstance(cmd.get('steps'), list) else []))
+    if held.get('phrase') == phrase and held['who'] != who:
+        later = (meta.get(look) or {}).get('stream_seq', 0) > held['seq']
+        if held['ink'] or not (later and growing(phrase)):
+            return False
+        held = {}
+    mine = held.get('phrase') == phrase
+    state['floor'] = dict(phrase=phrase, who=who, seq=(meta.get(look) or {}).get('stream_seq', 0), ink=bool(ink or mine and held['ink']))
+    return True
+
+
 def awake():
     """Is a watcher there? One is waiting now, or was within the last two minutes (between looks a watcher is busy answering, not waiting)."""
     return state['waiting'] > 0 or time.time() - state['watcher'] < 120
@@ -1111,7 +1146,8 @@ class H(SimpleHTTPRequestHandler):
                             # next idle poll gets the newest room observation.
                             return False
                         if q.get('during') and meta[c].get('continues') == q['during']:
-                            if q.get('settled') != '1' or not meta[c].get('final'):
+                            # 1: the end of the sentence is wanted. 2: any more of it.
+                            if q.get('settled') != '2' and (q.get('settled') != '1' or not meta[c].get('final')):
                                 return False
                         if q.get('follow') and meta[c].get('continues') != q['follow']:
                             return False
@@ -1155,7 +1191,7 @@ class H(SimpleHTTPRequestHandler):
                         return self.js({'stop': True})
                     if not mine():
                         # The wearer may be still while the speaking partner carries on.
-                        data = {'none': True, 'next_picture': handed(ks.get(who, 0) + 1, who)}
+                        data = {'none': True, 'next_picture': handed(ks.get(who, 0) + 1, who), **({'ended': True} if q.get('during') and q['during'] == state.get('ended') else {})}
                         return self.js(with_dialogue(data, q.get('follow')))
                     # An agent can restart during a long poll. Leave the question queued
                     # if the old connection has closed, before changing any ownership.
@@ -1171,6 +1207,8 @@ class H(SimpleHTTPRequestHandler):
                     for i in stale + [take]:
                         looks.remove(i)
                     m = dict(meta[take])
+                    if m.get('so_far'):
+                        m['head_start'] = 'Whatever you write now is heard the moment they stop. If you leave it, they stand in silence until you begin, two seconds at least.'
                     with_dialogue(m, take)
                     movement = moved_since(take) if m.get('live') else None
                     if movement:
@@ -1180,10 +1218,13 @@ class H(SimpleHTTPRequestHandler):
                     # question (or a stop) retires a phrase.
                     m.pop('breath', None)
                     if m.get('continues'):
-                        for old in list(live):      # another watcher's is a second voice
-                            if old != take and meta[old].get('continues', old) == m['continues'] and takers.get(old) not in (None, who):
+                        floor = state.get('floor') or {}
+                        for old in list(live):      # another watcher may have begun to answer: this one has all of it now, is told what was said, and goes on from there
+                            if old != take and phrase_of(old) == m['continues'] and takers.get(old) not in (None, who) and m.get('final'):
                                 live.remove(old)
                                 dead.add(old)
+                        if m.get('final') and floor.get('phrase') == m['continues'] and floor['who'] != who:
+                            state['floor'] = None
                         m['sent_so_far'] = sent_so_far(m['continues'], m.pop('_pause_seq', None))
                         cv.notify_all()
                     media = state.get('clips', {}).pop(take, None)
@@ -1523,6 +1564,12 @@ class H(SimpleHTTPRequestHandler):
                 d = json.loads(body)
                 with cv:
                     if u.path == '/look/said':
+                        if d.get('opened'):             # the pause has come and an opening is being heard: it is no longer anyone's to replace
+                            if state.get('phrase') == d['opened']:
+                                state['ended'] = d['opened']
+                                state['opened'] = dict(phrase=d['opened'], look=d.get('answers'))
+                                cv.notify_all()
+                            return self.js({'ok': True})
                         i = d['look']
                         first = hearing.get(i)
                         if not first and i in meta and not d.get('drop'):      # sent again: the first reply was lost on the way
@@ -1706,7 +1753,8 @@ class H(SimpleHTTPRequestHandler):
                     # A dip in the voice is taken as the end, and the same
                     # sentence may still go on. A pause proper closes it.
                     state['phrase'] = (root or i) if partial or d.get('dip') is True else None
-                    state['ended'] = None if partial else (root or i)
+                    if not partial or (state.get('opened') or {}).get('phrase') != (root or i):     # one that was slow on its way up does not take the pause back
+                        state['ended'] = None if partial else (root or i)
                 if root:
                     # Revisions contain the full text. A newer one takes the
                     # place of any unread version without cancelling live ink.
@@ -1848,6 +1896,15 @@ class H(SimpleHTTPRequestHandler):
             steps = d.get('steps') if isinstance(d.get('steps'), list) else []
             parts = [d] + [x for x in steps if isinstance(x, dict)]
             spoke = [x['say'] for x in parts if isinstance(x.get('say'), str) and x['say'].strip()]
+            with cv:
+                if owner not in dead and beside_the_opening(owner, d):
+                    return self.js({'superseded': True, 'opened': True})
+                if (meta.get(owner, {}).get('stream') or owner != look) and (owner in dead or not takes_floor(owner, d)):
+                    return self.js({'superseded': True})
+                if spoke and growing(phrase_of(owner)):     # it takes the place of an opening nobody has heard
+                    for h in history:
+                        if h['look'] != owner and phrase_of(h['look']) == phrase_of(owner) and not h['drew']:
+                            h['lines'] = list(h['at_once'])
             note_spoken(spoke)
             # An answer comes as lines of words and lines of drawing: either is worth remembering, under the question it
             # answers even when it was drawn on a fresher view.
@@ -1858,7 +1915,7 @@ class H(SimpleHTTPRequestHandler):
                 with cv:
                     h = next((q for q in history if q['look'] == owner), None)
                     if not h:
-                        h = {'look': owner, 'said': meta[owner].get('said'), 'lines': [], 'drew': [], 'style': None}
+                        h = {'look': owner, 'said': meta[owner].get('said'), 'lines': [], 'at_once': [], 'drew': [], 'style': None}
                         history.append(h)
                         del history[:-6]
                     if not meta[owner].get('test'):
@@ -1866,6 +1923,8 @@ class H(SimpleHTTPRequestHandler):
                         if words and not h['lines']:
                             told_add(words[0])
                     h['lines'] += words
+                    if d.get('now') or d.get('at_pause') is False:
+                        h['at_once'] += words
                     h['drew'] += [t for t in drew if t not in h['drew']]
                     h['style'] = style or h['style']
                     h['t'] = time.time()
@@ -1895,7 +1954,9 @@ class H(SimpleHTTPRequestHandler):
                     # to the specific camera frame used for this drawing.
                     if owner in dead:
                         return self.js({'superseded': True})
-                    d['phrase'] = meta[owner].get('continues', owner)
+                    d['phrase'] = phrase_of(owner)
+                    if say and not d.get('now') and (growing(d['phrase']) or state.get('phrase') == d['phrase'] and meta[owner].get('so_far')):     # after a breath too
+                        d.setdefault('at_pause', True)      # words wait for the speaker to pause
                     d['answers'] = owner        # the update these words belong to
                     d['so_far'] = meta[owner].get('so_far', False)
                 feed.append(d)

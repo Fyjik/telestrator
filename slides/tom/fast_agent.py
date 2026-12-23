@@ -42,11 +42,57 @@ TIERS = ("ultrafast", "priority", "fast")
 EFFORT = os.environ.get("TOM_EFFORT") or "medium"  # on the same talks "low" was a third of a second sooner and lettered more; "medium" drew scenes
 CLI = Path(find_codex() or "codex")
 IDLE_SECONDS = 900
-LIVE_START_IDLE = 6.5     # seconds of nothing at all, not even thinking, before an answer begins. Of 2,705 turns 132 never began, and 37 began later than this
+LIVE_START_IDLE = 6.5     # seconds of nothing at all, not even thinking, before an answer begins. Of 2,705 turns 37 began later than this
 LIVE_STREAM_IDLE = 9      # and in the middle of one: the longest pause of a healthy answer was 7.5
 LINK_PATIENCE = 30        # how long a silence is put down to the connection before asking again all the same
 MAX_ROOMS = 6
 on_link = None            # told True when the connection to the service is what holds things up, False when it is back
+
+
+class Allowance:
+    """The service begins twenty-five answers a minute, for everything on the account together, at either
+    speed. The minute starts with the first request after the last one ended, and whatever is asked beyond
+    it waits in silence for the next (measured 22 Dec 2026; until then those silences looked like stalls).
+    A turn is a request, and so is each return from a tool and each piece of news handed to a running turn."""
+    MINUTE = 25
+
+    def __init__(self):
+        self.since = self.last = -60.
+        self.used, self.lock = 0, threading.Lock()
+
+    def _turn_over(self):
+        """What had to wait is the beginning of the next minute."""
+        while (gone := time.monotonic() - self.since >= 60) and self.used > self.MINUTE:
+            self.since, self.used = self.since + 60, self.used - self.MINUTE
+        if gone:
+            self.used = 0
+
+    def spend(self):
+        with self.lock:
+            self._turn_over()
+            self.last = time.monotonic()
+            if not self.used:
+                self.since = self.last
+            self.used += 1
+
+    def left(self):
+        with self.lock:
+            self._turn_over()
+            return max(0, self.MINUTE - self.used)
+
+    def ease(self):
+        """Seconds to rest before the next turn, so that the last dozen last out the minute. Someone who
+        writes without a break is otherwise cut off, for as long as a quarter of it."""
+        left, now, end = self.left(), time.monotonic(), self.since + 60
+        return max(0, (self.last + (end - self.last) / (left + 1) if left else end) - now) if left < 12 else 0
+
+    def wait(self):
+        """Seconds until a request that was one too many is begun."""
+        self.left()
+        return 0 if self.used <= self.MINUTE else max(0, self.since + 60 - time.monotonic())
+
+
+allowance = Allowance()
 
 
 def link_slow(host=("chatgpt.com", 443), secs=1.5):
@@ -522,6 +568,7 @@ class _Session:
                 if pending and pending.rpc == event["id"]:
                     accepted = (event.get("result") or {}).get("turnId") == pending.turn
                     if accepted:
+                        allowance.spend()
                         # Old bytes can still be in the pipe after an interruption.
                         # Leave already drawn objects alone but never finish the
                         # abandoned command with a late chunk.
@@ -547,6 +594,7 @@ class _Session:
                     })
                     if ack.get("turnId") != turn_id:
                         raise AgentError("Could not deliver the new view.")
+                allowance.spend()
                 self._send({"id": event["id"], "result": result})
                 continue
             if event and event.get("method") == "error":
@@ -731,6 +779,7 @@ class _Session:
         }
         if schema is not None:
             params["outputSchema"] = schema
+        allowance.spend()
         self._send({"id": self.serial, "method": "turn/start", "params": params})
         answer = None
         chunks = []
@@ -791,7 +840,7 @@ class _Session:
                 grace = self.idle_timeout
                 if schema is None and not long_work and not method.startswith("item/reasoning/"):
                     begun = method == "item/agentMessage/delta" or (data.get("item") or {}).get("type") not in (None, "userMessage")
-                    grace = min(grace, LIVE_STREAM_IDLE if begun else LIVE_START_IDLE)
+                    grace = min(grace, LIVE_STREAM_IDLE if begun else LIVE_START_IDLE) + allowance.wait()
                 self.end = time.monotonic() + grace
             if method == "turn/started":
                 turn_id = data["turn"]["id"]

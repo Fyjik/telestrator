@@ -172,7 +172,7 @@ class WatcherTests(unittest.TestCase):
         mid = self.words(req, "if I put water in it", 2, root)["look"]
         self.assertEqual(req("next", **poll)["sent_so_far"], dict(lines=[], drew=True))
         # A line about the beginning of the sentence may still be on its way.
-        self.assertTrue(req("draw", {"say":"Now listen.", "more":True}, look=root)["ok"])
+        self.assertTrue(req("draw", {"say":"Now listen.", "now":True, "more":True}, look=root)["ok"])
         req("draw", dict(say="Higher.", more=True), look=mid)
         self.words(req, "if I put water in it, does the note go higher", 3, root, True)
         self.assertEqual(req("next", **poll)["sent_so_far"], dict(lines=["Now listen.", "Higher."], drew=True))
@@ -446,8 +446,8 @@ class WatcherTests(unittest.TestCase):
             self.assertEqual(listen.call_args.args[:3], ([first, second], 0, 3))
             self.w.lead_in(dict(stream=True, continues="a", so_far=True, spoke_s=4, quiet_s=.5),
                            dict(audio=[first, second, third]))
-            self.assertEqual(listen.call_args.args[:3], ([second, third], 1.5, 3.5))
-            # The whole question is sent whole: the copy that takes it may not have heard the start.
+            # Always from the start of the question: the copy that takes it may not have heard any of it.
+            self.assertEqual(listen.call_args.args[:3], ([first, second, third], 0, 5))
             self.w.lead_in(dict(stream=True, continues="a", spoke_s=4, quiet_s=.5),
                            dict(audio=[first, second, third]))
             self.assertEqual(listen.call_args.args[:3], ([first, second, third], 0, 5))
@@ -455,18 +455,6 @@ class WatcherTests(unittest.TestCase):
             self.assertEqual(listen.call_args.args[:3], ([first, second], 0, 3))
             self.w.lead_in(dict(why="ask"), dict(audio=[first, second]))
             self.assertEqual(listen.call_args.args[:3], ([first, second], -9, 12))
-
-    def test_sound_overlap_uses_the_last_heard_window_even_after_a_gap(self):
-        self.w.temp = str(self.root)
-        self.w.can_hear = True
-        media = {"audio": [{"t0": 0, "t1": 12}]}
-        with patch.object(moment, "listen", return_value="audio.wav"), patch.object(self.w, "evidence", return_value=({"frame_seconds":[]}, [])):
-            def play(**data):
-                self.w.lead_in(data, media)
-                return data["audio_duration_s"]
-            self.assertEqual(play(stream=True, look="a", spoke_s=3), 12)
-            self.assertEqual(play(stream=True, look="c", continues="a", so_far=True, spoke_s=10, quiet_s=.5), 9)
-            self.assertEqual(play(stream=True, look="d", spoke_s=11), 12)
 
     def test_a_line_of_words_is_spoken_and_a_line_of_json_is_drawn(self):
         text = """I'd slide one in there.
@@ -665,10 +653,12 @@ Done."""
                 if not tool_first:
                     self.assertEqual(turns[1]["found"], [dict(you_asked="Huracan height", answer="1.165 m", sources=[])])
 
+    used = 0        # of the minute's answers, before a test begins
+
     def two(self, turns, looks, during, refuse=False):
-        """Run the watcher with two stand-in copies. turns[i](data, write, dropped) plays copy i."""
-        sent, told, asked, stop = [], ([], []), ([], []), {"stop": True}
-        self.draws, self.steered, self.woken = [], ([], []), [0, 0]
+        """Run the watcher with stand-in copies, two or more. turns[i](data, write, dropped) plays copy i."""
+        sent, told, asked, stop = [], [[] for _ in turns], [[] for _ in turns], {"stop": True}
+        self.draws, self.steered, self.woken, self.played = [], [[] for _ in turns], [0] * len(turns), []
         def request(name, body=None, **kw):
             if name == "draw":
                 self.draws.append((kw["look"], body))
@@ -684,8 +674,7 @@ Done."""
             def turn(text, schema, delta, **kw):
                 data = json.loads(text)
                 asked[i].append(data)
-                if "meanwhile" in data:
-                    return
+                self.played.append([m["path"] for m in kw["images"]])
                 dropped.clear()
                 turns[i](data, delta, dropped)
                 if dropped.is_set():
@@ -703,9 +692,183 @@ Done."""
             session.tell.side_effect = told[i].extend
             session.steer.side_effect, session.prepare.side_effect = steer, prepare
             return Mind(self.w, session)
-        with patch.object(self.w, "request", request), ThreadPoolExecutor(1) as self.w.runner:
-            self.w.converse([copy(0), copy(1)], {}, 0)
+        with patch.object(self.w, "request", request), patch("astra.AGAIN", .02), patch("astra.codex.allowance", codex.Allowance()) as self.minute, ThreadPoolExecutor(1) as self.w.runner:
+            self.minute.used, self.minute.since = self.used, time.monotonic()
+            self.w.converse([copy(i) for i in range(len(turns))], {}, 0)
         return sent, asked, told
+
+    def growing(self, play, parts, copies=4):
+        """A question heard in parts, 50 ms apart, by several copies. play(data, write, dropped, n): n is which part it was given."""
+        names = "abcdefgh"
+        rest = [dict(look=names[i], live=True, continues="a", **(dict(final=True) if i == parts - 1 else dict(so_far=True))) for i in range(1, parts)]
+        began, lock = time.monotonic(), threading.Lock()
+        def during(kw, sent):
+            with lock:
+                if kw["settled"] == 1 and time.monotonic() - began > .05 * (parts - 1):
+                    del rest[:-1]       # the end is wanted, and it is there
+                if rest and time.monotonic() - began > .05 * (parts - len(rest)) and (kw["settled"] == 2 or kw["settled"] == 1 and rest[0].get("final")):
+                    return rest.pop(0)
+        turn = lambda data, write, dropped: play(data, write, dropped, names.index(data["look"]))
+        return self.two([turn] * copies, iter([dict(look="a", live=True, so_far=True)]), during)
+
+    def test_a_question_is_heard_again_as_it_grows_and_begun_before_it_ends(self):
+        def play(data, write, dropped, n):
+            time.sleep(.2)          # the time to a first word, whatever is asked
+            write(f"From part {n}.\ndone\n" if n else "done\n")       # the first part says too little
+        sent, asked, told = self.growing(play, 4)
+        heard = [x["look"] for who in asked for x in who if "look" in x]
+        self.assertEqual(sorted(heard)[:4], ["a", "b", "c", "d"])           # each to a copy of its own, one kept for the whole
+        self.assertEqual(len({i for i, who in enumerate(asked) if any("look" in x for x in who)}), 4)
+        self.assertEqual(sent[0], "From part 1.")
+
+    def test_an_opening_from_more_of_the_question_takes_the_earlier_ones_place_until_they_pause(self):
+        parts = [dict(look="b", live=True, so_far=True, continues="a"), dict(look="c", live=True, final=True, continues="a")]
+        said = []
+        def during(kw, sent):
+            said[:] = sent
+            if len(parts) == 2 and sent == ["From a."] and kw["settled"] == 2 or len(parts) == 1 and sent[-1:] == ["From b."]:
+                return parts.pop(0)
+        def play(data, write, dropped):
+            if "a" == data["look"]:
+                write("From a.\n")
+                dropped.wait(2)
+                write("More from a.\n")
+            else:
+                write(f"From {data['look']}.\ndone\n")
+        sent, asked, told = self.two([play] * 4, iter([dict(look="a", live=True, so_far=True)]), during)
+        self.assertEqual(sent, ["From a.", "From b.", "From c."])
+        story = [text for who in told + [mind.missed for mind in self.w.minds] for role, text in who]
+        self.assertNotIn("From a.", story)          # nobody ever heard that one
+        self.assertIn("From b.", story)
+
+    def test_what_follows_a_breath_reaches_whoever_is_speaking(self):
+        # Words only, so no copy has caught up and any of them looks free to take it.
+        rest = [dict(look="b", live=True, final=True, continues="a")]
+        def play(data, write, dropped):
+            write("One.\n")
+            dropped.wait(.4)
+            write("Two.\ndone\n")
+        sent, asked, told = self.two([play] * 4, iter([dict(look="a", live=True, final=True)]),
+                                     lambda kw, sent: rest.pop() if rest and sent else None)
+        given = [x["look"] for who in asked + self.steered for x in who if "look" in x]
+        self.assertEqual(given, ["a", "b"])
+
+    def test_the_rescue_of_a_slow_second_turn_is_heard_out(self):
+        looks, turns = [dict(look="b", live=True, final=True, continues="a")], []
+        def play(data, write, dropped):
+            turns.append(data["look"])
+            if data.get("so_far"):
+                while "b" not in turns:
+                    time.sleep(.005)
+                write("Good one.\n")
+            elif turns.count("b") < 3:
+                dropped.wait(2)         # broken off the first time, silent the second
+            else:
+                time.sleep(.1)
+                write("The rest.\ndone\n")
+        with patch.object(astra, "STUCK", .2):
+            sent, _, _ = self.two([play] * 4, iter([dict(look="a", live=True, so_far=True)]), lambda kw, sent: looks.pop() if looks else None)
+        self.assertEqual(sent, ["Good one.", "The rest."])
+
+    def test_any_copy_that_is_lost_is_begun_again(self):
+        def play(data, write, dropped):
+            write("Yes.\ndone\n")
+        real, once = Mind.catch_up, []
+        def catch_up(mind, story, sound=()):
+            if mind is self.w.minds[2] and not once:
+                once.append(1)
+                def lost():
+                    raise codex.AgentError("gone")
+                mind.job = mind.hand.submit(lost)
+            else:
+                real(mind, story, sound)
+        def looks():
+            for name in "abc":
+                time.sleep(.05)
+                yield dict(look=name, live=True, final=True)
+        with patch.object(Mind, "catch_up", catch_up):
+            self.two([play] * 4, looks(), lambda kw, sent: None)
+        self.assertEqual(self.woken[2], self.woken[1] + 1)
+
+    def test_a_copy_that_opens_anew_takes_its_first_opening_back(self):
+        w = self.w
+        w.partial, w.told, mind = True, 0, Mind(w, Mock())
+        now = json.dumps(dict(say="Careful!", now=True))
+        w.story, mind.turn = [("user", "a")], 1
+        w.claim(mind)
+        w.story += [("assistant", now), ("assistant", "From a.")]
+        w.claim(mind)
+        self.assertEqual(len(w.story), 3)       # more of the same opening
+        mind.turn = 2
+        w.claim(mind)
+        self.assertEqual(w.story, [("user", "a"), ("assistant", now)])      # what was said at once was heard
+
+    def test_a_silent_second_thought_does_not_have_the_answer_given_again(self):
+        # Told how its drawing came out, it looks for a while and has nothing to add.
+        def first(data, write, dropped):
+            if "look" in data and "how_it_came_out" not in data:
+                write('It is a kettle.\n{"type":"circle","at":[0.5,0.3]}\ndone\n')
+            else:
+                dropped.wait(.6)
+                write("done\n")
+        def other(data, write, dropped):
+            write("It is a kettle, again.\ndone\n")
+        self.used = codex.Allowance.MINUTE - 5
+        with patch.object(astra, "STUCK", .2), patch.object(self.w, "more", side_effect=[({"how_it_came_out": "see"}, [])] + [(None, [])] * 9):
+            sent, _, _ = self.two([first, other, other], iter([dict(look="a", live=True, final=True)]), lambda kw, sent: None)
+        self.assertEqual(sent, ["It is a kettle."])
+
+    def test_the_answers_kept_for_the_whole_question_are_kept_when_a_copy_has_nothing_to_say(self):
+        self.used = codex.Allowance.MINUTE - astra.KEEP
+        looks = [dict(look=n, live=True, so_far=True, continues="a") for n in "bcdef"] + [dict(look="g", live=True, final=True, continues="a")]
+        asked = []
+        def play(data, write, dropped):
+            asked.append(data["look"])
+            write("done\n" if data.get("so_far") else "Yes.\ndone\n")
+        def during(kw, sent):
+            if kw["settled"] == 1:
+                del looks[:-1]
+            return looks.pop(0) if looks and kw["settled"] else None
+        self.two([play] * 4, iter([dict(look="a", live=True, so_far=True)]), during)
+        self.assertEqual(asked, ["a", "g"])
+
+    def test_with_few_answers_left_this_minute_the_rest_of_the_question_is_waited_for(self):
+        self.used = codex.Allowance.MINUTE - astra.KEEP
+        _, asked, _ = self.growing(lambda data, write, dropped, n: dropped.wait(.4) if data.get("so_far") else write("Yes.\ndone\n"), 4)
+        self.assertEqual(sorted(x["look"] for who in asked for x in who if "look" in x), ["a", "d"])
+
+    def test_a_minute_begins_with_its_first_request_and_holds_twenty_five(self):
+        with patch("astra.codex.time.monotonic") as now:
+            now.return_value = 1000
+            minute = codex.Allowance()
+            for _ in range(26):
+                minute.spend()
+            now.return_value = 1040
+            self.assertEqual((minute.left(), minute.wait()), (0, 20))
+            minute.used, minute.last = 21, 1038         # four left for twenty seconds, one every four
+            self.assertAlmostEqual(minute.ease(), 2.4)
+            minute.used = 31
+            now.return_value = 1061
+            self.assertEqual((minute.left(), minute.wait()), (19, 0))       # six had to wait, and are the first of this one
+            now.return_value = 1121
+            self.assertEqual(minute.left(), 25)
+
+    def test_a_silence_after_the_opening_is_given_to_another_copy(self):
+        def play(data, write, dropped):
+            if data.get("so_far"):
+                write("Good one.\ndone\n")
+            elif asked_whole.append(1) or len(asked_whole) == 1:
+                dropped.wait(3)             # a turn that never begins
+            else:
+                self.assertEqual(data["sent_so_far"]["lines"], ["Good one."])
+                write("The rest.\ndone\n")
+        asked_whole, rest = [], [dict(look="b", live=True, final=True, continues="a", sent_so_far=dict(lines=["Good one."], drew=False))]
+        def looks():
+            yield dict(look="a", live=True, so_far=True)
+            yield from rest and [rest.pop()]
+        with patch.object(astra, "STUCK", .2):
+            sent, asked, told = self.two([play] * 3, looks(), lambda kw, sent: rest.pop() if rest and sent else None)
+        self.assertEqual(sent, ["Good one.", "The rest."])
 
     def test_the_last_words_can_interrupt_an_extra_sentence_but_preserve_ink(self):
         # A copy that heard only the beginning took the floor just as the last
@@ -772,7 +935,7 @@ Done."""
         whole = iter([dict(look="b", live=True, final=True, continues="a")])
         def slow(data, write, dropped):
             if data.get("so_far"):
-                self.assertTrue(dropped.wait(3))
+                time.sleep(.2)
                 write("Too late.\n")
         def quick(data, write, dropped):
             write("About 239,000 miles.\ndone\n")
@@ -782,7 +945,7 @@ Done."""
         sent, asked, told = self.two([quick, slow], iter([dict(look="a", live=True, so_far=True)]), during)
         self.assertEqual(sent, ["About 239,000 miles."])
         self.assertEqual([x["look"] for x in asked[0]], ["b"])
-        self.assertIn("239,000", json.dumps(asked[1][-1]["meanwhile"]))
+        self.assertIn("239,000", json.dumps(self.w.minds[1].missed))
 
     def test_an_opening_already_written_keeps_the_floor(self):
         def early(data, write, dropped):
@@ -943,41 +1106,103 @@ Done."""
         for data in asked[0] + asked[1]:
             self.assertFalse("found" in data and data["look"] == "b")
 
-    def test_the_other_copy_is_given_the_question_that_was_only_heard(self):
-        clip, given = dict(type="localAudio", path="q.wav"), []
+    def test_a_question_that_was_only_heard_goes_with_the_next_thing_a_copy_is_asked(self):
+        clip = dict(type="localAudio", path="q.wav")
         def play(data, write, dropped):
             write("430.\ndone\n")
         with patch.object(self.w, "opening", lambda data: [clip]):
-            before = Mind.catch_up
-            def spy(mind, story, sound=()):
-                given.append((mind is self.w.minds[0], list(sound)))
-                before(mind, story, sound)
-            with patch.object(Mind, "catch_up", spy):
-                sent, asked, told = self.two([play, play], iter([dict(look="a", live=True, final=True)]), lambda kw, sent: None)
+            sent, asked, told = self.two([play, play], iter([dict(look="a", live=True, final=True)]), lambda kw, sent: None)
         self.assertEqual(sent, ["430."])
-        self.assertEqual([x for x in given if x[1]], [(False, [clip])])     # once, and only to the one who had not heard it
-        self.assertEqual([m["text"] for x in asked[1] for m in x["meanwhile"]][-1:], ["430."])
+        first, other = self.w.minds
+        self.assertEqual((first.unheard, other.unheard), ([], [clip]))
+        self.assertEqual(other.missed[-1], ("assistant", "430."))
+        self.assertFalse(asked[1])      # and costs none of the minute's answers until then
 
-    def test_the_copy_that_broke_off_is_ready_again_before_the_answer_ends(self):
-        """So that whatever they ask in the middle of an answer finds somebody free."""
-        caught = threading.Event()
+    def test_nobody_is_cut_short_who_is_not_needed(self):
+        """After a cut the whole conversation is sent again, and the next answer begins seconds later."""
+        cut = []
         def half(data, write, dropped):
-            dropped.wait(2)
+            cut.append(dropped.wait(.2))
+            write("Too late.\ndone\n")
         def whole(data, write, dropped):
             write("One.\n")
-            for _ in range(200):
-                if any("meanwhile" in x for x in asked_of_half()):
-                    caught.set()
-                    break
-                time.sleep(.005)
+            time.sleep(.4)
             write("Two.\ndone\n")
-        asked_of_half = lambda: [json.loads(call.args[0]) for call in self.w.minds[1].session.turn.call_args_list]
         rest = [dict(look="b", live=True, final=True, continues="a")]
         sent, asked, told = self.two([whole, half], iter([dict(look="a", live=True, so_far=True)]), lambda kw, sent: rest.pop() if rest else None)
         self.assertEqual(sent, ["One.", "Two."])
-        self.assertTrue(caught.is_set())
-        heard = [m["text"] for x in asked[1] for m in x.get("meanwhile", [])] + [text for role, text in told[1]]
-        self.assertEqual(heard.count("One."), 1)
+        self.assertEqual(cut, [False])
+        self.assertEqual([text for role, text in self.w.minds[1].missed if role == "assistant"], ["One.", "Two."])     # it is to know what was heard instead
+
+    def test_when_all_are_taken_a_new_question_breaks_off_the_one_nobody_hears(self):
+        cut, began = [], time.monotonic()
+        def play(data, write, dropped):
+            write(data["look"] + ".\n")
+            cut.append((data["look"], dropped.wait(3 if data["look"] == "a" else 0)))
+            write("done\n")
+        nexts = [dict(look="b")]
+        sent, asked, told = self.two([play], iter([dict(look="a", live=True, final=True)]), lambda kw, sent: nexts.pop() if nexts and sent else None)
+        self.assertEqual(sent, ["a.", "b."])
+        self.assertIn(("a", True), cut)
+        self.assertLess(time.monotonic() - began, 2)
+
+    def test_a_pinch_in_the_middle_of_an_answer_does_not_wait_for_the_rest_of_it(self):
+        """The answer it replaces is finishing for nobody. Somebody else is free."""
+        cut, began, asked_at = [], time.monotonic(), []
+        def play(data, write, dropped):
+            if data["look"] == "a":
+                write("A long one.\n")
+                cut.append(dropped.wait(1))
+                write("Nobody hears this.\ndone\n")
+            else:
+                asked_at.append(time.monotonic() - began)
+                write("Yours.\ndone\n")
+        nexts = [dict(look="b", why="ask")]
+        sent, asked, told = self.two([play] * 3, iter([dict(look="a", live=True, final=True)]), lambda kw, sent: nexts.pop() if nexts and sent else None)
+        self.assertEqual(sent, ["A long one.", "Yours."])
+        self.assertLess(asked_at[0], .7)
+        # The one that was speaking knows how far it was heard.
+        speaker = next(i for i, who in enumerate(asked) if who and who[0]["look"] == "a")
+        self.assertIn(("assistant", "A long one."), self.w.minds[speaker].missed + told[speaker])
+
+    def test_to_the_others_it_is_one_plain_conversation(self):
+        def play(data, write, dropped):
+            write("done\n" if data.get("so_far") else "It hums.\ndone\n")
+        parts = [dict(look="b", live=True, so_far=True, continues="a", said="why does", head_start="x"),
+                 dict(look="c", live=True, final=True, continues="a", said="why does it hum", told_before=["x"], stream=True)]
+        sent, asked, told = self.two([play] * 4, iter([dict(look="a", live=True, so_far=True, said="why", an_idea="x")]), lambda kw, sent: parts.pop(0) if parts and kw["settled"] else None)
+        self.assertEqual(sent, ["It hums."])
+        for i, mind in enumerate(self.w.minds):
+            if mind is not self.w.holder:
+                self.assertEqual(told[i] + mind.missed, [("user", json.dumps(dict(look="c", said="why does it hum"))), ("assistant", "It hums.")])
+        self.assertFalse(any("stream" in x for who in asked for x in who))
+
+    def test_an_opening_that_was_replaced_was_never_said(self):
+        """Each copy has finished before there is more of the sentence, and the openings take each other's place."""
+        def play(data, write, dropped):
+            write(f"From {data['look']}.\ndone\n")
+        def parts():
+            for part in (dict(look="a", so_far=True), dict(look="b", so_far=True, continues="a"), last):
+                time.sleep(.1)
+                yield dict(part, live=True, said=part["look"])
+        for last, heard in ((dict(look="c", final=True, continues="a"), ["From b.", "From c."]), (dict(look="p", why="ask"), ["From p."])):
+            with self.subTest(last=last["look"]):
+                sent, asked, told = self.two([play] * 4, parts(), lambda kw, sent: None)
+                self.assertEqual(sent, ["From a.", "From b.", f"From {last['look']}."])
+                for i, mind in enumerate(self.w.minds):
+                    lines = [text for role, text in told[i] + mind.missed if role == "assistant"]
+                    self.assertNotIn("From a.", lines)
+                    if mind is not self.w.holder:
+                        self.assertEqual(lines, heard)
+
+    def test_where_he_stopped_hearing_is_told_to_every_copy(self):
+        nexts = [dict(look="b", live=True, final=True, said="wait", never_heard=["Two a."])]
+        def play(data, write, dropped):
+            write(f"One {data['look']}.\nTwo {data['look']}.\ndone\n")
+        sent, asked, told = self.two([play] * 3, iter([dict(look="a", live=True, final=True), *nexts]), lambda kw, sent: None)
+        for i, mind in enumerate(self.w.minds):
+            if mind is not self.w.holder:
+                self.assertTrue(any("never_heard" in text for role, text in told[i] + mind.missed if role == "user"))
 
     def test_a_request_cut_in_two_by_a_breath_is_heard_whole_by_the_copy_that_answers(self):
         """"Don't say anything." A breath. "Just show me." The second copy had not heard the first half."""
@@ -999,7 +1224,8 @@ Done."""
             sent, asked, told = self.two([play, play], iter([dict(look="a", live=True, final=True)]), during)
         self.assertEqual(sent, ["Shown."])
         self.assertEqual(sounds[-1], ("c", ["c"], ["a"]))
-        self.assertIn("last_sound", next(x for x in asked[1] if x.get("look") == "c"))
+        self.assertIn("earlier_sound", next(x for x in asked[1] if x.get("look") == "c"))
+        self.assertEqual(self.played[-1], ["a", "c"])       # in the order they were said
 
     def test_a_turn_that_never_begins_is_given_to_the_other_copy(self):
         def stuck(data, write, dropped):
@@ -1533,15 +1759,74 @@ Done."""
         self.words(req, "what's that thing doing", 2, root)
         self.assertEqual(req("next", **poll)["sent_so_far"], dict(lines=[], drew=False, at_pause="A kettle."))
 
-    def test_two_watchers_never_answer_one_sentence_together(self):
+    def two_hear(self, final):
+        """A is thinking about the beginning of a sentence when B is given more of it."""
         req = self.server()
         root = self.words(req, "what is", 1)["look"]
         self.assertEqual(req("next", who="A", stream=1, wait=0)["look"], root)
-        later = self.words(req, "what is that", 2, root, True)["look"]
+        later = self.words(req, "what is that", 2, root, final)["look"]
         self.assertEqual(req("next", who="B", stream=1, wait=0)["look"], later)
+        return req, root, later, lambda: [c["say"] for c in req("feed", since=0)["cmds"] if c.get("say")]
+
+    def test_two_watchers_never_answer_one_sentence_together(self):
+        for final in (False, True):         # the first to write has the floor, however much of it he had heard
+            with self.subTest(final=final):
+                req, root, later, said = self.two_hear(final)
+                self.assertTrue(req("draw", dict(say="B says.", more=True), look=later)["ok"])
+                self.assertTrue(req("draw", dict(say="A says.", more=True), look=root).get("superseded"))
+                self.assertEqual(said(), ["B says."])
+        req, root, later, said = self.two_hear(True)        # once they have finished it is his who heard all of it
         self.assertTrue(req("draw", dict(say="A says.", more=True), look=root).get("superseded"))
-        self.assertTrue(req("draw", dict(say="B says.", more=True), look=later)["ok"])
-        self.assertEqual([c["say"] for c in req("feed", since=0)["cmds"] if c.get("say")], ["B says."])
+        self.assertFalse(req("draw", dict(say="B says.", more=True), look=later).get("superseded"))
+        self.assertEqual(said(), ["B says."])
+
+    def test_until_the_pause_a_watcher_who_has_heard_more_may_open_instead(self):
+        req, root, later, said = self.two_hear(False)
+        req("draw", dict(say="A says.", more=True), look=root)
+        self.assertTrue(req("feed", since=0)["cmds"][-1]["at_pause"])       # not over the speaker
+        self.assertFalse(req("draw", dict(say="B says.", more=True), look=later).get("superseded"))
+        self.assertTrue(req("draw", dict(say="A again.", more=True), look=root).get("superseded"))
+        req, root, later, said = self.two_hear(False)       # not over a drawing that is already up
+        req("draw", dict(items=[dict(type="circle", at=[.5, .2])], more=True), look=root)
+        self.assertTrue(req("draw", dict(say="B says.", more=True), look=later).get("superseded"))
+
+    def test_an_opening_that_is_being_heard_is_not_replaced(self):
+        req, root, later, said = self.two_hear(False)       # though the end of the question is still on its way up
+        req("draw", dict(say="A says.", more=True), look=root)
+        req("look/said", dict(opened=root, answers=root))
+        self.assertTrue(req("next", who="B", stream=1, wait=0, during=root)["ended"])
+        self.assertTrue(req("draw", dict(say="B says.", more=True), look=later).get("superseded"))
+        self.assertEqual(said(), ["A says."])
+
+    def test_no_other_copy_of_one_watcher_speaks_beside_it_either(self):
+        req = self.server()
+        root = self.words(req, "what is", 1)["look"]
+        later = self.words(req, "what is that", 2, root, False)["look"]
+        self.assertEqual(req("next", who="A", stream=1, wait=0)["look"], later)
+        req("draw", dict(say="Now this.", now=True, more=True), look=later)
+        more = self.words(req, "what is that thing", 3, root, False)["look"]
+        req("next", who="A", stream=1, wait=0)
+        req("look/said", dict(opened=root, answers=later))
+        refused = req("draw", dict(say="Too late.", more=True), look=more)
+        self.assertTrue(refused["superseded"] and refused["opened"])
+        late = self.words(req, "what is that thing there", 4, root, False)["look"]      # slow on its way up
+        req("next", who="A", stream=1, wait=0)
+        self.assertTrue(req("draw", dict(say="Too late.", more=True), look=late).get("opened"))
+        self.assertFalse(req("draw", dict(say="And so.", more=True), look=later).get("superseded"))
+
+    def test_picking_up_more_of_a_question_does_not_stop_a_drawing(self):
+        req, root, later, said = self.two_hear(False)
+        shape = lambda: req("draw", dict(items=[dict(type="circle", at=[.5, .2])], more=True), look=root)
+        shape()
+        more = self.words(req, "what is that thing", 3, root, False)["look"]
+        self.assertEqual(req("next", who="B", stream=1, wait=0)["look"], more)
+        self.assertFalse(shape().get("superseded"))
+
+    def test_letting_it_pass_leaves_the_floor_to_the_other(self):
+        req, root, later, said = self.two_hear(True)
+        req("draw", dict(skip=True), look=root)
+        self.assertFalse(req("draw", dict(say="B says.", more=True), look=later).get("superseded"))
+        self.assertEqual(said(), ["B says."])
 
     def test_an_answer_waiting_its_turn_stays_the_watchers(self):
         req = self.server()

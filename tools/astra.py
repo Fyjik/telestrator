@@ -18,7 +18,12 @@ from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
 MODEL = os.getenv("CODEX_MODEL") or "gpt-6.3-astra"
-STUCK = 4       # seconds with nothing at all written before the other copy is asked too
+STUCK = 3       # seconds with nothing at all written before another copy is asked too
+COPIES = 4      # of the conversation: one kept for the whole of a question, the others to hear it as it grows
+AGAIN = .6     # seconds at least between two hearings of a question that is growing
+KEEP = 8        # of the service's twenty-five answers a minute, kept for whole questions, tools and a look at what was built
+ASKED = ("look", "why", "said", "said_before", "said_after", "drawn", "hands_did", "accepted_offer", "reply_on_hold", "never_heard")      # of a question, what a copy that did not answer it is told
+PLUMBING = ("stream", "stream_seq", "while", "of", "waiting_s")      # what the machinery needs, and nobody who is only listening does
 BUILT = {"model", "sketch", "svg"}      # what is worth stepping back from, to see how it came out
 sys.path.insert(0, str(ROOT / "slides" / "tom"))
 import fast_agent as codex
@@ -92,7 +97,12 @@ not_yet_heard is what was still to come. If the words were for you, whatever you
 place, so let in what they still need of it, in a way that fits. If the words were not for you, write
 {"skip":true}: your voice picks up where it was, and you carry on from there. never_heard is what an
 answer lost when it was cut off. What you wrote is not always what they heard, so when they ask about
-something in there, they are hearing it for the first time.
+something in there, they are hearing it for the first time. The conversation above a question is how it
+really went, and where it differs from what you remember writing, it is what was sent to them.
+
+While they are still talking (so_far), write one opening, a full sentence or a sentence and a mark, and
+then done. It is heard the moment they pause. The whole of what they said comes to you in that same
+moment, so the rest of the answer begins under your opening and is about what they really asked.
 
 When you have finished, or when nothing was for you, write done on a line of its own. On startup_check
 call ready once and write done. Pictures, sound and words are things you observe and things the wearer
@@ -145,6 +155,10 @@ def images(data, root):
     return codex._images(paths)
 
 
+def plain(data):
+    return json.dumps({k: v for k, v in data.items() if k not in PLUMBING})
+
+
 def phrase_of(data):
     """More of a sentence goes by the name of its first look."""
     return data.get("continues") or data["look"]
@@ -156,11 +170,16 @@ def things(value):
 
 
 class Mind:
-    """One of two copies of the same conversation.
+    """One of a few copies of the same conversation.
 
-    Half a sentence goes to one and the whole of it to the other, so that a thought about how
-    a question begins never stands in the way of the question. Whichever writes first has the
-    floor. The other breaks off, is told what was said, and is ready for the next thing."""
+    However short the question, it takes a second and a half before the first word of an answer
+    comes back, so the answer is begun while they speak. Each time there is more of the sentence
+    a free copy hears all of it so far, and one is kept for the whole. None has to finish a thought
+    about how a question begins before it can take the question. While they talk, an opening from
+    one that has heard more takes the place of an earlier one. Once they stop, whoever has written
+    has the floor, and the others finish unheard. To each of them it is one plain conversation: what
+    was asked, what was really said back, and what is being said now. A turn is cut short only when
+    every copy is taken and one is needed, for after that its next answer begins a second or two later."""
 
     def __init__(self, watcher, session):
         self.watcher, self.session = watcher, session
@@ -173,8 +192,9 @@ class Mind:
         self.heard = None       # the last question it had whole
         self.missed = []        # what was said while it was not the one speaking
         self.unheard = []       # the sound of a question it was not asked, to go with the next one
-        self.known = 0          # how much of the present exchange it has been told
-        self.deaf = self.broken = False     # what it writes now is for nobody; and it was in the middle of an answer
+        self.turn = 0       # which hearing of the question it is on: a later one has heard more
+        self.drew = False       # whether it has put anything up in this turn
+        self.deaf = False       # what it writes now is for nobody
         self.lost = 0       # how often it has failed since it last answered
         self.asked_at = 0       # when the turn under way began, and nothing has come of it. None once something has
 
@@ -191,10 +211,12 @@ class Mind:
     def ask(self, data, media=()):
         key, unheard, self.unheard = self.watcher.look, self.unheard, []
         if unheard:
-            data = dict(data, last_sound="What they said just before this, which you have not heard. This follows on from it.")
-            media = list(media) + unheard
-        text = json.dumps(data)
-        self.deaf, self.key, self.asked_at = False, key, time.monotonic()
+            data = dict(data, earlier_sound=("The first sound here is" if len(unheard) == 1 else f"The first {len(unheard)} sounds here are") + " from before this: what they said then, which you had not heard yet.")
+            media = list(media)
+            first = next((i for i, item in enumerate(media) if item.get("type") == "localAudio"), len(media))
+            media[first:first] = unheard        # in the order they were said
+        text = plain(data)
+        self.deaf, self.drew, self.key, self.asked_at = False, False, key, time.monotonic()
         self.looking(key)
         def turn():
             self.lines.clear()
@@ -202,12 +224,10 @@ class Mind:
             told, self.missed = self.missed, []
             if told:
                 self.session.tell(told)
-            if self.deaf:
-                return
             try:
                 self.session.turn(text, None, self.lines.feed, images=media, on_reset=self.lines.clear, turn_key=key)
             except codex.TurnFailed:
-                if not self.deaf:       # broken off on purpose, it is sound
+                if not self.deaf:       # cut short on purpose, it is sound
                     raise
             if not self.deaf and self.watcher.mind is not self:
                 print(f"{key} +{time.monotonic()-self.asked_at if self.asked_at else 0:.2f}s wrote nothing", flush=True)
@@ -216,33 +236,22 @@ class Mind:
 
     def looking(self, look):
         """It has this question now, and its picture."""
+        self.watcher.hearings += 1
+        self.watcher.heard_at = time.monotonic()
+        self.turn = self.watcher.hearings
         if self.at != look:
             self.at = self.view = look
         if not self.watcher.partial:
             self.heard = look
 
     def drop(self):
-        """The other one has the floor."""
-        if self.busy() and not self.deaf:
-            self.deaf = self.broken = True
-            self.session.drop(self.key)
+        """The other one has the floor. This one finishes, unheard."""
+        self.deaf = self.deaf or self.busy()
 
     def catch_up(self, story, sound=()):
-        """What was said and drawn while the other had the floor, and the question itself if it was only heard."""
+        """What was asked and really said while it was not the one speaking. It goes with the next thing it is asked."""
         self.missed += story
-        if self.broken or sound:
-            # Broken off, a conversation is slow to pick up again. It does so now, not at the next question.
-            begun = "You had already begun to answer, so you broke off here. " if self.broken else ""
-            def turn():
-                self.lines.clear()
-                self.session.end = time.monotonic() + 60
-                told, self.missed = [dict(who="you" if role == "assistant" else "them", text=text) for role, text in self.missed], []
-                self.session.turn(json.dumps(dict(meanwhile=told, note=begun + "These lines were yours, and have been sent to them. "
-                                  + ("The sound is what they had asked. " if sound else "") + "There is nothing to add: write done.")),
-                                  None, lambda text: None, images=list(sound))
-            self.broken = False
-            self.deaf = True        # nothing from this is for them
-            self.job = self.hand.submit(turn)
+        self.unheard = (self.unheard + list(sound))[-3:]
 
     def wake(self, warm=False):
         """Begin the conversation, or begin it again."""
@@ -252,7 +261,8 @@ class Mind:
             self.session.prepare(brief(), MODEL)
             if warm:
                 self.session.turn('{"startup_check":true}', None, None)
-        self.deaf, self.broken, self.missed, self.unheard, self.known, self.heard = True, False, [], [], 0, None
+        self.deaf, self.key = True, None
+        self.missed, self.unheard, self.heard = [], [], None
         self.job = self.hand.submit(start)
 
 
@@ -264,7 +274,6 @@ class Watcher:
         self.news = {}
         self.phrase = None
         self.partial = False
-        self.heard_through = (None, 0)
         self.count = 0
         self.checked = False
         self.can_hear = False
@@ -277,6 +286,8 @@ class Watcher:
         self.asked = self.next = None       # the question in hand and the one waiting, each as (what is known of it, its pictures and sound)
         self.story = []     # what has passed since the other was told
         self.sound = []     # the last whole question, as it was heard
+        self.heard_at = 0
+        self.hearings = self.opened = self.unheard_from = 0       # how often a copy was given something to hear; which hearing the opening came of; and where in the story it starts
 
     def request(self, route, data=None, **query):
         body = json.dumps(data).encode() if data is not None else None
@@ -296,7 +307,7 @@ class Watcher:
     def accept(self, data):
         if phrase_of(data) != self.phrase and not data.get("behind") and data.get("why") != "glance":
             self.quiet_at = 0       # a new question ends the old voice
-        self.partial = bool(data.get("so_far"))
+        self.partial, self.over = bool(data.get("so_far")), False      # over: they have paused, though the end of it is not here yet
         self.count += not self.partial and data["look"] != self.look        # one can be asked again
         self.begin(data["look"], data.get("continues"))
         self.live, self.behind = bool(data.get("live")), bool(data.get("behind"))
@@ -442,21 +453,11 @@ class Watcher:
             spoken = data.get("stream") or data.get("why") == "heard"
             if spoken:
                 duration = min(duration, max(1, end))
-            # While they speak, send what is new since the last sound received, and a
-            # little overlap. The whole question is sent whole: another copy may take it.
-            phrase, through = self.heard_through
-            elapsed = data.get("spoke_s")
-            if isinstance(elapsed, (float, int)):
-                elapsed += float(data.get("quiet_s", 0))
-            if phrase and data.get("so_far") and data.get("continues") == phrase and isinstance(elapsed, (float, int)) and elapsed > through:
-                duration = min(duration, elapsed - through + 1.5)
             start = end - duration
             if spoken:
                 clips = [c for c in clips if float(c.get("t1", end)) > start]
             audio = moment.listen(clips, start, duration, folder/"question.wav")
             if audio:
-                if data.get("stream") and isinstance(elapsed, (float, int)):
-                    self.heard_through = (data.get("continues") or data.get("look"), elapsed)
                 raw["sound"] = str(audio)
                 data["pinch_at_audio_s" if data.get("why") == "ask" else "view_at_audio_s"] = round(duration-end, 2)
                 data["audio_duration_s"] = round(duration,2)
@@ -533,22 +534,42 @@ class Watcher:
         return self.call(name, args, mind)
 
     def claim(self, mind):
-        """The first to act on it has the floor, and the other breaks off."""
-        self.mind = mind
+        """This one has the floor, and the others finish unheard. While they are still talking,
+        those that have heard more go on, for theirs may be the better opening."""
+        again = self.partial and self.mind is mind and mind.turn != self.opened      # it has heard more, and opens anew
+        if again or self.mind is not mind and (self.mind or self.partial):      # an earlier opening was never heard
+            self.take_back()
+            self.told = 0
+        if self.mind is not mind or again:
+            self.unheard_from = len(self.story)
+        self.mind, self.opened = mind, mind.turn
         for other in self.trying:
-            if other is not mind:
+            if other is not mind and not (self.partial and other.turn > mind.turn):
                 other.drop()
 
+    def take_back(self):
+        """Words that waited for a pause and were replaced were never said. Marks, and what was said at once, were."""
+        kept = lambda role, line: role == "user" or line.startswith("{") and ('"now": true' in line or '"say"' not in line)
+        self.story[self.unheard_from:] = [part for part in self.story[self.unheard_from:] if kept(*part)]
+
+    def may_write(self, mind):
+        """The first to write has the floor. Until they pause nobody has heard it, so one that has
+        heard more of the question may still put its own opening there."""
+        return self.mind in (None, mind) or self.partial and not self.over and not self.mind.drew and mind.turn > self.mind.turn
+
     def hear(self, mind, piece):
-        """One finished line from one of them. The first to write has the floor."""
+        """One finished line from one of them."""
         with self.floor:
-            if mind.deaf or self.mind not in (None, mind):
+            if not self.may_write(mind):
+                mind.drop()
+            if mind.deaf:
                 return
-            self.claim(mind)
+            mind.asked_at = None
             line = piece["say"] if piece.keys() <= {"say", "keep", "more"} and piece.get("say") else json.dumps(piece)
             self.view = mind.view       # positions are read off the picture this one was looking at
-            self.write(piece)
-            if not self.finished:       # what came too late was never heard
+            ink = not piece.get("say")
+            if self.write(piece, mind):
+                mind.drew |= ink
                 self.story.append(("assistant", line))
 
     def let_go(self, mind):
@@ -557,12 +578,13 @@ class Watcher:
             if mind.deaf or not mind.whole or self.mind not in (None, mind) or self.finished:
                 return          # one that heard only the beginning cannot say so of the whole
             self.claim(mind)
+            mind.asked_at = None
             self.request("draw", {"skip": True, "more": True}, look=self.look)
 
-    def write(self, piece):
-        """One finished line of the agent's writing."""
+    def write(self, piece, mind=None):
+        """One finished line of the agent's writing. True if it was sent."""
         if self.finished:
-            return
+            return False
         if self.partial and piece.get("say") and not piece.get("now") and "at_pause" not in piece:
             # Words wait for the speaker's pause. All that is written for
             # this update is one opening; the next update starts it anew.
@@ -576,15 +598,22 @@ class Watcher:
         piece = carry(self.pen, piece)
         # A fresh view changes coordinates, not which question owns the
         # answer. Cancellation must still stop lines aimed at that view.
-        owner = {"answer_to": self.look} if look in self.peeks else {}
+        owner = {"answer_to": mind.at if mind else self.look} if look in self.peeks else {}
         try:
             reply = self.request("draw", piece, look=look, **owner)
         except HTTPError as exc:
             if exc.code != 400:
                 raise
             self.not_drawn(exc.read(300).decode())
-            return
+            return False
+        if reply.get("opened"):     # they have paused, and are hearing the opening of another copy
+            self.over = True
+            if mind and mind is not self.mind:
+                mind.drop()
+            return False
         self.finished = bool(reply.get("superseded"))
+        if mind and not self.finished:
+            self.claim(mind)
         if not self.finished:
             self.told += bool(piece.get("say"))
             if piece.get("say"):
@@ -594,12 +623,17 @@ class Watcher:
             self.built += [item["name"] for item in made if item.get("name")]
             self.unseen |= not self.stepped and bool(made or any("add" in act for act in things(piece.get("act"))))
         self.quiet_at = time.monotonic() + (reply.get("silence_in_s") or 0)
+        if reply.get("he_added"):       # it belongs to the question, for the others too
+            i = max((i for i, (role, _) in enumerate(self.story) if role == "user"), default=None)
+            if i is not None:
+                self.story[i] = "user", json.dumps(dict(json.loads(self.story[i][1]), said_after=reply["he_added"]))
         for warning in reply.get("warnings") or []:
             if "left out" in warning:
                 self.not_drawn(warning)
         self.news.update({k: reply[k] for k in ("he_has_moved", "he_added", "clearer_picture", "warnings") if reply.get(k)})
         what = "superseded" if self.finished else "says" if piece.get("say") else "draws"
         print(f"{self.look} +{time.monotonic()-self.start:.2f}s {what}", *(reply.get("warnings") or []), flush=True)
+        return not self.finished
 
     def close(self):
         """The turn is over: nothing more is coming for this look."""
@@ -611,7 +645,7 @@ class Watcher:
         key = None
         # A live voice does the talking itself, so there one is enough.
         minds = []
-        for _ in range(1 if check or live_voice else 2):
+        for _ in range(1 if check or live_voice else COPIES):
             mind = Mind(self, codex._Session(policy=POLICY + (PARTNER if live_voice else ""), tools=TOOLS + [FOLLOW] * bool(live_voice),
                                              tier=tier, effort=effort or "low", aloud=True, web_search=os.getenv("TELE_PERSONAL_TOOLS") == "1"))
             minds.append(mind)
@@ -643,7 +677,7 @@ class Watcher:
                 return
             self.runner.submit(web_notes.warm, self.finder)
             for mind in minds[1:]:
-                mind.wake(warm=True)        # ready a few seconds later; until then the first does both
+                mind.wake(warm=True)        # ready a few seconds later; until then the first does everything
             options = dict(who=self.name, senses=int(senses), listen=int(listen), stream=1)
             if live_voice:
                 key = self.request("live-voice", {"op": "arm"})["key"]
@@ -671,7 +705,9 @@ class Watcher:
             try:
                 while not limit or self.count < limit:
                     try:
-                        data = self.request("next", wait=165, **options)
+                        # In the middle of a question, with few answers left this minute, only the end of it is wanted.
+                        short = self.partial and not self.time_to_hear_more()
+                        data = self.request("next", **(dict(during=self.phrase, settled=1, wait=.4) if short else dict(wait=165)), **options)
                     except OSError:         # the server is being restarted, or the Mac slept. Both conversations are still good
                         away = away or time.monotonic()
                         if time.monotonic() - away > 60:
@@ -683,7 +719,6 @@ class Watcher:
                         break
                     if data.get("none"):
                         continue
-                    self.heard_through = (None, 0)      # either copy may take it, so its sound goes whole
                     question, lost = (data, self.opening(data)), None
                     while question:
                         try:
@@ -696,10 +731,12 @@ class Watcher:
                             for mind in self.trying:
                                 mind.drop()
                             self.finished = True
-                            self.share(self.mind)
+                            self.share(None)
                             question = None
             finally:
                 for mind in minds:
+                    mind.drop()
+                    mind.session.drop(mind.key)
                     mind.hand.shutdown(wait=True)
         return self.count
 
@@ -728,49 +765,42 @@ class Watcher:
                 self.holder = next((m for m in self.minds if m is not mind), mind)
 
     def pick(self, half):
-        """Whoever had the floor last takes a whole question. Half of one goes to the other."""
+        """Whoever had the floor last takes a whole question. Half of one goes to another."""
         while True:
+            if err := next(filter(None, (mind.failed() for mind in self.minds)), None):
+                self.fell(err)
             for mind in sorted(self.minds, key=lambda mind: (mind is self.holder) == half):
-                if mind.failed():
-                    self.fell(mind.failed())
-                elif not mind.busy():
+                if not mind.busy():
                     return mind
+            unheard = [mind for mind in self.minds if mind.busy() and mind.deaf and mind.key]
+            if unheard:         # all are taken: the one that has been finishing for nobody the longest breaks off
+                longest = min(unheard, key=lambda mind: mind.turn)
+                longest.session.drop(longest.key)
             wait([mind.job for mind in self.minds], return_when=FIRST_COMPLETED)
 
     def spare(self):
-        """A copy with nothing in hand that has not been asked this question whole."""
-        return next((mind for mind in self.minds if not mind.busy() and not mind.failed() and mind.heard != self.look), None)
+        """The copies with nothing in hand that have not been asked this question whole. Turn about, so that none falls far behind."""
+        return sorted((mind for mind in self.minds if not mind.busy() and not mind.failed() and mind.heard != self.look), key=lambda mind: mind.turn)
 
-    def follow(self):
-        """While one of them answers, the other picks up the thread, so that both are free for the next question."""
+    def share(self, speaker):
+        """Whoever did not have the floor is to know how it went: what was asked, in its last wording, and what was
+        really said. Half a question that nobody answered is left out: it is told when it is whole."""
+        if self.partial and not self.over:
+            self.take_back()
+        asked, said = ([part for part in self.story if (part[0] == "user") == theirs] for theirs in (True, False))
+        if not said and self.partial:
+            asked = []
+        self.story = []
         for mind in self.minds:
-            if self.mind and mind is not self.mind and not mind.busy() and not mind.failed():
-                sound = [] if mind.heard == self.look else mind.unheard + self.sound
-                if mind.broken or sound:
-                    with self.floor:
-                        story, mind.known = self.story[mind.known:], len(self.story)
-                    mind.unheard = []
-                    if not self.partial:
-                        mind.heard = self.look
-                    mind.catch_up(story, sound)
-
-    def share(self, speaker, now=True):
-        """Whoever did not have the floor hears the rest of what was said. In the middle of a question
-        there is no time to listen back, and the sound goes with the next thing it is asked."""
-        story, self.story = self.story, []
-        for mind in self.minds:
-            known, mind.known = mind.known, 0
             if mind is not speaker:
-                sound = [] if mind.heard == self.look else mind.unheard + self.sound
-                mind.unheard = [] if now else sound[-3:]
-                mind.catch_up(story[known:], sound if now else [])
+                mind.catch_up(asked[-1:] + said, [] if mind.heard == self.look else self.sound)
         self.holder = speaker or self.holder
 
     def take(self, question):
         """This is what is being asked now."""
         self.asked = data, media = question
         if data["look"] != self.look or not self.story:
-            self.story.append(("user", json.dumps(data)))
+            self.story.append(("user", json.dumps({k: data[k] for k in ASKED if data.get(k)})))
         self.accept(data)
         self.sound = [] if self.partial else [item for item in media if item.get("type") == "localAudio"]
 
@@ -778,10 +808,12 @@ class Watcher:
         """Answer this, and whatever else they say meanwhile. True when it is time to stop."""
         begun = False
         while question:
+            if self.story and phrase_of(question[0]) != self.phrase:
+                self.share(None)        # they left half a sentence for something else
             with self.floor:
-                self.mind, self.trying, self.story, self.next = None, [], [], None
+                self.mind, self.trying, self.next = None, [], None
                 self.take(question)
-            print(f"{self.look} started" + (" (still speaking)" if self.partial else ""), flush=True)
+            print(f"{self.look} started" + (" (still speaking)" if self.partial else "") + f", {codex.allowance.left()} answers left this minute", flush=True)
             mind = self.pick(self.partial and not begun)
             self.trying = [mind]
             mind.ask(*question)
@@ -791,20 +823,24 @@ class Watcher:
                     mind.drop()
             if not lead:
                 return True
-            lead.job.result()
+            if not lead.deaf:       # otherwise it is finishing for nobody, and somebody else is free
+                lead.job.result()
             question = self.next
             if not question or question[0].get("behind"):
                 self.close()
-            self.share(lead, now=not question)
-            # More of the same question goes to whoever began to answer it.
-            begun = bool(question) and self.mind is lead and question[0].get("continues") == self.phrase
+            more = bool(question) and question[0].get("continues") == self.phrase
+            if not (more or self.partial and not question):     # while the sentence grows, nothing about it is settled
+                self.share(None if lead.deaf else lead)
+            elif self.mind is lead:
+                self.holder = lead
+            begun = more and self.mind is lead      # more of the same question goes to whoever began to answer it
 
     def attend(self, limit):
         """While that is being answered, hear what else is said. Returns whoever answered, or nobody if it is time to stop."""
         while True:
-            self.follow()
-            lead = self.mind or next((m for m in self.trying if m.whole and not m.busy()), self.trying[-1])
-            done = not lead.busy()
+            lead = self.mind or next((m for m in self.trying if m.whole and not m.busy() and not m.deaf), self.trying[-1])
+            # An opening is not the last word while one that has heard more is still thinking.
+            done = not (lead.busy() or self.partial and any(m.busy() and not m.deaf and m.turn > lead.turn for m in self.trying))
             half = not (self.partial or lead.whole)      # they have finished since it was asked, and it does not know
             if done:
                 if lead.failed():
@@ -821,8 +857,9 @@ class Watcher:
                 if self.finished:
                     return lead
             # While nothing has been said, the end of a sentence goes over at once, for it may
-            # change everything. Once someone is speaking it waits for the gap between two lines.
-            gap = done or ((self.told or self.drawn > 1) and not lead.lines.text)
+            # change everything. Once someone is speaking it waits for the gap between two lines, and
+            # once something is being built, for one between two parts: the rest may say where, or how large.
+            gap = done or (self.told or self.drawn > 1) and not lead.lines.text or self.drawn > 1 and len(lead.lines.text) < 30
             if half and (done or self.mind):
                 if self.mind:
                     receipt = self.asked[0].setdefault("sent_so_far", {})
@@ -845,27 +882,34 @@ class Watcher:
                 found, seen = self.more(lead)
                 if found:       # they had finished what they had to say: this carries it on
                     lead.ask(dict(look=self.look, silence_in_s=self.silence(), **found), seen)
+                    lead.asked_at = None        # the question itself has been answered
                     continue
                 if self.next or self.partial or not (self.errands or self.unseen):
                     return self.mind or lead
             if limit and self.count >= limit:     # no more questions, but this one is seen through
                 time.sleep(.05)
                 continue
-            other = self.spare()
-            if other and not (done or self.mind or self.partial) and lead.asked_at and time.monotonic() - lead.asked_at > STUCK:
-                print(f"{self.look} nothing yet, asked the other too", flush=True)
+            spare = self.spare()
+            other = spare[0] if spare else None
+            if other and codex.allowance.left() and not (done or self.partial or lead.lines.text) and lead.asked_at and time.monotonic() - lead.asked_at > STUCK:
+                print(f"{self.look} nothing yet, asked another too", flush=True)
+                self.mind = None        # an opening may have been said. Whoever goes on from it has the floor
                 self.trying = [mind for mind in self.trying if mind is not other] + [other]       # now and then a turn never begins. Whichever writes first has the floor
                 other.ask(*self.asked)
                 continue
-            early = self.mind is None and bool(other or not self.partial)
+            early = self.mind is None and bool(other or not self.partial)       # one that has begun to think about the start may finish that thought
             soon = self.partial or self.errands or self.unseen or self.next or not self.mind
-            data = self.request("next", during=self.phrase, settled=int(bool(gap or early)), wait=.2 if soon else 1, **self.options)
+            # As the sentence grows, a free copy hears it from the start, so long as one is left for the whole.
+            growing = self.partial and len(spare) > 1 and not (self.mind and self.mind.drew) and self.time_to_hear_more()
+            data = self.request("next", during=self.phrase, settled=2 if growing else int(bool(gap or early)), wait=.2 if soon else 1, **self.options)
             if data.get("stop"):
                 return None
             if data.get("none"):
+                self.over = bool(data.get("ended"))
                 continue
             question = data, self.opening(data)
-            if data.get("continues") == self.phrase and not data.get("so_far") and other and self.give(other, question):
+            more = data.get("continues") == self.phrase and (growing or not data.get("so_far"))
+            if more and other and self.give(other, question):
                 continue
             if data.get("live") and not data.get("behind") and self.steer(lead, question):
                 continue
@@ -875,18 +919,33 @@ class Watcher:
                     (self.mind or lead).drop()     # this takes its place
                 return self.mind or lead
 
+    def time_to_hear_more(self):
+        """Each hearing is one of the minute's answers. With plenty left it is about every second, with few seldom, and the last are kept."""
+        left = codex.allowance.left() - KEEP
+        return left > 0 and time.monotonic() - self.heard_at > AGAIN * max(1, 12 / left)
+
     def give(self, other, question):
-        """They have finished. If nothing has been said yet, the whole of it goes to a copy that is
-        free, and one that has begun to think about the first half may go on until either writes."""
+        """There is more of the question, or all of it. It goes to a copy that is free, and those that
+        have begun to think about less of it may go on until one writes. If they have finished and an
+        opening is there, it is being heard: whoever wrote it goes on, and hears the end between two lines."""
         with self.floor:
-            if self.mind:
-                return False
+            half = bool(question[0].get("so_far"))
+            if self.mind and (self.mind.whole or len(self.minds) < 3 or self.mind.drew and half):
+                return False        # one that already had all there was is simply told the rest
+            if self.mind and not half:
+                told, drawn = self.told, self.drawn
+                self.take(question)
+                self.told, self.drawn = told, drawn
+                self.claim(self.mind)
+                return True
             before = self.look
             for key in ("an_idea", "told_before", "said_earlier", "earlier"):      # they came with the first half, which this one never saw
                 if key in self.asked[0]:
                     question[0].setdefault(key, self.asked[0][key])
+            told, drawn = (self.told, self.drawn) if self.mind else (0, 0)       # an opening still stands
             self.take(question)
-            print(f"{before} is now {self.look}, asked whole", flush=True)
+            self.told, self.drawn = told, drawn
+            print(f"{before} is now {self.look}, " + ("heard further" if half else "asked whole"), flush=True)
             for mind in self.trying:
                 if mind.whole:
                     mind.drop()        # it had taken a breath for the end
@@ -899,7 +958,7 @@ class Watcher:
         """Hand this to the one who is answering, in the middle of its turn. False if no turn took it."""
         data, media = question
         same, before = data.get("continues") == self.phrase, self.look
-        text = json.dumps(data if same else dict(data, interrupt=before))
+        text = plain(data if same else dict(data, interrupt=before))
         def accepted():
             # Until this moment the old picture is the one being drawn on.
             with self.floor:
@@ -910,8 +969,9 @@ class Watcher:
                     if mind is not lead:
                         mind.drop()        # it only knows the old question
                 self.trying = [lead]
-                if not same:        # a new question is anyone's to answer, once both know what was said
-                    self.share(lead, now=False)
+                if not same:        # a new question is anyone's to answer, once all know what was said
+                    lead.drew = False
+                    self.share(lead)
                     self.mind = self.next = None
                 self.take(question)
                 lead.looking(self.look)

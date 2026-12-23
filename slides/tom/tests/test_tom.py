@@ -356,6 +356,32 @@ class Board(unittest.TestCase):
             steer.assert_called_once()
             self.assertEqual(f.consumed, 0)
 
+    def test_a_rest_ends_for_the_second_half_of_a_request(self):
+        self.pull()
+        stage.said("Tom, could you draw", False)
+        stage.S["interim_upd"] -= 1
+        self.assertIn("addressed_to_you", self.pull(rest=30))
+        stage.said("Tom, could you draw the supply curve for me", True)
+        with patch.object(stage.lock, "wait", side_effect=AssertionError("rested")):
+            self.assertIn("supply curve", self.pull(rest=30)["new"])
+        stage.said("And prices are what we turn to now.", True)
+        with patch.object(stage.lock, "wait", side_effect=AssertionError("rested")):
+            self.assertRaises(AssertionError, self.pull, rest=30)
+
+    def test_someone_being_answered_does_not_wait_for_a_rest(self):
+        rests, news = [], iter(["Tom, show us page three.", "", "", "Now to prices."])
+        def request(path, body, **kw):
+            rests.append(body["rest"])
+            new = next(news, None)
+            return {"stop": True} if new is None else {"talk": self.app.sid, "heardThrough": 1, "new": new, **({"addressed_to_you": new} if new.startswith("Tom") else {})}
+        self.app.request = request
+        more = {"immediate": True, "force": True}
+        with patch.object(tom.fast_agent.allowance, "ease", return_value=6), patch.object(self.app.stopped, "wait", return_value=False), patch.object(tom.sys, "stderr"), \
+             patch.object(self.app, "_turn", side_effect=[tom.fast_agent.AgentError("stalled"), more, {}, {}]):
+            self.app.run()
+        # it failed, asked for the page, and answered: only then is there a rest
+        self.assertEqual(rests, [6, 0, 0, 6, 6])
+
     def test_connection_loss_keeps_the_live_board_and_direct_request(self):
         calls = []
         speech = "Tom, could you draw a small bird?"

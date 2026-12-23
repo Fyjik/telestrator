@@ -3494,7 +3494,7 @@ const inFrame = fn => new Promise(res => (S.jobs = S.jobs || []).push(() => { le
 function burnMarks(c, lines, hm) { const x = c.getContext('2d'), w = c.width, h = hm || c.height; x.save(); x.lineJoin = 'round'; x.lineCap = 'round'; for (const [lw, col] of [[9, 'rgba(0,0,0,.75)'], [5, '#00e5ff']]) { x.lineWidth = lw; x.strokeStyle = col; for (const l of lines) { x.beginPath(); l.forEach((q, i) => i ? x.lineTo(q[0] * w, q[1] * h) : x.moveTo(q[0] * w, q[1] * h)); x.stroke(); } } x.restore(); }
 
 // ---------- the microphone is kept all the time in short pieces, so that what was said just before a pinch can go with the look. Sound leaves the glasses only with a look (a pinch, or an unasked glance), when a watcher asks for it (hear), or, while the glasses are in use, as talk to be written down (earStream).
-const EAR = { seg: [], cur: null, lv: [], every: 10, keep: 16, last: 0, tried: -Infinity, floor: 0, fake: null };
+const EAR = { seg: [], cur: null, lv: [], every: 10, keep: 160, last: 0, tried: -Infinity, floor: 0, fake: null };
 function earAn() {
   if (!S.mic || !AC || S.an) return;
   try {
@@ -3519,7 +3519,7 @@ function earStart() { // begin a new piece
   if (!(S.mic && window.MediaRecorder) || EAR.off) return;
   try { const type = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find(t => MediaRecorder.isTypeSupported(t)) || '', c = { chunks: [], t0: performance.now(), mr: new MediaRecorder(S.mic, type ? { mimeType: type, audioBitsPerSecond: 32000 } : undefined) };
     c.mr.ondataavailable = e => { if (e.data && e.data.size && c.chunks) c.chunks.push(e.data); };
-    c.mr.onstop = () => { c.t1 = c.t1 || performance.now(); c.blob = new Blob(c.chunks, { type: c.mr.mimeType || 'audio/webm' }); c.chunks = null; EAR.seg.push(c); while (EAR.seg.length > EAR.keep) EAR.seg.shift(); if (c.done) c.done(); setTimeout(() => earStream(c), 1500); };
+    c.mr.onstop = () => { c.t1 = c.t1 || performance.now(); c.blob = new Blob(c.chunks, { type: c.mr.mimeType || 'audio/webm' }); c.chunks = null; EAR.seg.push(c); while (c.t1 - EAR.seg[0].t1 > EAR.keep * 1000) EAR.seg.shift(); if (c.done) c.done(); setTimeout(() => earStream(c), 1500); };
     c.mr.start(); EAR.cur = c; if (!EAR.said) { EAR.said = true; crumb('microphone kept in short pieces', { type: c.mr.mimeType }); } }
   catch (e) { EAR.cur = null; EAR.fails = (EAR.fails || 0) + 1; if (EAR.fails === 3) { EAR.off = true; crumb('microphone could not be kept', { err: String(e).slice(0, 100) }); } }
 }
@@ -3734,7 +3734,11 @@ function playOpening(phrase, opening) {
   // one whose words have begun goes on.
   const question = S.pending.get(phrase), begun = question?.openingReleased;
   if (begun && (opening.answers === null || begun !== opening.answers)) return;
-  if (question) question.openingReleased = opening.answers ?? true;
+  if (question && !begun) {
+    question.openingReleased = opening.answers ?? true;
+    /* it is being heard now: told apart from the recording, which may still be on its way up */
+    fetch('look/said', { method: 'POST', body: JSON.stringify({ opened: phrase, answers: opening.answers }) }).catch(() => {});
+  }
   const ask = ASKS.get(phrase);
   if (opening.fresh) sceneEnds();
   if (ask && S.giveWay?.by === ask) giveWay(true);
@@ -3781,7 +3785,7 @@ function soundWindow(U, pn, final) {
       question.speechEnd = pn - quiet;
       measureVoiceGap(question);
     }
-    const ok = await hfSaid(view.look, view.utter, Math.max(chain.start, pn - (final ? 20000 : 12000)), pn, true, view.pre, {
+    const ok = await hfSaid(view.look, view.utter, Math.max(chain.start, pn - 20000), pn, true, view.pre, {
       handsfree:true, stream:true, so_far:!final, final:!!final, dip:final === 'dip' || undefined, continues:chain.root, stream_seq:seq, offer_showing:offer,
       previous_voice_gap_s:first ? S.voiceGap : undefined,
       // A pause can arrive after the wearer has already heard the opening.
@@ -3802,7 +3806,8 @@ function sameSpeech(U, id = S.voiceEl?.phrase) {
 }
 T.sameSpeech = sameSpeech;
 encodeWarm();   /* so that the first question's picture is not the one that wakes it */
-const HEAR_FROM = 1200;   /* ms of speech before the agent is given the first of it */
+const HEAR_FROM = 1000;   /* ms of speech before the agent is given the first of it */
+const hearAgain = spoke => Math.max(700, spoke * .2);   /* and how long until it is given more: a short question is over in two seconds, a story can be followed at leisure */
 function earUtter(pn, lv) { /* he need not pinch to say something: when he has spoken and then paused, what he said goes to Claude with what he was looking at, and Claude judges whether it was meant for it. Classic: only in an open conversation, and the picture is taken after the pause. Hands-free: always, and the picture is taken as he begins to speak, which is when he is looking at the thing. */
   let U = EAR.utt || (EAR.utt = { on: false });
   const voiced = pn < (S.voiceUntil || 0) + 400, busy = HF ? TUT.on && TUT.step === 'intro1' : engagedNow() /* hands-free: the ear stays open through a wait, while pieces are drawn, and under our own voice, where the bar is higher and the voice steps down the moment he is heard */, tut = practising();
@@ -3823,10 +3828,10 @@ function earUtter(pn, lv) { /* he need not pinch to say something: when he has s
     // A brief "yes" or "what's this?" can be the whole question.
     if (HF && !U.pre && U.loud >= .18) { if (!cloudNear()) depthWant('he began to speak'); S.convAt = pn; hfOnset(U); }
     if (U.dip) { U.dip = 0; U.resumed = true; U.chain.ask.open = true; }   /* that was a breath, not the end */
-    // The answer is begun while they speak: it takes the agent about two
-    // seconds to find its first words, so it starts on the first ones it hears.
+    // The answer is begun while they speak. Its first word is a second and a
+    // half away whatever is asked, so the agent hears the question as it grows.
     if (liveAudio() && U.look &&
-        pn - (U.chain ? U.chain.sentAt : U.t0) >= (U.chain ? 1500 : HEAR_FROM)) soundWindow(U,pn,false);
+        pn - (U.chain ? U.chain.sentAt : U.t0) >= (U.chain ? hearAgain(pn - U.t0) : HEAR_FROM)) soundWindow(U,pn,false);
   }
   // Begin at the first dip in the voice. The agent needs over a second to find
   // its first word, so by then the pause is certain, or the wearer has gone on.

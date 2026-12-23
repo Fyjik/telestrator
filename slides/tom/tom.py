@@ -414,6 +414,7 @@ class Tom:
             "delivery": "Fresh input during your turn. Only completed operations reached the room. Anything unfinished was discarded. Resume with a fresh JSON array. Keep useful work. If a picture got cut off, try sending its outline and details as separate operations in this array.",
         }
         if direct:
+            self.answering = True
             cue["addressed_to_you"] = direct
         elif correction:
             cue["correction"] = correction
@@ -714,6 +715,7 @@ class Tom:
         due = {}
         quiet = 0
         retry = missed_address = None
+        self.answering = False      # someone who spoke to Tom is still being answered
         failures = 0
         delayed_refs = None
         last_approach = None
@@ -725,12 +727,19 @@ class Tom:
                 hear = due.pop("hear", None)
                 if self.issues or again:
                     due["immediate"] = True
+                self.answering &= bool(again)
+                # The words that come meanwhile are in the turn it then takes. Someone who speaks to Tom ends the rest,
+                # and there is none until they have their answer.
+                due["rest"] = 0 if missed_address or self.answering else round(fast_agent.allowance.ease(), 1)
+                asked_at = time.monotonic()
                 data = self.request(
                     "turn",
                     dict(self.author, ops=[], expected_talk=self.sid, **due),
                     timeout=120,
                 )
                 due = {}
+                if hear:        # as far back as when it asked
+                    hear += time.monotonic() - asked_at
                 if data.get("ignored"):
                     data = self.request(
                         "turn", dict(self.author, ops=[], immediate=True), timeout=5
@@ -752,6 +761,7 @@ class Tom:
                     self.pages.clear()
                     self.issues = []
                     retry = missed_address = inspect = delayed_refs = None
+                    self.answering = False
                     last_approach = None
                     again = timed = False
                     quiet = failures = 0
@@ -832,6 +842,7 @@ class Tom:
                     # The room's sound is on disk only for the turn that asked for it.
                     if self.sound_dir is not None:
                         (Path(self.sound_dir.name) / "room.wav").unlink(missing_ok=True)
+                self.answering |= bool(missed_address)
                 retry = missed_address = None
                 self.issue = None
                 failures = 0

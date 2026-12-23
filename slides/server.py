@@ -2591,6 +2591,11 @@ def turn(b):
                 a['addr_seen'] = ad['n']
                 why = 'addressed'
                 break
+            # The author has few answers left this minute, so it rests a little; not while someone who called it is still finishing what they want.
+            more = ad.get('sid') == S['sid'] and ad.get('key', (0, 0))[1] >= a['seen'] and cue_words(ad.get('text', '')) != cue_words(a.get('given', '')) and (ad.get('final') or now - S.get('interim_upd', 0) > .7)
+            if not more and now < w0 + min(60, float(b.get('rest') or 0)):
+                lock.wait(max(.02, min(w0 + float(b['rest']) - now, .3)))
+                continue
             if b.get('bridge') and a.get('research_ready'):
                 why = 'research'
                 break

@@ -2,6 +2,8 @@
 """Review any part of the last minute or watch the next few seconds."""
 import argparse
 import base64
+from concurrent.futures import ThreadPoolExecutor
+from functools import lru_cache
 import json
 import os
 from pathlib import Path
@@ -16,6 +18,7 @@ import wave
 ROOT = Path(__file__).resolve().parents[1]
 RATE = 16000
 FF = shutil.which("ffmpeg") or "/opt/homebrew/bin/ffmpeg"
+DECODERS = ThreadPoolExecutor(max_workers=4)
 
 
 def decode(text):
@@ -30,16 +33,22 @@ def read_media(raw, *opts):
     return subprocess.run(args, input=raw, capture_output=True, timeout=7, check=True).stdout
 
 
+@lru_cache(maxsize=48)
+def pcm_of(raw):
+    """A block of sound as samples. A question that is heard as it grows brings its first blocks again each time."""
+    return read_media(raw, "-vn", "-ac", "1", "-ar", str(RATE), "-t", "35", "-f", "s16le", "pipe:1")
+
+
 def listen(parts, start, duration, target):
     # Keep silence and real offsets between microphone chunks, so "this"
     # and "that" still line up with the right movement.
     samples = bytearray(round(duration * RATE) * 2)
-    heard = False
-    for part in parts[-7:]:
+    heard, parts = False, parts[-16:]
+    blocks = [DECODERS.submit(lambda part: pcm_of(part["raw"] if isinstance(part.get("raw"), bytes) else decode(part["data"])), part) for part in parts]
+    for part, block in zip(parts, blocks):
         try:
             offset = round((float(part["t0"]) - start)*RATE)*2
-            raw = part["raw"] if isinstance(part.get("raw"), bytes) else decode(part["data"])
-            pcm = read_media(raw, "-vn", "-ac", "1", "-ar", str(RATE), "-t", "35", "-f", "s16le", "pipe:1")
+            pcm = block.result()
             a, b = max(0,offset), min(len(samples),offset+len(pcm))
             if b>a:
                 samples[a:b] = pcm[a-offset:b-offset]
