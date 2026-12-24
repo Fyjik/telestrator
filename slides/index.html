@@ -1445,7 +1445,7 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     hud();
   }
   const life = SEE ? null : presentationLife({
-    L, $, stopMic, resume: () => window.STT?.resumeAfterSleep?.(),
+    L, $, stopMic, resume: () => { if (L.how === 'live') window.STT?.resumeAfterSleep?.(); else if (PHONE && L.how === 'browser') try { L.rec?.abort(); } catch (e) {} },     // a phone's recogniser can come back from another app silent: it is begun afresh
     refresh: () => { const old = reading; reading = null; old?.abort(); restart?.(); }
   });
   const look0 = Q.get('look') || (Q.get('paper') === '1' ? 'paper' : null); L.pinned = !!look0 && BOARD.LOOKS.includes(look0); if (L.pinned) BOARD.setTheme(look0);   /* a look he chose stays; otherwise the author may choose one for the talk */
@@ -2034,7 +2034,7 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     if (Q.get('stt') === 'record') return record();
     if (!SR) { L.on = false; L.trouble = 'nosr'; return hud(); }     /* the other way (record) spends credits, so it is never begun unasked: r asks for it */
     const rec = new SR(); L.rec = rec; L.how = 'browser'; L.trouble = ''; rec.continuous = true; rec.interimResults = true; rec.lang = Q.get('lang') || navigator.language || 'en-US'; let fails = 0, began = 0;
-    rec.onstart = () => { began = performance.now(); }; rec.onaudiostart = () => { L.audioAt = L.audioAt || performance.now(); if (!browserMic) micName(); }; rec.onsoundstart = () => { L.soundAt = performance.now(); }; rec.onspeechstart = () => { L.speechAt = performance.now(); };
+    rec.onstart = () => { began = performance.now(); }; rec.onaudiostart = () => { L.audioAt = L.audioAt || performance.now(); if (!active()) return; if (['blocked', 'nomic'].includes(L.trouble)) { L.trouble = ''; fails = 0; hud(); } if (!browserMic) micName(); }; rec.onsoundstart = () => { L.soundAt = performance.now(); }; rec.onspeechstart = () => { L.speechAt = performance.now(); };
     /* A phone's recogniser often ends, or is begun again, with a phrase still unfinished: it never sends that phrase as final, and the next session starts from nothing. The unfinished words are kept here and settled when the session ends, so they reach the transcript instead of vanishing */
     let pend = '';
     const settle = () => { const t = pend.trim(); pend = ''; if (t && L.on) { L.kept = (L.kept || 0) + 1; say(t, true); } };
@@ -2053,7 +2053,7 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
       if (interim) say(interim, false);
       L.hearingAt = L.resAt = performance.now(); fails = 0; if (L.trouble === 'net') L.trouble = ''; $('mic').classList.add('loud'); setTimeout(() => $('mic').classList.remove('loud'), 260);
     };
-    rec.onerror = e => { if (L.rec !== rec || !L.on) return; const k = e.error; if (k === 'not-allowed' || k === 'service-not-allowed') { L.on = false; L.trouble = 'blocked'; } else if (k === 'audio-capture') { L.on = false; L.trouble = 'nomic'; } else if (k === 'network') { fails += 2; if (fails > 5) L.trouble = 'net'; } else if (k === 'language-not-supported') L.trouble = 'lang'; hud(); };
+    rec.onerror = e => { if (L.rec !== rec || !L.on) return; const k = e.error; /* a microphone that has worked and is refused now was borrowed (a call, a cast being set up, another app in front): it is asked for again until it comes back */ if (L.audioAt && ['not-allowed', 'service-not-allowed', 'audio-capture'].includes(k)) { fails = 9; L.trouble = k === 'audio-capture' ? 'nomic' : 'blocked'; } else if (k === 'not-allowed' || k === 'service-not-allowed') { L.on = false; L.trouble = 'blocked'; } else if (k === 'audio-capture') { L.on = false; L.trouble = 'nomic'; } else if (k === 'network') { fails += 2; if (fails > 5) L.trouble = 'net'; } else if (k === 'language-not-supported') L.trouble = 'lang'; hud(); };
     /* Chrome ends a recognition by itself every so often and after a silence: it is simply begun again, for ever. Only ends that come at once, over and over, count as trouble, and then it keeps trying more slowly */
     const active = () => L.on && L.rec === rec;
     function begin() {

@@ -15,6 +15,7 @@ import urllib.error
 import urllib.request
 import uuid
 import re
+import signal
 from urllib.parse import urlencode
 
 ROOT = Path(__file__).resolve().parent.parent  # slides/
@@ -973,6 +974,7 @@ def open_board(url):
 
 
 def main():
+    signal.signal(signal.SIGTERM, signal.default_int_handler)     # stopped by a launcher or another author taking over: leave as Control-C does, and stop asking for the room's sound
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8830)
     parser.add_argument("--attach", metavar="NAME", help="Join a running board as its streaming author. The board keeps its own settings and lifetime.")

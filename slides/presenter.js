@@ -101,6 +101,9 @@ function installCasting({L, $, audienceURL}) {
   display();
 }
 
+/* A phone gives its microphone to one listener at a time. */
+const PHONE = /Android|iPhone|iPad|iPod/.test(navigator.userAgent);
+
 function micConstraints(L) {
   const audio = {channelCount:1};
   if (L.micId) audio.deviceId = {exact:L.micId};
@@ -196,7 +199,7 @@ function monitorRoom(L, browserMic) {
     // for their track instead of racing them for a second capture on phones.
     const source = shared ? L.browserStream : L.how === 'live' ? L.liveStream :
       L.how === 'record' ? L.segmentStream : null;
-    const want = shared ? !!source : listening && L.st.hear && (source || L.how === 'browser');
+    const want = shared ? !!source : listening && L.st.hear && (source || L.how === 'browser' && !PHONE);     // never a second capture beside a phone's recogniser, which would then hear nothing
     if (current && (!want || current.shared !== source || current.id !== L.micId)) close(current);
     if (want && !current) open(current = {shared:source, id:L.micId});
   };
@@ -452,7 +455,7 @@ function presentationLife({L, $, resume, stopMic, refresh}) {
     update(explicit || slept);
     if (slept || explicit) {
       refresh();
-      if (live() && L.on && L.how === 'live') resume();
+      if (live() && L.on) resume();
       requestAnimationFrame(() => BOARD.fit());
     }
   }

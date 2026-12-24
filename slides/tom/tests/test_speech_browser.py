@@ -98,6 +98,7 @@ class NativeMicrophone(unittest.TestCase):
             else:
                 route.abort()
 
+        self.serve = serve
         self.page.route("**/*", serve)
         self.page.goto("http://127.0.0.1:8351/?stt=live&engine=openai&cap=1")
         self.run_js = self.page.evaluate
@@ -197,6 +198,62 @@ class NativeMicrophone(unittest.TestCase):
         self.assertEqual(self.run_js("sent.filter(p=>p.final).map(p=>p.text)"), ["First.", "Next two"])
         self.assertEqual(self.run_js("sent.at(-1).kept"), 1)
         self.assertEqual(self.run_js("sent.at(-1).ends"), 1)
+
+    def phone(self):
+        """A page on an Android phone, whose recogniser is moved by hand: starts counts its beginnings, borrow refuses it the microphone."""
+        self.page.close()
+        self.page = self.browser.new_page(user_agent="Mozilla/5.0 (Linux; Android 16; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36", viewport={"width": 412, "height": 915})
+        self.page.on("pageerror", lambda e: self.errors.append(str(e)))
+        self.page.set_default_timeout(6000)
+        self.page.add_init_script(FAKES + """
+            window.starts = 0; window.borrow = '';
+            window.SpeechRecognition = class {
+                start(){ starts++; setTimeout(() => {
+                    if (borrow) { this.onerror({error:borrow}); this.onend(); } else { this.onstart(); this.onaudiostart(); } }, 0) }
+                stop(){} abort(){ setTimeout(() => this.onend(), 0) }
+            }
+        """)
+        self.page.route("**/*", self.serve)
+        self.page.goto("http://127.0.0.1:8351/?cap=1")
+        self.run_js, self.wait = self.page.evaluate, self.page.wait_for_function
+        self.run_js("LIVE.start()")
+        self.wait("LIVE.L.sid==='old' && LIVE.L.audioAt")
+
+    def hears(self, text):
+        self.run_js("t => LIVE.L.rec.onresult({resultIndex:0, results:[{0:{transcript:t}, isFinal:true}]})", text)
+        self.wait("sent.some(x => x.final && x.text === " + repr(text) + ")")
+
+    def test_a_phone_never_opens_its_microphone_twice(self):
+        self.phone()
+        opened = self.run_js("tracks.length")
+        self.run_js("window.feedStatus = {hear:true}")
+        self.wait("LIVE.L.st.hear")
+        self.page.wait_for_timeout(1000)     # the page looks at its microphone every 700 ms
+        self.assertEqual(self.run_js("tracks.length"), opened)
+        self.hears("Still here.")
+
+    def test_a_borrowed_microphone_comes_back_by_itself(self):
+        for why in ("not-allowed", "audio-capture"):
+            self.phone()
+            self.run_js("why => { borrow = why; LIVE.L.rec.abort(); }", why)
+            self.wait("LIVE.L.trouble")
+            self.assertTrue(self.run_js("LIVE.L.on"))
+            self.run_js("borrow = ''")
+            self.wait("!LIVE.L.trouble")
+            self.hears("Back again.")
+
+    def test_a_microphone_never_allowed_is_not_asked_for_again(self):
+        self.phone()
+        self.run_js("() => { LIVE.pause(false); LIVE.L.audioAt = 0; borrow = 'not-allowed'; LIVE.pause(true); }")
+        self.wait("LIVE.L.trouble === 'blocked'")
+        self.assertFalse(self.run_js("LIVE.L.on"))
+
+    def test_a_phone_listens_afresh_after_another_app(self):
+        self.phone()
+        n = self.run_js("starts")
+        self.run_js("document.dispatchEvent(new Event('visibilitychange'))")
+        self.wait("starts > %d" % n)
+        self.hears("After the cast.")
 
     def test_ordered_finals_and_trailing_partial(self):
         self.start()
