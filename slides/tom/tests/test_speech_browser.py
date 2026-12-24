@@ -255,6 +255,22 @@ class NativeMicrophone(unittest.TestCase):
         self.wait("starts > %d" % n)
         self.hears("After the cast.")
 
+    def test_a_phone_gone_deaf_is_begun_again_within_seconds(self):
+        self.phone()
+        n = self.run_js("starts")
+        self.page.wait_for_timeout(800)
+        self.wait("starts > %d" % n, timeout=17000)
+        self.hears("There you are.")
+
+    def test_ending_twice_never_stops_the_listening(self):
+        self.phone()
+        self.run_js("""() => { const start = SpeechRecognition.prototype.start; let going = false;
+            SpeechRecognition.prototype.start = function () { if (going) throw new DOMException('already started', 'InvalidStateError'); going = true; start.call(this); };
+            const r = LIVE.L.rec; r.onend(); r.onend(); }""")
+        self.page.wait_for_timeout(700)
+        self.assertTrue(self.run_js("LIVE.L.on && !LIVE.L.trouble"))
+        self.hears("Still listening.")
+
     def test_ordered_finals_and_trailing_partial(self):
         self.start()
         self.run_js("""() => {

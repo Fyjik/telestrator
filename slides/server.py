@@ -2622,6 +2622,9 @@ def turn(b):
                     why = 'a pause'; break
             if kind == 'now' and (fresh_words > 0 or grown > 0):
                 why = 'pulled'; break
+            # A phrase settles in other words than it was half heard in, and often in fewer: counting alone would leave the author asleep on the end of a request.
+            if kind == 'words' and not b.get('bridge') and len(S['heard']) > a['seen'] and not it and cue_words(' '.join(h['text'] for h in S['heard'][a['seen']:])) != cue_words(gi) and now - (S['t0'] + S['heard'][-1]['t']) >= 1.25:
+                why = 'a pause'; break
             if kind == 'words' and fresh_words + max(grown, 0) >= max(1, int(parg_f or 30)):
                 why = 'words'; break
             if kind == 'pause' and len(S['heard']) > h0:
@@ -2636,7 +2639,7 @@ def turn(b):
             if now >= end:
                 break
             nap = .3 if (S.get('addr') or {}).get('n', 0) > a.get('addr_seen', 0) else 5
-            if b.get('bridge') and kind != 'now' and len(S['heard']) > a['seen']:
+            if kind != 'now' and len(S['heard']) > a['seen']:
                 nap = min(nap, .3)
             lock.wait(max(0, min(end - now, nap)))
         expire_notes()     # the room may have been quiet for many seconds
@@ -3336,12 +3339,15 @@ class H(BaseHTTPRequestHandler):
                 with lock:
                     pid = clip(str(b.get('pid') or ''), 16)
                     seen_page(pid)
-                    if b.get('off'):
+                    if b.get('mic'):     # what befell its microphone: for the record only
+                        log('mic', page=pid[:6], what=clip(str(b['mic']), 40))
+                    elif b.get('off'):
                         if EAR['pid'] == pid:
                             EAR.update(pid='', at=time.time())
+                            log('ear_off', page=pid[:6], why=clip(str(b.get('why') or ''), 60))
                     elif pid:
                         EAR.update(pid=pid, at=time.time(), how=clip(str(b.get('how') or ''), 12))
-                        log('ear', page=pid[:6], how=EAR['how'])
+                        log('ear', page=pid[:6], how=EAR['how'], on=clip(self.headers.get('User-Agent') or '', 160))
                     lock.notify_all()
                     return self.send(200, status(pid))
             if p == '/page':

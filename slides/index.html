@@ -1432,7 +1432,7 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
   const liveControls = !SEE && !L.clean && (browserMic || Q.get('engine') === 'openai' && Q.get('stt') === 'live') && window.installPresenter
     ? installPresenter({ L, $, pause, panel, browserMic }) : null;
   if (liveControls) $('micTools').hidden = false;
-  const post = (path, body) => { if (path === 'ear' && !body.off) L.claimed = false; return boardJSON(path, { method: 'POST', body: JSON.stringify(body) }).catch(() => ({})).then(r => { if (path === 'ear' && r && 'ear' in r) { L.st = r; if (r.ear === 'here') L.claimed = true; hud(); } return r; }); };
+  const post = (path, body) => { if (path === 'ear' && !body.off && !body.mic) L.claimed = false; return boardJSON(path, { method: 'POST', body: JSON.stringify(body) }).catch(() => ({})).then(r => { if (path === 'ear' && r && 'ear' in r) { L.st = r; if (r.ear === 'here') L.claimed = true; hud(); } return r; }); };
   const other = st => st && st.ear === 'other' && L.claimed !== false;
   let reading = null, restart = null, feedRun = 0, panelTimer;
   function stopMic(reason) {
@@ -1440,7 +1440,7 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     ++generation; ++listenId; clearTimeout(trailing);
     speech = Promise.resolve(); queuedPartial = null;
     hush(); window.STT?.stop(); L.claimed = false;
-    if (owned) navigator.sendBeacon?.('ear', JSON.stringify({pid:L.pid, off:true}));
+    if (owned) navigator.sendBeacon?.('ear', JSON.stringify({pid:L.pid, off:true, why:reason || 'the page was left or the talk ended'}));
     if (reason && owned) L.trouble = reason;
     hud();
   }
@@ -2007,6 +2007,9 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     const delay = L.lastSent ? (L.how === 'live' ? 105 : 300) - (now - L.lastSent) : 0;
     if (delay <= 0) send(); else trailing = setTimeout(send, delay);
   }
+  /* what befell the microphone, for the talk's record: a phone in another room cannot be looked at */
+  let micSaid = '';
+  function micSays(what) { if (what === micSaid || what === 'no-speech' || what === 'aborted') return; micSaid = what; post('ear', { pid: L.pid, mic: what }); }
   function hush() {
     if (!L.on) return;
     L.on = false; ++listenId; clearTimeout(trailing); queuedPartial = null;
@@ -2033,7 +2036,7 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
     if (!L.noLive && (Q.get('stt') === 'live' || L.wantLive)) return live();
     if (Q.get('stt') === 'record') return record();
     if (!SR) { L.on = false; L.trouble = 'nosr'; return hud(); }     /* the other way (record) spends credits, so it is never begun unasked: r asks for it */
-    const rec = new SR(); L.rec = rec; L.how = 'browser'; L.trouble = ''; rec.continuous = true; rec.interimResults = true; rec.lang = Q.get('lang') || navigator.language || 'en-US'; let fails = 0, began = 0;
+    const rec = new SR(); L.rec = rec; L.how = 'browser'; L.trouble = ''; rec.continuous = true; rec.interimResults = true; rec.lang = Q.get('lang') || navigator.language || 'en-US'; let fails = 0, began = 0, again = 0;
     rec.onstart = () => { began = performance.now(); }; rec.onaudiostart = () => { L.audioAt = L.audioAt || performance.now(); if (!active()) return; if (['blocked', 'nomic'].includes(L.trouble)) { L.trouble = ''; fails = 0; hud(); } if (!browserMic) micName(); }; rec.onsoundstart = () => { L.soundAt = performance.now(); }; rec.onspeechstart = () => { L.speechAt = performance.now(); };
     /* A phone's recogniser often ends, or is begun again, with a phrase still unfinished: it never sends that phrase as final, and the next session starts from nothing. The unfinished words are kept here and settled when the session ends, so they reach the transcript instead of vanishing */
     let pend = '';
@@ -2053,7 +2056,7 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
       if (interim) say(interim, false);
       L.hearingAt = L.resAt = performance.now(); fails = 0; if (L.trouble === 'net') L.trouble = ''; $('mic').classList.add('loud'); setTimeout(() => $('mic').classList.remove('loud'), 260);
     };
-    rec.onerror = e => { if (L.rec !== rec || !L.on) return; const k = e.error; /* a microphone that has worked and is refused now was borrowed (a call, a cast being set up, another app in front): it is asked for again until it comes back */ if (L.audioAt && ['not-allowed', 'service-not-allowed', 'audio-capture'].includes(k)) { fails = 9; L.trouble = k === 'audio-capture' ? 'nomic' : 'blocked'; } else if (k === 'not-allowed' || k === 'service-not-allowed') { L.on = false; L.trouble = 'blocked'; } else if (k === 'audio-capture') { L.on = false; L.trouble = 'nomic'; } else if (k === 'network') { fails += 2; if (fails > 5) L.trouble = 'net'; } else if (k === 'language-not-supported') L.trouble = 'lang'; hud(); };
+    rec.onerror = e => { if (L.rec !== rec || !L.on) return; const k = e.error; /* a microphone that has worked and is refused now was borrowed (a call, a cast being set up, another app in front): it is asked for again until it comes back */ if (L.audioAt && ['not-allowed', 'service-not-allowed', 'audio-capture'].includes(k)) { fails = 9; L.trouble = k === 'audio-capture' ? 'nomic' : 'blocked'; } else if (k === 'not-allowed' || k === 'service-not-allowed') { L.on = false; L.trouble = 'blocked'; } else if (k === 'audio-capture') { L.on = false; L.trouble = 'nomic'; } else if (k === 'network') { fails += 2; if (fails > 5) L.trouble = 'net'; } else if (k === 'language-not-supported') L.trouble = 'lang'; micSays(k); hud(); };
     /* Chrome ends a recognition by itself every so often and after a silence: it is simply begun again, for ever. Only ends that come at once, over and over, count as trouble, and then it keeps trying more slowly */
     const active = () => L.on && L.rec === rec;
     function begin() {
@@ -2061,15 +2064,18 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
       try {
         if (browserMic) rec.start(L.browserStream.getAudioTracks()[0]);
         else rec.start();
-      } catch (e) { stopMic(browserMic ? 'disconnected' : 'nosr'); }
+      } catch (e) {
+        if (e.name === 'InvalidStateError') return;     // it is still going; when it ends it is begun again
+        stopMic(browserMic ? 'disconnected' : 'nosr');
+      }
     }
-    rec.onend = () => { if (!active()) return; L.ends = (L.ends || 0) + 1; settle(); if (performance.now() - began < 700) fails++; if (fails > 8) L.trouble = L.trouble || 'net'; setTimeout(begin, fails > 8 ? 3000 : 180); hud(); };
+    rec.onend = () => { if (!active()) return; L.ends = (L.ends || 0) + 1; settle(); if (performance.now() - began < 700) fails++; if (fails > 8) L.trouble = L.trouble || 'net'; clearTimeout(again); again = setTimeout(begin, fails > 8 ? 3000 : 180); hud(); };
     if (browserMic) {
       openBrowserMic({L, active, stopMic, hud}).then(begin);
     } else begin();
     hud();
-    /* Chrome's recogniser can stall without ending: speech is heard but no words come, or it falls silent for good. A watchdog begins it again (the end handler restarts it), and says so if it keeps happening */
-    clearInterval(L.dog); L.resAt = performance.now(); L.dog = setInterval(() => { if (!L.on || L.rec !== rec) return; const t = performance.now(), last = Math.max(L.resAt || 0, began); if ((L.speechAt > last && t - L.speechAt > 9000) || t - last > 45000) { L.resAt = t; L.restarts = (L.restarts || 0) + 1; L.restartAt = t; try { rec.abort(); } catch (e) {} hud(); } }, 2000);
+    /* Chrome's recogniser can stall without ending: speech is heard but no words come, or it falls silent for good. A watchdog begins it again (the end handler restarts it), and says so if it keeps happening. A phone's goes deaf without a sign, and often, so there a dozen seconds without a word are enough */
+    clearInterval(L.dog); L.resAt = performance.now(); L.dog = setInterval(() => { if (!L.on || L.rec !== rec) return; const t = performance.now(), last = Math.max(L.resAt || 0, began), stuck = L.speechAt > last && t - L.speechAt > (PHONE ? 6000 : 9000); if (stuck || t - last > (PHONE ? 12000 : 45000)) { L.resAt = t; if (stuck || !PHONE) { L.restarts = (L.restarts || 0) + 1; L.restartAt = t; micSays('stalled'); } try { rec.abort(); } catch (e) {} hud(); } }, 2000);
   }
   /* live transcription (ElevenLabs, or OpenAI with ?engine=openai): only when asked, ?stt=live or the l key, since it spends credits. The code is in stt.js, loaded only then; words still go through say(), how 'live'. It falls back to the browser's own recogniser by itself */
   let loadingSTT;
@@ -2132,7 +2138,7 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
       if (L.how !== 'live') L.rec = null;
       // The final, if one was pending, belongs to the old ear.
       Promise.resolve(tail).then(() => speech).then(() => {
-        if (id === listenId && !L.on) post('ear', {pid: L.pid, off: true});
+        if (id === listenId && !L.on) post('ear', {pid: L.pid, off: true, why: 'paused'});
       });
     }
     hud();

@@ -246,6 +246,16 @@ class Board(unittest.TestCase):
         self.assertEqual(answer["new"], "ends")
         self.assertEqual(answer["unfinished"], "Here comes the comparison")
 
+    def test_a_request_that_settles_in_fewer_words_wakes_an_author_waiting_for_words(self):
+        # 23 Dec: "say hi to one friend and two more" settled in fewer words than were half heard, and the last two were never greeted.
+        stage.said("say hi to Ann and to go to Bea and", False)
+        self.pull(bridge=False)
+        stage.said("say hi to Ann Bea and Cleo", True)
+        stage.S["heard"][-1]["t"] -= 2     # said two seconds ago
+        with patch.object(stage.lock, "wait", side_effect=AssertionError("asleep on the end of a request")):
+            answer = self.pull(bridge=False, immediate=False, pull="words", parg=4)
+        self.assertIn("Cleo", answer["new"])
+
     def test_correction_breaks_wait_without_acknowledgment_ink(self):
         self.pull()
         seq = stage.S["seq"]
