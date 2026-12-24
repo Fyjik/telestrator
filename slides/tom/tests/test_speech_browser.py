@@ -223,6 +223,12 @@ class NativeMicrophone(unittest.TestCase):
         self.run_js("t => LIVE.L.rec.onresult({resultIndex:0, results:[{0:{transcript:t}, isFinal:true}]})", text)
         self.wait("sent.some(x => x.final && x.text === " + repr(text) + ")")
 
+    def test_a_page_opened_again_offers_to_continue(self):
+        for words, label in ((0, "start"), (90, "continue")):
+            self.page.add_init_script("window.simStatus = {author:true, ear:'', words:%d}" % words)
+            self.page.goto("http://127.0.0.1:8351/")
+            self.wait("document.querySelector('#go').textContent.trim() === '%s'" % label)
+
     def test_a_phone_never_opens_its_microphone_twice(self):
         self.phone()
         opened = self.run_js("tracks.length")

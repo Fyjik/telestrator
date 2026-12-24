@@ -2427,6 +2427,9 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
       privShow();
     }
     $('go').classList.toggle('waiting', st.author === false);
+    // A phone that was locked, or a page opened again, comes back to a talk already under way.
+    const going = st.words > 0;
+    $('go').firstChild.textContent = going ? 'continue' : 'start';
     if (st.ear === 'other' && L.wantMic) {
       L.wantMic = false;
       L.viewOnly = true;
@@ -2439,7 +2442,7 @@ body.cutout #firstInk .sunrise, body.transit #firstInk .lineMap { display:inline
       $('show').textContent = 'listen here';
       hint.textContent = 'This screen will show the board with the microphone off.';
     } else {
-      hint.textContent = ready;
+      hint.textContent = going ? 'Your board is still here. Carry on where you left off.' : ready;
     }
   }
   if (!L.auto && !Q.get('demo')) checkStart();
