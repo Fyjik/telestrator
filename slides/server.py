@@ -2955,6 +2955,56 @@ def finish_record():
             PRINTING[S['sid']] = task
 
 
+def caretaker(now=None):
+    """Nobody has to press End. A page closed, a phone locked or a battery gone: what was said and drawn is saved as it comes, and here
+    the rest is seen to while nobody is listening. The talk left on the board gets its PDF and stays open to carry on; one that a crash
+    or a power cut broke off gets its PDF the next time the board is started."""
+    now = now or time.time()
+    with lock:
+        if PRIVATE['on'] or ear_live() or any(not task.done() for task in PRINTING.values()):
+            return
+        if has_content():
+            if S.get('kept') != (S['sid'], S['seq'], len(S['heard'])):     # the last few seconds before the page went
+                S.pop('next_save', None)
+                checkpoint()
+                if S.get('save_error'):
+                    return
+                S['kept'] = (S['sid'], S['seq'], len(S['heard']))
+            if now - max(S['page']['seen'], EAR['said']) > 120:
+                S.setdefault('handout', {})['folder'] = S['folder']
+                task = save_deck()
+                if task and not task.done():
+                    PRINTING[S['sid']] = task
+                    return
+        if os.environ.get('SLIDES_DECK') == '0':
+            return
+        for info, path in library.saved(SESS, PORT):
+            sid, pdf = info['id'], Path(SESS) / (info['id'] + '.pdf')
+            if sid == S['sid'] or sid in TENDED or info['ended'] < now - 7 * 86400:
+                continue
+            TENDED.add(sid)     # once a start: one that cannot be printed is not tried for ever
+            try:
+                if pdf.is_file() and pdf.stat().st_mtime >= (path / 'Board.json').stat().st_mtime:
+                    continue
+                board = library.load(path, None if info['finished'] else Path(SESS) / (sid + '.jsonl'))
+            except (OSError, ValueError, KeyError, TypeError):
+                continue
+            PRINTING[sid] = printing.submit(print_deck, {'folder': path}, sid, board['feed'] + board.get('extra', []))
+            return
+
+
+TENDED = set()
+
+
+def keep_watch():
+    while True:
+        time.sleep(15)
+        try:
+            caretaker()
+        except Exception as exc:
+            print('Could not look after the saved talks:', exc, flush=True)
+
+
 def recent_talks(older=False):
     if PRIVATE['on']:
         return []
@@ -3498,6 +3548,7 @@ if __name__ == '__main__':
     # timeout. The watcher announces the deck as soon as it is ready.
     threading.Thread(target=watch_refs, daemon=True).start()
     threading.Thread(target=shoot_board, daemon=True).start()
+    threading.Thread(target=keep_watch, daemon=True).start()
     threading.Thread(target=bundled_warm, daemon=True).start()
     if os.environ.get('SLIDES_AWAKE') != '0':
         threading.Thread(target=stay_awake, daemon=True).start()      # the icon sets, read before the first word needs one

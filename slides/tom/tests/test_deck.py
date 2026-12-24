@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import sys
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 
@@ -120,3 +121,45 @@ class Saving(unittest.TestCase):
         with patch.dict(os.environ, SLIDES_DECK='0'):
             self.assertIsNone(stage.save_deck())
         self.render.assert_not_called()
+
+
+class LeftWithoutEnd(unittest.TestCase):
+    def setUp(self):
+        folder = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(patch.multiple(stage, SESS=folder, S=dict(stage.S), PRINTING={}, TENDED=set(), PRIVATE=dict(on=False, since=0),
+                                         PRIVATE_MARK=os.path.join(folder, '.private')))
+        self.enterContext(patch.dict(os.environ, SLIDES_DECK='1'))
+        stage.fresh()
+
+    def test_a_talk_left_without_end_is_printed_and_stays_open(self):
+        stage.S['feed'] = feed(dict(op='add', kind='text', id='a', text='Left open'))
+        stage.S['seq'] = 1
+        sid = stage.S['sid']
+        with patch.object(stage.handout, 'render', side_effect=lambda f, out, h: Path(out).write_bytes(b'%PDF-') > 0):
+            stage.S['page']['seen'] = time.time()
+            stage.caretaker()
+            self.assertNotIn(sid, stage.PRINTING)      # somebody was here a moment ago
+            stage.S['page']['seen'] = stage.EAR['said'] = 0
+            stage.caretaker()
+            stage.PRINTING[sid].result(5)
+        self.assertEqual(stage.S['sid'], sid)
+        self.assertTrue((stage.S['folder'] / 'Slides.pdf').is_file())
+        self.assertFalse(json.loads((stage.S['folder'] / 'Talk.json').read_text())['finished'])
+
+    def test_a_talk_cut_off_by_a_crash_is_printed_at_the_next_start(self):
+        stage.S['feed'] = feed(dict(op='add', kind='text', id='a', text='Cut off'))
+        stage.S['seq'] = 1
+        stage.checkpoint()
+        sid, folder, printed = stage.S['sid'], stage.S['folder'], []
+        with open(Path(stage.SESS) / (sid + '.jsonl'), 'a') as log:      # drawn after the last save
+            log.write(json.dumps(dict(t=3, k='op', by='Tom', op=dict(op='add', kind='text', id='b', text='Last'))) + '\n')
+        stage.S.clear()
+        stage.fresh()
+        if stage.S['sid'] == sid:      # both within one second
+            stage.S['sid'] = '0101-000000'
+        with patch.object(stage.handout, 'render', side_effect=lambda f, out, h: printed.extend(f) or Path(out).write_bytes(b'%PDF-') > 0):
+            stage.caretaker()
+            stage.PRINTING[sid].result(5)
+            stage.caretaker()
+        self.assertEqual([e['op']['id'] for e in printed], ['a', 'b'])
+        self.assertTrue((folder / 'Slides.pdf').is_file())

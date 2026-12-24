@@ -38,7 +38,7 @@ Next time, say “start Telestrator”. If you asked for a Codex shortcut, you c
 
 The start screen suggests something new to say every ten seconds. Click an example to see the next one. During a talk, say “Tom, …” to ask for a drawing. **Pause** turns off the board’s microphone and keeps the drawing in place. Use **Resume** to listen again. **Space** does both. **S** opens sound and status.
 
-Choose **End** and confirm to return home. **Start** gives you a fresh board. **Resume** continues your latest talk, even after a restart. **All talks** includes earlier versions. **Open folder** shows the local files. On a work computer, update the same installation you used for the talk, then try **All talks**. Older versions sometimes saved a transcript and board even when Resume was missing.
+Choose **End** and confirm to return home. Closed the page or lost power instead? Nothing is lost: words and drawings are saved as they come, opening the page again offers **continue** while the board is running, and the PDF is made by itself a couple of minutes after you leave, or the next time the board starts. **Start** gives you a fresh board. **Resume** continues your latest talk, even after a restart. **All talks** includes earlier versions. **Open folder** shows the local files. On a work computer, update the same installation you used for the talk, then try **All talks**. Older versions sometimes saved a transcript and board even when Resume was missing.
 
 ## If you are the assistant
 
